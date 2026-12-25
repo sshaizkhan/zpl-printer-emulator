@@ -1,89 +1,43 @@
+/**
+ * Zebra tilde commands: finds them in the received data and builds the replies.
+ */
+const COMMANDS = /~(HQES|HS|HI|WC|WD|JA|PS)/gi;
+
+// Settings come from forms, localStorage and JSON, so flags may be strings
+const isTruthy = (val) => [1, '1', true, 'true'].includes(val);
+
 class ZplCommands {
+  // configs is the live settings object of the printer; it is read on every command
   constructor(configs = {}) {
     this.configs = configs;
-    this.commands = {
-      getStatus: '~HS',          // Host Status
-      getErrorStatus: '~HQES',   // Host Query Error Status
-      getInfo: '~HI',            // Host Identification
-      getConfig: '~WC',          // Configuration Label
-      getDirectory: '~WD',       // Directory listing
-      cancelAll: '~JA',          // Cancel All
-      printStart: '~PS'          // Print Start
-    };
-  }
-
-  matchCommand(data) {
-    const cmd = data.trim().toUpperCase();
-    const match = Object.values(this.commands).find(c => c === cmd);
-    if (!match) return false;
-
-    // ~JA and ~PS are action commands (no response data)
-    if (cmd === this.commands.cancelAll) {
-      return {
-        action: (configs, notify) => {
-          // Cancel all pending formats/labels
-          console.log('~JA: Cancel All - clearing print buffer');
-        },
-        message: 'All pending formats cancelled',
-        response: null
-      };
-    }
-
-    if (cmd === this.commands.printStart) {
-      return {
-        action: (configs, notify) => {
-          // Resume printing from pause
-          if (configs.zplPrinterPaused) {
-            configs.zplPrinterPaused = false;
-            if (typeof global !== 'undefined' && global.localStorage) {
-              global.localStorage.setItem('zplPrinterPaused', 'false');
-            }
-          }
-          console.log('~PS: Print Start - resuming from pause');
-        },
-        message: 'Printing resumed',
-        response: null
-      };
-    }
-
-    // Other commands return response data
-    return true;
   }
 
   /**
-   * Extract all known tilde commands and separate label data from mixed input.
-   * Handles cases where multiple commands are concatenated (e.g., "~JA~HS")
-   * or commands are mixed with label data (e.g., "^XA...^XZ~HS").
+   * Separate the known tilde commands from the label data. Commands can be
+   * concatenated ("~JA~HS") or mixed with labels ("^XA...^XZ~HS").
    */
-  extractCommands(data) {
-    const commandPattern = /~(HQES|HS|HI|WC|WD|JA|PS)/gi;
-    const commands = [];
-    let match;
-    while ((match = commandPattern.exec(data)) !== null) {
-      commands.push('~' + match[1].toUpperCase());
-    }
-    const labelData = data.replace(commandPattern, '').trim();
-    return { commands, labelData };
+  extract(data) {
+    const commands = (data.match(COMMANDS) || []).map((cmd) => cmd.toUpperCase());
+    return { commands, labelData: commands.length ? data.replace(COMMANDS, '').trim() : data };
   }
 
-  getResponse(data) {
-    const cmd = data.trim().toUpperCase();
+  /**
+   * Run one command. Returns { response } for a query, { message } for an action,
+   * or null when the command is switched off.
+   */
+  run(cmd) {
     switch (cmd) {
-      case this.commands.getStatus:
-        return Buffer.from(this.getPrinterStatus(), 'utf8');
-      case this.commands.getErrorStatus:
-        return Buffer.from(this.getHostQueryErrorStatus(), 'utf8');
-      case this.commands.getInfo:
-        return Buffer.from(this.getPrinterInfo(), 'utf8');
-      case this.commands.getConfig:
-        return Buffer.from(this.getPrinterConfig(), 'utf8');
-      case this.commands.getDirectory:
-        return Buffer.from(this.getPrinterDirectory(), 'utf8');
+      case '~HS': return { response: this.getPrinterStatus() };
+      case '~HQES': return isTruthy(this.configs.disableHqes) ? null : { response: this.getHostQueryErrorStatus() };
+      case '~HI': return { response: this.getPrinterInfo() };
+      case '~WC': return { response: this.getPrinterConfig() };
+      case '~WD': return { response: this.getPrinterDirectory() };
+      case '~JA': return { message: 'All pending formats cancelled' };
+      case '~PS':
+        this.configs.zplPrinterPaused = false;
+        return { message: 'Printing resumed' };
+      default: return null;
     }
-  }
-
-  _isTruthy(val) {
-    return [1, "1", true, "true"].includes(val);
   }
 
   /**
@@ -96,7 +50,7 @@ class ZplCommands {
    */
   getPrinterStatus() {
     const c = this.configs;
-    const t = this._isTruthy.bind(this);
+    const t = isTruthy;
 
     // String 1: General printer status
     // Fields: comm_settings, paper_out, pause, label_length, formats_in_buffer,
@@ -180,7 +134,7 @@ class ZplCommands {
    */
   getHostQueryErrorStatus() {
     const c = this.configs;
-    const t = this._isTruthy.bind(this);
+    const t = isTruthy;
 
     // Build error flags bitmask
     let errorFlags = 0;
@@ -233,4 +187,4 @@ class ZplCommands {
   }
 }
 
-module.exports = ZplCommands;
+module.exports = { ZplCommands, isTruthy };

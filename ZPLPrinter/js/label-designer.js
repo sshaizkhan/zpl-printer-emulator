@@ -1091,34 +1091,6 @@ class LabelDesigner {
         return zpl;
     }
 
-    /**
-     * Generate ZPL and render preview via Labelary API.
-     * Returns a promise that resolves with the image blob.
-     */
-    async previewViaLabelary() {
-        const zplCode = this.generateZPL();
-        const density = this.configs.density || '8';
-        const factor = (this.configs.unit === '1') ? 1 : (this.configs.unit === '2' ? 2.54 : (this.configs.unit === '3' ? 25.4 : 96.5));
-        const width = Math.round(parseFloat(this.configs.width) * 1000 / factor) / 1000;
-        const height = Math.round(parseFloat(this.configs.height) * 1000 / factor) / 1000;
-
-        const apiUrl = 'https://api.labelary.com/v1/printers/' + density + 'dpmm/labels/' +
-            (width > 15.0 ? 15 : width) + 'x' + height + '/0/';
-
-        const response = await fetch(apiUrl, {
-            method: 'POST',
-            body: zplCode,
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-        });
-
-        if (!response.ok) {
-            const text = await response.text();
-            throw new Error('Labelary API error (status ' + response.status + '): ' + text);
-        }
-
-        return { blob: await response.blob(), zplCode };
-    }
-
     // ── Helpers ──────────────────────────────────────────────────────────
     _esc(str) {
         return (str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

@@ -3,7 +3,6 @@
 <head>
     <title>ZPL Printer Emulator</title>
     <link href="css/style.css" type="text/css" rel="stylesheet"/>
-    <script src="js/zpl_commands.js" type="text/javascript"></script>
     <script src="js/label-designer.js" type="text/javascript"></script>
     <script src="js/main.js" type="module"></script>
 </head>
@@ -68,7 +67,7 @@
                                 <i class="glyphicon glyphicon-remove"></i> Clear
                             </button>
                         </div>
-                        <button id="preview-label-btn" class="btn btn-outline-primary btn-sm" title="Preview via Labelary API (shows actual ZPL rendering)">
+                        <button id="preview-label-btn" class="btn btn-outline-primary btn-sm" title="Preview the rendered label">
                             <i class="glyphicon glyphicon-eye-open"></i> Preview
                         </button>
                         <div class="btn-group btn-group-sm ms-auto">
@@ -539,7 +538,7 @@ WARNINGS: 1 00000000 00000000</code>
                 <div class="modal-header pb-1 pt-1 pe-3 ps-3">
                     <h5 class="modal-title">
                         <i class="glyphicon glyphicon-eye-open pe-2"></i>
-                        Label Preview (Labelary API)
+                        Label Preview
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>

@@ -545,7 +545,7 @@ export default function DesignerTab() {
 
       {/* Preview Modal */}
       {showPreview && previewData && (
-        <Modal title="Label Preview (Labelary)" icon={Eye} onClose={() => setShowPreview(false)} size="xl">
+        <Modal title="Label Preview" icon={Eye} onClose={() => setShowPreview(false)} size="xl">
           <div className="grid grid-cols-2 gap-4 p-6">
             <div>
               <h4 className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">Rendered</h4>

@@ -71,11 +71,18 @@ jobs:
           node-version: 20.x
       - name: Check that all packages have the same version
         run: |
-          versions=$(for f in package.json web/package.json web/server/package.json web/client/package.json; do
+          versions=$(for f in package.json core/package.json web/package.json web/server/package.json web/client/package.json; do
             node -p "require('./$f').version"
           done | sort -u)
           echo "$versions"
           test "$(echo "$versions" | wc -l)" -eq 1
+      - name: Test shared printer code
+        working-directory: core
+        run: npm install && npm test
+      - name: Check that desktop and web use the same renderer version
+        run: |
+          renderer='require("./package.json").dependencies["@goodboy008/labelize-wasm"]'
+          test "$(node -p "$renderer")" = "$(cd core && node -p "$renderer")"
       - name: Test server
         working-directory: web/server
         run: npm install && npm test

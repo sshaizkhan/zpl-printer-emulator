@@ -5,6 +5,7 @@ npm-debug.log
 README.md
 .env
 *.md
+!licenses/**
 .DS_Store
 .vscode
 .idea
@@ -15,6 +16,7 @@ coverage
 .nyc_output
 
 # Exclude web node_modules but keep structure
+core/node_modules
 web/client/node_modules
 web/server/node_modules
 web/node_modules
