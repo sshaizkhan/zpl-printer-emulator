@@ -9,6 +9,8 @@ const net = require('net');
 let printers = [];
 let activePrinterId = null;
 let servers = {};   // printerId → { server, clientSocketInfo, zplCommands }
+let renderQueues = {};       // printerId → Promise
+let restartAfterSettings = null; // printerId whose server was stopped to edit its settings
 let designer = null;
 
 const defaults = {
@@ -194,11 +196,13 @@ function notify(text, glyphicon, type, delay) {
 }
 
 // ── ZPL Processing (per-printer) ────────────────────────────────────
-async function zplForPrinter(printerId, data) {
+// Command replies go through onResponse right away, so that a status query never
+// waits for a label to render. Resolves once rendering is done.
+async function zplForPrinter(printerId, data, onResponse = () => {}) {
     const printer = getPrinterById(printerId);
-    const entry = servers[printerId];
-    if (!printer || !entry) return null;
-    const zplCmds = entry.zplCommands;
+    if (!printer) return;
+    // Tests from the UI also work while the TCP server is off
+    const zplCmds = servers[printerId]?.zplCommands || new ZplCommands(printer);
 
     data = data.toString('utf8');
     try { data = base64DecodeUnicode(data.trim()); } catch (e) {}
@@ -209,12 +213,14 @@ async function zplForPrinter(printerId, data) {
         if (cmdResult.action) {
             cmdResult.action(printer, notify);
             notify('Command <b>' + data.trim() + '</b> executed: ' + cmdResult.message);
-            return cmdResult.response ? Buffer.from(cmdResult.response, 'utf8') : null;
+            if (cmdResult.response) onResponse(Buffer.from(cmdResult.response, 'utf8'));
+            return;
         }
         const response = zplCmds.getResponse(data);
         console.log('Command: ' + response.toString('utf8'));
         notify('A response has been sent to the received internal command.');
-        return response;
+        onResponse(response);
+        return;
     }
 
     // Extract tilde commands from mixed input
@@ -236,15 +242,26 @@ async function zplForPrinter(printerId, data) {
         }
     }
 
-    const dataToRender = commands.length > 0 ? labelData : data;
-    if (dataToRender && dataToRender.trim().length > 0) {
-        await renderLabels(dataToRender, printerId);
+    if (responseBuffers.length > 0) {
+        onResponse(Buffer.concat(responseBuffers));
     }
 
-    if (responseBuffers.length > 0) {
-        return Buffer.concat(responseBuffers);
+    const dataToRender = commands.length > 0 ? labelData : data;
+    if (dataToRender && dataToRender.trim().length > 0) {
+        await queueRender(dataToRender, printerId);
     }
-    return null;
+}
+
+// Render one job at a time per printer, so labels keep their arrival order
+function queueRender(data, printerId) {
+    const next = (renderQueues[printerId] || Promise.resolve())
+        .then(() => renderLabels(data, printerId))
+        .catch(err => {
+            console.error(err);
+            notify('ERROR: {0}'.format(err.message), 'print', 'danger', 0);
+        });
+    renderQueues[printerId] = next;
+    return next;
 }
 
 // ── Label rendering (per-printer) ───────────────────────────────────
@@ -252,7 +269,7 @@ async function renderLabels(data, printerId) {
     const printer = getPrinterById(printerId);
     if (!printer) return;
 
-    const zpls = data.split(/\^XZ|\^xz/);
+    const zpls = data.split(/\^XZ/i);
     const factor = printer.unit === '1' ? 1 : (printer.unit === '2' ? 2.54 : (printer.unit === '3' ? 25.4 : 96.5));
     const width = Math.round(parseFloat(printer.width) * 1000 / factor) / 1000;
     const height = Math.round(parseFloat(printer.height) * 1000 / factor) / 1000;
@@ -269,7 +286,7 @@ async function renderLabels(data, printerId) {
 
         zpl = zpl.replace(/^\s+/, '') + '^XZ';
 
-        let api_url = atob('aHR0cDovL2FwaS5sYWJlbGFyeS5jb20vdjEvcHJpbnRlcnMvezB9ZHBtbS9sYWJlbHMvezF9eHsyfS8wLw==')
+        let api_url = 'https://api.labelary.com/v1/printers/{0}dpmm/labels/{1}x{2}/0/'
             .format(printer.density, width > 15.0 ? 15 : width, height);
         let blob = await displayZplImage(api_url, zpl, width, height, printerId);
 
@@ -339,15 +356,19 @@ function startTcpServer(printerId) {
     const srv = net.createServer();
     srv.listen(parseInt(printer.port), printer.host);
 
-    servers[printerId] = { server: srv, clientSocketInfo: null, zplCommands: zplCmds };
+    servers[printerId] = { server: srv, sockets: new Set(), clientSocketInfo: null, zplCommands: zplCmds };
 
     notify('Printer "{0}" started on <b>{1}</b>:<b>{2}</b>'.format(printer.name, printer.host, printer.port));
 
     // Update the ON radio for this printer
     $(`#isOn-${printerId}`).prop('checked', true);
     $(`#isOff-${printerId}`).prop('checked', false);
+    $(`#ptab-btn-${printerId} .printer-status-dot`).addClass('running');
 
+    const { sockets } = servers[printerId];
     srv.on('connection', function (sock) {
+        sockets.add(sock);
+        sock.on('close', () => sockets.delete(sock));
         console.log(`CONNECTED [${printer.name}]: ${sock.remoteAddress}:${sock.remotePort}`);
         servers[printerId].clientSocketInfo = {
             peerAddress: sock.remoteAddress,
@@ -382,31 +403,28 @@ function startTcpServer(printerId) {
             }
 
             try {
-                let response = await zplForPrinter(printerId, data);
-                if (response) sock.write(response);
-
-                if (!keepConnection) {
-                    sock.end();
-                } else {
-                    buffer = Buffer.alloc(0);
-                }
+                await zplForPrinter(printerId, data, response => {
+                    if (sock.writable) sock.write(response);
+                });
             } catch (err) {
                 console.error(err);
                 notify('ERROR: {0}'.format(err.message), 'print', 'danger', 0);
-                if (!keepConnection) {
-                    sock.end();
-                } else {
-                    buffer = Buffer.alloc(0);
-                }
             }
+            if (!keepConnection) sock.end();
         }
+
+        sock.on('error', function (err) {
+            console.error('Socket error:', err.message);
+        });
 
         sock.on('data', function (data) {
             buffer = Buffer.concat([buffer, data]);
             notify(`${buffer.length} bytes received from Client: <b>${sock.remoteAddress}</b> Port: <b>${sock.remotePort}</b>`, 'print', 'info', 1000);
             if (processTimeout) clearTimeout(processTimeout);
             processTimeout = setTimeout(() => {
+                // Take the data out now: more may arrive while this job is rendering
                 const dataToProcess = buffer;
+                buffer = Buffer.alloc(0);
                 processData(dataToProcess);
             }, 100);
         });
@@ -417,6 +435,7 @@ function startTcpServer(printerId) {
         delete servers[printerId];
         $(`#isOn-${printerId}`).prop('checked', false);
         $(`#isOff-${printerId}`).prop('checked', true);
+        $(`#ptab-btn-${printerId} .printer-status-dot`).removeClass('running');
     });
 }
 
@@ -425,11 +444,13 @@ function stopTcpServer(printerId) {
     if (!entry?.server) return;
     const printer = getPrinterById(printerId);
     entry.server.close();
+    entry.sockets.forEach(sock => sock.destroy()); // an OFF printer must not keep printing
     delete servers[printerId];
     notify('Printer "{0}" stopped on <b>{1}</b>:<b>{2}</b>'.format(printer?.name || '', printer?.host || '', printer?.port || ''));
 
     $(`#isOn-${printerId}`).prop('checked', false);
     $(`#isOff-${printerId}`).prop('checked', true);
+    $(`#ptab-btn-${printerId} .printer-status-dot`).removeClass('running');
 }
 
 function stopAllTcpServers() {
@@ -493,6 +514,10 @@ function createPrinterTabPane(printer) {
 }
 
 function renderPrinterTabs() {
+    // Rebuilding the tabs must not discard labels that are already on screen
+    const labels = {};
+    printers.forEach(p => { labels[p.id] = $(`#label-zpl-${p.id}`).children().detach(); });
+
     const $tabs = $('#printerSubTabs').empty();
     const $content = $('#printerSubTabContent').empty();
 
@@ -500,6 +525,7 @@ function renderPrinterTabs() {
         const { tabLi, tabPane } = createPrinterTabPane(printer);
         $tabs.append(tabLi);
         $content.append(tabPane);
+        $(`#label-zpl-${printer.id}`).append(labels[printer.id]);
     });
 }
 
@@ -638,10 +664,7 @@ function initEvents() {
         activePrinterId = printerId;
         global.localStorage.setItem('activePrinterId', printerId);
 
-        // Stop TCP if running, so port can be changed
-        if (servers[printerId]?.server) {
-            stopTcpServer(printerId);
-        }
+        pauseForSettings(printerId);
         initConfigs($('#settings-window'));
     });
 
@@ -752,12 +775,9 @@ function initEvents() {
     });
 
     $('.btn-close-save-settings').on('click', function () {
-        const printer = getActivePrinter();
-        if (printer && printer.keepTcpSocket && !servers[printer.id]?.server) {
-            startTcpServer(printer.id);
-            printer.isOn = true;
-            savePrintersToStorage();
-        }
+        const printerId = restartAfterSettings;
+        restartAfterSettings = null;
+        if (printerId) startTcpServer(printerId);
     });
 
     $('#btn-path').on('click', function (e) {
@@ -794,6 +814,13 @@ function initEvents() {
     });
 
     ipcRenderer.send('get-app-version');
+}
+
+// Stop the server while its settings are edited (the port may change);
+// closing the dialog starts it again, but only if it was running before
+function pauseForSettings(printerId) {
+    restartAfterSettings = servers[printerId]?.server ? printerId : null;
+    stopTcpServer(printerId);
 }
 
 // ── Toggle switch helper ────────────────────────────────────────────
@@ -925,9 +952,7 @@ function initDesigner() {
 
     $('#designer-settings-btn').on('click', function () {
         const printer = getActivePrinter();
-        if (printer && servers[printer.id]?.server) {
-            stopTcpServer(printer.id);
-        }
+        if (printer) pauseForSettings(printer.id);
         initConfigs($('#settings-window'));
     });
 }
