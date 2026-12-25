@@ -20,6 +20,7 @@ export default function App() {
           printers: data.printers,
           activePrinterId: data.activePrinterId,
           tcpStatuses: data.tcpStatuses,
+          printStatuses: data.printStatuses,
           labelHistories: {},
         });
         // Load labels for each printer

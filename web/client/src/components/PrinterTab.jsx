@@ -1,10 +1,11 @@
 import useConfigStore from '../store/configStore';
-import { Image, Clock, Download, Maximize2, Trash2 } from 'lucide-react';
+import { AlertTriangle, Image, Clock, Download, Maximize2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 export default function PrinterTab() {
-  const { activePrinterId, labelsByPrinter } = useConfigStore();
+  const { activePrinterId, labelsByPrinter, printStatuses, savePrinterConfig } = useConfigStore();
   const labels = labelsByPrinter[activePrinterId] || [];
+  const { waiting = 0, heldBy = [], reason } = printStatuses[activePrinterId] || {};
   const [selectedLabel, setSelectedLabel] = useState(null);
 
   const handleDownload = (label) => {
@@ -18,6 +19,9 @@ export default function PrinterTab() {
     await fetch(`/api/printers/${activePrinterId}/labels/${label.id}`, { method: 'DELETE' });
     if (selectedLabel?.id === label.id) setSelectedLabel(null);
   };
+
+  const clearFaults = () =>
+    savePrinterConfig(activePrinterId, Object.fromEntries(heldBy.map((key) => [key, false])));
 
   return (
     <div className="flex h-full flex-col">
@@ -35,6 +39,21 @@ export default function PrinterTab() {
           </span>
         )}
       </div>
+
+      {heldBy.length > 0 && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-4 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle size={16} className="shrink-0" />
+            Not printing: {reason}. {waiting} label{waiting !== 1 ? 's' : ''} waiting.
+          </span>
+          <button onClick={clearFaults} className="btn-secondary shrink-0 text-xs">
+            Clear and print
+          </button>
+        </div>
+      )}
 
       {/* Labels grid */}
       <div className="flex-1 overflow-auto p-4">

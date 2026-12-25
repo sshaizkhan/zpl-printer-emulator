@@ -26,6 +26,7 @@ export default function Layout({ children }) {
     activePrinterId,
     setActivePrinterId,
     tcpStatuses,
+    printStatuses,
     labelsByPrinter,
     darkMode,
     toggleDarkMode,
@@ -193,6 +194,7 @@ export default function Layout({ children }) {
           <div className="flex items-center gap-1 border-t border-gray-100 px-4 py-1 dark:border-gray-800">
             {printers.map((p) => {
               const status = tcpStatuses[p.id] || {};
+              const held = printStatuses[p.id]?.heldBy.length > 0;
               return (
                 <button
                   key={p.id}
@@ -204,8 +206,9 @@ export default function Layout({ children }) {
                   }`}
                 >
                   <span
+                    title={held ? `Not printing: ${printStatuses[p.id].reason}` : undefined}
                     className={`h-2 w-2 rounded-full ${
-                      status.running ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600'
+                      status.running && held ? 'bg-amber-500' : status.running ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600'
                     }`}
                   />
                   {p.name}

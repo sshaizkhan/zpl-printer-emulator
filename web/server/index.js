@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { Server: SocketIO } = require('socket.io');
 const cors = require('cors');
-const { VirtualPrinter, defaults: printerDefaults, render } = require('../../core');
+const { VirtualPrinter, defaults: printerDefaults, describeFaults, render } = require('../../core');
 
 const app = express();
 app.use(cors());
@@ -95,6 +95,17 @@ function getTcpStatuses() {
   );
 }
 
+// Tells whether a printer prints, or which faults hold its labels
+function getPrintStatus({ waiting, heldBy }) {
+  return { waiting, heldBy, reason: describeFaults(heldBy) };
+}
+
+function getPrintStatuses() {
+  return Object.fromEntries(
+    state.printers.map((p) => [p.id, getPrintStatus(virtualPrinters[p.id].status)])
+  );
+}
+
 // ── Virtual printers ────────────────────────────────────────────────
 function addVirtualPrinter(printer) {
   const printerId = printer.id;
@@ -124,6 +135,7 @@ function addVirtualPrinter(printer) {
   });
   vp.on('command', ({ command, message }) => {
     if (message) say(`Command ${command} executed: ${message}`, 'info');
+    if (['~PP', '~PS'].includes(command)) io.emit('config-updated', { printerId, configs: printer });
   });
   vp.on('label', ({ zpl, image, width, height }) => {
     const label = {
@@ -142,6 +154,9 @@ function addVirtualPrinter(printer) {
   vp.on('render-error', (err) => {
     console.error('Render error:', err.message);
     say(`Render error: ${err.message}`, 'error');
+  });
+  vp.on('status', (status) => {
+    io.emit('print-status', { printerId, ...getPrintStatus(status) });
   });
   vp.on('saved', ({ fileName }) => say(`Label ${fileName} saved`, 'success'));
   vp.on('save-error', (err) => say(`Save error: ${err.message}`, 'error'));
@@ -179,6 +194,8 @@ async function handleConfigUpdate(printer, req, res) {
     await vp.start();
   }
 
+  vp.update();
+
   io.emit('config-updated', { printerId: printer.id, configs: printer });
   res.json({ success: true, configs: printer });
 }
@@ -212,7 +229,7 @@ async function handlePrint(printer, req, res) {
       .replace(/\\b/g, '\b');
 
     await virtualPrinters[printer.id].receive(processed);
-    res.json({ success: true });
+    res.json({ success: true, ...getPrintStatus(virtualPrinters[printer.id].status) });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -224,6 +241,7 @@ app.get('/api/printers', (req, res) => {
     printers: state.printers,
     activePrinterId: state.activePrinterId,
     tcpStatuses: getTcpStatuses(),
+    printStatuses: getPrintStatuses(),
   });
 });
 
@@ -287,6 +305,12 @@ app.post('/api/printers/:printerId/tcp/stop', (req, res) => {
   return handleTcpStop(printer, res);
 });
 
+app.get('/api/printers/:printerId/status', (req, res) => {
+  const printer = getPrinter(req.params.printerId);
+  if (!printer) return res.status(404).json({ error: 'Printer not found' });
+  res.json(getPrintStatus(virtualPrinters[printer.id].status));
+});
+
 app.get('/api/printers/:printerId/labels', (req, res) => {
   res.json(labelHistories[req.params.printerId] || []);
 });
@@ -338,6 +362,12 @@ app.post('/api/tcp/stop', (req, res) => {
   return handleTcpStop(printer, res);
 });
 
+app.get('/api/status', (req, res) => {
+  const printer = state.printers[0];
+  if (!printer) return res.status(404).json({ error: 'No printers' });
+  res.json(getPrintStatus(virtualPrinters[printer.id].status));
+});
+
 app.get('/api/labels', (req, res) => {
   const printer = state.printers[0];
   res.json(printer ? labelHistories[printer.id] || [] : []);
@@ -378,6 +408,7 @@ io.on('connection', (socket) => {
     printers: state.printers,
     activePrinterId: state.activePrinterId,
     tcpStatuses: getTcpStatuses(),
+    printStatuses: getPrintStatuses(),
     labelHistories: Object.fromEntries(
       state.printers.map((p) => [p.id, labelHistories[p.id] || []])
     ),

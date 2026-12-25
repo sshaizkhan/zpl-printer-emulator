@@ -9,6 +9,7 @@ const useConfigStore = create((set, get) => ({
   printers: [],
   activePrinterId: null,
   tcpStatuses: {},
+  printStatuses: {},
   labelsByPrinter: {},
 
   // Shared state
@@ -17,11 +18,12 @@ const useConfigStore = create((set, get) => ({
   darkMode: localStorage.getItem('darkMode') !== 'false',
 
   // ── Printer management ──────────────────────────────────────────
-  setPrintersState: ({ printers, activePrinterId, tcpStatuses, labelHistories }) =>
+  setPrintersState: ({ printers, activePrinterId, tcpStatuses, printStatuses, labelHistories }) =>
     set((s) => ({
       printers,
       activePrinterId: resolveActiveId(printers, s.activePrinterId, activePrinterId),
       tcpStatuses: tcpStatuses || {},
+      printStatuses: printStatuses || {},
       labelsByPrinter: labelHistories || {},
     })),
 
@@ -66,6 +68,11 @@ const useConfigStore = create((set, get) => ({
   setTcpStatus: (printerId, status) =>
     set((s) => ({
       tcpStatuses: { ...s.tcpStatuses, [printerId]: status },
+    })),
+
+  setPrintStatus: (printerId, status) =>
+    set((s) => ({
+      printStatuses: { ...s.printStatuses, [printerId]: status },
     })),
 
   // ── Labels per printer ──────────────────────────────────────────

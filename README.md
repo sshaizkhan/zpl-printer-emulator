@@ -12,7 +12,7 @@
 
 - **Works offline**: labels are rendered on your machine and never leave it
 - **Several printers at once**, each with its own port, label size, density and history
-- **Simulated faults**: paper out, head open, ribbon out, paused, overheating and more
+- **Realistic faults**: with paper out, the head open or the printer paused, labels wait and print once the fault is cleared
 - **HTTP API** to configure printers, print, and read back labels
 - **Label designer** with drag and drop and ZPL export
 - **Save labels** as PNG, PDF or raw ZPL
@@ -62,7 +62,17 @@ Simulate a fault and check that your application reacts to it:
 curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"zplPaperOut":true}'
 ```
 
-`~HS` now reports paper out. The [API reference](docs/api.md) lists every endpoint, setting and fault.
+`~HS` now reports paper out, and new labels wait. Check how many, then clear the fault to print them:
+
+```bash
+curl -s localhost:4000/api/status
+```
+
+```bash
+curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"zplPaperOut":false}'
+```
+
+The [API reference](docs/api.md) lists every endpoint, setting and fault.
 
 ## Desktop app
 
@@ -91,7 +101,7 @@ mv "ZPL Printer.app" /Applications/
 
 ## Printer commands
 
-These commands get a printer's answer. Everything else is rendered as a label.
+The emulator handles these commands like a printer. Everything else is rendered as a label.
 
 | Command | Name | Description |
 |---------|------|-------------|
@@ -100,14 +110,15 @@ These commands get a printer's answer. Everything else is rendered as a label.
 | `~HI` | Host Identification | Returns printer model and firmware info |
 | `~WC` | Configuration Label | Returns a fixed sample configuration |
 | `~WD` | Directory Listing | Returns a fixed sample file listing |
-| `~JA` | Cancel All | Cancels all pending formats in the buffer |
+| `~JA` | Cancel All | Discards the labels that are waiting |
+| `~PP` | Programmable Pause | Pauses the printer. Labels wait until `~PS` |
 | `~PS` | Print Start | Resumes printing after pause |
 
 ## Limitations
 
 - **Rendering is close to a real printer, not identical.** Text uses substitute fonts, and MSI barcodes ignore the bar ratio set with `^BY`. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web API has no login.** Keep it on a trusted network.
-- **Faults change status replies only.** A paused or out-of-paper printer still prints.
+- **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Templates are not stored.** A format saved with `^DF` cannot be recalled by a later job with `^XF`.
 
 ## References

@@ -3,7 +3,7 @@ const createPopper = global.createPopper = require('@popperjs/core');
 const Bootstrap = global.Bootstrap = require('bootstrap');
 const { ipcRenderer } = require('electron');
 const fs = require('fs');
-const { VirtualPrinter, defaults: printerDefaults } = require('../core');
+const { VirtualPrinter, defaults: printerDefaults, describeFaults } = require('../core');
 
 // ── Multi-printer state ─────────────────────────────────────────────
 let printers = [];
@@ -24,6 +24,8 @@ function getPrinterById(id) {
 function savePrintersToStorage() {
     global.localStorage.setItem('printers', JSON.stringify(printers));
     global.localStorage.setItem('activePrinterId', activePrinterId);
+    // A changed setting may let a printer continue
+    Object.values(virtualPrinters).forEach(vp => vp.update());
 }
 function generatePrinterId() {
     return 'printer-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5);
@@ -159,6 +161,11 @@ function addVirtualPrinter(printer) {
         notify('Label <b>{0}</b> saved in folder <b>{1}</b>'.format(fileName, folder), 'floppy-saved', 'info', 1000);
     });
     vp.on('save-error', err => notify('Error in saving label: ' + escapeHtml(err.message), 'floppy-saved', 'danger', 0));
+    vp.on('status', ({ waiting, heldBy }) => {
+        notify(heldBy.length
+            ? `"${printer.name}" is not printing: ${describeFaults(heldBy)}. Labels waiting: ${waiting}`
+            : `"${printer.name}" is printing again`, 'pause', heldBy.length ? 'warning' : 'info');
+    });
     vp.on('config-changed', savePrintersToStorage);
 }
 

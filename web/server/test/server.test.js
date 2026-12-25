@@ -146,3 +146,18 @@ test('saving settings from a stale form keeps the counter and on/off state', asy
 test('printing without a text body is a client error', async () => {
   assert.equal((await api('POST', '/api/print', 'a=1', 'application/x-www-form-urlencoded')).status, 400);
 });
+
+test('a fault holds labels until it is cleared through the API', async () => {
+  const zpl = '^XA^FDheld^FS^XZ';
+  await api('POST', '/api/config', { zplPaperOut: true });
+  const held = { waiting: 1, heldBy: ['zplPaperOut'], reason: 'paper out' };
+  assert.deepEqual((await api('POST', '/api/print', zpl, 'text/plain')).body, { success: true, ...held });
+  assert.deepEqual((await api('GET', '/api/status')).body, held);
+  assert.deepEqual(Object.values((await api('GET', '/api/printers')).body.printStatuses), [held]);
+  assert.deepEqual(await printed(), []);
+
+  await api('POST', '/api/config', { zplPaperOut: false });
+  await wait(2 * RENDER_MS);
+  assert.deepEqual((await api('GET', '/api/status')).body, { waiting: 0, heldBy: [], reason: '' });
+  assert.deepEqual(await printed(), [zpl]);
+});
