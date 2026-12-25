@@ -35,6 +35,9 @@
   .input-field {
     @apply block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm transition-colors placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-500;
   }
+  .label-text {
+    @apply mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300;
+  }
   .select-field {
     @apply block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm transition-colors focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100;
   }

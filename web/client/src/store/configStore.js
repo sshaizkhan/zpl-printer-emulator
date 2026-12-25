@@ -1,5 +1,9 @@
 import { create } from 'zustand';
 
+// Keep the user's selection if that printer still exists, otherwise fall back
+const resolveActiveId = (printers, preferredId, fallbackId) =>
+  [preferredId, fallbackId].find((id) => printers.some((p) => p.id === id)) || printers[0]?.id || null;
+
 const useConfigStore = create((set, get) => ({
   // Multi-printer state
   printers: [],
@@ -14,14 +18,18 @@ const useConfigStore = create((set, get) => ({
 
   // ── Printer management ──────────────────────────────────────────
   setPrintersState: ({ printers, activePrinterId, tcpStatuses, labelHistories }) =>
-    set({
+    set((s) => ({
       printers,
-      activePrinterId,
+      activePrinterId: resolveActiveId(printers, s.activePrinterId, activePrinterId),
       tcpStatuses: tcpStatuses || {},
       labelsByPrinter: labelHistories || {},
-    }),
+    })),
 
-  setPrinters: (printers) => set({ printers }),
+  setPrinters: (printers) =>
+    set((s) => ({
+      printers,
+      activePrinterId: resolveActiveId(printers, s.activePrinterId),
+    })),
 
   setActivePrinterId: (id) => set({ activePrinterId: id }),
 
@@ -31,6 +39,24 @@ const useConfigStore = create((set, get) => ({
   },
 
   // ── Config per printer ──────────────────────────────────────────
+  // Returns true when saved; otherwise shows the server's reason
+  savePrinterConfig: async (printerId, configs) => {
+    let error = 'Could not reach the server';
+    try {
+      const res = await fetch(`/api/printers/${printerId}/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(configs),
+      });
+      if (res.ok) return true;
+      error = (await res.json().catch(() => ({}))).error || `Server error (${res.status})`;
+    } catch (e) {
+      // keep the default message
+    }
+    get().addNotification({ text: `Settings not saved: ${error}`, type: 'error' });
+    return false;
+  },
+
   updatePrinterConfig: (printerId, configs) =>
     set((s) => ({
       printers: s.printers.map((p) => (p.id === printerId ? { ...p, ...configs } : p)),

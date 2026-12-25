@@ -88,7 +88,7 @@ export default function Layout({ children }) {
                 ZPL Printer Emulator
               </h1>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                EN Systems &middot; v5.0.0
+                EN Systems &middot; v{__APP_VERSION__}
               </p>
             </div>
           </div>

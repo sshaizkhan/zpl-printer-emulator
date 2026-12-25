@@ -1,6 +1,7 @@
 {
   "name": "zpl-printer-client",
-  "version": "5.0.0",
+  "version": "5.0.6",
+  "license": "ISC",
   "description": "ZPL Printer Emulator - Web Frontend",
   "type": "module",
   "scripts": {

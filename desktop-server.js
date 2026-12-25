@@ -40,15 +40,71 @@ const configs = {
 
 const zplCommands = new ZplCommands(configs);
 
-// Base64 decode helper
-function base64DecodeUnicode(base64) {
-  try {
-    const binary = Buffer.from(base64, 'base64').toString('binary');
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    return Buffer.from(bytes).toString('utf8');
-  } catch (e) {
-    return base64;
+// Returns the decoded text, or null when the input is not strictly base64.
+// Buffer.from() silently skips invalid characters, so ZPL such as "CT~~CD,~CC^~CT~"
+// (the prefix sent by Zebra drivers) would otherwise be decoded into garbage.
+function decodeBase64(text) {
+  const compact = text.replace(/\s+/g, '');
+  if (!compact || compact.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(compact)) {
+    return null;
   }
+  return Buffer.from(compact, 'base64').toString('utf8');
+}
+
+const LABELARY_URL = process.env.LABELARY_URL || 'https://api.labelary.com';
+
+// Continue numbering after files from earlier runs instead of overwriting them
+function nextLabelNumber() {
+  if (!configs.counter) {
+    configs.counter = fs.readdirSync(configs.path).reduce((max, file) => {
+      const match = /^LBL(\d+)\./.exec(file);
+      return match ? Math.max(max, parseInt(match[1], 10)) : max;
+    }, 0);
+  }
+  return ++configs.counter;
+}
+
+// FILETYPE: 1 = PNG, 2 = PDF (both rendered by Labelary), 3 = raw ZPL
+async function saveLabels(data) {
+  const factor = { 1: 1, 2: 2.54, 3: 25.4 }[configs.unit] || 96.5;
+  const width = Math.min(15, Math.round((parseFloat(configs.width) * 1000) / factor) / 1000);
+  const height = Math.round((parseFloat(configs.height) * 1000) / factor) / 1000;
+  const ext = { 1: 'png', 2: 'pdf' }[configs.filetype] || 'raw';
+
+  for (const part of data.split(/\^XZ/i)) {
+    if (!part.trim()) continue;
+    const label = part.trimStart() + '^XZ';
+    let content = label;
+    if (ext !== 'raw') {
+      const response = await fetch(
+        `${LABELARY_URL}/v1/printers/${configs.density}dpmm/labels/${width}x${height}/0/`,
+        {
+          method: 'POST',
+          body: label,
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Accept: ext === 'pdf' ? 'application/pdf' : 'image/png',
+          },
+        }
+      );
+      if (!response.ok) {
+        throw new Error(`Labelary API error (${response.status}): ${await response.text()}`);
+      }
+      content = Buffer.from(await response.arrayBuffer());
+    }
+    fs.mkdirSync(configs.path, { recursive: true });
+    const fileName = `LBL${String(nextLabelNumber()).padStart(6, '0')}.${ext}`;
+    fs.writeFileSync(path.join(configs.path, fileName), content);
+    notify(`Label ${fileName} saved`);
+  }
+}
+
+// One job at a time, so files are numbered in arrival order
+let saveQueue = Promise.resolve();
+function queueSave(data) {
+  saveQueue = saveQueue
+    .then(() => saveLabels(data))
+    .catch((err) => console.error('Save error:', err.message));
 }
 
 // Simple notification function (no-op for headless mode)
@@ -63,13 +119,9 @@ async function zpl(data) {
   // Only try base64 decode if data doesn't look like ZPL commands or labels
   const trimmed = textData.trim();
   if (!trimmed.startsWith('~') && !trimmed.startsWith('^')) {
-    try {
-      const decoded = base64DecodeUnicode(trimmed);
-      if (decoded.includes('~') || decoded.includes('^')) {
-        textData = decoded;
-      }
-    } catch (e) {
-      // Not base64
+    const decoded = decodeBase64(trimmed);
+    if (decoded && (decoded.includes('~') || decoded.includes('^'))) {
+      textData = decoded;
     }
   }
 
@@ -101,8 +153,9 @@ async function zpl(data) {
     }
   }
 
-  // Note: Desktop app doesn't render labels, it just processes commands
-  // Label rendering would require Labelary API calls
+  // There is no display in headless mode, so labels are only processed when saved
+  const labels = commands.length > 0 ? labelData : textData;
+  if (configs.saveLabels && labels.trim()) queueSave(labels);
 
   if (responseBuffers.length > 0) {
     return Buffer.concat(responseBuffers);
@@ -172,28 +225,20 @@ server.on('connection', (sock) => {
 
     try {
       const response = await zpl(data);
-      if (response) sock.write(response);
-
-      if (!keepConnection) {
-        sock.end();
-      } else {
-        buffer = Buffer.alloc(0);
-      }
+      if (response && sock.writable) sock.write(response);
     } catch (err) {
       console.error('ZPL processing error:', err);
-      if (!keepConnection) {
-        sock.end();
-      } else {
-        buffer = Buffer.alloc(0);
-      }
     }
+    if (!keepConnection) sock.end();
   }
 
   sock.on('data', (data) => {
     buffer = Buffer.concat([buffer, data]);
     if (processTimeout) clearTimeout(processTimeout);
     processTimeout = setTimeout(() => {
+      // Take the data out now: more may arrive while this job is being processed
       const dataToProcess = buffer;
+      buffer = Buffer.alloc(0);
       processData(dataToProcess);
     }, 100);
   });

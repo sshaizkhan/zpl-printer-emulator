@@ -1,11 +1,13 @@
 {
   "name": "zpl-printer-server",
-  "version": "5.0.0",
+  "version": "5.0.6",
+  "license": "ISC",
   "description": "ZPL Printer Emulator - Web Backend",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "node --watch index.js"
+    "dev": "node --watch index.js",
+    "test": "node --test"
   },
   "dependencies": {
     "cors": "^2.8.5",

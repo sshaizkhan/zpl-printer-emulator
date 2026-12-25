@@ -10,7 +10,7 @@ services:
       - "4000:4000"   # Web UI
       - "9100:9100"   # ZPL TCP printer port
     volumes:
-      - zpl-config:/app/server
+      - zpl-config:/app/config
       - zpl-labels:/app/labels
     environment:
       - NODE_ENV=production

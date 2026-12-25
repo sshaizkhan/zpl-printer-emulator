@@ -139,7 +139,7 @@ export function generateZPL(elements, configs, labelWidthMm, labelHeightMm) {
       zpl += '^FO' + xDots + ',' + yDots;
       zpl += '^GB' + wDots + ',' + hDots + ',' + thickDots + ',' + color + '^FS\n';
     } else if (el.type === 'barcode') {
-      zpl += generateBarcodeZPL(el, xDots, yDots, mmToDots, orientationMap);
+      zpl += generateBarcodeZPL(el, xDots, yDots, mmToDots, orientationMap, density);
     }
   }
 
@@ -147,60 +147,60 @@ export function generateZPL(elements, configs, labelWidthMm, labelHeightMm) {
   return zpl;
 }
 
-function generateBarcodeZPL(el, xDots, yDots, mmToDots, orientationMap) {
+function generateBarcodeZPL(el, xDots, yDots, mmToDots, orientationMap, density) {
   const bc = el.barcode;
   const orient = orientationMap[bc.orientation] || 'N';
   const hDots = mmToDots(bc.size[1]);
-  const moduleWidth = Math.max(1, Math.round(bc.widthRatio * 8));
+  const moduleWidth = Math.max(1, Math.round(bc.widthRatio * density));
   const hrt = bc.showHumanReadableText ? 'Y' : 'N';
+  const above = bc.showTextAboveBarcode ? 'Y' : 'N';
   const content = resolveContent(bc.content, bc.variableNames, bc.defaultVariableValues);
   let zpl = '';
   zpl += '^FO' + xDots + ',' + yDots;
 
   switch (bc.barcodeType) {
-    case 'Code128':
+    case 'Code128': {
+      // B/C force the starting subset via an invocation code; A (automatic), U (UCC) and D (UCC/EAN) are ^BC modes
+      const startCode = ({ ModeB: '>:', ModeC: '>;' })[bc.barcodeMode] || '';
+      const bcMode = ({ ModeA: 'A', ModeU: 'U', ModeD: 'D' })[bc.barcodeMode] || 'N';
       zpl += '^BY' + moduleWidth;
-      zpl += '^BC' + orient + ',' + hDots + ',' + hrt + ',N,N';
-      if (bc.barcodeMode && bc.barcodeMode !== 'NoMode') {
-        const modeChar = bc.barcodeMode.replace('Mode', '>:').charAt(bc.barcodeMode.length - 1);
-        zpl += '^FD>' + modeChar + content + '^FS\n';
-      } else {
-        zpl += '^FD' + content + '^FS\n';
-      }
+      zpl += '^BC' + orient + ',' + hDots + ',' + hrt + ',' + above + ',N,' + bcMode;
+      zpl += '^FD' + startCode + content + '^FS\n';
       break;
+    }
     case 'Code39':
       zpl += '^BY' + moduleWidth;
-      zpl += '^B3' + orient + ',' + (bc.checkDigit ? 'Y' : 'N') + ',' + hDots + ',' + hrt + ',N';
+      zpl += '^B3' + orient + ',' + (bc.checkDigit ? 'Y' : 'N') + ',' + hDots + ',' + hrt + ',' + above;
       zpl += '^FD' + content + '^FS\n';
       break;
     case 'Code93':
       zpl += '^BY' + moduleWidth;
-      zpl += '^BA' + orient + ',' + hDots + ',' + hrt + ',N';
+      zpl += '^BA' + orient + ',' + hDots + ',' + hrt + ',' + above;
       zpl += '^FD' + content + '^FS\n';
       break;
     case 'EAN13':
       zpl += '^BY' + moduleWidth;
-      zpl += '^BE' + orient + ',' + hDots + ',' + hrt + ',N';
+      zpl += '^BE' + orient + ',' + hDots + ',' + hrt + ',' + above;
       zpl += '^FD' + content + '^FS\n';
       break;
     case 'EAN8':
       zpl += '^BY' + moduleWidth;
-      zpl += '^B8' + orient + ',' + hDots + ',' + hrt + ',N';
+      zpl += '^B8' + orient + ',' + hDots + ',' + hrt + ',' + above;
       zpl += '^FD' + content + '^FS\n';
       break;
     case 'UPCA':
       zpl += '^BY' + moduleWidth;
-      zpl += '^BU' + orient + ',' + hDots + ',' + hrt + ',N';
+      zpl += '^BU' + orient + ',' + hDots + ',' + hrt + ',' + above;
       zpl += '^FD' + content + '^FS\n';
       break;
     case 'UPCE':
       zpl += '^BY' + moduleWidth;
-      zpl += '^B9' + orient + ',' + hDots + ',' + hrt + ',N';
+      zpl += '^B9' + orient + ',' + hDots + ',' + hrt + ',' + above;
       zpl += '^FD' + content + '^FS\n';
       break;
     case 'Interleaved2of5':
       zpl += '^BY' + moduleWidth;
-      zpl += '^B2' + orient + ',' + hDots + ',' + hrt + ',N';
+      zpl += '^B2' + orient + ',' + hDots + ',' + hrt + ',' + above;
       zpl += '^FD' + content + '^FS\n';
       break;
     case 'QRCode': {
@@ -218,6 +218,34 @@ function generateBarcodeZPL(el, xDots, yDots, mmToDots, orientationMap) {
     case 'PDF417':
       zpl += '^BY' + moduleWidth;
       zpl += '^B7' + orient + ',' + hDots + ',0,0,0,N';
+      zpl += '^FD' + content + '^FS\n';
+      break;
+    case 'Codabar': {
+      // ZPL takes the start/stop characters (A-D) as parameters, not as data
+      const [, start, data, stop] = /^([A-D])(.*)([A-D])$/i.exec(content) || [null, 'A', content, 'A'];
+      zpl += '^BY' + moduleWidth;
+      zpl += '^BK' + orient + ',N,' + hDots + ',' + hrt + ',' + above + ',' + start.toUpperCase() + ',' + stop.toUpperCase();
+      zpl += '^FD' + data + '^FS\n';
+      break;
+    }
+    case 'MSI':
+      zpl += '^BY' + moduleWidth;
+      zpl += '^BM' + orient + ',B,' + hDots + ',' + hrt + ',' + above;
+      zpl += '^FD' + content + '^FS\n';
+      break;
+    case 'Postnet':
+      zpl += '^BY' + moduleWidth;
+      zpl += '^BZ' + orient + ',' + hDots + ',' + hrt + ',' + above + ',0';
+      zpl += '^FD' + content + '^FS\n';
+      break;
+    case 'Planet':
+      zpl += '^BY' + moduleWidth;
+      zpl += '^BZ' + orient + ',' + hDots + ',' + hrt + ',' + above + ',1';
+      zpl += '^FD' + content + '^FS\n';
+      break;
+    case 'USPS4CB':
+      zpl += '^BY' + moduleWidth;
+      zpl += '^BZ' + orient + ',' + hDots + ',' + hrt + ',' + above + ',3';
       zpl += '^FD' + content + '^FS\n';
       break;
     default:
