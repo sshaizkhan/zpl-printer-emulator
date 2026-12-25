@@ -4,7 +4,9 @@ const path = require('path');
 const fs = require('fs');
 const { Server: SocketIO } = require('socket.io');
 const cors = require('cors');
-const { VirtualPrinter, defaults: printerDefaults, describeFaults, render } = require('../../core');
+const { EventEmitter } = require('events');
+const { VirtualPrinter, defaults: printerDefaults, describeFaults, fields, render } = require('../../core');
+const { comparePng } = require('./compare');
 
 const app = express();
 app.use(cors());
@@ -66,9 +68,12 @@ let state = loadConfig();
 
 // Per-printer runtime state
 const virtualPrinters = {}; // printerId → VirtualPrinter
-const labelHistories = {};  // printerId → label[]
+const labelHistories = {};  // printerId → label[], newest first
+const renderErrors = {};    // printerId → messages since the labels were last cleared
+const labelEvents = new EventEmitter().setMaxListeners(0); // printerId: a label was printed, or the printer removed
 
 const MAX_LABELS = 50;
+const MAX_WAIT_MS = 60000;
 
 // ── Helpers ──────────────────────────────────────────────────────────
 function getPrinter(printerId) {
@@ -112,6 +117,7 @@ function addVirtualPrinter(printer) {
   const vp = new VirtualPrinter(printer, { labelaryUrl: LABELARY_URL, savePath: defaults.path });
   virtualPrinters[printerId] = vp;
   labelHistories[printerId] = [];
+  renderErrors[printerId] = [];
   const say = (text, type) => emitNotification(text, type, printerId);
 
   vp.on('started', () => {
@@ -142,6 +148,7 @@ function addVirtualPrinter(printer) {
       id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
       image: `data:image/png;base64,${image.toString('base64')}`,
       zpl,
+      fields: fields(zpl),
       timestamp: new Date().toISOString(),
       width,
       height,
@@ -149,10 +156,12 @@ function addVirtualPrinter(printer) {
     };
     labelHistories[printerId] = [label, ...labelHistories[printerId]].slice(0, MAX_LABELS);
     io.emit('label', label);
+    labelEvents.emit(printerId);
     say('Label rendered successfully', 'success');
   });
   vp.on('render-error', (err) => {
     console.error('Render error:', err.message);
+    renderErrors[printerId] = [err.message, ...renderErrors[printerId]].slice(0, MAX_LABELS);
     say(`Render error: ${err.message}`, 'error');
   });
   vp.on('status', (status) => {
@@ -236,6 +245,103 @@ async function handlePrint(printer, req, res) {
   }
 }
 
+// ── Checking labels in tests ────────────────────────────────────────
+// text: part of a text on the label. barcode: the exact data of a barcode on it.
+function findLabels(printerId, { text, barcode }) {
+  return (labelHistories[printerId] || []).filter(
+    (label) =>
+      (text === undefined || label.fields.some((f) => f.type === 'text' && f.data.includes(text))) &&
+      (barcode === undefined || label.fields.some((f) => f.type !== 'text' && f.data === barcode))
+  );
+}
+
+function wholeNumber(value, fallback, min, max) {
+  if (value === undefined) return fallback;
+  const number = Number(value);
+  return value !== '' && Number.isInteger(number) && number >= min && number <= max ? number : null;
+}
+
+// Answers as soon as enough labels match. Labels that were already printed count too, so
+// a test does not have to start waiting before it prints.
+function handleWait(printer, req, res) {
+  const count = wholeNumber(req.query.count, 1, 1, MAX_LABELS);
+  const timeout = wholeNumber(req.query.timeout, 10000, 0, MAX_WAIT_MS);
+  if (count === null) return res.status(400).json({ error: `count must be a whole number between 1 and ${MAX_LABELS}` });
+  if (timeout === null) return res.status(400).json({ error: `timeout must be between 0 and ${MAX_WAIT_MS} milliseconds` });
+
+  const check = () => {
+    if (!virtualPrinters[printer.id]) return finish(404, { error: 'Printer was removed' });
+    const labels = findLabels(printer.id, req.query);
+    if (labels.length >= count) finish(200, labels);
+  };
+  const timer = setTimeout(() => {
+    const found = findLabels(printer.id, req.query).length;
+    finish(408, {
+      error: `${found} of ${count} matching labels after ${timeout} ms`,
+      found,
+      printed: labelHistories[printer.id].length,
+      renderErrors: renderErrors[printer.id],
+      ...getPrintStatus(virtualPrinters[printer.id].status),
+    });
+  }, timeout);
+  const stop = () => {
+    clearTimeout(timer);
+    labelEvents.off(printer.id, check);
+  };
+  const finish = (status, body) => {
+    stop();
+    res.status(status).json(body);
+  };
+  labelEvents.on(printer.id, check);
+  res.on('close', stop); // the client gave up
+  check();
+}
+
+// The label with this ID, or the newest one for "latest"
+function getLabelImage(printer, labelId) {
+  const labels = labelHistories[printer.id];
+  const label = labelId === 'latest' ? labels[0] : labels.find((l) => l.id === labelId);
+  return label && Buffer.from(label.image.split(',')[1], 'base64');
+}
+
+function handleImage(printer, req, res) {
+  const image = getLabelImage(printer, req.params.labelId);
+  if (!image) return res.status(404).json({ error: 'Label not found' });
+  res.type('png').send(image);
+}
+
+function handleCompare(printer, req, res) {
+  const image = getLabelImage(printer, req.params.labelId);
+  if (!image) return res.status(404).json({ error: 'Label not found' });
+  const tolerance = Number(req.query.tolerance ?? 0);
+  if (!(tolerance >= 0 && tolerance <= 100)) {
+    return res.status(400).json({ error: 'tolerance must be a percentage between 0 and 100' });
+  }
+  if (!Buffer.isBuffer(req.body)) {
+    return res.status(400).json({ error: 'No reference image provided (send it as image/png)' });
+  }
+  try {
+    const result = comparePng(image, req.body, tolerance);
+    res.json({ ...result, diff: result.diff && `data:image/png;base64,${result.diff.toString('base64')}` });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+}
+
+// Serve a path for a printer by ID, and for the first printer without one
+function route(method, path, handler, ...middleware) {
+  app[method](`/api/printers/:printerId${path}`, ...middleware, (req, res) => {
+    const printer = getPrinter(req.params.printerId);
+    if (!printer) return res.status(404).json({ error: 'Printer not found' });
+    return handler(printer, req, res);
+  });
+  app[method](`/api${path}`, ...middleware, (req, res) => handler(state.printers[0], req, res));
+}
+
+route('get', '/labels/wait', handleWait);
+route('get', '/labels/:labelId/image.png', handleImage);
+route('post', '/labels/:labelId/compare', handleCompare, express.raw({ type: 'image/png', limit: '10mb' }));
+
 // ── REST API: Multi-printer endpoints ───────────────────────────────
 app.get('/api/printers', (req, res) => {
   res.json({
@@ -272,6 +378,8 @@ app.delete('/api/printers/:printerId', (req, res) => {
   delete virtualPrinters[printerId];
   state.printers = state.printers.filter((p) => p.id !== printerId);
   delete labelHistories[printerId];
+  delete renderErrors[printerId];
+  labelEvents.emit(printerId);
 
   if (state.activePrinterId === printerId) {
     state.activePrinterId = state.printers[0].id;
@@ -313,13 +421,14 @@ app.get('/api/printers/:printerId/status', (req, res) => {
 });
 
 app.get('/api/printers/:printerId/labels', (req, res) => {
-  res.json(labelHistories[req.params.printerId] || []);
+  res.json(findLabels(req.params.printerId, req.query));
 });
 
 app.delete('/api/printers/:printerId/labels', (req, res) => {
   const { printerId } = req.params;
   const count = (labelHistories[printerId] || []).length;
   labelHistories[printerId] = [];
+  renderErrors[printerId] = [];
   io.emit('labels-cleared', { printerId });
   res.json({ success: true, removed: count });
 });
@@ -371,7 +480,7 @@ app.get('/api/status', (req, res) => {
 
 app.get('/api/labels', (req, res) => {
   const printer = state.printers[0];
-  res.json(printer ? labelHistories[printer.id] || [] : []);
+  res.json(printer ? findLabels(printer.id, req.query) : []);
 });
 
 app.delete('/api/labels', (req, res) => {
@@ -379,6 +488,7 @@ app.delete('/api/labels', (req, res) => {
   if (!printer) return res.json({ success: true, removed: 0 });
   const count = (labelHistories[printer.id] || []).length;
   labelHistories[printer.id] = [];
+  renderErrors[printer.id] = [];
   io.emit('labels-cleared', { printerId: printer.id });
   res.json({ success: true, removed: count });
 });

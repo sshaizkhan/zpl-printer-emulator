@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- For automated tests: `GET /api/labels/wait` waits until a label with a given text or barcode is printed, `compare` checks a label against a reference image, and `image.png` returns it as a file.
+- Each label in the API lists its texts and barcodes in `fields`.
 - Faults stop printing: with paper out, the head open, the printer paused and so on, labels wait and print once the fault is cleared. The web UI shows how many are waiting.
 - `GET /api/status` tells how many labels are waiting and why. `POST /api/print` returns the same.
 - `~PP` pauses the printer. `~JA` discards waiting labels.

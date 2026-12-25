@@ -17,17 +17,68 @@ The web application serves its API on the same port as its UI (4000 by default).
 | POST | `/api/printers/:printerId/tcp/stop` | Stop TCP server for printer |
 | POST | `/api/printers/:printerId/print` | Print ZPL sent as `text/plain` |
 | GET | `/api/printers/:printerId/status` | See whether faults hold labels |
-| GET | `/api/printers/:printerId/labels` | Get labels for a printer |
+| GET | `/api/printers/:printerId/labels` | Get labels for a printer, or only those that [match](#labels) |
+| GET | `/api/printers/:printerId/labels/wait` | [Wait](#wait-for-labels) until labels are printed |
+| GET | `/api/printers/:printerId/labels/:labelId/image.png` | Get a label as a PNG file |
+| POST | `/api/printers/:printerId/labels/:labelId/compare` | [Compare](#compare-with-a-reference-image) a label with a reference image |
 | DELETE | `/api/printers/:printerId/labels` | Clear all labels for a printer |
 | DELETE | `/api/printers/:printerId/labels/:labelId` | Remove one label |
 
-The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/status` and `/api/labels`.
+The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/status` and `/api/labels`, including `wait`, `image.png` and `compare`.
 
 `tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port.
 
 ## Labels
 
-Each label has an `id`, `zpl` (the source), `image` (a PNG data URL), `timestamp`, `width`, `height` and `printerId`. Labels are listed newest first. Each printer keeps its latest 50 in memory, so they are lost on restart unless saving is turned on.
+Each label has an `id`, `zpl` (the source), `fields` (its texts and barcodes), `image` (a PNG data URL), `timestamp`, `width`, `height` and `printerId`. Labels are listed newest first. Each printer keeps its latest 50 in memory, so they are lost on restart unless saving is turned on.
+
+`fields` follows the order of the ZPL:
+
+```json
+[
+  { "type": "text", "data": "Order 42", "x": 50, "y": 50 },
+  { "type": "code128", "data": "12345678", "x": 50, "y": 120 }
+]
+```
+
+- `type` is `text` or the kind of barcode, such as `code128`, `ean13`, `qrcode` or `datamatrix`.
+- `data` is decoded from the ZPL, not scanned from the image. A check digit that the printer adds is missing, and a text recalled from a template is not listed.
+- `x` and `y` are the values of `^FO` or `^FT`, in dots.
+
+Two filters work for `labels` and `labels/wait`. A label must match both if both are given:
+
+- `text` - part of a text on the label, case-sensitive
+- `barcode` - the complete data of a barcode on the label
+
+### Wait for labels
+
+```bash
+curl -s 'localhost:4000/api/labels/wait?count=2&text=Order&timeout=5000'
+```
+
+It answers with the matching labels as soon as there are `count` of them (default 1, at most 50). Labels that are already printed count, so clear them before each test.
+
+After `timeout` milliseconds (default 10000, at most 60000) it returns 408 and what is known about the cause:
+
+```json
+{ "error": "0 of 2 matching labels after 5000 ms", "found": 0, "printed": 1, "renderErrors": [], "waiting": 1, "heldBy": ["zplPaperOut"], "reason": "paper out" }
+```
+
+`printed` counts all labels, so `printed` above `found` means that labels arrived but did not match. `renderErrors` lists what could not be rendered since the labels were last cleared.
+
+### Compare with a reference image
+
+Use a label's `id`, or `latest` for the newest label. Send the reference as `image/png`:
+
+```bash
+curl -s 'localhost:4000/api/labels/latest/compare?tolerance=0.5' -H 'Content-Type: image/png' --data-binary @reference.png
+```
+
+```json
+{ "match": false, "size": "812x1218", "expectedSize": "812x1218", "differentPixels": 9891, "differentPercent": 1.0001, "diff": "data:image/png;base64,..." }
+```
+
+`tolerance` is the percentage of pixels that may differ (default 0). `diff` shows the differences in red. Images of different sizes never match. An update of the emulator can change the rendering, so create the references again after one.
 
 ## Printer replies
 
