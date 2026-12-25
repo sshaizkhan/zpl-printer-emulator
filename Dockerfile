@@ -41,12 +41,14 @@ COPY web/server/ ./server/
 # Copy built frontend
 COPY --from=frontend-build /app/web/client/dist ./client/dist
 
-# Create directory for saved labels
-RUN mkdir -p /app/labels
+# Create directories for saved labels and configuration
+RUN mkdir -p /app/labels /app/config
 
 # Environment variables
 ENV NODE_ENV=production
 ENV PORT=4000
+# Kept outside the source folder, so a config volume never hides newer server code
+ENV CONFIG_DIR=/app/config
 
 # Expose web port and ZPL TCP port
 EXPOSE 4000

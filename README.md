@@ -120,6 +120,8 @@ This runs the desktop app's TCP server functionality without the GUI.
 **Web App:**
 - `WEB_PORT` - Web UI port (default: 4000)
 - `TCP_PORT` - ZPL TCP port (default: 9100)
+- `CONFIG_DIR` - Where printer settings are stored (default: `/app/config` in Docker, the server folder otherwise)
+- `LABELARY_URL` - Base URL of the Labelary service (default: `https://api.labelary.com`)
 
 **Desktop Server:**
 - `TCP_PORT` - ZPL TCP port (default: 9100)
@@ -129,6 +131,7 @@ This runs the desktop app's TCP server functionality without the GUI.
 - `KEEP_TCP_SOCKET` - Keep connections alive (default: true)
 - `SAVE_LABELS` - Save labels to disk (default: false)
 - `LABELS_PATH` - Path to save labels (default: /app/labels)
+- `FILETYPE` - Saved file type: 1 = PNG, 2 = PDF, 3 = raw ZPL (default: 3)
 - `DENSITY` - Print density (default: 8)
 - `WIDTH` - Label width (default: 4)
 - `HEIGHT` - Label height (default: 6)

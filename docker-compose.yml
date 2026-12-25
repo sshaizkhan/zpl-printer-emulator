@@ -11,7 +11,7 @@ services:
     container_name: zpl-printer-emulator-web
     network_mode: host
     volumes:
-      - zpl-config:/app/server
+      - zpl-config:/app/config
       - zpl-labels:/app/labels
     environment:
       - NODE_ENV=production
