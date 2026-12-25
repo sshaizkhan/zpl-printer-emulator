@@ -58,7 +58,8 @@ printer.on('started', () => {
 });
 printer.on('connected', (client) => console.log(`CONNECTED: ${client}`));
 printer.on('disconnected', (client) => console.log(`DISCONNECTED: ${client}`));
-printer.on('command', ({ command }) => console.log(`COMMAND: ${command}`));
+printer.on('command', ({ command, message }) => console.log(`COMMAND: ${command}${message ? `: ${message}` : ''}`));
+printer.on('render-error', (err) => console.error('NOT PRINTED:', err.message));
 printer.on('status', ({ waiting, heldBy }) => {
   console.log(heldBy.length ? `HELD: ${waiting} label(s) waiting, ${describeFaults(heldBy)}` : 'PRINTING RESUMED');
 });

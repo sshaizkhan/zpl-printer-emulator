@@ -161,7 +161,7 @@ class HostedPrinter extends EventEmitter {
     });
     virtual.on('connected', (client) => console.log(`Connected to "${settings.name}": ${client}`));
     virtual.on('command', ({ command, message }) => {
-      if (message) this._notify(`Command ${command} executed: ${message}`, 'info');
+      if (message) this._notify(`${command}: ${message}`, 'info');
     });
     virtual.on('label', (label) => {
       this._addLabel(label);

@@ -91,9 +91,51 @@ test('a PDF is rendered offline', async () => {
 
 test('ZPL that prints nothing is reported, and the next label still prints', async () => {
   const printer = createPrinter();
-  await printer.receive('^XA^XZ' + LABEL);
+  await printer.receive('^XA^FO1,1^FD^FS^XZ' + LABEL);
   assert.deepEqual(printer.names(), ['render-error', 'label']);
   assert.match(printer.log[0][1].message, /prints nothing/);
+});
+
+test('only ^XA...^XZ with something to print becomes a label', async () => {
+  const setup = '^XA~TA000~JSN^LT0^MNW^MTT^PON^LH0,0^PR4,4^JUS^LRN^CI0^XZ';
+  const store = '^XA^DFR:A.ZPL^FS^FO1,1^FN1^FDx^FS^XZ';
+  for (const zpl of ['~JR', '^XA^XZ', '^XA^PH^XZ', setup, store, '^XA^IDR:A.GRF^FS^XZ', 'no ZPL', '^XZ', '^PW812']) {
+    const printer = createPrinter({ zplPaperOut: true, saveLabels: true, path: folder, filetype: '3' });
+    await printer.receive(zpl);
+    assert.deepEqual(printer.names(), ['command'], zpl);
+    assert.match(printer.log[0][1].message, /^Ignored/);
+    assert.equal(printer.status.waiting, 0);
+  }
+  assert.deepEqual(fs.readdirSync(folder), []);
+});
+
+test('fields outside ^XA and ^XZ are reported and not printed', async () => {
+  const field = '^FO50,50^FDHello^FS';
+  const run = async (zpl) => {
+    const printer = createPrinter();
+    await printer.receive(zpl);
+    return printer.log;
+  };
+  const log = await run(`${field}^XZ${field}${LABEL}^XA${field}`);
+  assert.deepEqual(
+    log.map(([event, detail]) => [event, detail.message ?? detail.zpl]),
+    [
+      ['render-error', 'Fields without ^XA before them are not printed'],
+      ['render-error', 'Fields without ^XA before them are not printed'],
+      ['render-error', 'A label without ^XZ at its end is not printed'],
+      ['label', LABEL],
+    ]
+  );
+});
+
+test('the output of a Zebra driver prints one label, with the graphic sent before it', async () => {
+  const graphic = '~DGR:A.GRF,8,1,FF818181818181FF';
+  const printer = createPrinter();
+  await printer.receive(`CT~~CD,~CC^~CT~^XA~TA000^MNW^XZ${graphic}^XA^FO5,5^XGR:A.GRF,9,9^FS^XZ^XA^IDR:A.GRF^FS^XZ`);
+  assert.deepEqual(printer.names(), ['command', 'command', 'label']);
+  const [, { zpl, image }] = printer.log.at(-1);
+  assert.ok(zpl.startsWith(graphic));
+  assert.ok(!image.equals(await render('^XA^FO5,5^FD ^FS^XZ', defaults)));
 });
 
 test('a Labelary server is used when one is set', async () => {
@@ -170,6 +212,13 @@ test('a job can arrive in pieces, and its status query is answered', async () =>
   const reply = await send(printer, [LABEL.slice(0, 20), LABEL.slice(20), '~HS'], { gap: 20 });
   assert.match(reply, /^\x02030,/);
   assert.deepEqual(printer.names(), ['command', 'label']);
+});
+
+test('a label that arrives slowly is printed once, and complete', async () => {
+  const printer = createPrinter();
+  await send(printer, [LABEL.slice(0, 20), LABEL.slice(20)], { gap: 250 });
+  assert.deepEqual(printer.names(), ['label']);
+  assert.equal(printer.log[0][1].zpl, LABEL);
 });
 
 test('labels can be sent by HTTP POST, and other HTTP requests are refused', async () => {

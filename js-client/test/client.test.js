@@ -74,7 +74,7 @@ test('labels sent over TCP can be awaited and read', async () => {
 });
 
 test('a timeout says what was expected and what was printed', async () => {
-  await printer.print(order(7) + '^XA^XZ');
+  await printer.print(order(7) + '^XA^FO1,1^FDx^FS');
   await assert.rejects(printer.waitForLabel({ barcode: '8', text: 'Order', timeout: 50 }), (err) => {
     assert.ok(err instanceof ZplPrinterError);
     assert.equal(
@@ -82,7 +82,7 @@ test('a timeout says what was expected and what was printed', async () => {
       [
         '0 of 1 matching labels after 50 ms',
         'Expected: text "Order" and barcode "8"',
-        'Not rendered: This ZPL prints nothing',
+        'Not rendered: A label without ^XZ at its end is not printed',
         'Printed:',
         '- text "Order 7", code128 "7"',
       ].join('\n')

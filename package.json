@@ -2,7 +2,17 @@
   "name": "zpl-printer",
   "productName": "ZPL Printer",
   "version": "5.0.6",
-  "description": "ZPL Printer Emulator with support for ~HS, ~HQES, ~JA, ~PS and more.",
+  "description": "Virtual Zebra printer: renders ZPL II labels offline and answers printer commands such as ~HS, ~HQES and ^HH",
+  "keywords": [
+    "zpl",
+    "zpl2",
+    "zebra",
+    "printer",
+    "emulator",
+    "virtual-printer",
+    "label",
+    "barcode"
+  ],
   "main": "main.js",
   "scripts": {
     "test": "cd core && node --test",

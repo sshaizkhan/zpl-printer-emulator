@@ -64,7 +64,7 @@ After `timeout` milliseconds (default 10000, at most 60000) it returns 408 and w
 { "error": "0 of 2 matching labels after 5000 ms", "found": 0, "printed": 1, "renderErrors": [], "waiting": 1, "heldBy": ["zplPaperOut"], "reason": "paper out" }
 ```
 
-`printed` counts all labels, so `printed` above `found` means that labels arrived but did not match. `renderErrors` lists what could not be rendered since the labels were last cleared.
+`printed` counts all labels, so `printed` above `found` means that labels arrived but did not match. `renderErrors` lists since the labels were last cleared what could not be rendered, and labels that miss their `^XA` or `^XZ`.
 
 ### Compare with a reference image
 
