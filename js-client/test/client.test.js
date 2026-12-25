@@ -59,25 +59,34 @@ test('labels sent over TCP can be awaited and read', async () => {
   const sock = net.connect(Number(port), '127.0.0.1', () => sock.write(order(1) + order(2)));
   const labels = await waiting;
   sock.destroy();
-  assert.deepEqual(labels.map((label) => label.texts), [['Order 1'], ['Order 2']]);
+  assert.deepEqual(
+    labels.map((label) => label.texts),
+    [['Order 1'], ['Order 2']]
+  );
   const label = await printer.waitForLabel({ text: 'Order' });
   assert.deepEqual([label.texts, label.barcodes, label.width, label.height], [['Order 2'], ['2'], 2, 1]);
   assert.equal(label.zpl, order(2));
   assert.equal(label.png.readUInt32BE(16), 406);
-  assert.deepEqual((await printer.labels({ barcode: '1' })).map(({ id }) => id), [labels[0].id]);
+  assert.deepEqual(
+    (await printer.labels({ barcode: '1' })).map(({ id }) => id),
+    [labels[0].id]
+  );
 });
 
 test('a timeout says what was expected and what was printed', async () => {
   await printer.print(order(7) + '^XA^XZ');
   await assert.rejects(printer.waitForLabel({ barcode: '8', text: 'Order', timeout: 50 }), (err) => {
     assert.ok(err instanceof ZplPrinterError);
-    assert.equal(err.message, [
-      '0 of 1 matching labels after 50 ms',
-      'Expected: text "Order" and barcode "8"',
-      'Not rendered: This ZPL prints nothing',
-      'Printed:',
-      '- text "Order 7", code128 "7"',
-    ].join('\n'));
+    assert.equal(
+      err.message,
+      [
+        '0 of 1 matching labels after 50 ms',
+        'Expected: text "Order" and barcode "8"',
+        'Not rendered: This ZPL prints nothing',
+        'Printed:',
+        '- text "Order 7", code128 "7"',
+      ].join('\n')
+    );
     return true;
   });
 });
@@ -86,12 +95,29 @@ test('faults hold labels, and both status commands report them', async () => {
   await printer.setFaults({ paperOut: true });
   assert.match(await printer.print('~HS~HQES'), /^\x02030,1,[^]*ERRORS: +1 00000000 00000001/);
   await printer.print(order(1));
-  assert.deepEqual(await printer.status(), { waiting: 1, heldBy: ['zplPaperOut', 'hqesMediaOut'], reason: 'paper out' });
-  await assert.rejects(printer.waitForLabel({ timeout: 50 }), /does not print: paper out\. Labels waiting: 1\nNothing was printed/);
+  assert.deepEqual(await printer.status(), {
+    waiting: 1,
+    heldBy: ['zplPaperOut', 'hqesMediaOut'],
+    reason: 'paper out',
+  });
+  await assert.rejects(
+    printer.waitForLabel({ timeout: 50 }),
+    /does not print: paper out\. Labels waiting: 1\nNothing was printed/
+  );
   await printer.clearFaults();
   await printer.waitForLabel({ text: 'Order 1' });
   await assert.rejects(printer.setFaults({ paperout: true }), /Unknown fault "paperout"/);
-  for (const fault of ['paused', 'paperOut', 'headOpen', 'ribbonOut', 'headTooHot', 'motorTooHot', 'cutterFault', 'paperJam', 'rewindFault']) {
+  for (const fault of [
+    'paused',
+    'paperOut',
+    'headOpen',
+    'ribbonOut',
+    'headTooHot',
+    'motorTooHot',
+    'cutterFault',
+    'paperJam',
+    'rewindFault',
+  ]) {
     await printer.setFaults({ [fault]: true });
     assert.notEqual((await printer.status()).reason, '', fault);
     await printer.setFaults({ [fault]: false });
@@ -129,7 +155,12 @@ test('a label is checked against a reference image', async (t) => {
 });
 
 test('a printer of its own does not share labels or faults', async () => {
-  const own = await ZplPrinter.create(url, { name: 'Own', host: '127.0.0.1', port: String(await freePort()), width: '1' });
+  const own = await ZplPrinter.create(url, {
+    name: 'Own',
+    host: '127.0.0.1',
+    port: String(await freePort()),
+    width: '1',
+  });
   await own.setFaults({ paused: true });
   await printer.print(order(1));
   assert.deepEqual(await own.labels(), []);
@@ -151,8 +182,10 @@ test('a printer that cannot start is not left behind', async () => {
 
 test('an emulator that is not there is reported by its address', async () => {
   const nowhere = `http://127.0.0.1:${await freePort()}`;
-  await assert.rejects(new ZplPrinter(nowhere).ready({ timeout: 0 }), (err) =>
-    err instanceof ZplPrinterError && err.message.includes(nowhere) && err.message.includes('ECONNREFUSED'));
+  await assert.rejects(
+    new ZplPrinter(nowhere).ready({ timeout: 0 }),
+    (err) => err instanceof ZplPrinterError && err.message.includes(nowhere) && err.message.includes('ECONNREFUSED')
+  );
 });
 
 test('the package can be imported as an ES module', async () => {

@@ -58,7 +58,8 @@ async function evaluate(expression) {
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   try {
     return await new Promise((resolve, reject) => {
-      socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+      socket.onopen = () =>
+        socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
       socket.onmessage = ({ data }) => resolve(JSON.parse(data).result.result.value);
       socket.onerror = () => reject(new Error('Cannot talk to the window'));
     });
