@@ -16,7 +16,11 @@ npm run dev
 
 The UI is at `http://localhost:3000`, and the API at `http://localhost:4000`. To run it as in production, use `npm run build` and `npm start`; both are then on port 4000.
 
-Run the server tests before opening a pull request. They need no internet access:
+Run the tests before opening a pull request. They need no internet access:
+
+```bash
+cd core && npm test
+```
 
 ```bash
 cd web/server && npm test
@@ -36,10 +40,12 @@ yarn start
 
 ## Good to know
 
-The code that receives labels exists three times: `web/server/index.js`, `ZPLPrinter/js/main.js` and `desktop-server.js`. A fix in one usually belongs in the others.
+`core/` is the printer itself: it receives data, answers commands, and renders and saves labels. `web/server/index.js`, `ZPLPrinter/js/main.js` and `desktop-server.js` only connect it to a user interface or to environment variables.
+
+The renderer's version is set in `package.json` and `core/package.json`. Change both, and update `licenses/labelize` if its licences changed.
 
 ## Releasing
 
-1. Set the same version in `package.json`, `web/package.json`, `web/server/package.json` and `web/client/package.json`. CI checks that they match.
+1. Set the same version in `package.json`, `core/package.json`, `web/package.json`, `web/server/package.json` and `web/client/package.json`. CI checks that they match.
 2. Move the "Unreleased" entries in `CHANGELOG.md` under the new version.
 3. Push a tag such as `v5.1.0`. CI builds the installers and creates a draft release.

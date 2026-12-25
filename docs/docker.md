@@ -50,7 +50,7 @@ WEB_PORT=5000 docker compose --profile web up -d
 **Web:**
 - `PORT` - Web UI and API port (default: 4000)
 - `CONFIG_DIR` - Where printer settings are stored (default: `/app/config` in Docker, the server folder otherwise)
-- `LABELARY_URL` - Base URL of the Labelary service (default: `https://api.labelary.com`)
+- `LABELARY_URL` - Render with a Labelary server, such as `https://api.labelary.com`, instead of offline
 
 **Headless:**
 - `HOST` - Bind address (default: 0.0.0.0)
@@ -65,7 +65,7 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `HEIGHT` - Label height (default: 6)
 - `UNIT` - Unit type (default: 1)
 - `ZPL_PAPER_OUT`, `ZPL_HEAD_OPEN`, `ZPL_RIBBON_OUT`, `ZPL_PRINTER_PAUSED`, `ZPL_HEAD_TOO_HOT` - Set to `true` to report that fault in `~HS`
-- `LABELARY_URL` - Used only to save PNG or PDF files (default: `https://api.labelary.com`)
+- `LABELARY_URL` - Render PNG and PDF files with a Labelary server, such as `https://api.labelary.com`, instead of offline
 
 ## Volumes
 

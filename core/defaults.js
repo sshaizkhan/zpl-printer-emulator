@@ -1,0 +1,41 @@
+// Settings of a new printer, shared by the web, desktop and headless versions
+module.exports = Object.freeze({
+  isOn: false,
+  density: '8', // dots per mm
+  width: '4',
+  height: '6',
+  unit: '1', // 1 = inches, 2 = cm, 3 = mm, 4 = pixels
+  host: '0.0.0.0',
+  port: '9100',
+  bufferSize: '4096',
+  keepTcpSocket: true,
+  saveLabels: false,
+  filetype: '3', // 1 = PNG, 2 = PDF, 3 = raw ZPL
+  path: null,
+  counter: 0,
+  // ~HS status flags
+  zplHeadOpen: false,
+  zplPaperOut: false,
+  zplRibbonOut: false,
+  zplCutterFault: false,
+  zplHeadTooHot: false,
+  zplMotorOverheat: false,
+  zplPrinterPaused: false,
+  zplPaperJam: false,
+  zplRewindFault: false,
+  // ~HQES error flags
+  disableHqes: false,
+  hqesMediaOut: false,
+  hqesRibbonOut: false,
+  hqesHeadOpen: false,
+  hqesCutterFault: false,
+  hqesPrintheadOverTemp: false,
+  hqesMotorOverTemp: false,
+  hqesBadPrintheadElement: false,
+  hqesPrintheadDetectionError: false,
+  // ~HQES warning flags
+  hqesMediaNearEnd: false,
+  hqesRibbonNearEnd: false,
+  hqesReplacePrinthead: false,
+  hqesCleanPrinthead: false,
+});

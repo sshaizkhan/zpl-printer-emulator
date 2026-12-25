@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain } = require('electron')
 const path = require("path")
 const fs = require('fs')
+const { render } = require('./core')
 
 if (require('electron-squirrel-startup')) return app.quit();
 
@@ -43,6 +44,15 @@ const createWindow = () => {
     });
     win.loadFile('ZPLPrinter/main.html')
 }
+
+// Labels are rendered here because the renderer cannot be loaded in the page
+ipcMain.handle('render', async (event, zpl, settings, options) => {
+    try {
+        return { image: await render(zpl, settings, { ...options, labelaryUrl: process.env.LABELARY_URL }) };
+    } catch (error) {
+        return { error: error.message };
+    }
+})
 
 ipcMain.on('select-dir', async (event, arg) => {
     const result = await dialog.showOpenDialog(win, {

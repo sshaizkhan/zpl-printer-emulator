@@ -5,7 +5,7 @@
   "description": "ZPL Printer Emulator with support for ~HS, ~HQES, ~JA, ~PS and more.",
   "main": "main.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "cd core && node --test",
     "start": "PATH=\"$PWD/node_modules/.bin:$PATH\" NODE_ENV=development ELECTRON_ENABLE_LOGGING=1 ELECTRON_DISABLE_SECURITY_WARNINGS=1 electron-forge start",
     "package": "electron-forge package",
     "make": "electron-forge make",
@@ -31,6 +31,7 @@
     "yarn": "^1.22.22"
   },
   "dependencies": {
+    "@goodboy008/labelize-wasm": "1.16.0",
     "@popperjs/core": "^2.11.8",
     "bootstrap": "^5.3.2",
     "electron-squirrel-startup": "^1.0.0",

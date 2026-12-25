@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Labels are rendered offline. Set `LABELARY_URL=https://api.labelary.com` to use Labelary as before.
+
 ### Fixed
 - Labels sent over TCP while another was rendering were lost or printed twice.
 - Zebra driver output starting with `CT~~CD` was mistaken for base64 and corrupted.
@@ -14,7 +17,10 @@
 - Docker: the config volume hid newer server code after an upgrade.
 
 ### Changed
-- Labelary is called over HTTPS.
+- The web app, desktop app and headless mode share one implementation of the printer, in `core/`.
+- Saved labels are numbered after the files already in the folder, and the folder is created if it is missing.
+- `~PS` ends a simulated pause for good, not only until the next restart.
+- Docker: in the web image, the server is now in `/app/web/server`. `web/docker-compose.yml` builds the main `Dockerfile`.
 - `POST /config` ignores `isOn` and `counter`. `POST /tcp/start` returns 409 when the port cannot be opened.
 - All packages share one version number.
 

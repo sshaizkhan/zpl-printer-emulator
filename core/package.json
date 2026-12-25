@@ -1,0 +1,14 @@
+{
+  "name": "zpl-printer-core",
+  "version": "5.0.6",
+  "description": "ZPL Printer Emulator - Printer shared by the web, desktop and headless versions",
+  "license": "ISC",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@goodboy008/labelize-wasm": "1.16.0"
+  }
+}

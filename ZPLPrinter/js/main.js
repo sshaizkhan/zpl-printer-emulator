@@ -3,55 +3,16 @@ const createPopper = global.createPopper = require('@popperjs/core');
 const Bootstrap = global.Bootstrap = require('bootstrap');
 const { ipcRenderer } = require('electron');
 const fs = require('fs');
-const net = require('net');
+const { VirtualPrinter, defaults: printerDefaults } = require('../core');
 
 // ── Multi-printer state ─────────────────────────────────────────────
 let printers = [];
 let activePrinterId = null;
-let servers = {};   // printerId → { server, clientSocketInfo, zplCommands }
-let renderQueues = {};       // printerId → Promise
+const virtualPrinters = {}; // printerId → VirtualPrinter
 let restartAfterSettings = null; // printerId whose server was stopped to edit its settings
 let designer = null;
 
-const defaults = {
-    isOn: true,
-    density: '8',
-    width: '4',
-    height: '6',
-    unit: '1',
-    host: '0.0.0.0',
-    port: '9100',
-    bufferSize: '4096',
-    keepTcpSocket: true,
-    saveLabels: false,
-    filetype: '3',
-    path: null,
-    counter: 0,
-    // ~HS status flags
-    zplHeadOpen: false,
-    zplPaperOut: false,
-    zplRibbonOut: false,
-    zplCutterFault: false,
-    zplHeadTooHot: false,
-    zplMotorOverheat: false,
-    zplPrinterPaused: false,
-    zplPaperJam: false,
-    zplRewindFault: false,
-    // ~HQES error flags
-    hqesMediaOut: false,
-    hqesRibbonOut: false,
-    hqesHeadOpen: false,
-    hqesCutterFault: false,
-    hqesPrintheadOverTemp: false,
-    hqesMotorOverTemp: false,
-    hqesBadPrintheadElement: false,
-    hqesPrintheadDetectionError: false,
-    // ~HQES warning flags
-    hqesMediaNearEnd: false,
-    hqesRibbonNearEnd: false,
-    hqesReplacePrinthead: false,
-    hqesCleanPrinthead: false,
-};
+const defaults = { ...printerDefaults, isOn: true };
 
 // ── Printer helpers ─────────────────────────────────────────────────
 function getActivePrinter() {
@@ -127,6 +88,7 @@ $(document).ready(function () {
         activePrinterId = printers[0].id;
     }
 
+    printers.forEach(addVirtualPrinter);
     renderPrinterTabs();
     initEvents();
     initDesigner();
@@ -134,7 +96,7 @@ $(document).ready(function () {
     // Auto-start servers for printers that were previously on
     printers.forEach(p => {
         if ([true, 'true', 1, '1'].includes(p.isOn)) {
-            startTcpServer(p.id);
+            virtualPrinters[p.id].start();
         }
     });
 });
@@ -144,39 +106,6 @@ function getSize(width, height) {
     const defaultWidth = 386;
     const factor = width / height;
     return { width: defaultWidth, height: defaultWidth / factor };
-}
-
-// ── Label saving ────────────────────────────────────────────────────
-async function saveLabel(blob, ext, counter, printer) {
-    const fileName = `LBL${counter.padLeft(6)}.${ext}`;
-    const savePath = !printer.path || printer.path === 'null' ? '' : printer.path.trimCharEnd('\\').trimCharEnd('/');
-
-    try {
-        fs.writeFileSync(savePath + '/' + fileName, typeof blob === 'string' ? blob : (Buffer.isBuffer(blob) ? blob : new Uint8Array(await blob.arrayBuffer())));
-        notify('Label <b>{0}</b> saved in folder <b>{1}</b>'.format(fileName, savePath), 'floppy-saved', 'info', 1000);
-    } catch (err) {
-        console.error(err);
-        notify(`error in saving label to ${fileName} ${err.message}`, 'floppy-saved', 'danger', 0);
-    }
-}
-
-async function fetchAndSavePDF(api_url, zpl, counter, printer) {
-    let r1 = await fetch(api_url, {
-        method: "POST",
-        body: zpl,
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'Accept': 'application/pdf'
-        }
-    });
-
-    if (!r1.ok || r1.status !== 200) {
-        console.log('error in fetching pdf', `status = ${r1.status}`, await r1.text(), `zpl=${zpl}`);
-        return;
-    }
-
-    let blob = await r1.blob();
-    await saveLabel(blob, 'pdf', counter, printer);
 }
 
 // ── Notification ────────────────────────────────────────────────────
@@ -195,272 +124,83 @@ function notify(text, glyphicon, type, delay) {
     setTimeout(function () { el.fadeOut(1000); }, delay || 2000);
 }
 
-// ── ZPL Processing (per-printer) ────────────────────────────────────
-// Command replies go through onResponse right away, so that a status query never
-// waits for a label to render. Resolves once rendering is done.
-async function zplForPrinter(printerId, data, onResponse = () => {}) {
-    const printer = getPrinterById(printerId);
-    if (!printer) return;
-    // Tests from the UI also work while the TCP server is off
-    const zplCmds = servers[printerId]?.zplCommands || new ZplCommands(printer);
+// ── Virtual printers ────────────────────────────────────────────────
+function addVirtualPrinter(printer) {
+    const printerId = printer.id;
+    const vp = new VirtualPrinter(printer, { render });
+    virtualPrinters[printerId] = vp;
 
-    data = data.toString('utf8');
-    try { data = base64DecodeUnicode(data.trim()); } catch (e) {}
-
-    // Fast path: exact single command match
-    const cmdResult = zplCmds.matchCommand(data);
-    if (cmdResult) {
-        if (cmdResult.action) {
-            cmdResult.action(printer, notify);
-            notify('Command <b>' + data.trim() + '</b> executed: ' + cmdResult.message);
-            if (cmdResult.response) onResponse(Buffer.from(cmdResult.response, 'utf8'));
-            return;
-        }
-        const response = zplCmds.getResponse(data);
-        console.log('Command: ' + response.toString('utf8'));
-        notify('A response has been sent to the received internal command.');
-        onResponse(response);
-        return;
-    }
-
-    // Extract tilde commands from mixed input
-    const { commands, labelData } = zplCmds.extractCommands(data);
-    let responseBuffers = [];
-
-    for (const cmd of commands) {
-        const result = zplCmds.matchCommand(cmd);
-        if (result) {
-            if (result.action) {
-                result.action(printer, notify);
-                notify('Command <b>' + cmd + '</b> executed: ' + result.message);
-            } else {
-                const response = zplCmds.getResponse(cmd);
-                console.log('Command: ' + response.toString('utf8'));
-                notify('A response has been sent to the received internal command.');
-                responseBuffers.push(response);
-            }
-        }
-    }
-
-    if (responseBuffers.length > 0) {
-        onResponse(Buffer.concat(responseBuffers));
-    }
-
-    const dataToRender = commands.length > 0 ? labelData : data;
-    if (dataToRender && dataToRender.trim().length > 0) {
-        await queueRender(dataToRender, printerId);
-    }
-}
-
-// Render one job at a time per printer, so labels keep their arrival order
-function queueRender(data, printerId) {
-    const next = (renderQueues[printerId] || Promise.resolve())
-        .then(() => renderLabels(data, printerId))
-        .catch(err => {
-            console.error(err);
-            notify('ERROR: {0}'.format(err.message), 'print', 'danger', 0);
-        });
-    renderQueues[printerId] = next;
-    return next;
-}
-
-// ── Label rendering (per-printer) ───────────────────────────────────
-async function renderLabels(data, printerId) {
-    const printer = getPrinterById(printerId);
-    if (!printer) return;
-
-    const zpls = data.split(/\^XZ/i);
-    const factor = printer.unit === '1' ? 1 : (printer.unit === '2' ? 2.54 : (printer.unit === '3' ? 25.4 : 96.5));
-    const width = Math.round(parseFloat(printer.width) * 1000 / factor) / 1000;
-    const height = Math.round(parseFloat(printer.height) * 1000 / factor) / 1000;
-
-    if (zpls.length > 1 && zpls[zpls.length - 1].trim() === '') {
-        zpls.pop();
-    }
-
-    for (let zpl of zpls) {
-        if (!zpl || !zpl.trim().length) {
-            console.warn(`zpl = '${zpl}', seems invalid`);
-            continue;
-        }
-
-        zpl = zpl.replace(/^\s+/, '') + '^XZ';
-
-        let api_url = 'https://api.labelary.com/v1/printers/{0}dpmm/labels/{1}x{2}/0/'
-            .format(printer.density, width > 15.0 ? 15 : width, height);
-        let blob = await displayZplImage(api_url, zpl, width, height, printerId);
-
-        if (![1, '1', true, 'true'].includes(printer.saveLabels)) {
-            continue;
-        }
-
-        let counter = getCounter(printerId);
-        if (printer.filetype === '1') {
-            await saveLabel(blob, "png", counter, printer);
-        } else if (printer.filetype === '2') {
-            await fetchAndSavePDF(api_url, zpl, counter, printer);
-        } else if (printer.filetype === '3') {
-            await saveLabel(zpl, "raw", counter, printer);
-        }
-    }
-}
-
-async function displayZplImage(api_url, zpl, width, height, printerId) {
-    let r1 = await fetch(api_url, {
-        method: "POST",
-        body: zpl,
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+    vp.on('started', () => {
+        notify('Printer "{0}" started on <b>{1}</b>:<b>{2}</b>'.format(printer.name, printer.host, printer.port));
+        showRunning(printerId, true);
     });
+    vp.on('stopped', () => {
+        notify('Printer "{0}" stopped on <b>{1}</b>:<b>{2}</b>'.format(printer.name, printer.host, printer.port));
+        showRunning(printerId, false);
+    });
+    vp.on('server-error', err => {
+        notify(`Server error on "${printer.name}": ${err.message}`, 'remove-sign', 'danger', 0);
+        showRunning(printerId, false);
+    });
+    vp.on('connected', client => console.log(`CONNECTED [${printer.name}]: ${client}`));
+    vp.on('received', ({ client, bytes }) => {
+        notify(`${bytes} bytes received from Client: <b>${client}</b>`, 'print', 'info', 1000);
+    });
+    vp.on('rejected', () => notify('Ajax call could not be handled!', 'remove', 'danger', 0));
+    vp.on('command', ({ command, message, response }) => {
+        if (response) console.log('Command: ' + response);
+        notify(message
+            ? `Command <b>${command}</b> executed: ${message}`
+            : 'A response has been sent to the received internal command.');
+    });
+    vp.on('label', label => showLabel(printerId, label));
+    vp.on('render-error', err => notify('Error in rendering label: ' + escapeHtml(err.message), 'remove-sign', 'danger'));
+    vp.on('saved', ({ fileName, folder }) => {
+        notify('Label <b>{0}</b> saved in folder <b>{1}</b>'.format(fileName, folder), 'floppy-saved', 'info', 1000);
+    });
+    vp.on('save-error', err => notify('Error in saving label: ' + escapeHtml(err.message), 'floppy-saved', 'danger', 0));
+    vp.on('config-changed', savePrintersToStorage);
+}
 
-    if (!r1.ok || r1.status !== 200) {
-        let text = await r1.text();
-        notify(`Error in fetching ZPL image, status = ${r1.status}, ` + text, 'remove-sign', 'danger');
-        console.log('Error in fetching ZPL image', `status = ${r1.status}`, text, `zpl = ${zpl}`);
-        return;
-    }
+// The app's main process renders the labels
+async function render(zpl, { density, width, height, unit }, options) {
+    const { image, error } = await ipcRenderer.invoke('render', zpl, { density, width, height, unit }, options);
+    if (error) throw new Error(error);
+    return image;
+}
 
-    const blob = await r1.blob();
+// Error messages can repeat parts of the received data
+function escapeHtml(text) {
+    return $('<i>').text(text).html();
+}
+
+function showRunning(printerId, running) {
+    $(`#isOn-${printerId}`).prop('checked', running);
+    $(`#isOff-${printerId}`).prop('checked', !running);
+    $(`#ptab-btn-${printerId} .printer-status-dot`).toggleClass('running', running);
+}
+
+function showLabel(printerId, { image, width, height }) {
     const size = getSize(width, height);
     const img = document.createElement('img');
     img.setAttribute('height', size.height);
     img.setAttribute('width', size.width);
     img.setAttribute('class', 'label-zpl border');
-    img.onload = function (e) {
-        window.URL.revokeObjectURL(img.src);
-    };
-
-    img.src = window.URL.createObjectURL(blob);
+    img.onload = () => window.URL.revokeObjectURL(img.src);
+    img.src = window.URL.createObjectURL(new Blob([image], { type: 'image/png' }));
 
     const offset = size.height + 20;
-    const containerId = `#label-zpl-${printerId}`;
-    $(containerId).prepend(img).css({ 'top': `-${offset}px` }).animate({ 'top': '0px' }, 1500);
-
-    return blob;
-}
-
-function getCounter(printerId) {
-    const printer = getPrinterById(printerId);
-    let counter = parseInt(printer.counter) || 0;
-    counter = isNaN(counter) ? 1 : counter;
-    printer.counter = ++counter;
-    savePrintersToStorage();
-    return counter;
-}
-
-// ── TCP Server (per-printer) ────────────────────────────────────────
-function startTcpServer(printerId) {
-    const printer = getPrinterById(printerId);
-    if (!printer || servers[printerId]?.server) return;
-
-    const zplCmds = new ZplCommands(printer);
-    const srv = net.createServer();
-    srv.listen(parseInt(printer.port), printer.host);
-
-    servers[printerId] = { server: srv, sockets: new Set(), clientSocketInfo: null, zplCommands: zplCmds };
-
-    notify('Printer "{0}" started on <b>{1}</b>:<b>{2}</b>'.format(printer.name, printer.host, printer.port));
-
-    // Update the ON radio for this printer
-    $(`#isOn-${printerId}`).prop('checked', true);
-    $(`#isOff-${printerId}`).prop('checked', false);
-    $(`#ptab-btn-${printerId} .printer-status-dot`).addClass('running');
-
-    const { sockets } = servers[printerId];
-    srv.on('connection', function (sock) {
-        sockets.add(sock);
-        sock.on('close', () => sockets.delete(sock));
-        console.log(`CONNECTED [${printer.name}]: ${sock.remoteAddress}:${sock.remotePort}`);
-        servers[printerId].clientSocketInfo = {
-            peerAddress: sock.remoteAddress,
-            peerPort: sock.remotePort
-        };
-
-        let buffer = Buffer.alloc(0);
-        let processTimeout = null;
-        const keepConnection = [1, '1', true, 'true'].includes(printer.keepTcpSocket);
-
-        async function processData(data) {
-            let textView = data.toString('utf8');
-
-            const regex = /POST.*\r\n\r\n/gs;
-            if (regex.test(textView)) {
-                const response = JSON.stringify({ success: true });
-                sock.write('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ' + Buffer.byteLength(response) + '\r\n\r\n' + response);
-                sock.end();
-                textView = textView.replace(regex, '');
-                data = Buffer.from(textView, 'utf8');
-            }
-
-            if (textView.includes('Host:') && textView.includes('Connection: keep-alive') && textView.includes('HTTP')) {
-                const responseErrorMsg = 'Ajax call could not be handled!',
-                    responseError = JSON.stringify({ success: false, message: responseErrorMsg });
-                notify(responseErrorMsg, 'remove', 'danger', 0);
-                try {
-                    sock.write('HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: ' + Buffer.byteLength(responseError) + '\r\n\r\n' + responseError);
-                    sock.end();
-                } catch (error) {}
-                return;
-            }
-
-            try {
-                await zplForPrinter(printerId, data, response => {
-                    if (sock.writable) sock.write(response);
-                });
-            } catch (err) {
-                console.error(err);
-                notify('ERROR: {0}'.format(err.message), 'print', 'danger', 0);
-            }
-            if (!keepConnection) sock.end();
-        }
-
-        sock.on('error', function (err) {
-            console.error('Socket error:', err.message);
-        });
-
-        sock.on('data', function (data) {
-            buffer = Buffer.concat([buffer, data]);
-            notify(`${buffer.length} bytes received from Client: <b>${sock.remoteAddress}</b> Port: <b>${sock.remotePort}</b>`, 'print', 'info', 1000);
-            if (processTimeout) clearTimeout(processTimeout);
-            processTimeout = setTimeout(() => {
-                // Take the data out now: more may arrive while this job is rendering
-                const dataToProcess = buffer;
-                buffer = Buffer.alloc(0);
-                processData(dataToProcess);
-            }, 100);
-        });
-    });
-
-    srv.on('error', function (err) {
-        notify(`Server error on "${printer.name}": ${err.message}`, 'remove-sign', 'danger', 0);
-        delete servers[printerId];
-        $(`#isOn-${printerId}`).prop('checked', false);
-        $(`#isOff-${printerId}`).prop('checked', true);
-        $(`#ptab-btn-${printerId} .printer-status-dot`).removeClass('running');
-    });
-}
-
-function stopTcpServer(printerId) {
-    const entry = servers[printerId];
-    if (!entry?.server) return;
-    const printer = getPrinterById(printerId);
-    entry.server.close();
-    entry.sockets.forEach(sock => sock.destroy()); // an OFF printer must not keep printing
-    delete servers[printerId];
-    notify('Printer "{0}" stopped on <b>{1}</b>:<b>{2}</b>'.format(printer?.name || '', printer?.host || '', printer?.port || ''));
-
-    $(`#isOn-${printerId}`).prop('checked', false);
-    $(`#isOff-${printerId}`).prop('checked', true);
-    $(`#ptab-btn-${printerId} .printer-status-dot`).removeClass('running');
+    $(`#label-zpl-${printerId}`).prepend(img).css({ 'top': `-${offset}px` }).animate({ 'top': '0px' }, 1500);
 }
 
 function stopAllTcpServers() {
-    Object.keys(servers).forEach(id => stopTcpServer(id));
+    Object.values(virtualPrinters).forEach(vp => vp.stop());
 }
 
 // ── Printer Tab Management ──────────────────────────────────────────
 function createPrinterTabPane(printer) {
     const isActive = printer.id === activePrinterId;
-    const isRunning = !!servers[printer.id]?.server;
+    const isRunning = virtualPrinters[printer.id].running;
 
     // Tab button
     const tabLi = $(`
@@ -553,6 +293,7 @@ function addNewPrinter() {
 
     const newPrinter = { ...defaults, id, name, port, isOn: false, counter: 0 };
     printers.push(newPrinter);
+    addVirtualPrinter(newPrinter);
     savePrintersToStorage();
 
     renderPrinterTabs();
@@ -569,7 +310,8 @@ function removePrinter(printerId) {
         return;
     }
 
-    stopTcpServer(printerId);
+    virtualPrinters[printerId].remove();
+    delete virtualPrinters[printerId];
     printers = printers.filter(p => p.id !== printerId);
 
     if (activePrinterId === printerId) {
@@ -620,7 +362,7 @@ function initEvents() {
     $(document).on('change', '.printer-on', function () {
         const printerId = $(this).data('printer-id');
         if ($(this).is(':checked')) {
-            startTcpServer(printerId);
+            virtualPrinters[printerId].start();
             const printer = getPrinterById(printerId);
             if (printer) { printer.isOn = true; savePrintersToStorage(); }
         }
@@ -628,7 +370,7 @@ function initEvents() {
     $(document).on('change', '.printer-off', function () {
         const printerId = $(this).data('printer-id');
         if ($(this).is(':checked')) {
-            stopTcpServer(printerId);
+            virtualPrinters[printerId].stop();
             const printer = getPrinterById(printerId);
             if (printer) { printer.isOn = false; savePrintersToStorage(); }
         }
@@ -707,7 +449,7 @@ function initEvents() {
     $('#btn-close').on('click', function () {
         // Save isOn state for each printer
         printers.forEach(p => {
-            p.isOn = !!servers[p.id]?.server;
+            p.isOn = virtualPrinters[p.id].running;
         });
         savePrintersToStorage();
         stopAllTcpServers();
@@ -752,7 +494,7 @@ function initEvents() {
 
         val = val.replaceAll(/\\n/g, '\n').replaceAll(/\\t/g, '\t').replaceAll(/\\r/g, '\r').replaceAll(/\\b/g, '\b');
 
-        return zplForPrinter(activePrinterId, val);
+        return virtualPrinters[activePrinterId].receive(val);
     });
 
     $('.btn-close-test-md').on('click', function () {
@@ -777,7 +519,7 @@ function initEvents() {
     $('.btn-close-save-settings').on('click', function () {
         const printerId = restartAfterSettings;
         restartAfterSettings = null;
-        if (printerId) startTcpServer(printerId);
+        if (printerId) virtualPrinters[printerId].start();
     });
 
     $('#btn-path').on('click', function (e) {
@@ -795,7 +537,7 @@ function initEvents() {
         if (response && typeof Array.isArray(response) && response[0]) {
             const base64 = fs.readFileSync(response[0]).toString('base64');
             $('#btn-close-test-md').trigger('click');
-            zplForPrinter(activePrinterId, base64);
+            virtualPrinters[activePrinterId].receive(base64);
         }
     });
 
@@ -819,8 +561,8 @@ function initEvents() {
 // Stop the server while its settings are edited (the port may change);
 // closing the dialog starts it again, but only if it was running before
 function pauseForSettings(printerId) {
-    restartAfterSettings = servers[printerId]?.server ? printerId : null;
-    stopTcpServer(printerId);
+    restartAfterSettings = virtualPrinters[printerId].running ? printerId : null;
+    virtualPrinters[printerId].stop();
 }
 
 // ── Toggle switch helper ────────────────────────────────────────────
@@ -920,8 +662,9 @@ function initDesigner() {
         $('#preview-zpl-code').val('');
         previewModal.show();
         try {
-            const { blob, zplCode } = await designer.previewViaLabelary();
-            const imgUrl = window.URL.createObjectURL(blob);
+            const zplCode = designer.generateZPL();
+            const image = await render(zplCode, designer.configs);
+            const imgUrl = window.URL.createObjectURL(new Blob([image], { type: 'image/png' }));
             $('#preview-image-container').html('<img src="' + imgUrl + '" style="max-width:100%; border: 1px solid #ccc;">');
             $('#preview-zpl-code').val(zplCode);
         } catch (e) {
@@ -1030,18 +773,6 @@ function initConfigs(context) {
     if ($name.length) $name.val(printer.name);
 }
 
-// ── Base64 helpers ──────────────────────────────────────────────────
-function base64EncodeUnicode(str) {
-    let bytes = new TextEncoder().encode(str);
-    let binary = String.fromCharCode(...bytes);
-    return btoa(binary);
-}
-function base64DecodeUnicode(base64) {
-    let binary = atob(base64);
-    let bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-    return new TextDecoder().decode(bytes);
-}
-
 // ── Prototype extensions ────────────────────────────────────────────
 String.prototype.format = function () {
     let s = this, i = arguments.length;
@@ -1050,16 +781,3 @@ String.prototype.format = function () {
     }
     return s;
 };
-String.prototype.fixCharForRegex = function () {
-    let c = this + '';
-    c = !c ? ' ' : (c === "]" ? "\\]" : (c === "^" ? "\\^" : ((c === "\\" ? "\\\\" : c))));
-    return c;
-};
-String.prototype.trimCharEnd = function (c) {
-    return this.replace(new RegExp('[' + ((c || '') + '').fixCharForRegex() + ']+$', 'g'), '');
-};
-Number.prototype.padLeft = function (width, character) {
-    character = character || '0';
-    let str = this + '';
-    return str.length >= width ? str : new Array(width - str.length + 1).join(character) + str;
-}

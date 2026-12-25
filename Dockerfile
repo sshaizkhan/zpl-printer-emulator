@@ -15,13 +15,13 @@ RUN npm install
 COPY web/client/ ./
 RUN npm run build
 
-# ── Stage 2: Desktop app dependencies ──────────────────────────────────
-FROM node:20-alpine AS desktop-deps
+# ── Stage 2: Shared printer code and its renderer ──────────────────────
+FROM node:20-alpine AS core
 
-WORKDIR /app
-COPY package.json package-lock.json* ./
-# Install only runtime dependencies (skip Electron and dev tools)
-RUN npm install --production --ignore-scripts || true
+WORKDIR /app/core
+COPY core/package.json core/package-lock.json* ./
+RUN npm install --production
+COPY core/ ./
 
 # ── Stage 3: Web app production image ──────────────────────────────────
 FROM node:20-alpine AS web-app
@@ -32,14 +32,16 @@ LABEL description="ZPL Printer Emulator - Web Application"
 WORKDIR /app
 
 # Install server dependencies
-COPY web/server/package.json web/server/package-lock.json* ./server/
-RUN cd server && npm install --production
+COPY web/server/package.json web/server/package-lock.json* ./web/server/
+RUN cd web/server && npm install --production
 
 # Copy server source
-COPY web/server/ ./server/
+COPY web/server/ ./web/server/
+COPY --from=core /app/core ./core
+COPY licenses/ ./licenses/
 
 # Copy built frontend
-COPY --from=frontend-build /app/web/client/dist ./client/dist
+COPY --from=frontend-build /app/web/client/dist ./web/client/dist
 
 # Create directories for saved labels and configuration
 RUN mkdir -p /app/labels /app/config
@@ -58,7 +60,7 @@ EXPOSE 9100
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost:${PORT}/api/config || exit 1
 
-WORKDIR /app/server
+WORKDIR /app/web/server
 CMD ["node", "index.js"]
 
 # ── Stage 4: Desktop app server mode (headless) ────────────────────────
@@ -69,12 +71,8 @@ LABEL description="ZPL Printer Emulator - Desktop App Server Mode"
 
 WORKDIR /app
 
-# Install dependencies (without Electron)
-COPY package.json package-lock.json* ./
-RUN npm install --production --ignore-scripts || true
-
-# Copy desktop app files
-COPY ZPLPrinter/ ./ZPLPrinter/
+COPY --from=core /app/core ./core
+COPY licenses/ ./licenses/
 
 # Copy headless server entry point
 COPY desktop-server.js ./server.js

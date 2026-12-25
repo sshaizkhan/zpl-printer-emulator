@@ -10,6 +10,7 @@
 
 ## Features
 
+- **Works offline**: labels are rendered on your machine and never leave it
 - **Several printers at once**, each with its own port, label size, density and history
 - **Simulated faults**: paper out, head open, ribbon out, paused, overheating and more
 - **HTTP API** to configure printers, print, and read back labels
@@ -104,7 +105,7 @@ These commands get a printer's answer. Everything else is rendered as a label.
 
 ## Limitations
 
-- **Labels are rendered by [Labelary](https://labelary.com/service.html)**, an online service. Label contents leave your machine, and its usage limits apply. Set `LABELARY_URL` to use another server with the same API.
+- **Rendering is close to a real printer, not identical.** Text uses substitute fonts, and MSI barcodes ignore the bar ratio set with `^BY`. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web API has no login.** Keep it on a trusted network.
 - **Faults change status replies only.** A paused or out-of-paper printer still prints.
 - **Templates are not stored.** A format saved with `^DF` cannot be recalled by a later job with `^XF`.
@@ -118,4 +119,4 @@ These commands get a printer's answer. Everything else is rendered as a label.
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Based on [ZplEscPrinter](https://github.com/erikn69/ZplEscPrinter) by ErikN, itself based on [ZplPrinter](https://github.com/MrL0co/ZplPrinter) by MrL0co. Released under the [ISC licence](LICENSE). Not affiliated with Zebra Technologies.
+Based on [ZplEscPrinter](https://github.com/erikn69/ZplEscPrinter) by ErikN, itself based on [ZplPrinter](https://github.com/MrL0co/ZplPrinter) by MrL0co. Labels are rendered by [Labelize](https://github.com/GoodBoy008/labelize) ([licences](licenses/labelize)). Released under the [ISC licence](LICENSE). Not affiliated with Zebra Technologies.
