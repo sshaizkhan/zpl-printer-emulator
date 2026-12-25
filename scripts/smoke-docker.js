@@ -1,0 +1,56 @@
+// Starts both Docker images without internet access and checks that they print a label.
+// Usage: node scripts/smoke-docker.js <web image> <headless image>
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+
+const [webImage, headlessImage] = process.argv.slice(2);
+const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim();
+const LABEL = '^XA^FO50,50^A0N,60,60^FDHello^FS^XZ';
+
+// Runs a script in the container, because without a network its ports cannot be published
+function check(image, options, script) {
+  const id = docker('run', '-d', '--network', 'none', ...options, image);
+  try {
+    return docker('exec', id, 'node', '-e', `
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const until = async (attempt) => {
+        for (let i = 0; i < 100; i++) {
+          const result = await Promise.resolve().then(attempt).catch(() => null);
+          if (result) return result;
+          await wait(200);
+        }
+        throw new Error('Gave up waiting');
+      };
+      (async () => { ${script} })().catch((err) => { console.error(err); process.exit(1); });
+    `);
+  } catch (err) {
+    console.error(docker('logs', id));
+    throw err;
+  } finally {
+    docker('rm', '-f', id);
+  }
+}
+
+assert.equal(check(webImage, [], `
+  const api = 'http://127.0.0.1:4000';
+  await until(() => fetch(api + '/api/config'));
+  const page = await (await fetch(api)).text();
+  await fetch(api + '/api/print', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '${LABEL}' });
+  const labels = await (await fetch(api + '/api/labels/wait')).json();
+  console.log(page.includes('id="root"'), labels[0].fields[0].data, labels[0].image.slice(0, 22));
+`), 'true Hello data:image/png;base64,');
+console.log('The web image serves its page and prints');
+
+assert.equal(check(headlessImage, ['-e', 'SAVE_LABELS=true', '-e', 'FILETYPE=1'], `
+  const fs = require('fs');
+  const net = require('net');
+  const send = () => new Promise((resolve, reject) => {
+    const sock = net.connect(9100, '127.0.0.1', () => sock.write('${LABEL}~HI'));
+    sock.on('data', (data) => { sock.destroy(); resolve(String(data)); });
+    sock.on('error', reject);
+  });
+  const reply = await until(send);
+  const image = await until(() => fs.readFileSync('/app/labels/LBL000001.png'));
+  console.log(reply.includes('ZPL-EMULATOR'), image.toString('latin1', 1, 4));
+`), 'true PNG');
+console.log('The headless image answers and saves labels');

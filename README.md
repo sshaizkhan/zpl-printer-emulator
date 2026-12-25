@@ -2,7 +2,7 @@
 
 **Test Zebra label printing without a printer.** It listens on port 9100 like a networked Zebra printer, shows every label you send, and answers status queries, including simulated faults such as paper out.
 
-[![Build](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/build.yaml/badge.svg?branch=master)](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/build.yaml)
+[![CI](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml)
 [![Release](https://img.shields.io/github/v/release/sshaizkhan/zpl-printer-emulator)](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest)
 [![License: ISC](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
 

@@ -38,6 +38,7 @@
 - Docker: in the web image, the server is now in `/app/web/server`. `web/docker-compose.yml` builds the main `Dockerfile`.
 - `POST /config` ignores `isOn` and `counter`. `POST /tcp/start` returns 409 when the port cannot be opened.
 - All packages share one version number.
+- A release is only created when every check passes and every installer was built.
 
 ## 5.0
 

@@ -50,7 +50,7 @@ function fields(zpl) {
   start();
   // Field data may contain a tilde, the other commands end at one
   for (const [, dataCommand, data, command, parameters] of zpl.matchAll(
-    /\^(F[DV])([^^]*)|[\^~]([A-Z][A-Z0-9@])([^\^~]*)/gi
+    /\^(F[DV])([^^]*)|[\^~]([A-Z][A-Z0-9@])([^^~]*)/gi
   )) {
     const name = (dataCommand || command).toUpperCase();
     if (dataCommand) field.data = data.replace(/[\r\n]/g, '');

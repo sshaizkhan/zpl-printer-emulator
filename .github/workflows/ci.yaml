@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+  workflow_call: # by the release
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run of the previous one
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Code checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: yarn
+      - name: Check the workflows
+        uses: docker://rhysd/actionlint:1.7.9
+      - name: Check that all packages have the same version
+        run: |
+          versions=$(for f in package.json core/package.json web/package.json web/server/package.json web/client/package.json js-client/package.json; do
+            node -p "require('./$f').version"
+          done | sort -u)
+          echo "$versions"
+          test "$(echo "$versions" | wc -l)" -eq 1
+      - name: Check that desktop and web use the same renderer version
+        run: |
+          renderer='require("./package.json").dependencies["@goodboy008/labelize-wasm"]'
+          test "$(node -p "$renderer")" = "$(cd core && node -p "$renderer")"
+      - name: Install, and check that yarn.lock is up to date
+        run: yarn install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      - name: Lint
+        run: yarn lint
+      - name: Check the types of the JavaScript client
+        run: yarn check-types
+
+  test:
+    name: Tests (Node.js ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [ 18, 20, 24 ] # 22 is used in the other jobs
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install
+        working-directory: core
+      - run: npm install
+        working-directory: web/server
+      - run: npm test
+        working-directory: core
+      - run: npm test
+        working-directory: web/server
+      - run: npm test
+        working-directory: js-client
+
+  platform:
+    name: Tests and desktop app (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: Windows
+            os: windows-latest
+          # Intel, because GitHub often has no free Arm machines and then cancels the job
+          - name: macOS
+            os: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: yarn
+      - run: npm install
+        working-directory: core
+      - run: npm install
+        working-directory: web/server
+      - run: npm test
+        working-directory: core
+      - run: npm test
+        working-directory: web/server
+      - run: npm test
+        working-directory: js-client
+      - name: Install the desktop app
+        run: yarn install --frozen-lockfile --network-timeout 100000
+      - name: Package the desktop app
+        run: yarn package
+      - name: Start the packaged app and print a label
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node scripts/smoke-desktop.js
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build web image
+        run: docker build --build-arg APP_MODE=web -t zpl-printer-web .
+      - name: Build headless image
+        run: docker build --build-arg APP_MODE=desktop -t zpl-printer-headless .
+      - name: Start both images and print a label
+        run: node scripts/smoke-docker.js zpl-printer-web zpl-printer-headless
