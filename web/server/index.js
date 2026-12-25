@@ -56,7 +56,12 @@ const defaults = {
   hqesCleanPrinthead: false,
 };
 
-const CONFIG_FILE = path.join(__dirname, 'config.json');
+const CONFIG_DIR = process.env.CONFIG_DIR || __dirname;
+const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
+const LABELARY_URL = process.env.LABELARY_URL || 'https://api.labelary.com';
+
+// Managed by the server itself; clients must not overwrite them with stale copies
+const SERVER_MANAGED_KEYS = ['isOn', 'counter'];
 
 function generatePrinterId() {
   return 'printer-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5);
@@ -101,6 +106,7 @@ let tcpServers = {};          // printerId → net.Server
 let tcpSockets = {};          // printerId → Set<net.Socket>
 let labelHistories = {};      // printerId → label[]
 let zplCommandInstances = {}; // printerId → ZplCommands
+let renderQueues = {};        // printerId → Promise (keeps labels in arrival order)
 
 // Initialize runtime state for each printer
 state.printers.forEach((printer) => {
@@ -122,10 +128,15 @@ function getNextAvailablePort() {
   return String(port);
 }
 
-function base64DecodeUnicode(base64) {
-  const binary = Buffer.from(base64, 'base64').toString('binary');
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return Buffer.from(bytes).toString('utf8');
+// Returns the decoded text, or null when the input is not strictly base64.
+// Buffer.from() silently skips invalid characters, so ZPL such as "CT~~CD,~CC^~CT~"
+// (the prefix sent by Zebra drivers) would otherwise be decoded into garbage.
+function decodeBase64(text) {
+  const compact = text.replace(/\s+/g, '');
+  if (!compact || compact.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(compact)) {
+    return null;
+  }
+  return Buffer.from(compact, 'base64').toString('utf8');
 }
 
 function emitNotification(text, type = 'info', printerId = null) {
@@ -150,14 +161,14 @@ function getTcpStatuses() {
   return Object.fromEntries(
     state.printers.map((p) => [
       p.id,
-      { running: !!tcpServers[p.id], host: p.host, port: p.port },
+      { running: !!tcpServers[p.id]?.listening, host: p.host, port: p.port },
     ])
   );
 }
 
 // ── Label rendering via Labelary ─────────────────────────────────────
 async function renderLabel(zplData, width, height, density) {
-  const apiUrl = `http://api.labelary.com/v1/printers/${density}dpmm/labels/${width > 15 ? 15 : width}x${height}/0/`;
+  const apiUrl = `${LABELARY_URL}/v1/printers/${density}dpmm/labels/${width > 15 ? 15 : width}x${height}/0/`;
 
   const response = await fetch(apiUrl, {
     method: 'POST',
@@ -175,7 +186,7 @@ async function renderLabel(zplData, width, height, density) {
 }
 
 async function fetchPdf(zplData, width, height, density) {
-  const apiUrl = `http://api.labelary.com/v1/printers/${density}dpmm/labels/${width > 15 ? 15 : width}x${height}/0/`;
+  const apiUrl = `${LABELARY_URL}/v1/printers/${density}dpmm/labels/${width > 15 ? 15 : width}x${height}/0/`;
 
   const response = await fetch(apiUrl, {
     method: 'POST',
@@ -194,23 +205,21 @@ async function fetchPdf(zplData, width, height, density) {
 }
 
 // ── ZPL Processing (per-printer) ────────────────────────────────────
-async function processZplForPrinter(printerId, data) {
+// Command replies go through onResponse right away, so that a status query never
+// waits for a label to render. The returned promise settles once rendering is done.
+async function processZplForPrinter(printerId, data, onResponse = () => {}) {
   const printer = getPrinter(printerId);
-  if (!printer) return null;
+  if (!printer) return;
   const zplCmds = zplCommandInstances[printerId];
-  if (!zplCmds) return null;
+  if (!zplCmds) return;
 
   let textData = data.toString('utf8');
 
   const trimmed = textData.trim();
   if (!trimmed.startsWith('~') && !trimmed.startsWith('^')) {
-    try {
-      const decoded = base64DecodeUnicode(trimmed);
-      if (decoded.includes('~') || decoded.includes('^')) {
-        textData = decoded;
-      }
-    } catch (e) {
-      // Not base64
+    const decoded = decodeBase64(trimmed);
+    if (decoded && (decoded.includes('~') || decoded.includes('^'))) {
+      textData = decoded;
     }
   }
 
@@ -220,10 +229,11 @@ async function processZplForPrinter(printerId, data) {
     if (cmdResult.action) {
       cmdResult.action(printer, (text, type) => emitNotification(text, type, printerId));
       emitNotification(`Command ${textData.trim()} executed: ${cmdResult.message}`, 'info', printerId);
-      return cmdResult.response ? Buffer.from(cmdResult.response, 'utf8') : null;
+      if (cmdResult.response) onResponse(Buffer.from(cmdResult.response, 'utf8'));
+      return;
     }
-    const response = zplCmds.getResponse(textData);
-    return Buffer.from(response, 'utf8');
+    onResponse(Buffer.from(zplCmds.getResponse(textData), 'utf8'));
+    return;
   }
 
   // Extract tilde commands from mixed input
@@ -244,22 +254,30 @@ async function processZplForPrinter(printerId, data) {
     }
   }
 
-  const dataToRender = commands.length > 0 ? labelData : textData;
-  if (dataToRender && dataToRender.trim().length > 0) {
-    await renderLabelsForPrinter(printerId, dataToRender);
+  if (responseBuffers.length > 0) {
+    onResponse(Buffer.concat(responseBuffers));
   }
 
-  if (responseBuffers.length > 0) {
-    return Buffer.concat(responseBuffers);
+  const dataToRender = commands.length > 0 ? labelData : textData;
+  if (dataToRender && dataToRender.trim().length > 0) {
+    await queueRender(printerId, dataToRender);
   }
-  return null;
+}
+
+function queueRender(printerId, data) {
+  const previous = renderQueues[printerId] || Promise.resolve();
+  const next = previous
+    .then(() => renderLabelsForPrinter(printerId, data))
+    .catch((e) => console.error('Render queue error:', e.message));
+  renderQueues[printerId] = next;
+  return next;
 }
 
 async function renderLabelsForPrinter(printerId, data) {
   const printer = getPrinter(printerId);
   if (!printer) return;
 
-  const zpls = data.split(/\^XZ|\^xz/);
+  const zpls = data.split(/\^XZ/i);
   const factor =
     printer.unit === '1' ? 1 : printer.unit === '2' ? 2.54 : printer.unit === '3' ? 25.4 : 96.5;
   const width = Math.round((parseFloat(printer.width) * 1000) / factor) / 1000;
@@ -276,6 +294,7 @@ async function renderLabelsForPrinter(printerId, data) {
 
     try {
       const { buffer } = await renderLabel(zpl, width, height, printer.density);
+      if (!getPrinter(printerId)) return; // removed while rendering
       const base64 = buffer.toString('base64');
       const label = {
         id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
@@ -329,23 +348,22 @@ async function renderLabelsForPrinter(printerId, data) {
 }
 
 // ── TCP Server (per-printer) ────────────────────────────────────────
+// Resolves to null once listening, or to an error message if the port could not be opened
 function startTcpServer(printerId) {
   const printer = getPrinter(printerId);
-  if (!printer || tcpServers[printerId]) return;
+  if (!printer) return Promise.resolve('Printer not found');
+  if (tcpServers[printerId]) return Promise.resolve(null);
 
   const zplCmds = new ZplCommands(printer);
   zplCommandInstances[printerId] = zplCmds;
 
   const server = net.createServer();
-  server.listen(parseInt(printer.port), printer.host);
+  const sockets = new Set();
   tcpServers[printerId] = server;
-  tcpSockets[printerId] = new Set();
-
-  emitNotification(`TCP Printer "${printer.name}" started on ${printer.host}:${printer.port}`, 'success', printerId);
-  io.emit('tcp-status', { printerId, running: true, host: printer.host, port: printer.port });
+  tcpSockets[printerId] = sockets;
 
   server.on('connection', (sock) => {
-    tcpSockets[printerId].add(sock);
+    sockets.add(sock);
     const clientInfo = `${sock.remoteAddress}:${sock.remotePort}`;
     console.log(`TCP CONNECTED [${printer.name}]:`, clientInfo);
     io.emit('tcp-connection', { printerId, client: clientInfo, event: 'connected' });
@@ -393,23 +411,14 @@ function startTcpServer(printerId) {
       }
 
       try {
-        const response = await processZplForPrinter(printerId, data);
-        if (response) sock.write(response);
-
-        if (!keepConnection) {
-          sock.end();
-        } else {
-          buffer = Buffer.alloc(0);
-        }
+        await processZplForPrinter(printerId, data, (response) => {
+          if (sock.writable) sock.write(response);
+        });
       } catch (err) {
         console.error('ZPL processing error:', err);
         emitNotification(`Error: ${err.message}`, 'error', printerId);
-        if (!keepConnection) {
-          sock.end();
-        } else {
-          buffer = Buffer.alloc(0);
-        }
       }
+      if (!keepConnection) sock.end();
     }
 
     sock.on('data', (data) => {
@@ -420,13 +429,15 @@ function startTcpServer(printerId) {
       if (processTimeout) clearTimeout(processTimeout);
       processTimeout = setTimeout(() => {
         if (!tcpServers[printerId]) return;
+        // Take the data out now: more may arrive while this job is rendering
         const dataToProcess = buffer;
+        buffer = Buffer.alloc(0);
         processData(dataToProcess);
       }, 100);
     });
 
     sock.on('close', () => {
-      tcpSockets[printerId]?.delete(sock);
+      sockets.delete(sock);
       io.emit('tcp-connection', { printerId, client: clientInfo, event: 'disconnected' });
     });
 
@@ -435,11 +446,30 @@ function startTcpServer(printerId) {
     });
   });
 
-  server.on('error', (err) => {
-    emitNotification(`TCP Server error on "${printer.name}": ${err.message}`, 'error', printerId);
-    io.emit('tcp-status', { printerId, running: false, error: err.message });
-    delete tcpServers[printerId];
-    delete tcpSockets[printerId];
+  return new Promise((resolve) => {
+    const fail = (err) => {
+      emitNotification(`TCP Server error on "${printer.name}": ${err.message}`, 'error', printerId);
+      io.emit('tcp-status', { printerId, running: false, error: err.message });
+      if (tcpServers[printerId] === server) {
+        delete tcpServers[printerId];
+        delete tcpSockets[printerId];
+      }
+      resolve(err.message);
+    };
+
+    server.on('error', fail);
+    server.on('close', () => resolve('Stopped before it was listening'));
+    server.on('listening', () => {
+      emitNotification(`TCP Printer "${printer.name}" started on ${printer.host}:${printer.port}`, 'success', printerId);
+      io.emit('tcp-status', { printerId, running: true, host: printer.host, port: printer.port });
+      resolve(null);
+    });
+
+    try {
+      server.listen(parseInt(printer.port), printer.host);
+    } catch (err) {
+      fail(err); // e.g. port out of range
+    }
   });
 }
 
@@ -458,6 +488,74 @@ function stopTcpServer(printerId) {
 
   emitNotification(`TCP Printer "${printer?.name}" stopped`, 'info', printerId);
   io.emit('tcp-status', { printerId, running: false });
+}
+
+// ── Request handlers shared by both API generations ─────────────────
+async function handleConfigUpdate(printer, req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const updates = {};
+  for (const key of ['name', ...Object.keys(defaults)]) {
+    if (body[key] !== undefined && !SERVER_MANAGED_KEYS.includes(key)) updates[key] = body[key];
+  }
+
+  if (updates.port !== undefined) {
+    const port = Number(updates.port);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      return res.status(400).json({ error: 'Port must be a whole number between 1 and 65535' });
+    }
+    updates.port = String(port);
+  }
+
+  const wasRunning = !!tcpServers[printer.id];
+  const oldPort = printer.port;
+  const oldHost = printer.host;
+
+  Object.assign(printer, updates);
+  zplCommandInstances[printer.id] = new ZplCommands(printer);
+  saveConfig();
+
+  if (wasRunning && (oldPort !== printer.port || oldHost !== printer.host)) {
+    stopTcpServer(printer.id);
+    await startTcpServer(printer.id);
+  }
+
+  io.emit('config-updated', { printerId: printer.id, configs: printer });
+  res.json({ success: true, configs: printer });
+}
+
+async function handleTcpStart(printer, res) {
+  const error = await startTcpServer(printer.id);
+  if (error) return res.status(409).json({ success: false, error });
+  printer.isOn = true;
+  saveConfig();
+  res.json({ success: true });
+}
+
+function handleTcpStop(printer, res) {
+  stopTcpServer(printer.id);
+  printer.isOn = false;
+  saveConfig();
+  res.json({ success: true });
+}
+
+async function handlePrint(printer, req, res) {
+  try {
+    const zplData = req.body;
+    if (typeof zplData !== 'string' || !zplData.trim()) {
+      return res.status(400).json({ error: 'No ZPL data provided (send it as text/plain)' });
+    }
+
+    const processed = zplData
+      .replace(/\\n/g, '\n')
+      .replace(/\\t/g, '\t')
+      .replace(/\\r/g, '\r')
+      .replace(/\\b/g, '\b');
+
+    await processZplForPrinter(printer.id, Buffer.from(processed, 'utf8'));
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 }
 
 // ── REST API: Multi-printer endpoints ───────────────────────────────
@@ -494,6 +592,7 @@ app.delete('/api/printers/:printerId', (req, res) => {
   state.printers = state.printers.filter((p) => p.id !== printerId);
   delete labelHistories[printerId];
   delete zplCommandInstances[printerId];
+  delete renderQueues[printerId];
 
   if (state.activePrinterId === printerId) {
     state.activePrinterId = state.printers[0].id;
@@ -511,47 +610,21 @@ app.get('/api/printers/:printerId/config', (req, res) => {
 });
 
 app.post('/api/printers/:printerId/config', (req, res) => {
-  const { printerId } = req.params;
-  const printer = getPrinter(printerId);
+  const printer = getPrinter(req.params.printerId);
   if (!printer) return res.status(404).json({ error: 'Printer not found' });
-
-  const wasRunning = !!tcpServers[printerId];
-  const oldPort = printer.port;
-  const oldHost = printer.host;
-
-  Object.assign(printer, req.body);
-  zplCommandInstances[printerId] = new ZplCommands(printer);
-  saveConfig();
-
-  if (wasRunning && (oldPort !== printer.port || oldHost !== printer.host)) {
-    stopTcpServer(printerId);
-    startTcpServer(printerId);
-  }
-
-  io.emit('config-updated', { printerId, configs: printer });
-  res.json({ success: true, configs: printer });
+  return handleConfigUpdate(printer, req, res);
 });
 
 app.post('/api/printers/:printerId/tcp/start', (req, res) => {
-  const { printerId } = req.params;
-  startTcpServer(printerId);
-  const printer = getPrinter(printerId);
-  if (printer) {
-    printer.isOn = true;
-    saveConfig();
-  }
-  res.json({ success: true });
+  const printer = getPrinter(req.params.printerId);
+  if (!printer) return res.status(404).json({ error: 'Printer not found' });
+  return handleTcpStart(printer, res);
 });
 
 app.post('/api/printers/:printerId/tcp/stop', (req, res) => {
-  const { printerId } = req.params;
-  stopTcpServer(printerId);
-  const printer = getPrinter(printerId);
-  if (printer) {
-    printer.isOn = false;
-    saveConfig();
-  }
-  res.json({ success: true });
+  const printer = getPrinter(req.params.printerId);
+  if (!printer) return res.status(404).json({ error: 'Printer not found' });
+  return handleTcpStop(printer, res);
 });
 
 app.get('/api/printers/:printerId/labels', (req, res) => {
@@ -576,28 +649,10 @@ app.delete('/api/printers/:printerId/labels/:labelId', (req, res) => {
   res.json({ success: true });
 });
 
-app.post('/api/printers/:printerId/print', async (req, res) => {
-  try {
-    const { printerId } = req.params;
-    const printer = getPrinter(printerId);
-    if (!printer) return res.status(404).json({ error: 'Printer not found' });
-
-    const zplData = req.body;
-    if (!zplData || !zplData.trim()) {
-      return res.status(400).json({ error: 'No ZPL data provided' });
-    }
-
-    const processed = zplData
-      .replace(/\\n/g, '\n')
-      .replace(/\\t/g, '\t')
-      .replace(/\\r/g, '\r')
-      .replace(/\\b/g, '\b');
-
-    await processZplForPrinter(printerId, Buffer.from(processed, 'utf8'));
-    res.json({ success: true });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+app.post('/api/printers/:printerId/print', (req, res) => {
+  const printer = getPrinter(req.params.printerId);
+  if (!printer) return res.status(404).json({ error: 'Printer not found' });
+  return handlePrint(printer, req, res);
 });
 
 // ── Backward-compatible REST API (delegates to first printer) ───────
@@ -608,40 +663,19 @@ app.get('/api/config', (req, res) => {
 app.post('/api/config', (req, res) => {
   const printer = state.printers[0];
   if (!printer) return res.status(404).json({ error: 'No printers' });
-
-  const wasRunning = !!tcpServers[printer.id];
-  const oldPort = printer.port;
-  const oldHost = printer.host;
-
-  Object.assign(printer, req.body);
-  zplCommandInstances[printer.id] = new ZplCommands(printer);
-  saveConfig();
-
-  if (wasRunning && (oldPort !== printer.port || oldHost !== printer.host)) {
-    stopTcpServer(printer.id);
-    startTcpServer(printer.id);
-  }
-
-  io.emit('config-updated', { printerId: printer.id, configs: printer });
-  res.json({ success: true, configs: printer });
+  return handleConfigUpdate(printer, req, res);
 });
 
 app.post('/api/tcp/start', (req, res) => {
   const printer = state.printers[0];
   if (!printer) return res.status(404).json({ error: 'No printers' });
-  startTcpServer(printer.id);
-  printer.isOn = true;
-  saveConfig();
-  res.json({ success: true });
+  return handleTcpStart(printer, res);
 });
 
 app.post('/api/tcp/stop', (req, res) => {
   const printer = state.printers[0];
   if (!printer) return res.status(404).json({ error: 'No printers' });
-  stopTcpServer(printer.id);
-  printer.isOn = false;
-  saveConfig();
-  res.json({ success: true });
+  return handleTcpStop(printer, res);
 });
 
 app.get('/api/labels', (req, res) => {
@@ -658,27 +692,10 @@ app.delete('/api/labels', (req, res) => {
   res.json({ success: true, removed: count });
 });
 
-app.post('/api/print', async (req, res) => {
-  try {
-    const printer = state.printers[0];
-    if (!printer) return res.status(404).json({ error: 'No printers' });
-
-    const zplData = req.body;
-    if (!zplData || !zplData.trim()) {
-      return res.status(400).json({ error: 'No ZPL data provided' });
-    }
-
-    const processed = zplData
-      .replace(/\\n/g, '\n')
-      .replace(/\\t/g, '\t')
-      .replace(/\\r/g, '\r')
-      .replace(/\\b/g, '\b');
-
-    await processZplForPrinter(printer.id, Buffer.from(processed, 'utf8'));
-    res.json({ success: true });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+app.post('/api/print', (req, res) => {
+  const printer = state.printers[0];
+  if (!printer) return res.status(404).json({ error: 'No printers' });
+  return handlePrint(printer, req, res);
 });
 
 app.post('/api/render-preview', async (req, res) => {
