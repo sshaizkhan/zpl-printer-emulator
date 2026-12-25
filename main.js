@@ -10,7 +10,8 @@ if (require('electron-squirrel-startup')) return app.quit();
 
 if (isDevelopment) require('electron-reload')(__dirname, { hardResetMethod: 'exit' });
 
-if (app.isPackaged || process.platform !== 'darwin') updateElectronApp();
+// Electron cannot update on Linux, and on macOS only an app that is signed
+if (process.platform === 'win32') updateElectronApp();
 
 let win;
 

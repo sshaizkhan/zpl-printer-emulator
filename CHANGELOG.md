@@ -33,6 +33,7 @@
 - Label designer: a comma or a decimal number could not be typed in some fields.
 - Desktop: closing the errors dialog without saving kept its changes, and the printer was off while its settings were open.
 - Desktop: a printer name could contain HTML.
+- Desktop: the app only looks for updates on Windows. On Linux and for the unsigned macOS app they never worked.
 - An unknown API path never got an answer. It now returns 404.
 - `DELETE /api/labels/:labelId` was missing for the first printer.
 - Docker: `SAVE_LABELS` was ignored in headless mode, and `WEB_PORT` and `TCP_PORT` had no effect.

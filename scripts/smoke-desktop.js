@@ -80,12 +80,17 @@ async function main() {
   });
   try {
     await Promise.race([check(), exited]);
+  } catch (err) {
+    console.error(err); // now, in case the app does not stop
+    process.exitCode = 1;
   } finally {
     app.removeAllListeners('exit');
     if (app.exitCode === null && app.pid) {
       const stopped = new Promise((resolve) => app.once('exit', resolve));
       app.kill();
+      const force = setTimeout(() => app.kill('SIGKILL'), 5000);
       await stopped;
+      clearTimeout(force);
     }
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
   }
