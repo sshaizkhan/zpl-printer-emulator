@@ -4,7 +4,7 @@ import Modal from './Modal';
 import { Settings, Save } from 'lucide-react';
 
 export default function SettingsModal({ printerId, onClose }) {
-  const { printers } = useConfigStore();
+  const { printers, savePrinterConfig } = useConfigStore();
   const printer = printers.find((p) => p.id === printerId) || {};
   const [form, setForm] = useState({ ...printer });
 
@@ -17,12 +17,7 @@ export default function SettingsModal({ printerId, onClose }) {
   const toggle = (key) => setForm((f) => ({ ...f, [key]: !f[key] }));
 
   const handleSave = async () => {
-    await fetch(`/api/printers/${printerId}/config`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    });
-    onClose();
+    if (await savePrinterConfig(printerId, form)) onClose();
   };
 
   return (
