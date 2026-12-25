@@ -55,7 +55,7 @@ export function initDesignerTab() {
       Modal.getInstance(importDialog).hide();
       notify(`Template imported with ${template.elements.length} elements`);
     } catch ({ message }) {
-      notify(`Template not imported: ${message}`, { type: 'danger', icon: 'remove-sign' });
+      notify(`Template not imported: ${message}`, { type: 'danger', icon: 'x-circle' });
     }
   });
 
@@ -69,7 +69,7 @@ export function initDesignerTab() {
   const previewDialog = find('#preview-dialog');
   onClick('#btn-preview', () => {
     if (designer.elements.length === 0) {
-      notify('Add elements to the template first', { type: 'warning', icon: 'warning-sign' });
+      notify('Add elements to the template first', { type: 'warning', icon: 'alert-triangle' });
       return;
     }
     const { configs } = activePrinter();

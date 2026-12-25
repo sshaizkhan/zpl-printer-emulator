@@ -10,6 +10,15 @@ export function create(tag, properties = {}, ...children) {
   return element;
 }
 
+/** An icon from icons.svg. */
+export function createIcon(id) {
+  const [icon, use] = ['svg', 'use'].map((tag) => document.createElementNS('http://www.w3.org/2000/svg', tag));
+  icon.setAttribute('class', 'icon');
+  use.setAttribute('href', `icons.svg#${id}`);
+  icon.append(use);
+  return icon;
+}
+
 let lastId = 0;
 
 /** A checkbox with its label, as { root, input }. */

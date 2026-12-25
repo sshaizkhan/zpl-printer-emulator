@@ -1,5 +1,4 @@
 @import '../../node_modules/bootstrap/dist/css/bootstrap.min.css';
-@import '../../node_modules/glyphicons-only-bootstrap/css/bootstrap.min.css';
 @import '../../core/designer/canvas.css';
 
 :root {
@@ -13,6 +12,17 @@ body {
 
 ::-webkit-scrollbar-thumb {
   display: none;
+}
+
+.icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ── Window ── */
@@ -47,8 +57,8 @@ body {
   margin: 0.25rem;
   font-size: 0.75rem;
 }
-#notifications .glyphicon {
-  top: 0;
+#notifications .icon {
+  flex-shrink: 0;
   font-size: 1.45rem;
 }
 
@@ -121,8 +131,8 @@ body {
 .modal-header {
   padding: 0.25rem 1rem;
 }
-.modal-title .glyphicon {
-  padding-right: 0.5rem;
+.modal-title .icon {
+  margin-right: 0.5rem;
 }
 .modal-footer {
   padding: 0.25rem;
