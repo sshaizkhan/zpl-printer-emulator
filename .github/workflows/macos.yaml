@@ -35,9 +35,9 @@ jobs:
         with:
           node-version: 22
           cache: yarn
-      - run: npm install
+      - run: npm ci
         working-directory: core
-      - run: npm install
+      - run: npm ci
         working-directory: web/server
       - run: npm test
         working-directory: core

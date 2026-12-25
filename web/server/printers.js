@@ -1,0 +1,87 @@
+const { newPrinter } = require('../../core');
+const { defaults, loadPrinters, savePrinters } = require('./config-store');
+const { HostedPrinter } = require('./hosted-printer');
+const { HttpError } = require('./http-error');
+
+/** Every printer of the server. broadcast(name, data) sends a message to all web clients. */
+class Printers {
+  constructor({ broadcast, labelaryUrl }) {
+    this.broadcast = broadcast;
+    this.labelaryUrl = labelaryUrl;
+    this.list = [];
+    for (const settings of loadPrinters()) this._host(settings);
+  }
+
+  get first() {
+    return this.list[0];
+  }
+
+  get(printerId) {
+    const printer = this.list.find(({ id }) => id === printerId);
+    if (!printer) throw new HttpError(404, 'Printer not found');
+    return printer;
+  }
+
+  add(name) {
+    const printer = this._host(newPrinter(this._settings(), { ...defaults, name }));
+    this._listChanged();
+    return printer;
+  }
+
+  remove(printerId) {
+    const printer = this.get(printerId);
+    if (this.list.length === 1) throw new HttpError(400, 'Cannot remove the last printer');
+    this.list = this.list.filter((other) => other !== printer);
+    printer.remove();
+    this._listChanged();
+  }
+
+  /** Start the printers that were on when the server was stopped. */
+  startAll() {
+    for (const { settings, virtual } of this.list) {
+      if (settings.isOn) virtual.start();
+    }
+  }
+
+  /** The state without labels. */
+  summary() {
+    return {
+      printers: this._settings(),
+      activePrinterId: this.first.id,
+      tcpStatuses: this._byId((printer) => printer.tcpStatus),
+      printStatuses: this._byId((printer) => printer.printStatus),
+    };
+  }
+
+  /** The state that a web client starts with. */
+  snapshot() {
+    return { ...this.summary(), labelHistories: this._byId((printer) => printer.labels) };
+  }
+
+  _host(settings) {
+    const printer = new HostedPrinter(settings, { labelaryUrl: this.labelaryUrl, savePath: defaults.path });
+    printer.on('message', this.broadcast);
+    printer.on('settings-changed', () => this._save());
+    this.list.push(printer);
+    return printer;
+  }
+
+  _settings() {
+    return this.list.map(({ settings }) => settings);
+  }
+
+  _byId(read) {
+    return Object.fromEntries(this.list.map((printer) => [printer.id, read(printer)]));
+  }
+
+  _save() {
+    savePrinters(this._settings());
+  }
+
+  _listChanged() {
+    this._save();
+    this.broadcast('printers-updated', { printers: this._settings() });
+  }
+}
+
+module.exports = { Printers };

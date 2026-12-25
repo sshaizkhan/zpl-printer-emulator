@@ -7,6 +7,8 @@
   "scripts": {
     "test": "cd core && node --test",
     "lint": "eslint .",
+    "format": "prettier --write .",
+    "check-format": "prettier --check .",
     "check-types": "tsc --noEmit --strict --types node js-client/index.d.ts",
     "start": "PATH=\"$PWD/node_modules/.bin:$PATH\" NODE_ENV=development ELECTRON_ENABLE_LOGGING=1 ELECTRON_DISABLE_SECURITY_WARNINGS=1 electron-forge start",
     "package": "electron-forge package",
@@ -36,8 +38,8 @@
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
-    "typescript": "~5.9.0",
-    "yarn": "^1.22.22"
+    "prettier": "^3.6.0",
+    "typescript": "~5.9.0"
   },
   "dependencies": {
     "@goodboy008/labelize-wasm": "1.16.0",
@@ -45,7 +47,6 @@
     "bootstrap": "^5.3.2",
     "electron-squirrel-startup": "^1.0.0",
     "glyphicons-only-bootstrap": "^1.0.1",
-    "jquery": "^3.7.1",
     "update-electron-app": "^3.0.0"
   }
 }

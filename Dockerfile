@@ -1,98 +1,49 @@
-# ── Multi-stage Dockerfile for ZPL Printer Emulator ────────────────────
-# Supports both web app and desktop app (headless server mode)
-# Usage:
-#   Web app: docker build --build-arg APP_MODE=web .
-#   Desktop server: docker build --build-arg APP_MODE=desktop .
-
+# Two images, selected with a build argument:
+#   docker build --build-arg APP_MODE=web .      web UI and API (default)
+#   docker build --build-arg APP_MODE=desktop .  one headless printer
 ARG APP_MODE=web
 
-# ── Stage 1: Build React frontend (for web app) ────────────────────────
-FROM node:20-alpine AS frontend-build
-
+FROM node:20-alpine AS frontend
 WORKDIR /app/web/client
-COPY web/client/package.json web/client/package-lock.json* ./
-RUN npm install
+COPY web/client/package.json web/client/package-lock.json ./
+RUN npm ci
 COPY web/client/ ./
+# The label designer and the list of faults
+COPY core/ /app/core/
 RUN npm run build
 
-# ── Stage 2: Shared printer code and its renderer ──────────────────────
 FROM node:20-alpine AS core
-
 WORKDIR /app/core
-COPY core/package.json core/package-lock.json* ./
-RUN npm install --production
+COPY core/package.json core/package-lock.json ./
+RUN npm ci --omit=dev
 COPY core/ ./
 
-# ── Stage 3: Web app production image ──────────────────────────────────
 FROM node:20-alpine AS web-app
-
-LABEL maintainer="ZPL Printer Emulator"
 LABEL description="ZPL Printer Emulator - Web Application"
-
-WORKDIR /app
-
-# Install server dependencies
-COPY web/server/package.json web/server/package-lock.json* ./web/server/
-RUN cd web/server && npm install --production
-
-# Copy server source
-COPY web/server/ ./web/server/
-COPY --from=core /app/core ./core
-COPY licenses/ ./licenses/
-
-# Copy built frontend
-COPY --from=frontend-build /app/web/client/dist ./web/client/dist
-
-# Create directories for saved labels and configuration
+WORKDIR /app/web/server
+COPY web/server/package.json web/server/package-lock.json ./
+RUN npm ci --omit=dev
+COPY web/server/ ./
+COPY --from=core /app/core /app/core
+COPY --from=frontend /app/web/client/dist /app/web/client/dist
+COPY licenses/ /app/licenses/
 RUN mkdir -p /app/labels /app/config
-
-# Environment variables
-ENV NODE_ENV=production
-ENV PORT=4000
-# Kept outside the source folder, so a config volume never hides newer server code
-ENV CONFIG_DIR=/app/config
-
-# Expose web port and ZPL TCP port
-EXPOSE 4000
-EXPOSE 9100
-
-# Health check
+# CONFIG_DIR is outside the source folder, so a config volume never hides newer server code
+ENV NODE_ENV=production PORT=4000 CONFIG_DIR=/app/config
+EXPOSE 4000 9100
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost:${PORT}/api/config || exit 1
-
-WORKDIR /app/web/server
 CMD ["node", "index.js"]
 
-# ── Stage 4: Desktop app server mode (headless) ────────────────────────
 FROM node:20-alpine AS desktop-app
-
-LABEL maintainer="ZPL Printer Emulator"
-LABEL description="ZPL Printer Emulator - Desktop App Server Mode"
-
+LABEL description="ZPL Printer Emulator - Headless"
 WORKDIR /app
-
 COPY --from=core /app/core ./core
 COPY licenses/ ./licenses/
-
-# Copy headless server entry point
 COPY desktop-server.js ./server.js
-
-# Create directory for saved labels
 RUN mkdir -p /app/labels
-
-# Environment variables
-ENV NODE_ENV=production
-ENV HOST=0.0.0.0
-ENV PORT=9100
-ENV IS_ON=true
-ENV KEEP_TCP_SOCKET=true
-
-# Expose ZPL TCP port
+ENV NODE_ENV=production PORT=9100
 EXPOSE 9100
-
-WORKDIR /app
 CMD ["node", "server.js"]
 
-# ── Final stage: Select based on APP_MODE ──────────────────────────────
-FROM ${APP_MODE}-app AS final
-
+FROM ${APP_MODE}-app

@@ -1,61 +1,60 @@
 #!/usr/bin/env node
-/**
- * Desktop App Server Mode (Headless)
- * Runs the desktop app's TCP server functionality without Electron GUI
- */
-
+// Headless mode: one printer without a user interface, set up with environment variables
 const { VirtualPrinter, defaults, describeFaults } = require('./core');
 
-// Load configs from environment or defaults
-const configs = {
-  ...defaults,
-  isOn: process.env.IS_ON !== 'false',
-  density: process.env.DENSITY || '8',
-  width: process.env.WIDTH || '4',
-  height: process.env.HEIGHT || '6',
-  unit: process.env.UNIT || '1',
-  host: process.env.HOST || '0.0.0.0',
-  port: process.env.PORT || '9100',
-  bufferSize: process.env.BUFFER_SIZE || '4096',
-  keepTcpSocket: process.env.KEEP_TCP_SOCKET !== 'false',
-  saveLabels: process.env.SAVE_LABELS === 'true',
-  filetype: process.env.FILETYPE || '3',
-  path: process.env.LABELS_PATH || '/app/labels',
-  model: process.env.MODEL || defaults.model,
-  firmware: process.env.FIRMWARE || defaults.firmware,
-  serialNumber: process.env.SERIAL_NUMBER || defaults.serialNumber,
-  // Status flags
-  zplHeadOpen: process.env.ZPL_HEAD_OPEN === 'true',
-  zplPaperOut: process.env.ZPL_PAPER_OUT === 'true',
-  zplRibbonOut: process.env.ZPL_RIBBON_OUT === 'true',
-  zplCutterFault: process.env.ZPL_CUTTER_FAULT === 'true',
-  zplHeadTooHot: process.env.ZPL_HEAD_TOO_HOT === 'true',
-  zplMotorOverheat: process.env.ZPL_MOTOR_OVERHEAT === 'true',
-  zplPrinterPaused: process.env.ZPL_PRINTER_PAUSED === 'true',
-  zplPaperJam: process.env.ZPL_PAPER_JAM === 'true',
-  zplRewindFault: process.env.ZPL_REWIND_FAULT === 'true',
+const { env } = process;
+
+// Settings that differ from core/defaults.js. The labels path is that of the Docker image.
+const DEFAULTS = { ...defaults, isOn: true, path: '/app/labels' };
+
+const VARIABLES = {
+  IS_ON: 'isOn',
+  DENSITY: 'density',
+  WIDTH: 'width',
+  HEIGHT: 'height',
+  UNIT: 'unit',
+  HOST: 'host',
+  PORT: 'port',
+  KEEP_TCP_SOCKET: 'keepTcpSocket',
+  SAVE_LABELS: 'saveLabels',
+  FILETYPE: 'filetype',
+  LABELS_PATH: 'path',
+  MODEL: 'model',
+  FIRMWARE: 'firmware',
+  SERIAL_NUMBER: 'serialNumber',
+  ZPL_HEAD_OPEN: 'zplHeadOpen',
+  ZPL_PAPER_OUT: 'zplPaperOut',
+  ZPL_RIBBON_OUT: 'zplRibbonOut',
+  ZPL_CUTTER_FAULT: 'zplCutterFault',
+  ZPL_HEAD_TOO_HOT: 'zplHeadTooHot',
+  ZPL_MOTOR_OVERHEAT: 'zplMotorOverheat',
+  ZPL_PRINTER_PAUSED: 'zplPrinterPaused',
+  ZPL_PAPER_JAM: 'zplPaperJam',
+  ZPL_REWIND_FAULT: 'zplRewindFault',
 };
+
+// A switch only changes with "true" or "false", any other setting unless it is empty
+function readVariable(name, defaultValue) {
+  const value = env[name];
+  if (typeof defaultValue === 'boolean') return defaultValue ? value !== 'false' : value === 'true';
+  return value || defaultValue;
+}
+
+const configs = { ...DEFAULTS };
+for (const [name, setting] of Object.entries(VARIABLES)) configs[setting] = readVariable(name, DEFAULTS[setting]);
 
 if (!configs.isOn) {
   console.log('Server is disabled (IS_ON=false)');
   process.exit(0);
 }
 
-// There is no display in headless mode, so labels are only processed when saved
-const printer = new VirtualPrinter(configs, {
-  display: false,
-  labelaryUrl: process.env.LABELARY_URL,
-});
+// There is no display, so labels are only processed when they are saved
+const printer = new VirtualPrinter(configs, { display: false, labelaryUrl: env.LABELARY_URL });
 
 printer.on('started', () => {
-  console.log(`ZPL Printer Desktop Server started on ${configs.host}:${configs.port}`);
-  console.log(`Configuration:`, {
-    density: configs.density,
-    width: configs.width,
-    height: configs.height,
-    unit: configs.unit,
-    keepTcpSocket: configs.keepTcpSocket,
-  });
+  const { host, port, density, width, height, unit, keepTcpSocket } = configs;
+  console.log(`ZPL Printer Desktop Server started on ${host}:${port}`);
+  console.log('Configuration:', { density, width, height, unit, keepTcpSocket });
 });
 printer.on('connected', (client) => console.log(`CONNECTED: ${client}`));
 printer.on('disconnected', (client) => console.log(`DISCONNECTED: ${client}`));
@@ -72,10 +71,10 @@ printer.on('server-error', (err) => {
 
 printer.start();
 
-// Graceful shutdown: finish the labels that are still being saved
+// Finish the labels that are still being saved
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {
-    console.log(`${signal} received, shutting down gracefully`);
+    console.log(`${signal} received, shutting down`);
     printer.stop();
     await printer.printing;
     process.exit(0);

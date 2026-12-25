@@ -1,84 +1,49 @@
 const path = require('path');
+const { version } = require('./package.json');
 
-const packageJson = require('./package.json');
+const icon = (file) => path.join(__dirname, 'icons', file);
 
-const {version} = packageJson;
-const iconDir = path.resolve(__dirname, 'icons');
+// The desktop app does not need these
+const ignore = [/^\/(\.github|docs|js-client|scripts|web)($|\/)/, /^\/core\/(node_modules|test)($|\/)/];
 
-const config = {
-    packagerConfig: {
-        name: "ZPL Printer",
-        executableName: 'zpl-printer',
-        icon: path.resolve(__dirname, 'icons', 'icon'),
+module.exports = {
+  packagerConfig: {
+    name: 'ZPL Printer',
+    executableName: 'zpl-printer',
+    icon: icon('icon'), // .ico or .icns
+    ignore,
+  },
+  makers: [
+    {
+      name: '@rabbitholesyndrome/electron-forge-maker-portable',
+      platforms: ['win32'],
+      config: { portable: { artifactName: '${name}-portable-${version}.exe' } },
     },
-    makers: [
-        {
-            name: "@rabbitholesyndrome/electron-forge-maker-portable",
-            platforms: ['win32'],
-            config: {
-                portable: {
-                    artifactName: "${name}-portable-${version}.exe"
-                }
-            }
-        },
-        {
-            name: "@electron-forge/maker-squirrel",
-            platforms: ['win32'],
-            config: (arch) => ({
-                name: "zpl-printer",
-                exe: 'zpl-printer.exe',
-                iconUrl: "https://github.com/sshaizkhan/zpl-printer-emulator/tree/master",
-                noMsi: true,
-                setupExe: `zpl-printer-${version}-win32-${arch}-setup.exe`,
-                setupIcon: path.resolve(iconDir, "icon.ico"),
-            })
-        },
-        {
-            name: "@electron-forge/maker-zip",
-            platforms: [
-                "darwin",
-                "linux"
-            ]
-        },
-        {
-            name: "@electron-forge/maker-deb",
-            config: {
-                icon: {
-                    scalable: path.resolve(iconDir, 'icon.svg')
-                }
-            }
-        },
-        {
-            name: "@electron-forge/maker-rpm",
-            config: {
-                icon: {
-                    scalable: path.resolve(iconDir, 'icon.svg')
-                }
-            }
-        },
-        {
-            name: "@pengx17/electron-forge-maker-appimage",
-            platforms: ['linux'],
-            config: {
-                options: {
-                    icon: path.resolve(iconDir, '512x512.png')
-                }
-            }
-        }
-    ],
-    publishers: [
-        {
-            name: "@electron-forge/publisher-github",
-            config: {
-                repository: {
-                    owner: "sshaizkhan",
-                    name: "zpl-printer-emulator"
-                },
-                prerelease: false,
-                draft: true
-            }
-        }
-    ]
+    {
+      name: '@electron-forge/maker-squirrel',
+      platforms: ['win32'],
+      config: (arch) => ({
+        name: 'zpl-printer',
+        exe: 'zpl-printer.exe',
+        iconUrl: 'https://github.com/sshaizkhan/zpl-printer-emulator/tree/master',
+        noMsi: true,
+        setupExe: `zpl-printer-${version}-win32-${arch}-setup.exe`,
+        setupIcon: icon('icon.ico'),
+      }),
+    },
+    { name: '@electron-forge/maker-zip', platforms: ['darwin', 'linux'] },
+    { name: '@electron-forge/maker-deb', config: { icon: { scalable: icon('icon.svg') } } },
+    { name: '@electron-forge/maker-rpm', config: { icon: { scalable: icon('icon.svg') } } },
+    {
+      name: '@pengx17/electron-forge-maker-appimage',
+      platforms: ['linux'],
+      config: { options: { icon: icon('512x512.png') } },
+    },
+  ],
+  publishers: [
+    {
+      name: '@electron-forge/publisher-github',
+      config: { repository: { owner: 'sshaizkhan', name: 'zpl-printer-emulator' }, prerelease: false, draft: true },
+    },
+  ],
 };
-
-module.exports = config;

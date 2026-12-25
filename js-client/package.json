@@ -8,10 +8,20 @@
     "url": "git+https://github.com/sshaizkhan/zpl-printer-emulator.git",
     "directory": "js-client"
   },
-  "keywords": ["zpl", "zebra", "label", "printer", "emulator", "testing"],
+  "keywords": [
+    "zpl",
+    "zebra",
+    "label",
+    "printer",
+    "emulator",
+    "testing"
+  ],
   "main": "index.js",
   "types": "index.d.ts",
-  "files": ["index.js", "index.d.ts"],
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
   "engines": {
     "node": ">=18"
   },

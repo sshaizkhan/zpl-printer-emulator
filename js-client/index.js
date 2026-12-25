@@ -26,7 +26,8 @@ class ZplPrinterError extends Error {
 }
 
 const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64');
-const describe = ({ fields }) => fields.map(({ type, data }) => `${type} ${JSON.stringify(data)}`).join(', ') || 'no text or barcode';
+const describe = ({ fields }) =>
+  fields.map(({ type, data }) => `${type} ${JSON.stringify(data)}`).join(', ') || 'no text or barcode';
 
 function query(parameters) {
   const search = new URLSearchParams();
@@ -58,7 +59,12 @@ class Label {
 
   // Compare with a PNG file. tolerance is the percentage of pixels that may differ.
   async compare(png, { tolerance } = {}) {
-    const result = await this.printer._request('POST', `/labels/${this.id}/compare${query({ tolerance })}`, png, 'image/png');
+    const result = await this.printer._request(
+      'POST',
+      `/labels/${this.id}/compare${query({ tolerance })}`,
+      png,
+      'image/png'
+    );
     return { ...result, diff: result.diff && fromDataUrl(result.diff) };
   }
 
@@ -101,7 +107,9 @@ class ZplPrinter {
 
   /** Add a printer with its own port and labels, and start it. Call remove() when done. */
   static async create(url, { name, ...settings } = {}) {
-    const { printer: { id } } = await new ZplPrinter(url)._call('POST', '/api/printers', { name });
+    const {
+      printer: { id },
+    } = await new ZplPrinter(url)._call('POST', '/api/printers', { name });
     const printer = new ZplPrinter(url, { printerId: id });
     try {
       if (Object.keys(settings).length) await printer.configure(settings);
@@ -213,7 +221,10 @@ class ZplPrinter {
   // Say why no label came, so that a failing test can be understood from its message
   async _explain(err, { text, barcode }) {
     const { details } = err;
-    const wanted = [text !== undefined && `text ${JSON.stringify(text)}`, barcode !== undefined && `barcode ${JSON.stringify(barcode)}`];
+    const wanted = [
+      text !== undefined && `text ${JSON.stringify(text)}`,
+      barcode !== undefined && `barcode ${JSON.stringify(barcode)}`,
+    ];
     const lines = [details.error];
     if (wanted.some(Boolean)) lines.push(`Expected: ${wanted.filter(Boolean).join(' and ')}`);
     if (details.reason) lines.push(`The printer does not print: ${details.reason}. Labels waiting: ${details.waiting}`);
@@ -249,9 +260,13 @@ class ZplPrinter {
     try {
       answer = JSON.parse(text);
     } catch {
-      throw new ZplPrinterError(`${this.url} is not a ZPL printer emulator, or an old version (${method} ${path} returned ${status})`, { status });
+      throw new ZplPrinterError(
+        `${this.url} is not a ZPL printer emulator, or an old version (${method} ${path} returned ${status})`,
+        { status }
+      );
     }
-    if (status >= 400) throw new ZplPrinterError(answer.error || `${method} ${path} returned ${status}`, { status, details: answer });
+    if (status >= 400)
+      throw new ZplPrinterError(answer.error || `${method} ${path} returned ${status}`, { status, details: answer });
     return answer;
   }
 }

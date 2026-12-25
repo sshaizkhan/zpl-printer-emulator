@@ -24,9 +24,9 @@ The web application serves its API on the same port as its UI (4000 by default).
 | DELETE | `/api/printers/:printerId/labels` | Clear all labels for a printer |
 | DELETE | `/api/printers/:printerId/labels/:labelId` | Remove one label |
 
-The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/status` and `/api/labels`, including `wait`, `image.png` and `compare`.
+The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/status` and `/api/labels`, including everything below `labels`.
 
-`tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port.
+Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port.
 
 ## Labels
 
@@ -152,4 +152,5 @@ Changed settings and the odometer start again when the emulator is restarted.
 - `tcp-status` — TCP server started/stopped for a printer
 - `print-status` — A fault stopped printing, a label was held, or printing resumed
 - `label` — New label rendered for a printer
+- `label-removed` — One label removed from a printer
 - `labels-cleared` — Labels cleared for a printer

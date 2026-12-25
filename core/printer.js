@@ -176,9 +176,12 @@ class VirtualPrinter extends EventEmitter {
   // Returns a promise per label, which resolves once it is printed, held or cancelled
   _addLabels(data) {
     const labels = data.split(/\^XZ/i).filter((part) => part.trim());
-    return labels.map((part) => new Promise((settle) => {
-      this.waiting.push({ zpl: part.trimStart() + '^XZ', settle });
-    }));
+    return labels.map(
+      (part) =>
+        new Promise((settle) => {
+          this.waiting.push({ zpl: part.trimStart() + '^XZ', settle });
+        })
+    );
   }
 
   _cancelWaiting() {
@@ -298,7 +301,9 @@ class VirtualPrinter extends EventEmitter {
       text = text.replace(HTTP_POST, '');
     } else if (text.includes('Host:') && text.includes('Connection: keep-alive') && text.includes('HTTP')) {
       this.emit('rejected');
-      sock.end(httpResponse('500 Internal Server Error', { success: false, message: 'Ajax call could not be handled' }));
+      sock.end(
+        httpResponse('500 Internal Server Error', { success: false, message: 'Ajax call could not be handled' })
+      );
       return;
     }
 

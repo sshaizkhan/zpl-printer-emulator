@@ -7,7 +7,6 @@ module.exports = Object.freeze({
   unit: '1', // 1 = inches, 2 = cm, 3 = mm, 4 = pixels
   host: '0.0.0.0',
   port: '9100',
-  bufferSize: '4096',
   keepTcpSocket: true,
   // What the printer says it is
   model: 'ZPL-EMULATOR',

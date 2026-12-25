@@ -60,9 +60,18 @@ test('labels are rendered offline at the configured size', async (t) => {
 
 test('every barcode type of the label designer is drawn as bars, not as text', async () => {
   const barcodes = {
-    'BCN,80,N': 'ABC123', 'B3N,N,80,N': 'A1', 'BKN,N,80,N,N,A,B': '12345', 'BMN,B,80,N': '123456', 'BZN,40,N': '12345',
-    'B5N,40,N': '12345678901', 'BZN,40,N,N,3': '01234567094987654321', 'BEN,80,N': '590123412345',
-    'BQN,2,4': 'QA,HELLO', 'BXN,6,200': 'HELLO', 'B7N,8,5': 'HELLO', 'BON,4': 'HELLO',
+    'BCN,80,N': 'ABC123',
+    'B3N,N,80,N': 'A1',
+    'BKN,N,80,N,N,A,B': '12345',
+    'BMN,B,80,N': '123456',
+    'BZN,40,N': '12345',
+    'B5N,40,N': '12345678901',
+    'BZN,40,N,N,3': '01234567094987654321',
+    'BEN,80,N': '590123412345',
+    'BQN,2,4': 'QA,HELLO',
+    'BXN,6,200': 'HELLO',
+    'B7N,8,5': 'HELLO',
+    'BON,4': 'HELLO',
   };
   const blank = await render('^XA^FO50,50^FD ^FS^XZ', defaults);
   for (const [command, data] of Object.entries(barcodes)) {
@@ -295,7 +304,10 @@ test('the printer identifies itself with its settings', async () => {
   assert.equal(await ask(printer, '! U1 getvar "device.unique_id"\r\n'), '"ABC1"');
   assert.match(await ask(printer, '^XA^HH^XZ'), /\r\n {2}V84.1 <- {12}FIRMWARE\r\n/);
   const other = createPrinter({ port: '9101' });
-  assert.equal(await ask(other, '~HQSN~HQHA'), '\x02SERIAL NUMBER\r\nEMU00009101\x03\x02MAC ADDRESS\r\n02:00:00:00:23:8d\x03');
+  assert.equal(
+    await ask(other, '~HQSN~HQHA'),
+    '\x02SERIAL NUMBER\r\nEMU00009101\x03\x02MAC ADDRESS\r\n02:00:00:00:23:8d\x03'
+  );
 });
 
 test('a ~HQ report that does not exist is not answered or printed', async () => {
@@ -316,12 +328,18 @@ test('the odometer counts printed labels, not waiting ones', async () => {
 
 test('^HH and ^HW are answered, and only a real label around them is printed', async () => {
   const printer = createPrinter();
-  assert.match(await ask(printer, '^XA\n^HWE:*.FNT\n^XZ'), /^\x02\r\n- DIR E:\*\.FNT\r\n\* E:TT0003M_\.FNT {2}169188 {5}\r\n\r\n- +\d+ bytes free/);
+  assert.match(
+    await ask(printer, '^XA\n^HWE:*.FNT\n^XZ'),
+    /^\x02\r\n- DIR E:\*\.FNT\r\n\* E:TT0003M_\.FNT {2}169188 {5}\r\n\r\n- +\d+ bytes free/
+  );
   assert.doesNotMatch(await ask(printer, '^XA^HWR:*.*^XZ'), /TT0003M_/);
   assert.doesNotMatch(await ask(printer, '^XA^HWE:A?.*^XZ'), /TT0003M_/);
   assert.ok(!printer.names().includes('label') && !printer.names().includes('render-error'));
   await printer.receive('^XA^HH^XZ' + LABEL + LABEL.replace('^XZ', '^HH^XZ'));
-  assert.deepEqual(printer.log.filter(([event]) => event === 'label').map(([, { zpl }]) => zpl), [LABEL, LABEL]);
+  assert.deepEqual(
+    printer.log.filter(([event]) => event === 'label').map(([, { zpl }]) => zpl),
+    [LABEL, LABEL]
+  );
 });
 
 test('Set-Get-Do settings can be read and changed', async () => {
@@ -332,7 +350,12 @@ test('Set-Get-Do settings can be read and changed', async () => {
   assert.equal(await get('constructor'), '"?"');
   assert.equal(await ask(printer, '! U1 setvar "media.speed" "6"\r\n! U1 getvar "media.speed"\r\n'), '"6"');
   assert.match(await ask(printer, '^XA^HH^XZ'), / 6 IPS +PRINT SPEED/);
-  for (const line of ['setvar "media.speed" "99"', 'setvar "head.latch" "open"', 'setvar "constructor" "x"', 'setvar "media.speed"']) {
+  for (const line of [
+    'setvar "media.speed" "99"',
+    'setvar "head.latch" "open"',
+    'setvar "constructor" "x"',
+    'setvar "media.speed"',
+  ]) {
     assert.equal(await ask(printer, `! U1 ${line}\r\n`), null);
     assert.match(printer.log.at(-1)[1].message, /^Ignored/);
   }
@@ -362,8 +385,21 @@ test('the texts and barcodes of a label are listed', () => {
     { type: 'text', data: 'a~b, c', x: 50, y: 60 },
     { type: 'code128', data: 'AB\x1dC>12', x: 10, y: 0 },
   ]);
-  assert.deepEqual(list('^xa^fo1,1^bqn,2,6^fdQA,https://x.y^fs^FO1,1^BQN,2,6^FDMM,Ahi^FS^xz'), [['qrcode', 'https://x.y'], ['qrcode', 'hi']]);
-  assert.deepEqual(list('^XA^FO1,1^FH^FDCaf_C3_A9 _5E^FS^FO1,1^FH#^FD#41_42^FS^XZ'), [['text', 'Café ^'], ['text', 'A_42']]);
-  assert.deepEqual(list('^XA^FO1,1^FB200,2^FDone\\&two^FS^FO1,1^SN007,1,Y^FS^FO1,1^GB9,9,9^FS^XZ'), [['text', 'one\ntwo'], ['text', '007']]);
-  assert.deepEqual(list('^XA^FO1,1^BEN^FD123^FO2,2^FDno end^XZ^XA^FO1,1^FDnext^FS^XZ'), [['ean13', '123'], ['text', 'no end'], ['text', 'next']]);
+  assert.deepEqual(list('^xa^fo1,1^bqn,2,6^fdQA,https://x.y^fs^FO1,1^BQN,2,6^FDMM,Ahi^FS^xz'), [
+    ['qrcode', 'https://x.y'],
+    ['qrcode', 'hi'],
+  ]);
+  assert.deepEqual(list('^XA^FO1,1^FH^FDCaf_C3_A9 _5E^FS^FO1,1^FH#^FD#41_42^FS^XZ'), [
+    ['text', 'Café ^'],
+    ['text', 'A_42'],
+  ]);
+  assert.deepEqual(list('^XA^FO1,1^FB200,2^FDone\\&two^FS^FO1,1^SN007,1,Y^FS^FO1,1^GB9,9,9^FS^XZ'), [
+    ['text', 'one\ntwo'],
+    ['text', '007'],
+  ]);
+  assert.deepEqual(list('^XA^FO1,1^BEN^FD123^FO2,2^FDno end^XZ^XA^FO1,1^FDnext^FS^XZ'), [
+    ['ean13', '123'],
+    ['text', 'no end'],
+    ['text', 'next'],
+  ]);
 });

@@ -28,6 +28,14 @@
 - `~HS` had a fixed label length and fields of the wrong width.
 - `~HS` reported an overheated printhead as too cold.
 - Desktop: adding or removing a printer cleared every label, and closing Settings could switch a printer on or off.
+- Web: saving the settings or errors undid changes made in the meantime, such as a pause with `~PP`.
+- Web: the settings form replaced some label sizes and other values by its own defaults.
+- Label designer: a comma or a decimal number could not be typed in some fields.
+- Desktop: closing the errors dialog without saving kept its changes, and the printer was off while its settings were open.
+- Desktop: a printer name could contain HTML.
+- Desktop: the app only looks for updates on Windows. On Linux and for the unsigned macOS app they never worked.
+- An unknown API path never got an answer. It now returns 404.
+- `DELETE /api/labels/:labelId` was missing for the first printer.
 - Docker: `SAVE_LABELS` was ignored in headless mode, and `WEB_PORT` and `TCP_PORT` had no effect.
 - Docker: the config volume hid newer server code after an upgrade.
 
@@ -35,10 +43,18 @@
 - The web app, desktop app and headless mode share one implementation of the printer, in `core/`.
 - Saved labels are numbered after the files already in the folder, and the folder is created if it is missing.
 - `~PS` ends a simulated pause for good, not only until the next restart.
-- Docker: in the web image, the server is now in `/app/web/server`. `web/docker-compose.yml` builds the main `Dockerfile`.
+- Docker: in the web image, the server is now in `/app/web/server`.
 - `POST /config` ignores `isOn` and `counter`. `POST /tcp/start` returns 409 when the port cannot be opened.
+- API errors are always JSON with the reason in `error`. A label that cannot be previewed returns 422 instead of 500.
+- The web UI needs no internet access: its fonts are included.
+- The web and desktop apps share the label designer and the list of faults, in `core/`.
 - All packages share one version number.
 - A release is only created when every check passes and every installer was built.
+
+### Removed
+- The buffer size setting and `BUFFER_SIZE`. They never had an effect.
+- The `tcp-connection` Socket.IO event, which was not documented.
+- `web/docker-compose.yml`. Use the main `docker-compose.yml`, or `docker run`.
 
 ## 5.0
 

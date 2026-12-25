@@ -1,10 +1,34 @@
 // Barcode commands and the type they are reported as
 const BARCODES = {
-  B0: 'aztec', B1: 'code11', B2: 'interleaved2of5', B3: 'code39', B4: 'code49', B5: 'planet', B7: 'pdf417',
-  B8: 'ean8', B9: 'upce', BA: 'code93', BB: 'codablock', BC: 'code128', BD: 'maxicode', BE: 'ean13',
-  BF: 'micropdf417', BI: 'industrial2of5', BJ: 'standard2of5', BK: 'codabar', BL: 'logmars', BM: 'msi',
-  BO: 'aztec', BP: 'plessey', BQ: 'qrcode', BR: 'gs1databar', BS: 'upcextension', BT: 'tlc39', BU: 'upca',
-  BX: 'datamatrix', BZ: 'postal',
+  B0: 'aztec',
+  B1: 'code11',
+  B2: 'interleaved2of5',
+  B3: 'code39',
+  B4: 'code49',
+  B5: 'planet',
+  B7: 'pdf417',
+  B8: 'ean8',
+  B9: 'upce',
+  BA: 'code93',
+  BB: 'codablock',
+  BC: 'code128',
+  BD: 'maxicode',
+  BE: 'ean13',
+  BF: 'micropdf417',
+  BI: 'industrial2of5',
+  BJ: 'standard2of5',
+  BK: 'codabar',
+  BL: 'logmars',
+  BM: 'msi',
+  BO: 'aztec',
+  BP: 'plessey',
+  BQ: 'qrcode',
+  BR: 'gs1databar',
+  BS: 'upcextension',
+  BT: 'tlc39',
+  BU: 'upca',
+  BX: 'datamatrix',
+  BZ: 'postal',
 };
 const GROUP_SEPARATOR = '\x1d'; // what a scanner returns for FNC1
 
@@ -12,7 +36,9 @@ const GROUP_SEPARATOR = '\x1d'; // what a scanner returns for FNC1
 function decodeHex(data, indicator) {
   const mark = indicator.replace(/[^\w]/g, '\\$&');
   return data.replace(new RegExp(`(?:${mark}[0-9a-f]{2})+`, 'gi'), (codes) =>
-    Buffer.from(codes.match(new RegExp(`${mark}[0-9a-f]{2}`, 'gi')).map((code) => parseInt(code.slice(-2), 16))).toString('utf8')
+    Buffer.from(
+      codes.match(new RegExp(`${mark}[0-9a-f]{2}`, 'gi')).map((code) => parseInt(code.slice(-2), 16))
+    ).toString('utf8')
   );
 }
 

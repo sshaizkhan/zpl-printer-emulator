@@ -7,13 +7,26 @@ const { RAM_KB, FLASH_BYTES_FREE, identity, labelDots, hostIdentification, direc
 const { dpi } = require('./render');
 
 const PRINT_MODES = {
-  T: 'tear off', P: 'peel off', R: 'rewind', A: 'applicator', C: 'cutter', D: 'delayed cut',
-  F: 'rfid', L: 'linerless peel', U: 'linerless rewind', K: 'kiosk', V: 'linerless tear', S: 'stream',
+  T: 'tear off',
+  P: 'peel off',
+  R: 'rewind',
+  A: 'applicator',
+  C: 'cutter',
+  D: 'delayed cut',
+  F: 'rfid',
+  L: 'linerless peel',
+  U: 'linerless rewind',
+  K: 'kiosk',
+  V: 'linerless tear',
+  S: 'stream',
 };
 
 const inRange = (min, max, digits) => (value) =>
   /^\d+(\.\d+)?$/.test(value) && value >= min && value <= max ? Number(value).toFixed(digits) : null;
-const oneOf = (...values) => (value) => (values.includes(value.toLowerCase()) ? value.toLowerCase() : null);
+const oneOf =
+  (...values) =>
+  (value) =>
+    values.includes(value.toLowerCase()) ? value.toLowerCase() : null;
 
 // Settings that can be changed: the value at start, and what a new value becomes (null: refused)
 const WRITABLE = {
@@ -73,7 +86,11 @@ class SgdSettings {
     if (verb.toLowerCase() === 'do' && name === 'file.dir') {
       return { response: directory(value) };
     }
-    return { message: this.set(name, value) ? `${name} is now "${this.values[name]}"` : `Ignored: ${name} cannot be set to "${value}"` };
+    return {
+      message: this.set(name, value)
+        ? `${name} is now "${this.values[name]}"`
+        : `Ignored: ${name} cannot be set to "${value}"`,
+    };
   }
 }
 

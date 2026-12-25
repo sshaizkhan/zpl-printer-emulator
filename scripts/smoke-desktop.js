@@ -58,7 +58,8 @@ async function evaluate(expression) {
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   try {
     return await new Promise((resolve, reject) => {
-      socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+      socket.onopen = () =>
+        socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
       socket.onmessage = ({ data }) => resolve(JSON.parse(data).result.result.value);
       socket.onerror = () => reject(new Error('Cannot talk to the window'));
     });
@@ -79,12 +80,17 @@ async function main() {
   });
   try {
     await Promise.race([check(), exited]);
+  } catch (err) {
+    console.error(err); // now, in case the app does not stop
+    process.exitCode = 1;
   } finally {
     app.removeAllListeners('exit');
     if (app.exitCode === null && app.pid) {
       const stopped = new Promise((resolve) => app.once('exit', resolve));
       app.kill();
+      const force = setTimeout(() => app.kill('SIGKILL'), 5000);
       await stopped;
+      clearTimeout(force);
     }
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
   }

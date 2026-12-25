@@ -5,30 +5,24 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Roboto', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"Roboto Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['"Roboto Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['"Roboto Mono Variable"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        // Mujin orange — primary accent
         brand: {
           50: '#fdf1ea',
           100: '#fbe0cf',
-          200: '#f6bd9c',
-          300: '#f19a68',
           400: '#ec7d42',
           500: '#e76125',
           600: '#c94e1a',
           700: '#a13d14',
-          800: '#7a2f10',
           900: '#54200b',
-          950: '#331306',
         },
-        // Mujin red — danger/error accent
         signal: {
           500: '#d21419',
           600: '#b01115',
         },
-        // warm near-black surfaces, replaces default cool gray
+        // Warmer than the default gray
         gray: {
           50: '#f7f6f5',
           100: '#ececec',
@@ -44,27 +38,20 @@ export default {
         },
       },
       animation: {
-        'slide-in': 'slideIn 0.3s ease-out',
-        'fade-in': 'fadeIn 0.2s ease-out',
-        'pulse-glow': 'pulseGlow 2s ease-in-out infinite',
-        'pulse-glow-green': 'pulseGlowGreen 2s ease-in-out infinite',
+        'fade-in': 'fade-in 0.2s ease-out',
+        'slide-in': 'slide-in 0.3s ease-out',
+        label: 'label 0.5s ease-out',
+        notification: 'notification 0.3s ease-out',
+        'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
       },
       keyframes: {
-        slideIn: {
-          '0%': { transform: 'translateY(-10px)', opacity: '0' },
-          '100%': { transform: 'translateY(0)', opacity: '1' },
-        },
-        fadeIn: {
-          '0%': { opacity: '0' },
-          '100%': { opacity: '1' },
-        },
-        pulseGlow: {
-          '0%, 100%': { boxShadow: '0 0 0 0 rgba(231, 97, 37, 0.55)' },
-          '50%': { boxShadow: '0 0 0 4px rgba(231, 97, 37, 0)' },
-        },
-        pulseGlowGreen: {
-          '0%, 100%': { boxShadow: '0 0 0 0 rgba(16, 185, 129, 0.55)' },
-          '50%': { boxShadow: '0 0 0 4px rgba(16, 185, 129, 0)' },
+        'fade-in': { from: { opacity: '0' } },
+        'slide-in': { from: { transform: 'translateY(-10px)', opacity: '0' } },
+        label: { from: { transform: 'translateY(-20px)', opacity: '0' } },
+        notification: { from: { transform: 'translateX(100%)', opacity: '0' } },
+        'pulse-glow': {
+          '0%, 100%': { boxShadow: '0 0 0 0 rgb(16 185 129 / 0.55)' },
+          '50%': { boxShadow: '0 0 0 4px rgb(16 185 129 / 0)' },
         },
       },
     },
