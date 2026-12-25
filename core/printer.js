@@ -4,9 +4,11 @@ const net = require('net');
 const path = require('path');
 const { ZplCommands } = require('./commands');
 const { heldBy, isTruthy } = require('./faults');
+const { splitFormats } = require('./formats');
 const { labelSize, render: renderHere } = require('./render');
 
 const IDLE_MS = 100; // silence that marks the end of a job
+const UNFINISHED_MS = 3000; // the same, while a label has not reached its ^XZ
 const HTTP_POST = /^POST [^\r\n]* HTTP\/[\d.]+\r\n(?:[^\r\n]+\r\n)*\r\n/;
 const EXTENSIONS = { 1: 'png', 2: 'pdf', 3: 'raw' };
 
@@ -20,6 +22,14 @@ function decodeBase64(text) {
   }
   return Buffer.from(compact, 'base64').toString('utf8');
 }
+
+// Whether data stops in the middle of a label
+function isUnfinished(data) {
+  const last = (command) => Math.max(data.lastIndexOf(command), data.lastIndexOf(command.toLowerCase()));
+  return last('^XA') > last('^XZ');
+}
+
+const shorten = (zpl) => (zpl.length > 40 ? `${zpl.slice(0, 40)}...` : zpl);
 
 function httpResponse(status, body) {
   const json = JSON.stringify(body);
@@ -46,6 +56,7 @@ function httpResponse(status, body) {
  * - started, stopped, server-error (Error)
  * - connected (client), disconnected (client), received ({ client, bytes }), rejected
  * - command ({ command, message, response })
+ *   Also for ZPL that prints nothing: only ^XA...^XZ with something to print is a label
  * - label ({ zpl, image, width, height }), render-error (Error)
  * - status ({ waiting, heldBy }) when printing stops or resumes, and for each label held
  * - saved ({ fileName, folder }), save-error (Error)
@@ -150,7 +161,7 @@ class VirtualPrinter extends EventEmitter {
         response += this._runCommand(part);
       }
     }
-    labels.push(...this._addLabels(labelData)); // without ^XZ
+    labels.push(...this._addLabels(labelData)); // what follows the last ^XZ
     if (response) onResponse(Buffer.from(response, 'utf8'));
 
     this.update();
@@ -175,13 +186,13 @@ class VirtualPrinter extends EventEmitter {
 
   // Returns a promise per label, which resolves once it is printed, held or cancelled
   _addLabels(data) {
-    const labels = data.split(/\^XZ/i).filter((part) => part.trim());
-    return labels.map(
-      (part) =>
-        new Promise((settle) => {
-          this.waiting.push({ zpl: part.trimStart() + '^XZ', settle });
-        })
-    );
+    const labels = [];
+    for (const { label, ignored, error } of splitFormats(data)) {
+      if (label) labels.push(new Promise((settle) => this.waiting.push({ zpl: label, settle })));
+      else if (error) this.emit('render-error', new Error(error));
+      else this.emit('command', { command: shorten(ignored), message: 'Ignored, it prints nothing' });
+    }
+    return labels;
   }
 
   _cancelWaiting() {
@@ -278,12 +289,13 @@ class VirtualPrinter extends EventEmitter {
       buffer = Buffer.concat([buffer, data]);
       this.emit('received', { client, bytes: buffer.length });
       clearTimeout(timer);
+      const silence = isUnfinished(buffer) ? UNFINISHED_MS : IDLE_MS;
       timer = setTimeout(() => {
         // Take the data out now: more may arrive while this job is rendering
         const job = buffer;
         buffer = Buffer.alloc(0);
         if (this.server === server) this._handleJob(sock, job, keepConnection);
-      }, IDLE_MS);
+      }, silence);
     });
     sock.on('close', () => {
       this.sockets.delete(sock);

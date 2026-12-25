@@ -34,12 +34,15 @@
 - Desktop: closing the errors dialog without saving kept its changes, and the printer was off while its settings were open.
 - Desktop: a printer name could contain HTML.
 - Desktop: the app only looks for updates on Windows. On Linux and for the unsigned macOS app they never worked.
+- A label that arrived with a pause of more than 0.1 seconds was printed in two parts. The printer now waits up to 3 seconds for its `^XZ`.
 - An unknown API path never got an answer. It now returns 404.
 - `DELETE /api/labels/:labelId` was missing for the first printer.
 - Docker: `SAVE_LABELS` was ignored in headless mode, and `WEB_PORT` and `TCP_PORT` had no effect.
 - Docker: the config volume hid newer server code after an upgrade.
 
 ### Changed
+- Only a format from `^XA` to `^XZ` with something to print becomes a label. Other commands, text and formats that only change settings are ignored. They were reported as failed labels, waited in the queue and could be saved as files.
+- Fields without `^XA` or `^XZ` are not printed any more, and are reported as an error.
 - The web app, desktop app and headless mode share one implementation of the printer, in `core/`.
 - Saved labels are numbered after the files already in the folder, and the folder is created if it is missing.
 - `~PS` ends a simulated pause for good, not only until the next restart.

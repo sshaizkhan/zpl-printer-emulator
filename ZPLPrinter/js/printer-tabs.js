@@ -85,7 +85,7 @@ function announceEvents(printer) {
   });
   printer.on('rejected', () => notify('An HTTP request that is not a print job was refused', error));
   printer.on('command', ({ command, message }) => {
-    notify(message ? `Command ${command} executed: ${message}` : `Replied to ${command}`);
+    notify(message ? `${command}: ${message}` : `Replied to ${command}`);
   });
   printer.on('render-error', ({ message }) => notify(`Label not rendered: ${message}`, error));
   printer.on('saved', ({ fileName, folder }) => {
