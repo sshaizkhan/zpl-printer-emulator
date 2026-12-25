@@ -50,9 +50,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: linux, arch: x64, os: ubuntu-latest }
-          - { platform: linux, arch: arm64, os: ubuntu-latest }
-          - { platform: linux, arch: armv7l, os: ubuntu-latest }
+          # The rpm of ubuntu-latest is too new for the installer builder
+          - { platform: linux, arch: x64, os: ubuntu-24.04 }
+          - { platform: linux, arch: arm64, os: ubuntu-24.04 }
+          - { platform: linux, arch: armv7l, os: ubuntu-24.04 }
           # No Windows arm64: an update could download the wrong architecture
           - { platform: windows, arch: x64, os: windows-latest }
           - { platform: windows, arch: ia32, os: windows-latest }
