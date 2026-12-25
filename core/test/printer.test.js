@@ -5,7 +5,7 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { VirtualPrinter, defaults, render } = require('..');
+const { VirtualPrinter, defaults, fields, render } = require('..');
 
 const LABEL = '^XA^FO50,50^A0N,50,50^FDHello^FS^XZ';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -354,4 +354,16 @@ test('Set-Get-Do can pause and resume the printer', async () => {
   await printer.receive('! U1 setvar "device.unpause" ""\r\n');
   await printer.printing;
   assert.equal(printer.names().at(-1), 'label');
+});
+
+test('the texts and barcodes of a label are listed', () => {
+  const list = (zpl) => fields(zpl).map(({ type, data }) => [type, data]);
+  assert.deepEqual(fields('^XA^FX note^FO50,60^A0N,40,40^FDa~b, c^FS\n^FT10^BY3^BCN,80,Y^FD>:AB>8C>012^FS^XZ'), [
+    { type: 'text', data: 'a~b, c', x: 50, y: 60 },
+    { type: 'code128', data: 'AB\x1dC>12', x: 10, y: 0 },
+  ]);
+  assert.deepEqual(list('^xa^fo1,1^bqn,2,6^fdQA,https://x.y^fs^FO1,1^BQN,2,6^FDMM,Ahi^FS^xz'), [['qrcode', 'https://x.y'], ['qrcode', 'hi']]);
+  assert.deepEqual(list('^XA^FO1,1^FH^FDCaf_C3_A9 _5E^FS^FO1,1^FH#^FD#41_42^FS^XZ'), [['text', 'Café ^'], ['text', 'A_42']]);
+  assert.deepEqual(list('^XA^FO1,1^FB200,2^FDone\\&two^FS^FO1,1^SN007,1,Y^FS^FO1,1^GB9,9,9^FS^XZ'), [['text', 'one\ntwo'], ['text', '007']]);
+  assert.deepEqual(list('^XA^FO1,1^BEN^FD123^FO2,2^FDno end^XZ^XA^FO1,1^FDnext^FS^XZ'), [['ean13', '123'], ['text', 'no end'], ['text', 'next']]);
 });

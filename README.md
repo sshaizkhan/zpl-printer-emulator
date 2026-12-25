@@ -50,10 +50,32 @@ See [Docker](docs/docker.md) for Compose, headless mode and all options. To run 
 
 ## Use it in tests
 
-Point your application at the emulator, then check what it printed:
+Point your application at the emulator and clear the labels of earlier tests:
 
 ```bash
-curl -s localhost:4000/api/labels | jq -r '.[0].zpl'
+curl -X DELETE localhost:4000/api/labels
+```
+
+After your application has printed, wait until a label with the expected text or barcode arrives. It fails after 10 seconds and tells why, for example that the paper is out:
+
+```bash
+curl -s --fail-with-body 'localhost:4000/api/labels/wait?barcode=12345678'
+```
+
+Each label lists its texts and barcodes:
+
+```bash
+curl -s localhost:4000/api/labels | jq '.[0].fields'
+```
+
+Save a label as a reference image, and compare later labels with it:
+
+```bash
+curl -s localhost:4000/api/labels/latest/image.png -o reference.png
+```
+
+```bash
+curl -s localhost:4000/api/labels/latest/compare -H 'Content-Type: image/png' --data-binary @reference.png | jq .match
 ```
 
 Simulate a fault and check that your application reacts to it:

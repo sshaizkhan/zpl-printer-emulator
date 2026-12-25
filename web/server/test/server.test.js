@@ -7,9 +7,18 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { PNG } = require('pngjs');
 
 const RENDER_MS = 400;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A white 10x10 image with some black pixels
+function testImage(blackPixels, width = 10) {
+  const png = new PNG({ width, height: 10 });
+  png.data.fill(255);
+  for (let i = 0; i < blackPixels; i++) png.data.fill(0, i * 4, i * 4 + 3);
+  return PNG.sync.write(png);
+}
 
 let labelary, server, base, tcpPort, configDir, labelDir;
 
@@ -44,8 +53,12 @@ async function connect() {
 
 before(async () => {
   labelary = http.createServer((req, res) => {
-    req.resume();
-    req.on('end', () => setTimeout(() => res.end('fake-png'), RENDER_MS));
+    let zpl = '';
+    req.on('data', (data) => (zpl += data));
+    req.on('end', () => setTimeout(() => {
+      if (zpl.includes('broken')) res.statusCode = 400;
+      res.end(testImage(zpl.includes('spot') ? 1 : 0));
+    }, RENDER_MS));
   });
   const labelaryPort = await listen(labelary);
 
@@ -167,4 +180,71 @@ test('the print API returns what the printer answers', async () => {
   const { body } = await api('POST', '/api/print', '~HQSN', 'text/plain');
   assert.equal(body.response, '\x02SERIAL NUMBER\r\nS1\x03');
   assert.equal((await api('POST', '/api/print', '^XA^FDA^FS^XZ', 'text/plain')).body.response, '');
+});
+
+const print = (zpl) => api('POST', '/api/print', zpl, 'text/plain');
+
+test('waiting ends as soon as enough labels match', async () => {
+  const waiting = api('GET', '/api/labels/wait?count=2&text=Order');
+  await print('^XA^FO1,1^FDOther^FS^XZ^XA^FO1,1^FDOrder 1^FS^XZ^XA^FO1,1^BCN^FD42^FS^FO1,1^FDOrder 2^FS^XZ');
+  const { status, body } = await waiting;
+  assert.equal(status, 200);
+  assert.deepEqual(body.map((label) => label.fields.at(-1).data), ['Order 2', 'Order 1']);
+  const find = async (query) => (await api('GET', `/api/labels?${query}`)).body.length;
+  assert.deepEqual([await find('barcode=42'), await find('barcode=4'), await find('text=42'), await find('barcode=42&text=Order%201')], [1, 0, 0, 0]);
+  const start = Date.now();
+  assert.equal((await api('GET', '/api/labels/wait?barcode=42')).body.length, 1); // already printed
+  assert.ok(Date.now() - start < 200);
+});
+
+test('waiting in vain tells why', async () => {
+  await print('^XA^FDbroken^FS^XZ');
+  await api('POST', '/api/config', { zplPaperOut: true });
+  await print('^XA^FDA^FS^XZ');
+  const { status, body } = await api('GET', '/api/labels/wait?timeout=50');
+  await print('~JA');
+  await api('POST', '/api/config', { zplPaperOut: false });
+  assert.equal(status, 408);
+  assert.match(body.renderErrors[0], /400/);
+  assert.deepEqual([body.found, body.printed, body.waiting, body.reason], [0, 0, 1, 'paper out']);
+  for (const query of ['count=0', 'count=x', 'count=51', 'timeout=-1', 'timeout=']) {
+    assert.equal((await api('GET', `/api/labels/wait?${query}`)).status, 400, query);
+  }
+});
+
+test('waiting ends when the printer is removed', async () => {
+  const { id } = (await api('POST', '/api/printers', {})).body.printer;
+  const waiting = api('GET', `/api/printers/${id}/labels/wait`);
+  await wait(50);
+  await api('DELETE', `/api/printers/${id}`);
+  assert.equal((await waiting).status, 404);
+  assert.equal((await api('GET', `/api/printers/${id}/labels/wait`)).status, 404);
+});
+
+test('a label is compared with a reference image', async () => {
+  assert.equal((await api('GET', '/api/labels/latest/image.png')).status, 404);
+  await print('^XA^FDspot^FS^XZ');
+  const image = Buffer.from(await (await fetch(base + '/api/labels/latest/image.png')).arrayBuffer());
+  assert.deepEqual(image, testImage(1));
+
+  const [{ id }] = (await api('GET', '/api/labels')).body;
+  const compare = async (reference, query = '', label = id) => {
+    const res = await fetch(`${base}/api/labels/${label}/compare${query}`, {
+      method: 'POST', headers: { 'Content-Type': 'image/png' }, body: reference,
+    });
+    return { status: res.status, ...(await res.json()) };
+  };
+  const same = await compare(image, '', 'latest');
+  assert.deepEqual([same.match, same.differentPixels, same.diff], [true, 0, null]);
+  const other = await compare(testImage(3));
+  assert.deepEqual([other.match, other.differentPixels, other.differentPercent], [false, 2, 2]);
+  const diff = PNG.sync.read(Buffer.from(other.diff.split(',')[1], 'base64'));
+  assert.deepEqual([...diff.data.subarray(4, 8)], [255, 0, 0, 255]);
+  assert.equal((await compare(testImage(3), '?tolerance=2')).match, true);
+  const wide = await compare(testImage(1, 20), '?tolerance=100');
+  assert.deepEqual([wide.match, wide.size, wide.expectedSize], [false, '10x10', '20x10']);
+  assert.equal((await compare(Buffer.from('not a png'))).status, 400);
+  assert.equal((await compare(image.subarray(0, 40))).status, 400);
+  assert.equal((await compare(image, '?tolerance=x')).status, 400);
+  assert.equal((await compare(image, '', 'none')).status, 404);
 });
