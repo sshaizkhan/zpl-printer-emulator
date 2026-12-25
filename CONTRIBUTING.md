@@ -69,3 +69,4 @@ The renderer's version is set in `package.json` and `core/package.json`. Change 
 1. Set the same version in `package.json`, `core/package.json`, `web/package.json`, `web/server/package.json`, `web/client/package.json` and `js-client/package.json`. CI checks that they match.
 2. Move the "Unreleased" entries in `CHANGELOG.md` under the new version.
 3. Push a tag such as `v5.1.0`. It must match the version. The Release workflow runs all checks, builds every installer and creates a draft release. If an installer fails, there is no draft: re-run the failed job.
+4. Check that the macOS workflow passed on the released commit before you publish the draft. It is separate because GitHub often has no free Mac.

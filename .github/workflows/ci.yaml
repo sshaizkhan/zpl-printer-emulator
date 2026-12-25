@@ -83,9 +83,7 @@ jobs:
             os: ubuntu-latest
           - name: Windows
             os: windows-latest
-          # Intel, because GitHub often has no free Arm machines and then cancels the job
-          - name: macOS
-            os: macos-15-intel
+          # macOS is in macos.yaml
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

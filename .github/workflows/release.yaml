@@ -57,9 +57,9 @@ jobs:
           # No Windows arm64: an update could download the wrong architecture
           - { platform: windows, arch: x64, os: windows-latest }
           - { platform: windows, arch: ia32, os: windows-latest }
-          # Intel machines build for both. GitHub often has no free Arm machines.
-          - { platform: macos, arch: x64, os: macos-15-intel }
-          - { platform: macos, arch: arm64, os: macos-15-intel }
+          # Not on a Mac: GitHub often has none free, and the unsigned app is the same
+          - { platform: macos, arch: x64, os: ubuntu-24.04, options: --platform=darwin }
+          - { platform: macos, arch: arm64, os: ubuntu-24.04, options: --platform=darwin }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -67,7 +67,7 @@ jobs:
           node-version: 22
           cache: yarn
       - run: yarn install --frozen-lockfile --network-timeout 100000
-      - run: yarn make --arch=${{ matrix.arch }}
+      - run: yarn make --arch=${{ matrix.arch }} ${{ matrix.options }}
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}-${{ matrix.arch }}
