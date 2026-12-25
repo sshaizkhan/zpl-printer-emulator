@@ -9,6 +9,10 @@ module.exports = Object.freeze({
   port: '9100',
   bufferSize: '4096',
   keepTcpSocket: true,
+  // What the printer says it is
+  model: 'ZPL-EMULATOR',
+  firmware: 'V5.0.0',
+  serialNumber: '', // empty: made from the port
   saveLabels: false,
   filetype: '3', // 1 = PNG, 2 = PDF, 3 = raw ZPL
   path: null,

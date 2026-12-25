@@ -5,17 +5,21 @@ import { FlaskConical, Printer, FileText, Sparkles } from 'lucide-react';
 export default function TestModal({ printerId, onClose }) {
   const [zplData, setZplData] = useState('');
   const [loading, setLoading] = useState(false);
+  const [reply, setReply] = useState('');
 
   const handlePrint = async () => {
     if (!zplData.trim()) return;
     setLoading(true);
+    setReply('');
     try {
-      await fetch(`/api/printers/${printerId}/print`, {
+      const res = await fetch(`/api/printers/${printerId}/print`, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },
         body: zplData,
       });
-      onClose();
+      const { response } = await res.json();
+      if (response) setReply(response);
+      else onClose();
     } catch (e) {
       console.error('Print error:', e);
     } finally {
@@ -81,6 +85,15 @@ export default function TestModal({ printerId, onClose }) {
           placeholder="Paste ZPL data here or use one of the templates above..."
           spellCheck={false}
         />
+
+        {reply && (
+          <div className="mt-3">
+            <h4 className="label-text">Printer reply</h4>
+            <pre className="max-h-60 overflow-auto rounded-md bg-gray-900 p-3 text-xs text-green-400 dark:bg-black">
+              {reply.replace(/\x02/g, '<STX>').replace(/\x03/g, '<ETX>')}
+            </pre>
+          </div>
+        )}
       </div>
 
       <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4 dark:border-gray-700">

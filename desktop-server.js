@@ -21,6 +21,9 @@ const configs = {
   saveLabels: process.env.SAVE_LABELS === 'true',
   filetype: process.env.FILETYPE || '3',
   path: process.env.LABELS_PATH || '/app/labels',
+  model: process.env.MODEL || defaults.model,
+  firmware: process.env.FIRMWARE || defaults.firmware,
+  serialNumber: process.env.SERIAL_NUMBER || defaults.serialNumber,
   // Status flags
   zplHeadOpen: process.env.ZPL_HEAD_OPEN === 'true',
   zplPaperOut: process.env.ZPL_PAPER_OUT === 'true',

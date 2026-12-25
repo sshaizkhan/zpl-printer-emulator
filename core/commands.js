@@ -1,35 +1,65 @@
 /**
- * Zebra tilde commands: finds them in the received data and builds the replies.
+ * Commands that the printer itself handles: finds them in the received data and builds the replies.
  */
-const COMMANDS = /(~(?:HQES|HS|HI|WC|WD|JA|PP|PS))/gi;
+const { isTruthy } = require('./faults');
+const replies = require('./replies');
+const { SgdSettings } = require('./sgd');
 
-// Settings come from forms, localStorage and JSON, so flags may be strings
-const isTruthy = (val) => [1, '1', true, 'true'].includes(val);
+const COMMANDS = new RegExp(
+  '(' +
+    [
+      '~HQ[A-Z]{0,2}',
+      '~(?:HS|HI|HM|WC|WD|JA|PP|PS)',
+      '\\^HH',
+      '\\^HW[^~^]*',
+      '! U1\\s+(?:getvar|setvar|do)\\s+"[^"\\r\\n]*"(?:[ \\t]+"[^"\\r\\n]*")?(?:\\r?\\n|\\s)?',
+    ].join('|') +
+    ')',
+  'i'
+);
+
+// These Set-Get-Do commands are the same as a tilde command
+const SGD_ALIASES = new Map([['device.pause', '~PP'], ['device.unpause', '~PS']]);
+
+function normalize(command) {
+  if (!command.startsWith('!')) return command.toUpperCase();
+  const [, name] = /^! U1\s+(?:setvar|do)\s+"([^"]*)"\s+"[^"]*"\s$/i.exec(command.replace(/\r\n$/, '\n')) || [];
+  return SGD_ALIASES.get(name) || command;
+}
 
 class ZplCommands {
   // configs is the live settings object of the printer; it is read on every command
   constructor(configs = {}) {
     this.configs = configs;
+    this.sgd = new SgdSettings(configs);
   }
 
   /**
-   * Split data at the known tilde commands: label data at even positions, commands at
+   * Split data at the known commands: label data at even positions, commands at
    * odd ones. They can be concatenated ("~JA~HS") or mixed with labels ("^XA...^XZ~HS").
    */
   split(data) {
-    return data.split(COMMANDS).map((part, i) => (i % 2 ? part.toUpperCase() : part));
+    return data.split(COMMANDS).map((part, i) => (i % 2 ? normalize(part) : part));
   }
 
   /**
-   * Run one command. Returns { response } for a query, { message } for an action,
-   * or null when the command is switched off. waiting is the number of labels that
-   * have not been printed yet.
+   * Run one command. Returns { response } for a query, { message } for an action or a
+   * command that is ignored, or null when the command is switched off.
+   * waiting is the number of labels that have not been printed yet, and odometer what
+   * has been printed since the start.
    */
-  run(cmd, waiting = 0) {
+  run(cmd, { waiting = 0, odometer = { labels: 0, inches: 0 } } = {}) {
+    if (cmd.startsWith('!')) {
+      return this.sgd.run(cmd, { odometer, hostStatus: () => this.getHostStatus(waiting) });
+    }
+    if (cmd.startsWith('^HW')) return { response: replies.directory(cmd.slice(3)) };
     switch (cmd) {
-      case '~HS': return { response: this.getPrinterStatus(waiting) };
+      case '~HS':
+        return { response: this.getHostStatus(waiting).map((line) => `\x02${line}\x03\r\n`).join('') };
       case '~HQES': return isTruthy(this.configs.disableHqes) ? null : { response: this.getHostQueryErrorStatus() };
-      case '~HI': return { response: this.getPrinterInfo() };
+      case '~HI': return { response: `\x02${replies.hostIdentification(this.configs)}\x03\r\n` };
+      case '~HM': return { response: replies.memory() };
+      case '^HH': return { response: replies.configuration(this.configs, (name) => this.sgd.get(name)) };
       case '~WC': return { response: this.getPrinterConfig() };
       case '~WD': return { response: this.getPrinterDirectory() };
       case '~JA': return { message: 'All pending formats cancelled' };
@@ -39,19 +69,22 @@ class ZplCommands {
       case '~PS':
         this.configs.zplPrinterPaused = false;
         return { message: 'Printing resumed' };
-      default: return null;
+      default: {
+        const response = replies.hostQuery(cmd.slice(3), this.configs, odometer);
+        return response ? { response } : { message: 'Ignored: there is no such report' };
+      }
     }
   }
 
   /**
    * ~HS - Host Status Return
-   * Returns 3 comma-separated strings framed with STX/ETX
+   * Returns 3 comma-separated strings. ~HS frames each with STX/ETX.
    *
    * String 1: Communication/general status
    * String 2: Paper/ribbon/head status flags
    * String 3: Additional printer info
    */
-  getPrinterStatus(waiting = 0) {
+  getHostStatus(waiting = 0) {
     const c = this.configs;
     const t = isTruthy;
 
@@ -65,7 +98,7 @@ class ZplCommands {
       '030',        // Communication settings (baud/data/stop/parity)
       paperOut,     // Paper out flag
       paused,       // Pause flag
-      '0832',       // Label length in dots
+      String(Math.min(replies.labelDots(c).height, 9999)).padStart(4, '0'), // Label length in dots
       String(Math.min(waiting, 999)).padStart(3, '0'), // Number of formats in receive buffer
       '0',          // Buffer full flag
       '0',          // Communication diagnostics mode
@@ -82,32 +115,30 @@ class ZplCommands {
     //         format_while_printing, graphics_stored
     const headOpen = t(c.zplHeadOpen) ? 1 : 0;
     const ribbonOut = t(c.zplRibbonOut) ? 1 : 0;
+    const thermalTransfer = this.sgd.get('ezpl.print_method') === 'thermal trans' ? 1 : 0;
+    const continuous = this.sgd.get('ezpl.media_type') === 'continuous' ? 128 : 0;
     const string2 = [
-      '001',        // Function settings
+      String(continuous + thermalTransfer).padStart(3, '0'), // Function settings: bit 7 media type, bit 0 print method
       '0',          // Unused
       headOpen,     // Head up (open) flag
       ribbonOut,    // Ribbon out flag
-      '1',          // Thermal transfer mode
-      '0',          // Print mode
+      thermalTransfer, // Thermal transfer mode
+      '2',          // Print mode (tear-off)
       '0',          // Print width mode
       '0',          // Label waiting flag
-      '0',          // Labels remaining in batch
-      '0',          // Format while printing
-      '0'           // Number of graphic images stored
+      '00000000',   // Labels remaining in batch
+      '1',          // Format while printing (always 1)
+      '000'         // Number of graphic images stored
     ].join(',');
 
     // String 3: Additional info
     // Fields: password, static_ram_installed
     const string3 = [
-      '0',          // Password
+      '0000',       // Password
       '0'           // Static RAM installed
     ].join(',');
 
-    return (
-      '\x02' + string1 + '\x03\r\n' +
-      '\x02' + string2 + '\x03\r\n' +
-      '\x02' + string3 + '\x03\r\n'
-    );
+    return [string1, string2, string3];
   }
 
   /**
@@ -116,8 +147,9 @@ class ZplCommands {
    *
    * Response format:
    *   STX PRINTER STATUS CR LF
-   *       ERRORS: 1 xxxxxxxx xxxxxxxx CR LF
-   *       WARNINGS: 1 xxxxxxxx xxxxxxxx CR LF ETX
+   *       ERRORS:         f xxxxxxxx xxxxxxxx CR LF
+   *       WARNINGS:       f xxxxxxxx xxxxxxxx ETX
+   *   where f is 1 if any flag is set, and 0 otherwise
    *
    * Error flags (second hex group):
    *   Bit 0 (0x01): Media Out
@@ -128,6 +160,7 @@ class ZplCommands {
    *   Bit 5 (0x20): Motor Over-Temperature
    *   Bit 6 (0x40): Bad Printhead Element
    *   Bit 7 (0x80): Printhead Detection Error
+   *   Bit 16 (0x10000): Paused
    *
    * Warning flags (second hex group):
    *   Bit 0 (0x01): Need to Calibrate Media
@@ -149,6 +182,7 @@ class ZplCommands {
     if (t(c.hqesMotorOverTemp))           errorFlags |= 0x00000020;
     if (t(c.hqesBadPrintheadElement))     errorFlags |= 0x00000040;
     if (t(c.hqesPrintheadDetectionError)) errorFlags |= 0x00000080;
+    if (t(c.zplPrinterPaused))            errorFlags |= 0x00010000;
 
     // Build warning flags bitmask (per Zebra spec)
     let warningFlags = 0;
@@ -157,24 +191,9 @@ class ZplCommands {
     if (t(c.hqesReplacePrinthead))  warningFlags |= 0x00000004;  // Bit 2: Replace Printhead
     if (t(c.hqesCleanPrinthead))    warningFlags |= 0x00000002;  // Bit 1: Clean Printhead
 
-    const errHex = errorFlags.toString(16).padStart(8, '0');
-    const warnHex = warningFlags.toString(16).padStart(8, '0');
-
-    return (
-      '\x02' +
-      'PRINTER STATUS\r\n' +
-      '    ERRORS: 1 00000000 ' + errHex + '\r\n' +
-      '    WARNINGS: 1 00000000 ' + warnHex + '\r\n' +
-      '\x03'
-    );
-  }
-
-  getPrinterInfo() {
-    return (
-      '\x02EN SYSTEMS CORP.\x03\r\n' +
-      '\x02ZEBRA ' + this.configs.density + 'dpmm EMULATOR\x03\r\n' +
-      '\x02FIRMWARE' + (this.configs.version||'') + ' (JS EMULATOR)\x03\r\n'
-    );
+    const line = (label, flags) =>
+      `${label.padEnd(16)}${flags ? 1 : 0} 00000000 ${flags.toString(16).toUpperCase().padStart(8, '0')}`;
+    return replies.frame(['PRINTER STATUS', line('ERRORS:', errorFlags), line('WARNINGS:', warningFlags)]);
   }
 
   getPrinterConfig() {
@@ -190,4 +209,4 @@ class ZplCommands {
   }
 }
 
-module.exports = { ZplCommands, isTruthy };
+module.exports = { ZplCommands };

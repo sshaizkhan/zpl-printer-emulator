@@ -7,6 +7,9 @@
 - `GET /api/status` tells how many labels are waiting and why. `POST /api/print` returns the same.
 - `~PP` pauses the printer. `~JA` discards waiting labels.
 - `~HS` reports the number of waiting labels.
+- The printer answers `~HM`, every `~HQ` report, `^HH`, `^HW` and `! U1 getvar`, and accepts `! U1 setvar` and `! U1 do`.
+- Model, firmware and serial number can be set for each printer.
+- `POST /api/print` returns the printer's reply, and the web test window shows it.
 - Labels are rendered offline. Set `LABELARY_URL=https://api.labelary.com` to use Labelary as before.
 
 ### Fixed
@@ -16,6 +19,9 @@
 - Saving settings reset the label counter and could lose the on/off state.
 - Starting a printer on a busy port reported success.
 - Codabar, MSI, Postnet, Planet and USPS barcodes from the label designer were generated as Code 128.
+- `~HI` returned three lines of its own format instead of `model,firmware,dots per mm,memory`.
+- `~HQES` always said there were errors and warnings, even when there were none.
+- `~HS` had a fixed label length and fields of the wrong width.
 - `~HS` reported an overheated printhead as too cold.
 - Desktop: adding or removing a printer cleared every label, and closing Settings could switch a printer on or off.
 - Docker: `SAVE_LABELS` was ignored in headless mode, and `WEB_PORT` and `TCP_PORT` had no effect.

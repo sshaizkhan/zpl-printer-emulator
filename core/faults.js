@@ -1,4 +1,5 @@
-const { isTruthy } = require('./commands');
+// Settings come from forms, localStorage and JSON, so flags may be strings
+const isTruthy = (val) => [1, '1', true, 'true'].includes(val);
 
 // Settings that stop a printer from printing, and how to describe them
 const HOLDING = {
@@ -25,4 +26,4 @@ const heldBy = (configs) => Object.keys(HOLDING).filter((key) => isTruthy(config
 // The same as text, e.g. 'paper out, head open'
 const describe = (keys) => [...new Set(keys.map((key) => HOLDING[key]))].join(', ');
 
-module.exports = { heldBy, describe };
+module.exports = { isTruthy, heldBy, describe };

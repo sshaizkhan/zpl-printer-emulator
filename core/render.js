@@ -9,6 +9,8 @@ const { pathToFileURL } = require('url');
 const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
 const MAX_LABELARY_WIDTH = 15; // inches
 
+const dpi = (density) => DPI[density] || density * 25.4;
+
 // Label size in inches
 function labelSize({ width, height, unit }) {
   const perInch = { 1: 1, 2: 2.54, 3: 25.4 }[unit] || 96.5;
@@ -36,7 +38,7 @@ async function renderOffline(zpl, { density }, { width, height }, format) {
   const labelize = await loadLabelize();
   // A label has a whole number of dots, e.g. 812 for 4 inches at 203 dpi
   const dpmm = parseInt(density, 10);
-  const mm = (inches) => Math.max(1, Math.floor(inches * (DPI[dpmm] || dpmm * 25.4))) / dpmm;
+  const mm = (inches) => Math.max(1, Math.floor(inches * dpi(dpmm))) / dpmm;
   // Labelize skips a last field without ^FS, which printers do print
   const closed = zpl.replace(/\^XZ/gi, '^FS^XZ');
   try {
@@ -77,4 +79,4 @@ async function render(zpl, settings, { format = 'png', labelaryUrl } = {}) {
     : renderOffline(zpl, settings, size, format);
 }
 
-module.exports = { render, labelSize };
+module.exports = { render, labelSize, dpi };

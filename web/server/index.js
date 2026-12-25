@@ -228,8 +228,9 @@ async function handlePrint(printer, req, res) {
       .replace(/\\r/g, '\r')
       .replace(/\\b/g, '\b');
 
-    await virtualPrinters[printer.id].receive(processed);
-    res.json({ success: true, ...getPrintStatus(virtualPrinters[printer.id].status) });
+    let response = '';
+    await virtualPrinters[printer.id].receive(processed, (reply) => (response = reply.toString()));
+    res.json({ success: true, response, ...getPrintStatus(virtualPrinters[printer.id].status) });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

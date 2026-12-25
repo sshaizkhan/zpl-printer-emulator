@@ -35,6 +35,24 @@ export default function SettingsModal({ printerId, onClose }) {
               placeholder="Printer 1"
             />
           </div>
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            {[
+              ['model', 'Model', 'ZPL-EMULATOR'],
+              ['firmware', 'Firmware', 'V5.0.0'],
+              ['serialNumber', 'Serial Number', 'Made from the port'],
+            ].map(([key, label, placeholder]) => (
+              <div key={key}>
+                <label className="label-text">{label}</label>
+                <input
+                  type="text"
+                  className="input-field"
+                  value={form[key] || ''}
+                  onChange={(e) => update(key, e.target.value)}
+                  placeholder={placeholder}
+                />
+              </div>
+            ))}
+          </div>
         </Section>
 
         {/* Printer Properties */}

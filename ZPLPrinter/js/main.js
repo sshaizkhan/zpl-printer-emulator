@@ -152,7 +152,7 @@ function addVirtualPrinter(printer) {
     vp.on('command', ({ command, message, response }) => {
         if (response) console.log('Command: ' + response);
         notify(message
-            ? `Command <b>${command}</b> executed: ${message}`
+            ? `Command <b>${escapeHtml(command)}</b> executed: ${escapeHtml(message)}`
             : 'A response has been sent to the received internal command.');
     });
     vp.on('label', label => showLabel(printerId, label));
@@ -343,6 +343,7 @@ function computeHqesPreview() {
     if ([1, "1", true, "true"].includes(printer.hqesMotorOverTemp)) errorFlags |= 0x00000020;
     if ([1, "1", true, "true"].includes(printer.hqesBadPrintheadElement)) errorFlags |= 0x00000040;
     if ([1, "1", true, "true"].includes(printer.hqesPrintheadDetectionError)) errorFlags |= 0x00000080;
+    if ([1, "1", true, "true"].includes(printer.zplPrinterPaused)) errorFlags |= 0x10000;
 
     let warningFlags = 0;
     if ([1, "1", true, "true"].includes(printer.hqesMediaNearEnd)) warningFlags |= 0x00000008;
@@ -350,10 +351,9 @@ function computeHqesPreview() {
     if ([1, "1", true, "true"].includes(printer.hqesReplacePrinthead)) warningFlags |= 0x00000004;
     if ([1, "1", true, "true"].includes(printer.hqesCleanPrinthead)) warningFlags |= 0x00000002;
 
-    const errHex = errorFlags.toString(16).padStart(8, '0');
-    const warnHex = warningFlags.toString(16).padStart(8, '0');
-
-    return `PRINTER STATUS\nERRORS: 1 00000000 ${errHex}\nWARNINGS: 1 00000000 ${warnHex}`;
+    const line = (label, flags) =>
+      `${label.padEnd(16)}${flags ? 1 : 0} 00000000 ${flags.toString(16).toUpperCase().padStart(8, '0')}`;
+    return ['PRINTER STATUS', line('ERRORS:', errorFlags), line('WARNINGS:', warningFlags)].join('\n');
 }
 
 function updateHqesPreview() {

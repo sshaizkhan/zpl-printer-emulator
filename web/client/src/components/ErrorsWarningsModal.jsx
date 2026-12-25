@@ -27,6 +27,7 @@ export default function ErrorsWarningsModal({ printerId, onClose }) {
     if (isTruthy(form.hqesMotorOverTemp)) errorFlags |= 0x20;
     if (isTruthy(form.hqesBadPrintheadElement)) errorFlags |= 0x40;
     if (isTruthy(form.hqesPrintheadDetectionError)) errorFlags |= 0x80;
+    if (isTruthy(form.zplPrinterPaused)) errorFlags |= 0x10000;
 
     let warningFlags = 0;
     if (isTruthy(form.hqesMediaNearEnd)) warningFlags |= 0x08;
@@ -34,9 +35,9 @@ export default function ErrorsWarningsModal({ printerId, onClose }) {
     if (isTruthy(form.hqesReplacePrinthead)) warningFlags |= 0x04;
     if (isTruthy(form.hqesCleanPrinthead)) warningFlags |= 0x02;
 
-    const errHex = errorFlags.toString(16).padStart(8, '0');
-    const warnHex = warningFlags.toString(16).padStart(8, '0');
-    return `PRINTER STATUS\nERRORS: 1 00000000 ${errHex}\nWARNINGS: 1 00000000 ${warnHex}`;
+    const line = (label, flags) =>
+      `${label.padEnd(16)}${flags ? 1 : 0} 00000000 ${flags.toString(16).toUpperCase().padStart(8, '0')}`;
+    return ['PRINTER STATUS', line('ERRORS:', errorFlags), line('WARNINGS:', warningFlags)].join('\n');
   }, [form]);
 
   const handleSave = async () => {

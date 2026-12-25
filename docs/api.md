@@ -29,6 +29,18 @@ The same actions are available for the first printer without its ID: `/api/confi
 
 Each label has an `id`, `zpl` (the source), `image` (a PNG data URL), `timestamp`, `width`, `height` and `printerId`. Labels are listed newest first. Each printer keeps its latest 50 in memory, so they are lost on restart unless saving is turned on.
 
+## Printer replies
+
+`print` returns what the printer answers in `response`, which is empty if nothing was asked:
+
+```bash
+curl -X POST localhost:4000/api/print -H 'Content-Type: text/plain' -d '~HQSN'
+```
+
+```json
+{ "success": true, "response": "\u0002SERIAL NUMBER\r\nEMU00009100\u0003", "waiting": 0, "heldBy": [], "reason": "" }
+```
+
 ## Faults and waiting labels
 
 While a fault is set, the printer accepts labels but does not print them. `/api/status` returns:
@@ -55,6 +67,7 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 | `density` | Dots per mm: 6, 8, 12 or 24 |
 | `width`, `height`, `unit` | Label size. Units: 1 = inches, 2 = cm, 3 = mm, 4 = pixels |
 | `keepTcpSocket` | Keep the connection open after a label |
+| `model`, `firmware`, `serialNumber` | What the printer says it is. Without a serial number, one is made from the port |
 | `saveLabels`, `path`, `filetype` | Save labels to disk. File types: 1 = PNG, 2 = PDF, 3 = raw ZPL |
 
 Simulated faults are `true` or `false`:
@@ -64,7 +77,21 @@ Simulated faults are `true` or `false`:
 - **Errors reported by `~HQES`:** `hqesMediaOut`, `hqesRibbonOut`, `hqesHeadOpen`, `hqesCutterFault`, `hqesPrintheadOverTemp`, `hqesMotorOverTemp`, `hqesBadPrintheadElement`, `hqesPrintheadDetectionError`
 - **Warnings reported by `~HQES`:** `hqesMediaNearEnd`, `hqesRibbonNearEnd`, `hqesReplacePrinthead`, `hqesCleanPrinthead`
 
-All of them stop printing, except `hqesBadPrintheadElement`, `hqesPrintheadDetectionError` and the warnings. `~HS` and `~HQES` report only their own settings: to simulate paper out for both, set `zplPaperOut` and `hqesMediaOut`.
+All of them stop printing, except `hqesBadPrintheadElement`, `hqesPrintheadDetectionError` and the warnings. `~HQES` also reports `zplPrinterPaused`. Apart from that, `~HS` and `~HQES` report only their own settings: to simulate paper out for both, set `zplPaperOut` and `hqesMediaOut`.
+
+## Set-Get-Do settings
+
+A command must end with a space or a new line, or a printer does not answer it:
+
+```bash
+printf '! U1 getvar "device.languages"\r\n' | nc -w 1 localhost 9100
+```
+
+- **Can be changed:** `device.friendly_name`, `device.languages` (ZPL only), `device.location`, `ezpl.media_type`, `ezpl.print_method`, `media.printmode`, `media.speed`, `print.tone`. They change replies, not how labels look.
+- **Read only:** `appl.name`, `device.host_identification`, `device.host_status`, `device.unique_id`, `ezpl.print_width`, `head.latch`, `head.resolution.in_dpi`, `memory.flash_free`, `memory.ram_free`, `memory.ram_size`, `odometer.total_label_count`, `odometer.total_print_length`
+- **Actions:** `device.pause`, `device.unpause`, `file.dir`
+
+Changed settings and the odometer start again when the emulator is restarted.
 
 ## Socket.IO events
 
