@@ -1,49 +1,27 @@
 import { useEffect } from 'react';
-import useSocket from './hooks/useSocket';
-import useConfigStore from './store/configStore';
-import Layout from './components/Layout';
-import PrinterTab from './components/PrinterTab';
-import DesignerTab from './components/DesignerTab';
-import ToastContainer from './components/ToastContainer';
+import DesignerTab from './components/designer/DesignerTab';
+import Header from './components/layout/Header';
+import PrinterTab from './components/printer/PrinterTab';
+import Notifications from './components/ui/Notifications';
+import { useServerState } from './socket';
+import { useActivePrinter, useStore } from './store';
 
 export default function App() {
-  useSocket();
-  const { activeTab, darkMode } = useConfigStore();
-
-  useEffect(() => {
-    // Fetch initial printers state
-    fetch('/api/printers')
-      .then((r) => r.json())
-      .then((data) => {
-        const store = useConfigStore.getState();
-        store.setPrintersState({
-          printers: data.printers,
-          activePrinterId: data.activePrinterId,
-          tcpStatuses: data.tcpStatuses,
-          printStatuses: data.printStatuses,
-          labelHistories: {},
-        });
-        // Load labels for each printer
-        data.printers.forEach((p) => {
-          fetch(`/api/printers/${p.id}/labels`)
-            .then((r) => r.json())
-            .then((labels) => useConfigStore.getState().setLabels(p.id, labels))
-            .catch(() => {});
-        });
-      })
-      .catch(() => {});
-  }, []);
+  useServerState();
+  const activeTab = useStore((state) => state.activeTab);
+  const darkMode = useStore((state) => state.darkMode);
+  const printer = useActivePrinter();
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
+  if (!printer) return <p className="p-6 text-sm text-gray-500">Connecting to the server...</p>;
   return (
-    <div className="h-full">
-      <Layout>
-        {activeTab === 'printer' ? <PrinterTab /> : <DesignerTab />}
-      </Layout>
-      <ToastContainer />
+    <div className="flex h-full flex-col">
+      <Header />
+      <main className="flex-1 overflow-hidden">{activeTab === 'printer' ? <PrinterTab /> : <DesignerTab />}</main>
+      <Notifications />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "name": "zpl-printer-client",
+  "name": "zpl-printer-web-client",
   "version": "5.0.6",
   "license": "ISC",
   "private": true,
@@ -11,15 +11,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/roboto": "^6.0.0",
+    "@fontsource-variable/roboto-mono": "^6.0.0",
+    "lucide-react": "^0.312.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "socket.io-client": "^4.7.4",
-    "zustand": "^4.5.0",
-    "lucide-react": "^0.312.0"
+    "zustand": "^4.5.0"
   },
   "devDependencies": {
-    "@types/react": "^18.2.48",
-    "@types/react-dom": "^18.2.18",
     "@vitejs/plugin-react": "^4.2.1",
     "autoprefixer": "^10.4.17",
     "postcss": "^8.4.33",
