@@ -1,29 +1,9 @@
-node_modules
-npm-debug.log
 .git
-.gitignore
-README.md
-.env
+.github
+**/node_modules
+**/dist
+**/test
+**/*.log
+out
+docs
 *.md
-!licenses/**
-.DS_Store
-.vscode
-.idea
-*.log
-dist
-build
-coverage
-.nyc_output
-
-# Exclude web node_modules but keep structure
-core/node_modules
-web/client/node_modules
-web/server/node_modules
-web/node_modules
-
-# Keep necessary files
-!web/client/package.json
-!web/server/package.json
-!web/package.json
-!package.json
-

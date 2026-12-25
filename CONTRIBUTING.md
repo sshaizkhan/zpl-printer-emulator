@@ -34,10 +34,16 @@ cd js-client && npm test
 
 ## Code checks
 
-CI also runs a linter over all code, and fails when `yarn.lock` does not match `package.json`:
+CI also checks all code with ESLint and its formatting with Prettier. It fails when a lockfile does not match its `package.json`:
 
 ```bash
-yarn install && yarn lint
+yarn install && yarn lint && yarn check-format
+```
+
+This formats the code:
+
+```bash
+yarn format
 ```
 
 ## Desktop app (`main.js`, `ZPLPrinter/`)
@@ -60,7 +66,18 @@ yarn package && node scripts/smoke-desktop.js
 
 ## Good to know
 
-`core/` is the printer itself: it receives data, answers commands, and renders and saves labels. `web/server/index.js`, `ZPLPrinter/js/main.js` and `desktop-server.js` only connect it to a user interface or to environment variables.
+| Folder | What it holds |
+|---|---|
+| `core/` | The printer itself: receives data, answers commands, renders and saves labels |
+| `core/designer/` | The label designer without its user interface: templates, ZPL, drawing and dragging |
+| `core/flags.json` | Every simulated fault, with its label, its bit in `~HQES` and whether it stops printing |
+| `web/server/` | HTTP API and Socket.IO. `api.js` has all routes |
+| `web/client/` | Web UI in React |
+| `main.js`, `ZPLPrinter/` | Desktop app in Electron |
+| `desktop-server.js` | Headless mode |
+| `js-client/` | JavaScript client for automated tests |
+
+Both user interfaces take the faults and the designer from `core/`. Add a fault or a designer property there, and it appears in both.
 
 The renderer's version is set in `package.json` and `core/package.json`. Change both, and update `licenses/labelize` if its licences changed.
 

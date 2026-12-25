@@ -44,6 +44,8 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - name: Lint
         run: yarn lint
+      - name: Check the formatting
+        run: yarn check-format
       - name: Check the types of the JavaScript client
         run: yarn check-types
 
@@ -60,9 +62,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-      - run: npm install
+      - run: npm ci
         working-directory: core
-      - run: npm install
+      - run: npm ci
         working-directory: web/server
       - run: npm test
         working-directory: core
@@ -90,9 +92,9 @@ jobs:
         with:
           node-version: 22
           cache: yarn
-      - run: npm install
+      - run: npm ci
         working-directory: core
-      - run: npm install
+      - run: npm ci
         working-directory: web/server
       - run: npm test
         working-directory: core

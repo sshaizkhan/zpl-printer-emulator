@@ -1,0 +1,6 @@
+dist/
+out/
+*.md
+*.yaml
+*.yml
+package-lock.json
