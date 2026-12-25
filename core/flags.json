@@ -1,0 +1,29 @@
+{
+  "status": [
+    { "key": "zplPrinterPaused", "label": "Printer Paused", "bit": 16, "holds": "paused" },
+    { "key": "zplPaperOut", "label": "Paper Out", "holds": "paper out" },
+    { "key": "zplHeadOpen", "label": "Head Open", "holds": "head open" },
+    { "key": "zplRibbonOut", "label": "Ribbon Out", "holds": "ribbon out" },
+    { "key": "zplPaperJam", "label": "Paper Jam", "holds": "paper jam" },
+    { "key": "zplCutterFault", "label": "Cutter Fault", "holds": "cutter fault" },
+    { "key": "zplHeadTooHot", "label": "Head Too Hot", "holds": "printhead too hot" },
+    { "key": "zplMotorOverheat", "label": "Motor Overheat", "holds": "motor too hot" },
+    { "key": "zplRewindFault", "label": "Rewind Fault", "holds": "rewind fault" }
+  ],
+  "errors": [
+    { "key": "hqesMediaOut", "label": "Media Out", "bit": 0, "holds": "paper out" },
+    { "key": "hqesRibbonOut", "label": "Ribbon Out", "bit": 1, "holds": "ribbon out" },
+    { "key": "hqesHeadOpen", "label": "Head Open", "bit": 2, "holds": "head open" },
+    { "key": "hqesCutterFault", "label": "Cutter Fault", "bit": 3, "holds": "cutter fault" },
+    { "key": "hqesPrintheadOverTemp", "label": "Printhead Over-Temp", "bit": 4, "holds": "printhead too hot" },
+    { "key": "hqesMotorOverTemp", "label": "Motor Over-Temp", "bit": 5, "holds": "motor too hot" },
+    { "key": "hqesBadPrintheadElement", "label": "Bad Printhead Element", "bit": 6 },
+    { "key": "hqesPrintheadDetectionError", "label": "Printhead Detection Error", "bit": 7 }
+  ],
+  "warnings": [
+    { "key": "hqesRibbonNearEnd", "label": "Need to Calibrate Media", "bit": 0 },
+    { "key": "hqesCleanPrinthead", "label": "Clean Printhead", "bit": 1 },
+    { "key": "hqesReplacePrinthead", "label": "Replace Printhead", "bit": 2 },
+    { "key": "hqesMediaNearEnd", "label": "Media Near End", "bit": 3 }
+  ]
+}

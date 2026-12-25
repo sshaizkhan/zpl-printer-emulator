@@ -1,8 +1,18 @@
 const { VirtualPrinter } = require('./printer');
-const { ZplCommands } = require('./commands');
-const { describe: describeFaults, isTruthy } = require('./faults');
+const { describeFaults, errorStatus, isTruthy } = require('./faults');
 const { fields } = require('./fields');
+const { newPrinter, unescapeZpl } = require('./helpers');
 const { render } = require('./render');
 const defaults = require('./defaults');
 
-module.exports = { VirtualPrinter, describeFaults, ZplCommands, defaults, isTruthy, fields, render };
+module.exports = {
+  VirtualPrinter,
+  defaults,
+  describeFaults,
+  errorStatus,
+  fields,
+  isTruthy,
+  newPrinter,
+  render,
+  unescapeZpl,
+};
