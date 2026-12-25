@@ -1,26 +1,37 @@
 # ZPL Printer Emulator
 
-**Test Zebra label printing without a printer.** It listens on port 9100 like a networked Zebra printer, shows every label you send, and answers status queries, including simulated faults such as paper out.
+<p align="center">
+  <img src="docs/images/banner.png" alt="ZPL Printer Emulator: a virtual Zebra printer that prints ZPL II on screen and answers commands like the real one">
+</p>
 
-[![CI](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml)
-[![Release](https://img.shields.io/github/v/release/sshaizkhan/zpl-printer-emulator)](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest)
-[![License: ISC](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
+<p align="center">
+  <a href="https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml"><img src="https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml/badge.svg?branch=master" alt="CI"></a>
+  <a href="https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest"><img src="https://img.shields.io/github/v/release/sshaizkhan/zpl-printer-emulator" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-blue" alt="License: ISC"></a>
+</p>
 
-![Web interface showing four printed labels](docs/images/web-labels.png)
+**ZPL Printer Emulator is a free, open source virtual Zebra printer.** It listens on TCP port 9100, renders the ZPL II labels it receives, and answers printer commands such as `~HS`, `^HH` and `! U1 getvar`. Use it to develop and test label printing without a printer, by hand or in CI.
 
-## Features
+![Demo: a label sent to port 9100 appears in the web app, ~HS returns the printer status, and with paper out a label waits until paper is loaded](docs/images/demo.gif)
 
-- **Works offline**: labels are rendered on your machine and never leave it
-- **Several printers at once**, each with its own port, label size, density and history
-- **Realistic faults**: with paper out, the head open or the printer paused, labels wait and print once the fault is cleared
-- **HTTP API** to configure printers, print, and read back labels
-- **Label designer** with drag and drop and ZPL export
-- **Save labels** as PNG, PDF or raw ZPL
-- **Web app, desktop app** for Windows, macOS and Linux, **or headless** in Docker
+## It behaves like a printer
+
+- **It talks back.** Status, configuration, serial number and odometer come from the same settings, so the replies agree with each other.
+- **It breaks.** Simulate paper out, head open, ribbon out, a pause and more. Labels wait in the queue and print once the fault is cleared.
+- **It prints only labels.** Settings, unknown commands and stray text print nothing.
+- **It works offline.** Labels are rendered on your machine and never leave it.
+- **It scales.** Run several printers at once, each with its own port, label size and density.
+
+It runs as a web app, as a desktop app for Windows, macOS and Linux, or headless in Docker.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+  <img src="docs/images/how-it-works-light.svg" alt="Block diagram: applications, Zebra drivers and tests send ZPL to the virtual printer over TCP 9100 or HTTP. Its interpreter answers commands and passes labels to a queue, which holds them while a fault is set. The renderer turns them into images for the web and desktop app, the HTTP API and files.">
+</picture>
 
 ## Quick start
-
-With Docker:
 
 ```bash
 git clone https://github.com/sshaizkhan/zpl-printer-emulator.git
@@ -34,7 +45,7 @@ docker build -t zpl-printer-web zpl-printer-emulator
 docker run -d -p 4000:4000 -p 9100:9100 zpl-printer-web
 ```
 
-Switch the printer on, using the power button at `http://localhost:4000` or the API:
+Open `http://localhost:4000` and switch the printer on with the power button, or with the API:
 
 ```bash
 curl -X POST localhost:4000/api/tcp/start
@@ -46,97 +57,20 @@ Send a label. It appears in the browser:
 echo '^XA^FO50,50^A0N,60,60^FDHello^FS^XZ' | nc -w 1 localhost 9100
 ```
 
-See [Docker](docs/docker.md) for Compose, headless mode and all options. To run without Docker, see [Contributing](CONTRIBUTING.md).
+- **Desktop app:** download the installer for Windows, macOS or Linux from the [latest release](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest).
+- **Compose, headless mode and all options:** see [Docker](docs/docker.md).
+- **Without Docker:** see [Contributing](CONTRIBUTING.md).
 
-## Use it in tests
+## Supported ZPL II commands
 
-In JavaScript, use the [client](js-client/README.md). It waits for labels, reads their texts and barcodes, and compares them with reference images:
+### Printer commands
 
-```js
-await printOrder(42);
-const label = await printer.waitForLabel({ barcode: '00000042' });
-await label.matchReference('test/labels/order.png');
-```
+The emulator answers or carries out these commands, and prints nothing for them.
 
-In any other language, use the HTTP API. Point your application at the emulator and clear the labels of earlier tests:
-
-```bash
-curl -X DELETE localhost:4000/api/labels
-```
-
-After your application has printed, wait until a label with the expected text or barcode arrives. It fails after 10 seconds and tells why, for example that the paper is out:
-
-```bash
-curl -s --fail-with-body 'localhost:4000/api/labels/wait?barcode=12345678'
-```
-
-Each label lists its texts and barcodes:
-
-```bash
-curl -s localhost:4000/api/labels | jq '.[0].fields'
-```
-
-Save a label as a reference image, and compare later labels with it:
-
-```bash
-curl -s localhost:4000/api/labels/latest/image.png -o reference.png
-```
-
-```bash
-curl -s localhost:4000/api/labels/latest/compare -H 'Content-Type: image/png' --data-binary @reference.png | jq .match
-```
-
-Simulate a fault and check that your application reacts to it:
-
-```bash
-curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"zplPaperOut":true}'
-```
-
-`~HS` now reports paper out, and new labels wait. Check how many, then clear the fault to print them:
-
-```bash
-curl -s localhost:4000/api/status
-```
-
-```bash
-curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"zplPaperOut":false}'
-```
-
-The [API reference](docs/api.md) lists every endpoint, setting and fault.
-
-## Desktop app
-
-Download it from the [latest release](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest).
-
-### Windows
-- Download `zpl-printer-*-setup.exe` from releases
-- Run the installer
-
-### Linux
-```bash
-# Debian/Ubuntu
-sudo dpkg -i zpl-printer_*_amd64.deb
-
-# RedHat/CentOS
-sudo rpm -i zpl-printer-*.x86_64.rpm
-```
-
-### macOS
-```bash
-# Unzip the file
-unzip ZPL.Printer-darwin-*.zip
-# Move to Applications
-mv "ZPL Printer.app" /Applications/
-```
-
-## Printer commands
-
-The emulator handles these commands like a printer. Everything else is rendered as a label.
-
-| Command | Name | Description |
+| Command | Name | What the emulator does |
 |---------|------|-------------|
 | `~HS` | Host Status | Returns printer status (3-string response with STX/ETX framing) |
-| `~HQES` | Host Query Error Status | Returns error/warning bitmask flags; set them on the Errors page |
+| `~HQES` | Host Query Error Status | Returns error/warning bitmask flags; set them in the Errors window |
 | `~HI` | Host Identification | Returns model, firmware, dots per mm and memory |
 | `~HM` | Host RAM Status | Returns installed, maximum and available memory |
 | `~HQ` | Host Query | Returns a report: `~HQSN` serial number, `~HQHA` hardware address, `~HQOD` odometer, `~HQPP` Plug and Play, `~HQMA`, `~HQMI`, `~HQPH`, `~HQJT`, `~HQUI` |
@@ -150,13 +84,65 @@ The emulator handles these commands like a printer. Everything else is rendered 
 | `~PP` | Programmable Pause | Pauses the printer. Labels wait until `~PS` |
 | `~PS` | Print Start | Resumes printing after pause |
 
+### Label commands
+
+A label is everything from `^XA` to `^XZ`, if it has something to print. These commands are drawn:
+
+| Group | Commands |
+|---|---|
+| Text | `^A` `^A@` `^CF` `^CW` `^FB` `^TB` `^FP` |
+| Fields | `^FO` `^FT` `^FD` `^FV` `^FS` `^FH` `^FR` `^FW` `^FC` `^SN` `^FX` |
+| 1D barcodes | `^B1` Code 11, `^B2` Interleaved 2 of 5, `^B3` Code 39, `^B8` EAN-8, `^B9` UPC-E, `^BA` Code 93, `^BC` Code 128, `^BE` EAN-13, `^BI` Industrial 2 of 5, `^BJ` Standard 2 of 5, `^BK` Codabar, `^BL` LOGMARS, `^BM` MSI, `^BP` Plessey, `^BS` UPC/EAN extension, `^BU` UPC-A |
+| 2D and stacked barcodes | `^B0` `^BO` Aztec, `^B4` Code 49, `^B7` PDF417, `^BB` Codablock, `^BD` MaxiCode, `^BF` MicroPDF417, `^BQ` QR Code, `^BR` GS1 DataBar, `^BT` TLC39, `^BX` Data Matrix |
+| Postal barcodes | `^B5` Planet, `^BZ` POSTNET, Planet and USPS Intelligent Mail |
+| Graphics | `^GB` box, `^GC` circle, `^GD` diagonal line, `^GE` ellipse, `^GF` image, `^GS` symbol |
+| Stored graphics | `~DG` `~DY` `^XG` `^IM` `^IL`, when they are sent right before their label |
+| Layout | `^BY` `^LH` `^LS` `^LT` `^LR` `^MU` `^PM` `^PO` `^PW` |
+
+### Everything else
+
+Other commands, and formats that only change settings such as `^XA^MNW^JUS^XZ`, are ignored and print nothing. Fields outside `^XA` and `^XZ` are reported as an error, so that a mistake in your ZPL does not go unnoticed.
+
+## Use it in automated tests
+
+The [JavaScript client](js-client/README.md) waits for a label, reads its texts and barcodes, and compares it with a reference image:
+
+```js
+await printOrder(42);
+const label = await printer.waitForLabel({ barcode: '00000042' });
+await label.matchReference('test/labels/order.png');
+```
+
+Any other language can use the HTTP API. Wait for a label with an expected barcode:
+
+```bash
+curl -s --fail-with-body 'localhost:4000/api/labels/wait?barcode=00000042'
+```
+
+Simulate a fault, and check how your application reacts:
+
+```bash
+curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"zplPaperOut":true}'
+```
+
+The [API reference](docs/api.md) lists every endpoint, setting and fault.
+
+## Design labels and simulate faults
+
+| Label designer with ZPL export | Errors and warnings |
+|---|---|
+| ![Label designer with a shipping label and the properties of a barcode](docs/images/designer.png) | ![Errors window with media out selected and the resulting ~HQES reply](docs/images/faults.png) |
+
 ## Limitations
 
 - **Rendering is close to a real printer, not identical.** Text uses substitute fonts, and MSI barcodes ignore the bar ratio set with `^BY`. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web API has no login.** Keep it on a trusted network.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
-- **Templates are not stored.** A format saved with `^DF` cannot be recalled by a later job with `^XF`.
+- **Nothing is stored between labels.** A format saved with `^DF` or a graphic saved with `~DG` cannot be recalled later.
+- **Each label is printed once**, whatever number of copies `^PQ` asks for.
+- **The label size comes from the printer's settings**, not from `^LL`.
+- **Text is read as UTF-8**, and the prefix characters `^` and `~` cannot be changed.
 
 ## References
 
