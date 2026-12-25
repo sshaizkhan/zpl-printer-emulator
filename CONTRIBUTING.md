@@ -26,6 +26,20 @@ cd core && npm test
 cd web/server && npm test
 ```
 
+The JavaScript client is tested against the server, so run this after the two above:
+
+```bash
+cd js-client && npm test
+```
+
+## Code checks
+
+CI also runs a linter over all code, and fails when `yarn.lock` does not match `package.json`:
+
+```bash
+yarn install && yarn lint
+```
+
 ## Desktop app (`main.js`, `ZPLPrinter/`)
 
 ```bash
@@ -38,6 +52,12 @@ yarn start
 
 `yarn make` builds installers for your operating system.
 
+With Node.js 22 or later, this checks that the packaged app starts, answers and prints. Stop anything that uses port 9100 first:
+
+```bash
+yarn package && node scripts/smoke-desktop.js
+```
+
 ## Good to know
 
 `core/` is the printer itself: it receives data, answers commands, and renders and saves labels. `web/server/index.js`, `ZPLPrinter/js/main.js` and `desktop-server.js` only connect it to a user interface or to environment variables.
@@ -46,6 +66,7 @@ The renderer's version is set in `package.json` and `core/package.json`. Change 
 
 ## Releasing
 
-1. Set the same version in `package.json`, `core/package.json`, `web/package.json`, `web/server/package.json` and `web/client/package.json`. CI checks that they match.
+1. Set the same version in `package.json`, `core/package.json`, `web/package.json`, `web/server/package.json`, `web/client/package.json` and `js-client/package.json`. CI checks that they match.
 2. Move the "Unreleased" entries in `CHANGELOG.md` under the new version.
-3. Push a tag such as `v5.1.0`. CI builds the installers and creates a draft release.
+3. Push a tag such as `v5.1.0`. It must match the version. The Release workflow runs all checks, builds every installer and creates a draft release. If an installer fails, there is no draft: re-run the failed job.
+4. Check that the macOS workflow passed on the released commit before you publish the draft. It is separate because GitHub often has no free Mac.

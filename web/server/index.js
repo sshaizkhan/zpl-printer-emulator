@@ -421,12 +421,14 @@ app.get('/api/printers/:printerId/status', (req, res) => {
 });
 
 app.get('/api/printers/:printerId/labels', (req, res) => {
+  if (!getPrinter(req.params.printerId)) return res.status(404).json({ error: 'Printer not found' });
   res.json(findLabels(req.params.printerId, req.query));
 });
 
 app.delete('/api/printers/:printerId/labels', (req, res) => {
   const { printerId } = req.params;
-  const count = (labelHistories[printerId] || []).length;
+  if (!getPrinter(printerId)) return res.status(404).json({ error: 'Printer not found' });
+  const count = labelHistories[printerId].length;
   labelHistories[printerId] = [];
   renderErrors[printerId] = [];
   io.emit('labels-cleared', { printerId });

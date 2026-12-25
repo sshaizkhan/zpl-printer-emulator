@@ -1,0 +1,259 @@
+const fs = require('fs');
+const path = require('path');
+
+// The settings behind each fault. Some faults are reported by both ~HS and ~HQES.
+const FAULTS = {
+  paused: ['zplPrinterPaused'],
+  paperOut: ['zplPaperOut', 'hqesMediaOut'],
+  headOpen: ['zplHeadOpen', 'hqesHeadOpen'],
+  ribbonOut: ['zplRibbonOut', 'hqesRibbonOut'],
+  headTooHot: ['zplHeadTooHot', 'hqesPrintheadOverTemp'],
+  motorTooHot: ['zplMotorOverheat', 'hqesMotorOverTemp'],
+  cutterFault: ['zplCutterFault', 'hqesCutterFault'],
+  paperJam: ['zplPaperJam'],
+  rewindFault: ['zplRewindFault'],
+};
+
+const REPLY_MARGIN_MS = 10000; // how long the emulator may take on top of a requested wait
+
+class ZplPrinterError extends Error {
+  constructor(message, { status, details, cause } = {}) {
+    super(message, { cause });
+    this.name = 'ZplPrinterError';
+    this.status = status; // HTTP status, if the emulator answered
+    this.details = details; // what it answered
+  }
+}
+
+const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64');
+const describe = ({ fields }) => fields.map(({ type, data }) => `${type} ${JSON.stringify(data)}`).join(', ') || 'no text or barcode';
+
+function query(parameters) {
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(parameters)) {
+    if (value !== undefined) search.set(name, value);
+  }
+  return `?${search}`;
+}
+
+class Label {
+  constructor(printer, { id, zpl, fields, image, timestamp, width, height }) {
+    this.id = id;
+    this.zpl = zpl;
+    this.fields = fields;
+    this.width = width; // inches
+    this.height = height;
+    this.timestamp = new Date(timestamp);
+    this.png = fromDataUrl(image);
+    Object.defineProperty(this, 'printer', { value: printer }); // not shown when a label is logged
+  }
+
+  get texts() {
+    return this.fields.filter(({ type }) => type === 'text').map(({ data }) => data);
+  }
+
+  get barcodes() {
+    return this.fields.filter(({ type }) => type !== 'text').map(({ data }) => data);
+  }
+
+  // Compare with a PNG file. tolerance is the percentage of pixels that may differ.
+  async compare(png, { tolerance } = {}) {
+    const result = await this.printer._request('POST', `/labels/${this.id}/compare${query({ tolerance })}`, png, 'image/png');
+    return { ...result, diff: result.diff && fromDataUrl(result.diff) };
+  }
+
+  /**
+   * Throws unless the label looks like the reference image in file. The reference is created
+   * if there is none, except on CI, and replaced if update is true or UPDATE_LABELS is set.
+   */
+  async matchReference(file, { tolerance, update = !!process.env.UPDATE_LABELS } = {}) {
+    const exists = fs.existsSync(file);
+    if (!exists && process.env.CI && !update) {
+      throw new ZplPrinterError(`There is no reference image ${file}. Create it by running the test locally.`);
+    }
+    if (!exists || update) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, this.png);
+      return;
+    }
+
+    const result = await this.compare(fs.readFileSync(file), { tolerance });
+    const base = file.replace(/\.png$/i, '');
+    const [actualFile, diffFile] = [`${base}.actual.png`, `${base}.diff.png`];
+    for (const old of [actualFile, diffFile]) fs.rmSync(old, { force: true });
+    if (result.match) return;
+
+    fs.writeFileSync(actualFile, this.png);
+    if (result.diff) fs.writeFileSync(diffFile, result.diff);
+    const problem = result.diff
+      ? `${result.differentPixels} pixels (${result.differentPercent.toFixed(3)}%) differ, see ${diffFile}`
+      : `it is ${result.size} pixels instead of ${result.expectedSize}, see ${actualFile}`;
+    throw new ZplPrinterError(`The label does not match ${file}: ${problem}`, { details: result });
+  }
+}
+
+/** One printer of a running emulator: the first one, unless printerId is given. */
+class ZplPrinter {
+  constructor(url = 'http://localhost:4000', { printerId } = {}) {
+    this.url = url.replace(/\/+$/, '');
+    this.printerId = printerId;
+  }
+
+  /** Add a printer with its own port and labels, and start it. Call remove() when done. */
+  static async create(url, { name, ...settings } = {}) {
+    const { printer: { id } } = await new ZplPrinter(url)._call('POST', '/api/printers', { name });
+    const printer = new ZplPrinter(url, { printerId: id });
+    try {
+      if (Object.keys(settings).length) await printer.configure(settings);
+      await printer.start();
+    } catch (err) {
+      await printer.remove().catch(() => {});
+      throw err;
+    }
+    return printer;
+  }
+
+  /** Wait until the emulator answers, for example while its container starts. */
+  async ready({ timeout = 30000 } = {}) {
+    const end = Date.now() + timeout;
+    for (;;) {
+      try {
+        await this.config();
+        return this;
+      } catch (err) {
+        if (err.status || Date.now() >= end) throw err; // it answers, or never will
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+
+  /** Send ZPL over HTTP. Returns what the printer replied, '' if nothing. */
+  async print(zpl) {
+    return (await this._request('POST', '/print', zpl, 'text/plain')).response;
+  }
+
+  /** Remove the printed labels. Labels held by a fault stay. */
+  async clear() {
+    await this._request('DELETE', '/labels');
+  }
+
+  /** The printed labels, oldest first. Filter by part of a text, or by the exact data of a barcode. */
+  async labels({ text, barcode } = {}) {
+    return this._labels(await this._request('GET', `/labels${query({ text, barcode })}`));
+  }
+
+  /** Wait until count labels match, and return all that do, oldest first. */
+  async waitForLabels(count, { text, barcode, timeout = 10000 } = {}) {
+    try {
+      const path = `/labels/wait${query({ count, text, barcode, timeout })}`;
+      return this._labels(await this._request('GET', path, undefined, undefined, timeout + REPLY_MARGIN_MS));
+    } catch (err) {
+      if (err.status !== 408) throw err;
+      throw await this._explain(err, { text, barcode });
+    }
+  }
+
+  /** Wait until a label matches, and return the newest that does. */
+  async waitForLabel(options) {
+    return (await this.waitForLabels(1, options)).at(-1);
+  }
+
+  /** How many labels a fault holds, and which: { waiting, heldBy, reason }. */
+  status() {
+    return this._request('GET', '/status');
+  }
+
+  /** Set or clear faults, e.g. { paperOut: true }. Faults that are not named stay as they are. */
+  async setFaults(faults) {
+    const settings = {};
+    for (const [name, on] of Object.entries(faults)) {
+      if (!Object.hasOwn(FAULTS, name)) {
+        throw new TypeError(`Unknown fault "${name}". Known faults: ${Object.keys(FAULTS).join(', ')}`);
+      }
+      for (const key of FAULTS[name]) settings[key] = !!on;
+    }
+    await this.configure(settings);
+  }
+
+  /** Clear every fault. Labels that were held are printed. */
+  async clearFaults() {
+    await this.setFaults(Object.fromEntries(Object.keys(FAULTS).map((name) => [name, false])));
+  }
+
+  /** The settings, including the TCP port. */
+  config() {
+    return this._request('GET', '/config');
+  }
+
+  /** Change settings, e.g. { width: '2', height: '1' }. Returns all of them. */
+  async configure(settings) {
+    return (await this._request('POST', '/config', settings)).configs;
+  }
+
+  /** Accept connections on the TCP port. */
+  async start() {
+    await this._request('POST', '/tcp/start');
+  }
+
+  /** Refuse connections, as if the printer were switched off. */
+  async stop() {
+    await this._request('POST', '/tcp/stop');
+  }
+
+  /** Remove a printer that was made with create(). */
+  async remove() {
+    if (!this.printerId) throw new TypeError('Only a printer with an ID can be removed');
+    await this._request('DELETE', '');
+  }
+
+  _labels(list) {
+    return list.map((label) => new Label(this, label)).reverse(); // the API lists the newest first
+  }
+
+  // Say why no label came, so that a failing test can be understood from its message
+  async _explain(err, { text, barcode }) {
+    const { details } = err;
+    const wanted = [text !== undefined && `text ${JSON.stringify(text)}`, barcode !== undefined && `barcode ${JSON.stringify(barcode)}`];
+    const lines = [details.error];
+    if (wanted.some(Boolean)) lines.push(`Expected: ${wanted.filter(Boolean).join(' and ')}`);
+    if (details.reason) lines.push(`The printer does not print: ${details.reason}. Labels waiting: ${details.waiting}`);
+    if (details.renderErrors.length) lines.push(`Not rendered: ${details.renderErrors.join('; ')}`);
+    const printed = await this.labels().catch(() => []);
+    lines.push(printed.length ? 'Printed:' : 'Nothing was printed');
+    lines.push(...printed.map((label) => `- ${describe(label)}`));
+    return new ZplPrinterError(lines.join('\n'), { status: err.status, details });
+  }
+
+  _request(method, path, ...rest) {
+    const base = this.printerId ? `/api/printers/${encodeURIComponent(this.printerId)}` : '/api';
+    return this._call(method, base + path, ...rest);
+  }
+
+  async _call(method, path, body, type = 'application/json', timeout = 30000) {
+    let status;
+    let text;
+    try {
+      const response = await fetch(this.url + path, {
+        method,
+        headers: body === undefined ? {} : { 'Content-Type': type },
+        body: type === 'application/json' && body !== undefined ? JSON.stringify(body) : body,
+        signal: AbortSignal.timeout(timeout),
+      });
+      status = response.status;
+      text = await response.text();
+    } catch (err) {
+      const reason = err.name === 'TimeoutError' ? `no answer after ${timeout} ms` : err.cause?.code || err.message;
+      throw new ZplPrinterError(`Cannot reach the ZPL printer emulator at ${this.url}: ${reason}`, { cause: err });
+    }
+    let answer;
+    try {
+      answer = JSON.parse(text);
+    } catch {
+      throw new ZplPrinterError(`${this.url} is not a ZPL printer emulator, or an old version (${method} ${path} returned ${status})`, { status });
+    }
+    if (status >= 400) throw new ZplPrinterError(answer.error || `${method} ${path} returned ${status}`, { status, details: answer });
+    return answer;
+  }
+}
+
+module.exports = { ZplPrinter, ZplPrinterError };

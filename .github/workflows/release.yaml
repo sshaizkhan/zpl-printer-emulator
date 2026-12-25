@@ -1,0 +1,111 @@
+name: Release
+
+# A version tag creates a draft release. A pull request that changes how the installers
+# are made builds them too, but publishes nothing.
+on:
+  push:
+    tags: [ v* ]
+  pull_request:
+    paths:
+      - .github/workflows/release.yaml
+      - forge.config.js
+      - package.json
+      - yarn.lock
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    name: Check the version
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json has version $version"
+            exit 1
+          fi
+
+  ci:
+    name: CI
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yaml
+
+  build:
+    name: Installers (${{ matrix.platform }} ${{ matrix.arch }})
+    needs: [ version, ci ]
+    # Both are skipped on a pull request, where CI runs by itself
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The rpm of ubuntu-latest is too new for the installer builder
+          - { platform: linux, arch: x64, os: ubuntu-24.04 }
+          - { platform: linux, arch: arm64, os: ubuntu-24.04 }
+          - { platform: linux, arch: armv7l, os: ubuntu-24.04 }
+          # No Windows arm64: an update could download the wrong architecture
+          - { platform: windows, arch: x64, os: windows-latest }
+          - { platform: windows, arch: ia32, os: windows-latest }
+          # Not on a Mac: GitHub often has none free, and the unsigned app is the same
+          - { platform: macos, arch: x64, os: ubuntu-24.04, options: --platform=darwin }
+          - { platform: macos, arch: arm64, os: ubuntu-24.04, options: --platform=darwin }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile --network-timeout 100000
+      - run: yarn make --arch=${{ matrix.arch }} ${{ matrix.options }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            out/make/**/*.deb
+            out/make/**/*.rpm
+            out/make/**/*.zip
+            out/make/**/*.AppImage
+            out/make/**/*.exe
+            out/make/**/*.nupkg
+            out/make/**/RELEASES
+          if-no-files-found: error
+          retention-days: 7 # time to re-run a failed job
+
+  release:
+    name: Draft release
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Collect the files
+        run: |
+          # These have the same name for both Windows architectures. The release has the x64 ones.
+          find artifacts/windows-ia32 -type f \( -name RELEASES -o -name '*.nupkg' -o -name '*portable*' \) -delete
+          # The AppImage builder only supports x64, for others it makes a file that cannot start
+          find artifacts/linux-arm64 artifacts/linux-armv7l -type f -name '*.AppImage' -delete
+          mkdir files
+          find artifacts -type f -exec mv --no-clobber {} files/ \;
+          ls -l files
+          test -z "$(find artifacts -type f)" # no two files with one name
+      - name: Create the draft
+        if: github.event_name == 'push'
+        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

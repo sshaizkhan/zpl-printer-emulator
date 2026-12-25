@@ -1,0 +1,53 @@
+name: macOS
+
+# Not part of CI: GitHub often has no free Mac, and cancels a job that waits 15 minutes.
+# "The job was not acquired by Runner" means that nothing was tested. Re-run it later.
+on:
+  push:
+    branches: [ master ]
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests and desktop app (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple silicon
+            os: macos-latest
+          - name: Intel
+            os: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: yarn
+      - run: npm install
+        working-directory: core
+      - run: npm install
+        working-directory: web/server
+      - run: npm test
+        working-directory: core
+      - run: npm test
+        working-directory: web/server
+      - run: npm test
+        working-directory: js-client
+      - name: Install the desktop app
+        run: yarn install --frozen-lockfile --network-timeout 100000
+      - name: Package the desktop app
+        run: yarn package
+      - name: Start the packaged app and print a label
+        run: node scripts/smoke-desktop.js

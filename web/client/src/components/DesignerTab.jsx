@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import useConfigStore from '../store/configStore';
 import {
   createTextElement,
@@ -21,7 +21,6 @@ import {
   Eye,
   Upload,
   Download,
-  Settings,
   Copy,
 } from 'lucide-react';
 import Modal from './Modal';

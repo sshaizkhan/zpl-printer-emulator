@@ -1,0 +1,160 @@
+// Runs the client against the real server, with labels rendered offline.
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { ZplPrinter, ZplPrinterError } = require('..');
+
+const order = (id) => `^XA^FO20,20^A0N,40,40^FDOrder ${id}^FS^FO20,80^BCN,60,N^FD${id}^FS^XZ`;
+let folder, server, url, printer;
+
+async function freePort() {
+  const probe = net.createServer().listen(0, '127.0.0.1');
+  await new Promise((resolve) => probe.once('listening', resolve));
+  const { port } = probe.address();
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+before(async () => {
+  folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-client-'));
+  const port = await freePort();
+  url = `http://127.0.0.1:${port}`;
+  const { LABELARY_URL, ...env } = process.env;
+  server = spawn(process.execPath, [path.join(__dirname, '..', '..', 'web', 'server', 'index.js')], {
+    env: { ...env, PORT: String(port), CONFIG_DIR: folder },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  printer = await new ZplPrinter(url + '/').ready();
+  await printer.configure({ host: '127.0.0.1', port: String(await freePort()), width: '2', height: '1' });
+  await printer.start();
+});
+
+after(async () => {
+  if (server) {
+    server.kill();
+    await new Promise((resolve) => server.once('exit', resolve));
+  }
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+beforeEach(async () => {
+  await printer.clearFaults();
+  await printer.clear();
+});
+
+async function sendTcp(to, zpl) {
+  const { port } = await to.config();
+  const sock = net.connect(Number(port), '127.0.0.1', () => sock.end(zpl));
+  await new Promise((resolve, reject) => sock.once('close', resolve).once('error', reject));
+}
+
+test('labels sent over TCP can be awaited and read', async () => {
+  const waiting = printer.waitForLabels(2, { text: 'Order' });
+  // The connection stays open until the job is taken
+  const { port } = await printer.config();
+  const sock = net.connect(Number(port), '127.0.0.1', () => sock.write(order(1) + order(2)));
+  const labels = await waiting;
+  sock.destroy();
+  assert.deepEqual(labels.map((label) => label.texts), [['Order 1'], ['Order 2']]);
+  const label = await printer.waitForLabel({ text: 'Order' });
+  assert.deepEqual([label.texts, label.barcodes, label.width, label.height], [['Order 2'], ['2'], 2, 1]);
+  assert.equal(label.zpl, order(2));
+  assert.equal(label.png.readUInt32BE(16), 406);
+  assert.deepEqual((await printer.labels({ barcode: '1' })).map(({ id }) => id), [labels[0].id]);
+});
+
+test('a timeout says what was expected and what was printed', async () => {
+  await printer.print(order(7) + '^XA^XZ');
+  await assert.rejects(printer.waitForLabel({ barcode: '8', text: 'Order', timeout: 50 }), (err) => {
+    assert.ok(err instanceof ZplPrinterError);
+    assert.equal(err.message, [
+      '0 of 1 matching labels after 50 ms',
+      'Expected: text "Order" and barcode "8"',
+      'Not rendered: This ZPL prints nothing',
+      'Printed:',
+      '- text "Order 7", code128 "7"',
+    ].join('\n'));
+    return true;
+  });
+});
+
+test('faults hold labels, and both status commands report them', async () => {
+  await printer.setFaults({ paperOut: true });
+  assert.match(await printer.print('~HS~HQES'), /^\x02030,1,[^]*ERRORS: +1 00000000 00000001/);
+  await printer.print(order(1));
+  assert.deepEqual(await printer.status(), { waiting: 1, heldBy: ['zplPaperOut', 'hqesMediaOut'], reason: 'paper out' });
+  await assert.rejects(printer.waitForLabel({ timeout: 50 }), /does not print: paper out\. Labels waiting: 1\nNothing was printed/);
+  await printer.clearFaults();
+  await printer.waitForLabel({ text: 'Order 1' });
+  await assert.rejects(printer.setFaults({ paperout: true }), /Unknown fault "paperout"/);
+  for (const fault of ['paused', 'paperOut', 'headOpen', 'ribbonOut', 'headTooHot', 'motorTooHot', 'cutterFault', 'paperJam', 'rewindFault']) {
+    await printer.setFaults({ [fault]: true });
+    assert.notEqual((await printer.status()).reason, '', fault);
+    await printer.setFaults({ [fault]: false });
+    assert.equal((await printer.status()).reason, '', fault);
+  }
+});
+
+test('a label is checked against a reference image', async (t) => {
+  const ci = process.env.CI;
+  t.after(() => (ci === undefined ? delete process.env.CI : (process.env.CI = ci)));
+  const file = path.join(folder, 'references', 'order.png');
+  const files = () => fs.readdirSync(path.dirname(file)).sort();
+  await printer.print(order(1) + order(2));
+  const [one, two] = await printer.labels();
+
+  process.env.CI = 'true';
+  await assert.rejects(one.matchReference(file), /no reference image/);
+  delete process.env.CI;
+  await one.matchReference(file);
+  assert.deepEqual(fs.readFileSync(file), one.png);
+  await one.matchReference(file);
+
+  await assert.rejects(two.matchReference(file), /pixels \(.*%\) differ, see .*order\.diff\.png/);
+  assert.deepEqual(files(), ['order.actual.png', 'order.diff.png', 'order.png']);
+  assert.deepEqual(fs.readFileSync(path.join(folder, 'references', 'order.actual.png')), two.png);
+  await two.matchReference(file, { tolerance: 50 });
+  assert.deepEqual(files(), ['order.png']);
+  await two.matchReference(file, { update: true });
+  assert.equal((await two.compare(fs.readFileSync(file))).match, true);
+
+  await printer.configure({ width: '3' });
+  await printer.print(order(2));
+  await printer.configure({ width: '2' });
+  await assert.rejects((await printer.waitForLabel()).matchReference(file), /it is 609x203 pixels instead of 406x203/);
+});
+
+test('a printer of its own does not share labels or faults', async () => {
+  const own = await ZplPrinter.create(url, { name: 'Own', host: '127.0.0.1', port: String(await freePort()), width: '1' });
+  await own.setFaults({ paused: true });
+  await printer.print(order(1));
+  assert.deepEqual(await own.labels(), []);
+  assert.equal((await printer.labels()).length, 1);
+  await own.clearFaults();
+  await sendTcp(own, '~HS');
+  await own.stop();
+  await assert.rejects(sendTcp(own, '~HS'), /ECONNREFUSED/);
+  await own.remove();
+  await assert.rejects(own.labels(), { status: 404, message: 'Printer not found' });
+  await assert.rejects(printer.remove(), /Only a printer with an ID/);
+});
+
+test('a printer that cannot start is not left behind', async () => {
+  const { port } = await printer.config();
+  await assert.rejects(ZplPrinter.create(url, { host: '127.0.0.1', port }), /EADDRINUSE/);
+  assert.equal((await (await fetch(`${url}/api/printers`)).json()).printers.length, 1);
+});
+
+test('an emulator that is not there is reported by its address', async () => {
+  const nowhere = `http://127.0.0.1:${await freePort()}`;
+  await assert.rejects(new ZplPrinter(nowhere).ready({ timeout: 0 }), (err) =>
+    err instanceof ZplPrinterError && err.message.includes(nowhere) && err.message.includes('ECONNREFUSED'));
+});
+
+test('the package can be imported as an ES module', async () => {
+  assert.equal((await import('../index.js')).ZplPrinter, ZplPrinter);
+});

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- A JavaScript client for automated tests, in `js-client/`.
 - For automated tests: `GET /api/labels/wait` waits until a label with a given text or barcode is printed, `compare` checks a label against a reference image, and `image.png` returns it as a file.
 - Each label in the API lists its texts and barcodes in `fields`.
 - Faults stop printing: with paper out, the head open, the printer paused and so on, labels wait and print once the fault is cleared. The web UI shows how many are waiting.
@@ -15,6 +16,7 @@
 - Labels are rendered offline. Set `LABELARY_URL=https://api.labelary.com` to use Labelary as before.
 
 ### Fixed
+- Listing or clearing the labels of a printer that does not exist reported success. It now returns 404.
 - Labels sent over TCP while another was rendering were lost or printed twice.
 - Zebra driver output starting with `CT~~CD` was mistaken for base64 and corrupted.
 - Status commands waited for rendering. They are now answered immediately.
@@ -36,6 +38,7 @@
 - Docker: in the web image, the server is now in `/app/web/server`. `web/docker-compose.yml` builds the main `Dockerfile`.
 - `POST /config` ignores `isOn` and `counter`. `POST /tcp/start` returns 409 when the port cannot be opened.
 - All packages share one version number.
+- A release is only created when every check passes and every installer was built.
 
 ## 5.0
 

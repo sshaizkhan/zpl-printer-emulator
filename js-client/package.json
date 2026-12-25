@@ -1,0 +1,21 @@
+{
+  "name": "zpl-printer-client",
+  "version": "5.0.6",
+  "description": "Test what your application prints on Zebra printers, with ZPL Printer Emulator",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sshaizkhan/zpl-printer-emulator.git",
+    "directory": "js-client"
+  },
+  "keywords": ["zpl", "zebra", "label", "printer", "emulator", "testing"],
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": ["index.js", "index.d.ts"],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

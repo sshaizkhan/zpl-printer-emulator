@@ -1,0 +1,95 @@
+# zpl-printer-client
+
+Test what your application prints on Zebra printers. This is the JavaScript client for [ZPL Printer Emulator](https://github.com/sshaizkhan/zpl-printer-emulator), which has to be running. It needs Node.js 18 or later and has no dependencies.
+
+It is not on npm yet. Install it from a copy of the repository:
+
+```bash
+npm install --save-dev /path/to/zpl-printer-emulator/js-client
+```
+
+## Example
+
+It works with any test runner. This is Node's own:
+
+```js
+const { test, before, beforeEach } = require('node:test');
+const assert = require('node:assert');
+const { ZplPrinter } = require('zpl-printer-client');
+const { printOrder } = require('./my-application');
+
+const printer = new ZplPrinter('http://localhost:4000');
+
+before(async () => {
+  await printer.ready();
+  await printer.start();
+});
+beforeEach(async () => {
+  await printer.clearFaults();
+  await printer.clear();
+});
+
+test('an order label has its number and barcode', async () => {
+  await printOrder({ id: 42, host: 'localhost', port: 9100 });
+
+  const label = await printer.waitForLabel({ barcode: '00000042' });
+  assert.ok(label.texts.includes('Order 42'));
+  await label.matchReference('test/labels/order.png');
+});
+
+test('the label is printed after paper is refilled', async () => {
+  await printer.setFaults({ paperOut: true });
+  await printOrder({ id: 43, host: 'localhost', port: 9100 });
+
+  await printer.setFaults({ paperOut: false });
+  await printer.waitForLabel({ text: 'Order 43' });
+});
+```
+
+If no label arrives, the error tells why:
+
+```text
+0 of 1 matching labels after 10000 ms
+Expected: barcode "00000042"
+Printed:
+- text "Order 42", code128 "42"
+```
+
+## Reference images
+
+`matchReference(file)` saves the label as `file` the first time, so look at the image before you commit it. Later runs fail if the label looks different, and save `*.actual.png` and `*.diff.png` next to the reference. Add both patterns to `.gitignore`.
+
+- To accept a new look, run the tests with `UPDATE_LABELS=1`.
+- To allow small differences, pass `{ tolerance: 0.1 }`, a percentage of the pixels.
+- When the environment variable `CI` is set, a missing reference is an error.
+
+## Tests that run in parallel
+
+Give each test file its own printer, so they do not see each other's labels:
+
+```js
+const printer = await ZplPrinter.create('http://localhost:4000', { width: '2', height: '1' });
+const { port } = await printer.config(); // print to this TCP port
+// ...
+await printer.remove();
+```
+
+If the emulator runs in Docker without host networking, publish the ports of these printers too. They count up from 9100.
+
+## Methods
+
+| Method | Description |
+|---|---|
+| `ready({ timeout })` | Wait until the emulator answers |
+| `print(zpl)` | Send ZPL over HTTP and return the printer's reply, for example to `~HS` |
+| `clear()` | Remove the printed labels |
+| `labels({ text, barcode })` | List the printed labels, oldest first |
+| `waitForLabel({ text, barcode, timeout })` | Wait for a label and return it |
+| `waitForLabels(count, { text, barcode, timeout })` | Wait for several labels |
+| `setFaults(faults)`, `clearFaults()` | Simulate `paused`, `paperOut`, `headOpen`, `ribbonOut`, `headTooHot`, `motorTooHot`, `cutterFault`, `paperJam` or `rewindFault` |
+| `status()` | See how many labels a fault holds |
+| `config()`, `configure(settings)` | Read or change the [settings](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/api.md#settings) |
+| `start()`, `stop()` | Switch the TCP port on or off |
+| `ZplPrinter.create(url, settings)`, `remove()` | Add and remove a printer |
+
+A label has `texts`, `barcodes`, `fields`, `zpl`, `png`, `width`, `height`, `timestamp` and `id`, and the methods `matchReference(file, options)` and `compare(png, options)`. Failures are thrown as `ZplPrinterError`.

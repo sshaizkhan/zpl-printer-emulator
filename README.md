@@ -2,7 +2,7 @@
 
 **Test Zebra label printing without a printer.** It listens on port 9100 like a networked Zebra printer, shows every label you send, and answers status queries, including simulated faults such as paper out.
 
-[![Build](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/build.yaml/badge.svg?branch=master)](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/build.yaml)
+[![CI](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml)
 [![Release](https://img.shields.io/github/v/release/sshaizkhan/zpl-printer-emulator)](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest)
 [![License: ISC](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
 
@@ -50,7 +50,15 @@ See [Docker](docs/docker.md) for Compose, headless mode and all options. To run 
 
 ## Use it in tests
 
-Point your application at the emulator and clear the labels of earlier tests:
+In JavaScript, use the [client](js-client/README.md). It waits for labels, reads their texts and barcodes, and compares them with reference images:
+
+```js
+await printOrder(42);
+const label = await printer.waitForLabel({ barcode: '00000042' });
+await label.matchReference('test/labels/order.png');
+```
+
+In any other language, use the HTTP API. Point your application at the emulator and clear the labels of earlier tests:
 
 ```bash
 curl -X DELETE localhost:4000/api/labels
