@@ -14,6 +14,7 @@
 - Model, firmware and serial number can be set for each printer.
 - `POST /api/print` returns the printer's reply, and the web test window shows it.
 - Labels are rendered offline. Set `LABELARY_URL=https://api.labelary.com` to use Labelary as before.
+- The licences of all third-party software, in `licenses/` and in every image and installer. The web app serves them at `/licenses/THIRD_PARTY.txt`.
 
 ### Fixed
 - Listing or clearing the labels of a printer that does not exist reported success. It now returns 404.
@@ -51,6 +52,7 @@
 - API errors are always JSON with the reason in `error`. A label that cannot be previewed returns 422 instead of 500.
 - The web UI needs no internet access: its fonts are included.
 - The web and desktop apps share the label designer and the list of faults, in `core/`.
+- Desktop: the icons are from Lucide, like in the web app. The licence of the Glyphicons did not clearly allow their use.
 - All packages share one version number.
 - A release is only created when every check passes and every installer was built.
 

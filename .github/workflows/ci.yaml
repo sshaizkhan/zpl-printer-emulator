@@ -48,6 +48,12 @@ jobs:
         run: yarn check-format
       - name: Check the types of the JavaScript client
         run: yarn check-types
+      - name: Check that the licences of all packages are allowed and included
+        run: |
+          for folder in core web/server web/client; do
+            (cd "$folder" && npm ci --ignore-scripts)
+          done
+          yarn check-licenses
 
   test:
     name: Tests (Node.js ${{ matrix.node }})

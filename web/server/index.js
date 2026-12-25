@@ -9,6 +9,7 @@ const { Printers } = require('./printers');
 const PORT = process.env.PORT || 4000;
 const LABELARY_URL = process.env.LABELARY_URL; // unset: labels are rendered offline
 const CLIENT = path.join(__dirname, '..', 'client', 'dist'); // exists after `npm run build`
+const LICENSES = path.join(__dirname, '..', '..', 'licenses');
 
 const app = express();
 const server = http.createServer(app);
@@ -21,6 +22,7 @@ const printers = new Printers({
 app.use(cors());
 app.use('/api', createApi(printers, { labelaryUrl: LABELARY_URL }));
 app.use(express.static(CLIENT));
+app.use('/licenses', express.static(LICENSES)); // of the code and fonts in the client
 
 io.on('connection', (socket) => socket.emit('printers-state', printers.snapshot()));
 

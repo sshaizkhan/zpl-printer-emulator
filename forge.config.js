@@ -4,7 +4,10 @@ const { version } = require('./package.json');
 const icon = (file) => path.join(__dirname, 'icons', file);
 
 // The desktop app does not need these
-const ignore = [/^\/(\.github|docs|js-client|scripts|web)($|\/)/, /^\/core\/(node_modules|test)($|\/)/];
+const ignore = [
+  /^\/(\.github|LICENSE|docs|js-client|licenses|scripts|web)($|\/)/,
+  /^\/core\/(node_modules|test)($|\/)/,
+];
 
 module.exports = {
   packagerConfig: {
@@ -12,6 +15,7 @@ module.exports = {
     executableName: 'zpl-printer',
     icon: icon('icon'), // .ico or .icns
     ignore,
+    extraResource: ['LICENSE', 'licenses'], // where they can be opened
   },
   makers: [
     {
