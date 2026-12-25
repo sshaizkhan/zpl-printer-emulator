@@ -26,6 +26,12 @@ cd core && npm test
 cd web/server && npm test
 ```
 
+The JavaScript client is tested against the server, so run this after the two above:
+
+```bash
+cd js-client && npm test
+```
+
 ## Desktop app (`main.js`, `ZPLPrinter/`)
 
 ```bash
@@ -46,6 +52,6 @@ The renderer's version is set in `package.json` and `core/package.json`. Change 
 
 ## Releasing
 
-1. Set the same version in `package.json`, `core/package.json`, `web/package.json`, `web/server/package.json` and `web/client/package.json`. CI checks that they match.
+1. Set the same version in `package.json`, `core/package.json`, `web/package.json`, `web/server/package.json`, `web/client/package.json` and `js-client/package.json`. CI checks that they match.
 2. Move the "Unreleased" entries in `CHANGELOG.md` under the new version.
 3. Push a tag such as `v5.1.0`. CI builds the installers and creates a draft release.

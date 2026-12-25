@@ -50,7 +50,15 @@ See [Docker](docs/docker.md) for Compose, headless mode and all options. To run 
 
 ## Use it in tests
 
-Point your application at the emulator and clear the labels of earlier tests:
+In JavaScript, use the [client](js-client/README.md). It waits for labels, reads their texts and barcodes, and compares them with reference images:
+
+```js
+await printOrder(42);
+const label = await printer.waitForLabel({ barcode: '00000042' });
+await label.matchReference('test/labels/order.png');
+```
+
+In any other language, use the HTTP API. Point your application at the emulator and clear the labels of earlier tests:
 
 ```bash
 curl -X DELETE localhost:4000/api/labels

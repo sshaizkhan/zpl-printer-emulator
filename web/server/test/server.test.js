@@ -219,6 +219,8 @@ test('waiting ends when the printer is removed', async () => {
   await api('DELETE', `/api/printers/${id}`);
   assert.equal((await waiting).status, 404);
   assert.equal((await api('GET', `/api/printers/${id}/labels/wait`)).status, 404);
+  assert.equal((await api('GET', `/api/printers/${id}/labels`)).status, 404);
+  assert.equal((await api('DELETE', `/api/printers/${id}/labels`)).status, 404);
 });
 
 test('a label is compared with a reference image', async () => {
