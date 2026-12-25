@@ -39,6 +39,11 @@ export default function useSocket() {
       store.getState().setTcpStatus(printerId, status);
     });
 
+    // Printing stopped by a fault, or resumed
+    socket.on('print-status', ({ printerId, ...status }) => {
+      store.getState().setPrintStatus(printerId, status);
+    });
+
     // New label for a specific printer
     socket.on('label', ({ printerId, ...label }) => {
       store.getState().addLabel(printerId, label);

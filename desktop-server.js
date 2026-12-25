@@ -4,7 +4,7 @@
  * Runs the desktop app's TCP server functionality without Electron GUI
  */
 
-const { VirtualPrinter, defaults } = require('./core');
+const { VirtualPrinter, defaults, describeFaults } = require('./core');
 
 // Load configs from environment or defaults
 const configs = {
@@ -57,6 +57,9 @@ printer.on('started', () => {
 printer.on('connected', (client) => console.log(`CONNECTED: ${client}`));
 printer.on('disconnected', (client) => console.log(`DISCONNECTED: ${client}`));
 printer.on('command', ({ command }) => console.log(`COMMAND: ${command}`));
+printer.on('status', ({ waiting, heldBy }) => {
+  console.log(heldBy.length ? `HELD: ${waiting} label(s) waiting, ${describeFaults(heldBy)}` : 'PRINTING RESUMED');
+});
 printer.on('saved', ({ fileName }) => console.log(`Label ${fileName} saved`));
 printer.on('save-error', (err) => console.error('Save error:', err.message));
 printer.on('server-error', (err) => {
@@ -71,7 +74,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {
     console.log(`${signal} received, shutting down gracefully`);
     printer.stop();
-    await printer.queue;
+    await printer.printing;
     process.exit(0);
   });
 }

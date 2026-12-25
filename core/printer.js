@@ -3,6 +3,7 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const { ZplCommands, isTruthy } = require('./commands');
+const { heldBy } = require('./faults');
 const { labelSize, render: renderHere } = require('./render');
 
 const IDLE_MS = 100; // silence that marks the end of a job
@@ -29,8 +30,11 @@ function httpResponse(status, body) {
  * One virtual Zebra printer: a TCP server that answers commands and renders labels.
  *
  * configs is the live settings object (see defaults.js). The printer reads it when it
- * needs a setting, so change it in place. The printer itself changes `counter` and
- * `zplPrinterPaused`, and then emits `config-changed`.
+ * needs a setting, so change it in place, then call update(). The printer itself changes
+ * `counter` and `zplPrinterPaused`, and then emits `config-changed`.
+ *
+ * While a fault such as paper out is set, labels wait in memory. They print once every
+ * fault is cleared.
  *
  * Options:
  * - display      false to skip rendering unless a label is saved as PNG or PDF
@@ -43,6 +47,7 @@ function httpResponse(status, body) {
  * - connected (client), disconnected (client), received ({ client, bytes }), rejected
  * - command ({ command, message, response })
  * - label ({ zpl, image, width, height }), render-error (Error)
+ * - status ({ waiting, heldBy }) when printing stops or resumes, and for each label held
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed
  */
@@ -57,12 +62,20 @@ class VirtualPrinter extends EventEmitter {
     this.savePath = savePath;
     this.server = null;
     this.sockets = new Set();
-    this.queue = Promise.resolve();
+    this.waiting = []; // { zpl, settle }: labels that are not printed yet
+    this.printing = null; // promise while labels are being printed
+    this.busy = false; // a label is being printed right now
+    this.lastStatus = JSON.stringify({ waiting: 0, heldBy: [] });
     this.removed = false;
   }
 
   get running() {
     return !!this.server?.listening;
+  }
+
+  // heldBy lists the settings that stop the printer, e.g. ['zplPaperOut']
+  get status() {
+    return { waiting: this.waiting.length + (this.busy ? 1 : 0), heldBy: heldBy(this.configs) };
   }
 
   // Resolves to null once listening, or to an error message if the port could not be opened
@@ -103,11 +116,12 @@ class VirtualPrinter extends EventEmitter {
   remove() {
     this.stop();
     this.removed = true;
+    this._cancelWaiting();
   }
 
   /**
    * Handle one job. Replies go through onResponse right away, so that a status query
-   * never waits for a label to render. Resolves once every label has been handled.
+   * never waits for a label to render. Resolves once every label is printed or held.
    */
   async receive(data, onResponse = () => {}) {
     let text = data.toString('utf8');
@@ -116,32 +130,78 @@ class VirtualPrinter extends EventEmitter {
       if (decoded && /[~^]/.test(decoded)) text = decoded;
     }
 
-    const { commands, labelData } = this.commands.extract(text);
     let response = '';
-    for (const command of commands) {
-      const wasPaused = this.configs.zplPrinterPaused;
-      const result = this.commands.run(command);
-      if (!result) continue;
-      response += result.response || '';
-      if (wasPaused !== this.configs.zplPrinterPaused) this.emit('config-changed');
-      this.emit('command', { command, ...result });
+    let labelData = '';
+    const labels = [];
+    // A command applies to the labels before it, not to those after it
+    for (const [i, part] of this.commands.split(text).entries()) {
+      if (i % 2 === 0) {
+        labelData += part;
+        const end = labelData.toUpperCase().lastIndexOf('^XZ') + 3;
+        if (end > 2) labels.push(...this._addLabels(labelData.slice(0, end)));
+        if (end > 2) labelData = labelData.slice(end);
+      } else {
+        response += this._runCommand(part);
+      }
     }
+    labels.push(...this._addLabels(labelData)); // without ^XZ
     if (response) onResponse(Buffer.from(response, 'utf8'));
 
-    if (!labelData.trim()) return;
-    // One job at a time, so labels keep their arrival order
-    this.queue = this.queue
-      .then(() => this._printLabels(labelData))
-      .catch((err) => console.error('Print error:', err));
-    await this.queue;
+    this.update();
+    await Promise.all(labels);
   }
 
-  async _printLabels(data) {
-    for (const part of data.split(/\^XZ/i)) {
-      if (!part.trim()) continue;
-      if (this.removed) return;
-      await this._printLabel(part.trimStart() + '^XZ');
+  // Call after changing configs: prints the waiting labels if nothing holds them any more
+  update() {
+    this.printing ??= this._printWaiting();
+    this._reportStatus();
+  }
+
+  _runCommand(command) {
+    const wasPaused = this.configs.zplPrinterPaused;
+    const result = this.commands.run(command, this.status.waiting);
+    if (!result) return '';
+    if (command === '~JA') this._cancelWaiting();
+    if (wasPaused !== this.configs.zplPrinterPaused) this.emit('config-changed');
+    this.emit('command', { command, ...result });
+    return result.response || '';
+  }
+
+  // Returns a promise per label, which resolves once it is printed, held or cancelled
+  _addLabels(data) {
+    const labels = data.split(/\^XZ/i).filter((part) => part.trim());
+    return labels.map((part) => new Promise((settle) => {
+      this.waiting.push({ zpl: part.trimStart() + '^XZ', settle });
+    }));
+  }
+
+  _cancelWaiting() {
+    for (const { settle } of this.waiting.splice(0)) settle();
+  }
+
+  // One label at a time, so they keep their arrival order
+  async _printWaiting() {
+    await null; // let update() store the promise first
+    while (this.waiting.length && !heldBy(this.configs).length) {
+      const { zpl, settle } = this.waiting.shift();
+      this.busy = true;
+      await this._printLabel(zpl).catch((err) => console.error('Print error:', err));
+      this.busy = false;
+      settle();
     }
+    this.printing = null;
+    for (const { settle } of this.waiting) settle(); // held
+    this._reportStatus();
+  }
+
+  // Labels on their way to print are not reported, only those that are held
+  _reportStatus() {
+    if (this.removed) return;
+    const { waiting, heldBy: faults } = this.status;
+    const status = { waiting: faults.length ? waiting : 0, heldBy: faults };
+    if (this.lastStatus === JSON.stringify(status)) return;
+    this.lastStatus = JSON.stringify(status);
+    this.emit('status', status);
   }
 
   async _printLabel(zpl) {

@@ -117,6 +117,10 @@ test('commands are answered in order and separated from labels', async () => {
   assert.deepEqual(replies[0].match(/030,\d,\d/g), ['030,1,1', '030,1,0']); // ~PS ended the pause
   assert.match(replies[0], /ERRORS: 1 00000000 00000001/);
   assert.equal(changed, 1);
+  assert.equal(printer.status.waiting, 1); // paper is still out
+  Object.assign(printer.configs, { zplPaperOut: 'false', hqesMediaOut: false });
+  printer.update();
+  await printer.printing;
   assert.equal(printer.log.at(-1)[1].zpl, LABEL);
 });
 
@@ -183,4 +187,83 @@ test('a removed printer drops the labels that are still waiting', async () => {
   printer.remove();
   await done;
   assert.deepEqual(printer.log, []);
+});
+
+const PAPER_OUT = { zplPaperOut: 'true' };
+const queued = (printer) => {
+  let reply;
+  printer.receive('~HS', (data) => (reply = data.toString()));
+  return reply.split(',')[4];
+};
+const printedText = (printer) =>
+  printer.log.filter(([event]) => event === 'label').map(([, label]) => /FD(.*)\^FS/.exec(label.zpl)[1]);
+const label = (text) => LABEL.replace('Hello', text);
+
+test('labels wait while a fault is set, and print in order once every fault is cleared', async () => {
+  const printer = createPrinter({ ...PAPER_OUT, zplHeadOpen: true });
+  const statuses = [];
+  printer.on('status', (status) => statuses.push(status));
+  await printer.receive(label('1') + label('2'));
+  await printer.receive(label('3'));
+  assert.deepEqual(printer.log, []);
+  assert.equal(queued(printer), '003');
+  assert.deepEqual(printer.status, { waiting: 3, heldBy: ['zplPaperOut', 'zplHeadOpen'] });
+
+  printer.configs.zplPaperOut = false;
+  printer.update();
+  await printer.printing;
+  assert.deepEqual(printedText(printer), []);
+
+  printer.configs.zplHeadOpen = 'false';
+  printer.update();
+  await printer.printing;
+  assert.deepEqual(printedText(printer), ['1', '2', '3']);
+  assert.equal(queued(printer), '000');
+  assert.deepEqual(statuses, [
+    { waiting: 2, heldBy: ['zplPaperOut', 'zplHeadOpen'] },
+    { waiting: 3, heldBy: ['zplPaperOut', 'zplHeadOpen'] },
+    { waiting: 3, heldBy: ['zplHeadOpen'] },
+    { waiting: 0, heldBy: [] },
+  ]);
+});
+
+test('a fault that occurs while printing holds the remaining labels', async () => {
+  const printer = createPrinter();
+  printer.once('label', () => (printer.configs.hqesMediaOut = true));
+  await printer.receive(label('1') + label('2') + label('3'));
+  assert.deepEqual(printedText(printer), ['1']);
+  assert.deepEqual(printer.status, { waiting: 2, heldBy: ['hqesMediaOut'] });
+});
+
+test('~PP pauses and ~PS resumes, but ~PS does not clear a fault', async () => {
+  const printer = createPrinter();
+  await printer.receive('~PP' + label('1'));
+  assert.equal(printer.status.waiting, 1);
+  await printer.receive('~PS');
+  await printer.printing;
+  assert.deepEqual(printedText(printer), ['1']);
+  Object.assign(printer.configs, PAPER_OUT);
+  await printer.receive(label('2') + '~PS');
+  assert.equal(printer.status.waiting, 1);
+});
+
+test('~JA cancels the waiting labels, but not the ones after it', async () => {
+  const printer = createPrinter({ zplPrinterPaused: true });
+  await printer.receive(label('1'));
+  await printer.receive(label('2') + '~JA' + label('3') + '~PS');
+  await printer.printing;
+  assert.deepEqual(printedText(printer), ['3']);
+});
+
+test('warnings and unrelated errors do not stop printing', async () => {
+  const printer = createPrinter({ hqesMediaNearEnd: true, hqesCleanPrinthead: true, hqesBadPrintheadElement: true });
+  await printer.receive(label('1'));
+  assert.deepEqual(printedText(printer), ['1']);
+});
+
+test('~HS reports an overheated printhead as over temperature', async () => {
+  const printer = createPrinter({ zplHeadTooHot: true });
+  let reply;
+  await printer.receive('~HS', (data) => (reply = data.toString()));
+  assert.match(reply, /,0,1\x03\r\n\x02001/);
 });

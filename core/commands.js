@@ -1,7 +1,7 @@
 /**
  * Zebra tilde commands: finds them in the received data and builds the replies.
  */
-const COMMANDS = /~(HQES|HS|HI|WC|WD|JA|PS)/gi;
+const COMMANDS = /(~(?:HQES|HS|HI|WC|WD|JA|PP|PS))/gi;
 
 // Settings come from forms, localStorage and JSON, so flags may be strings
 const isTruthy = (val) => [1, '1', true, 'true'].includes(val);
@@ -13,26 +13,29 @@ class ZplCommands {
   }
 
   /**
-   * Separate the known tilde commands from the label data. Commands can be
-   * concatenated ("~JA~HS") or mixed with labels ("^XA...^XZ~HS").
+   * Split data at the known tilde commands: label data at even positions, commands at
+   * odd ones. They can be concatenated ("~JA~HS") or mixed with labels ("^XA...^XZ~HS").
    */
-  extract(data) {
-    const commands = (data.match(COMMANDS) || []).map((cmd) => cmd.toUpperCase());
-    return { commands, labelData: commands.length ? data.replace(COMMANDS, '').trim() : data };
+  split(data) {
+    return data.split(COMMANDS).map((part, i) => (i % 2 ? part.toUpperCase() : part));
   }
 
   /**
    * Run one command. Returns { response } for a query, { message } for an action,
-   * or null when the command is switched off.
+   * or null when the command is switched off. waiting is the number of labels that
+   * have not been printed yet.
    */
-  run(cmd) {
+  run(cmd, waiting = 0) {
     switch (cmd) {
-      case '~HS': return { response: this.getPrinterStatus() };
+      case '~HS': return { response: this.getPrinterStatus(waiting) };
       case '~HQES': return isTruthy(this.configs.disableHqes) ? null : { response: this.getHostQueryErrorStatus() };
       case '~HI': return { response: this.getPrinterInfo() };
       case '~WC': return { response: this.getPrinterConfig() };
       case '~WD': return { response: this.getPrinterDirectory() };
       case '~JA': return { message: 'All pending formats cancelled' };
+      case '~PP':
+        this.configs.zplPrinterPaused = true;
+        return { message: 'Printer paused' };
       case '~PS':
         this.configs.zplPrinterPaused = false;
         return { message: 'Printing resumed' };
@@ -48,7 +51,7 @@ class ZplCommands {
    * String 2: Paper/ribbon/head status flags
    * String 3: Additional printer info
    */
-  getPrinterStatus() {
+  getPrinterStatus(waiting = 0) {
     const c = this.configs;
     const t = isTruthy;
 
@@ -63,14 +66,14 @@ class ZplCommands {
       paperOut,     // Paper out flag
       paused,       // Pause flag
       '0832',       // Label length in dots
-      '0',          // Number of formats in receive buffer
+      String(Math.min(waiting, 999)).padStart(3, '0'), // Number of formats in receive buffer
       '0',          // Buffer full flag
       '0',          // Communication diagnostics mode
       '0',          // Partial format flag
       '000',        // Unused
       '0',          // Corrupt RAM flag
-      t(c.zplHeadTooHot) ? '1' : '0',  // Under/over temperature
-      '0'           // Over temperature flag
+      '0',          // Under temperature flag
+      t(c.zplHeadTooHot) ? '1' : '0'   // Over temperature flag
     ].join(',');
 
     // String 2: Function/status flags

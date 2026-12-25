@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Added
+- Faults stop printing: with paper out, the head open, the printer paused and so on, labels wait and print once the fault is cleared. The web UI shows how many are waiting.
+- `GET /api/status` tells how many labels are waiting and why. `POST /api/print` returns the same.
+- `~PP` pauses the printer. `~JA` discards waiting labels.
+- `~HS` reports the number of waiting labels.
 - Labels are rendered offline. Set `LABELARY_URL=https://api.labelary.com` to use Labelary as before.
 
 ### Fixed
@@ -12,6 +16,7 @@
 - Saving settings reset the label counter and could lose the on/off state.
 - Starting a printer on a busy port reported success.
 - Codabar, MSI, Postnet, Planet and USPS barcodes from the label designer were generated as Code 128.
+- `~HS` reported an overheated printhead as too cold.
 - Desktop: adding or removing a printer cleared every label, and closing Settings could switch a printer on or off.
 - Docker: `SAVE_LABELS` was ignored in headless mode, and `WEB_PORT` and `TCP_PORT` had no effect.
 - Docker: the config volume hid newer server code after an upgrade.
