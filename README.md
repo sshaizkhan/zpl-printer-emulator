@@ -153,4 +153,4 @@ The [API reference](docs/api.md) lists every endpoint, setting and fault.
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Based on [ZplEscPrinter](https://github.com/erikn69/ZplEscPrinter) by ErikN, itself based on [ZplPrinter](https://github.com/MrL0co/ZplPrinter) by MrL0co. Labels are rendered by [Labelize](https://github.com/GoodBoy008/labelize) ([licences](licenses/labelize)). Released under the [ISC licence](LICENSE). Not affiliated with Zebra Technologies.
+Based on [ZplEscPrinter](https://github.com/erikn69/ZplEscPrinter) by ErikN, itself based on [ZplPrinter](https://github.com/MrL0co/ZplPrinter) by MrL0co. Labels are rendered by [Labelize](https://github.com/GoodBoy008/labelize). Released under the [ISC licence](LICENSE), with [third-party software](licenses) under other permissive licences. Not affiliated with Zebra Technologies. Zebra and ZPL are trademarks of their owners.

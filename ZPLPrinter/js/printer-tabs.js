@@ -50,7 +50,7 @@ export function showPrinter(printer) {
     const description = `${count} ZPL label${count === 1 ? '' : 's'}`;
     if (!(await confirmAction(`Remove ${description}?`, 'Remove Labels'))) return;
     labels.replaceChildren();
-    notify(`${description} removed.`, { type: 'info', icon: 'trash' });
+    notify(`${description} removed.`, { type: 'info', icon: 'trash-2' });
   };
 
   find('.nav-link', tab).addEventListener('click', () => setActivePrinter(printer));
@@ -75,13 +75,13 @@ export function showPrinter(printer) {
 
 function announceEvents(printer) {
   const { configs } = printer;
-  const error = { type: 'danger', icon: 'remove-sign' };
+  const error = { type: 'danger', icon: 'x-circle' };
 
   printer.on('started', () => notify(`Printer "${configs.name}" started on ${configs.host}:${configs.port}`));
   printer.on('stopped', () => notify(`Printer "${configs.name}" stopped`));
   printer.on('server-error', ({ message }) => notify(`Server error on "${configs.name}": ${message}`, error));
   printer.on('received', ({ client, bytes }) => {
-    notify(`${bytes} bytes received from ${client}`, { type: 'info', icon: 'print' });
+    notify(`${bytes} bytes received from ${client}`, { type: 'info', icon: 'printer' });
   });
   printer.on('rejected', () => notify('An HTTP request that is not a print job was refused', error));
   printer.on('command', ({ command, message }) => {
@@ -89,7 +89,7 @@ function announceEvents(printer) {
   });
   printer.on('render-error', ({ message }) => notify(`Label not rendered: ${message}`, error));
   printer.on('saved', ({ fileName, folder }) => {
-    notify(`Label ${fileName} saved in ${folder}`, { type: 'info', icon: 'floppy-saved' });
+    notify(`Label ${fileName} saved in ${folder}`, { type: 'info', icon: 'save' });
   });
   printer.on('save-error', ({ message }) => notify(`Label not saved: ${message}`, error));
   printer.on('status', ({ waiting, heldBy }) => {

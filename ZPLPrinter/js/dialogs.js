@@ -53,7 +53,7 @@ function saveSettingsForm(form) {
   const edited = fieldsOf(form).filter((field) => readField(field) !== field.savedValue);
   configure(activePrinter(), Object.fromEntries(edited.map((field) => [field.name, readField(field)])));
   modalOf(form).hide();
-  notify('Settings saved', { type: 'info', icon: 'cog' });
+  notify('Settings saved', { type: 'info', icon: 'settings' });
 }
 
 export const openSettingsDialog = () => openSettingsForm(settingsForm);
@@ -66,7 +66,7 @@ export function openTestDialog() {
 
 function print(data) {
   modalOf(testForm).hide();
-  notify('Printing test data', { type: 'info', icon: 'print' });
+  notify('Printing test data', { type: 'info', icon: 'printer' });
   activePrinter().receive(data);
 }
 

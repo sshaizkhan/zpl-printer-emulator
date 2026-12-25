@@ -79,7 +79,21 @@ yarn package && node scripts/smoke-desktop.js
 
 Both user interfaces take the faults and the designer from `core/`. Add a fault or a designer property there, and it appears in both.
 
-The renderer's version is set in `package.json` and `core/package.json`. Change both, and update `licenses/labelize` if its licences changed.
+The renderer's version is set in `package.json` and `core/package.json`. Change both, and copy the licences from the [Labelize release](https://github.com/GoodBoy008/labelize/releases) to `licenses/labelize`. Then unpack its source and list its Rust libraries, which needs Cargo:
+
+```bash
+node scripts/renderer-licenses.js <folder of the Labelize source>
+```
+
+## Licences
+
+Every package that is distributed must have a permissive licence, and its text must be included. After you add, update or remove a package, install the packages of the main folder, `core`, `web/server` and `web/client`, and update `licenses/THIRD_PARTY.txt`:
+
+```bash
+yarn run licenses
+```
+
+It fails for a licence that is not allowed yet. CI fails when the file is out of date. Icons of the desktop app are in `ZPLPrinter/icons.svg`. Take new ones from [Lucide](https://lucide.dev), like the web app.
 
 ## Releasing
 

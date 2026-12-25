@@ -39,7 +39,7 @@
               <!-- One of each per printer, from the templates at the end of this file -->
               <ul id="printer-tabs" class="nav nav-tabs flex-nowrap me-2" role="tablist"></ul>
               <button id="btn-add-printer" class="btn btn-outline-success btn-sm" title="Add Printer" type="button">
-                <i class="glyphicon glyphicon-plus"></i>
+                <svg class="icon"><use href="icons.svg#plus" /></svg>
               </button>
             </div>
             <div id="printer-panes" class="tab-content"></div>
@@ -53,39 +53,39 @@
               </label>
               <div class="btn-group btn-group-sm">
                 <button id="btn-add-text" class="btn btn-outline-primary" title="Add Text">
-                  <i class="glyphicon glyphicon-font"></i> Text
+                  <svg class="icon"><use href="icons.svg#type" /></svg> Text
                 </button>
                 <button id="btn-add-box" class="btn btn-outline-primary" title="Add Box or Line">
-                  <i class="glyphicon glyphicon-minus"></i> Box
+                  <svg class="icon"><use href="icons.svg#minus" /></svg> Box
                 </button>
                 <button id="btn-add-barcode" class="btn btn-outline-primary" title="Add Barcode">
-                  <i class="glyphicon glyphicon-barcode"></i> Barcode
+                  <svg class="icon"><use href="icons.svg#barcode" /></svg> Barcode
                 </button>
               </div>
               <div class="btn-group btn-group-sm">
                 <button id="btn-grid" class="btn btn-outline-secondary" title="Show Grid">
-                  <i class="glyphicon glyphicon-th"></i> Grid
+                  <svg class="icon"><use href="icons.svg#grid-3x3" /></svg> Grid
                 </button>
                 <button id="btn-delete-element" class="btn btn-outline-danger" title="Delete Selected Element (Del)">
-                  <i class="glyphicon glyphicon-trash"></i>
+                  <svg class="icon"><use href="icons.svg#trash-2" /></svg>
                 </button>
                 <button id="btn-clear-elements" class="btn btn-outline-danger" title="Remove All Elements">
-                  <i class="glyphicon glyphicon-remove"></i> Clear
+                  <svg class="icon"><use href="icons.svg#x" /></svg> Clear
                 </button>
               </div>
               <button id="btn-preview" class="btn btn-outline-primary btn-sm" title="Preview the Rendered Label">
-                <i class="glyphicon glyphicon-eye-open"></i> Preview
+                <svg class="icon"><use href="icons.svg#eye" /></svg> Preview
               </button>
               <div class="btn-group btn-group-sm ms-auto">
                 <button id="btn-import" class="btn btn-outline-info" title="Import Template JSON">
-                  <i class="glyphicon glyphicon-open"></i> Import
+                  <svg class="icon"><use href="icons.svg#upload" /></svg> Import
                 </button>
                 <button id="btn-export" class="btn btn-outline-success" title="Export Template JSON">
-                  <i class="glyphicon glyphicon-save"></i> Export
+                  <svg class="icon"><use href="icons.svg#download" /></svg> Export
                 </button>
               </div>
               <button id="btn-designer-settings" class="btn btn-outline-primary btn-sm" title="Printer Settings">
-                <i class="glyphicon glyphicon-cog"></i>
+                <svg class="icon"><use href="icons.svg#settings" /></svg>
               </button>
             </div>
 
@@ -117,7 +117,9 @@
       <div class="modal-dialog">
         <form class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title"><i class="glyphicon glyphicon-send"></i>ZPL Printer Test</h5>
+            <h5 class="modal-title">
+              <svg class="icon"><use href="icons.svg#send" /></svg>ZPL Printer Test
+            </h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body form-floating">
@@ -132,15 +134,17 @@
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-              <i class="glyphicon glyphicon-remove"></i> Close
+              <svg class="icon"><use href="icons.svg#x" /></svg> Close
             </button>
             <button id="btn-hello-world" type="button" class="btn btn-success">
-              <i class="glyphicon glyphicon-certificate"></i> Hello World
+              <svg class="icon"><use href="icons.svg#tag" /></svg> Hello World
             </button>
             <button id="btn-raw-file" type="button" class="btn btn-info">
-              <i class="glyphicon glyphicon-file"></i> Raw File
+              <svg class="icon"><use href="icons.svg#file" /></svg> Raw File
             </button>
-            <button class="btn btn-primary"><i class="glyphicon glyphicon-print"></i> Print</button>
+            <button class="btn btn-primary">
+              <svg class="icon"><use href="icons.svg#printer" /></svg> Print
+            </button>
           </div>
         </form>
       </div>
@@ -150,7 +154,9 @@
       <div class="modal-dialog">
         <form class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title"><i class="glyphicon glyphicon-cog"></i>ZPL Printer Settings</h5>
+            <h5 class="modal-title">
+              <svg class="icon"><use href="icons.svg#settings" /></svg>ZPL Printer Settings
+            </h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body p-2 pt-1">
@@ -269,9 +275,11 @@
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-              <i class="glyphicon glyphicon-remove"></i> Close
+              <svg class="icon"><use href="icons.svg#x" /></svg> Close
             </button>
-            <button class="btn btn-primary"><i class="glyphicon glyphicon-floppy-disk"></i> Save changes</button>
+            <button class="btn btn-primary">
+              <svg class="icon"><use href="icons.svg#save" /></svg> Save changes
+            </button>
           </div>
         </form>
       </div>
@@ -281,7 +289,9 @@
       <div class="modal-dialog modal-lg">
         <form class="modal-content">
           <div class="modal-header bg-danger text-white">
-            <h5 class="modal-title"><i class="glyphicon glyphicon-alert"></i>Errors &amp; Warnings (~HQES)</h5>
+            <h5 class="modal-title">
+              <svg class="icon"><use href="icons.svg#alert-triangle" /></svg>Errors &amp; Warnings (~HQES)
+            </h5>
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body p-2">
@@ -303,9 +313,11 @@
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-              <i class="glyphicon glyphicon-remove"></i> Close
+              <svg class="icon"><use href="icons.svg#x" /></svg> Close
             </button>
-            <button class="btn btn-danger"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button>
+            <button class="btn btn-danger">
+              <svg class="icon"><use href="icons.svg#save" /></svg> Save
+            </button>
           </div>
         </form>
       </div>
@@ -327,7 +339,9 @@
       <div class="modal-dialog modal-xl">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title"><i class="glyphicon glyphicon-eye-open"></i>Label Preview</h5>
+            <h5 class="modal-title">
+              <svg class="icon"><use href="icons.svg#eye" /></svg>Label Preview
+            </h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body row">
@@ -342,10 +356,10 @@
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-info btn-sm btn-copy">
-              <i class="glyphicon glyphicon-copy"></i> Copy ZPL
+              <svg class="icon"><use href="icons.svg#copy" /></svg> Copy ZPL
             </button>
             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">
-              <i class="glyphicon glyphicon-remove"></i> Close
+              <svg class="icon"><use href="icons.svg#x" /></svg> Close
             </button>
           </div>
         </div>
@@ -356,7 +370,9 @@
       <div class="modal-dialog modal-lg">
         <form class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title"><i class="glyphicon glyphicon-open"></i>Import Template</h5>
+            <h5 class="modal-title">
+              <svg class="icon"><use href="icons.svg#upload" /></svg>Import Template
+            </h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
@@ -370,9 +386,11 @@
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-              <i class="glyphicon glyphicon-remove"></i> Close
+              <svg class="icon"><use href="icons.svg#x" /></svg> Close
             </button>
-            <button class="btn btn-primary"><i class="glyphicon glyphicon-ok"></i> Import</button>
+            <button class="btn btn-primary">
+              <svg class="icon"><use href="icons.svg#check" /></svg> Import
+            </button>
           </div>
         </form>
       </div>
@@ -382,7 +400,9 @@
       <div class="modal-dialog modal-lg">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title"><i class="glyphicon glyphicon-save"></i>Export Template</h5>
+            <h5 class="modal-title">
+              <svg class="icon"><use href="icons.svg#download" /></svg>Export Template
+            </h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
@@ -395,10 +415,10 @@
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-              <i class="glyphicon glyphicon-remove"></i> Close
+              <svg class="icon"><use href="icons.svg#x" /></svg> Close
             </button>
             <button type="button" class="btn btn-info btn-copy">
-              <i class="glyphicon glyphicon-copy"></i> Copy to Clipboard
+              <svg class="icon"><use href="icons.svg#copy" /></svg> Copy to Clipboard
             </button>
           </div>
         </div>
@@ -420,10 +440,10 @@
       <div class="tab-pane fade" role="tabpanel">
         <nav class="d-flex gap-2 p-1 mb-3 bg-light border rounded">
           <button class="btn btn-outline-primary btn-test" title="Test Printer">
-            <i class="glyphicon glyphicon-edit"></i>
+            <svg class="icon"><use href="icons.svg#pencil" /></svg>
           </button>
           <button class="btn btn-outline-danger btn-errors" title="Errors &amp; Warnings">
-            <i class="glyphicon glyphicon-alert"></i> Errors &amp; Warnings
+            <svg class="icon"><use href="icons.svg#alert-triangle" /></svg> Errors &amp; Warnings
           </button>
           <div class="btn-group ms-auto" role="group">
             <input type="radio" class="btn-check printer-on" value="on" autocomplete="off" />
@@ -432,10 +452,10 @@
             <label class="btn btn-outline-primary">OFF</label>
           </div>
           <button class="btn btn-outline-primary btn-remove-labels" title="Remove Labels">
-            <i class="glyphicon glyphicon-trash"></i>
+            <svg class="icon"><use href="icons.svg#trash-2" /></svg>
           </button>
           <button class="btn btn-outline-primary btn-settings" title="Printer Settings">
-            <i class="glyphicon glyphicon-cog"></i>
+            <svg class="icon"><use href="icons.svg#settings" /></svg>
           </button>
         </nav>
         <div class="label-container bg-light border rounded overflow-auto">

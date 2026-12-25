@@ -26,6 +26,7 @@ RUN npm ci --omit=dev
 COPY web/server/ ./
 COPY --from=core /app/core /app/core
 COPY --from=frontend /app/web/client/dist /app/web/client/dist
+COPY LICENSE /app/
 COPY licenses/ /app/licenses/
 RUN mkdir -p /app/labels /app/config
 # CONFIG_DIR is outside the source folder, so a config volume never hides newer server code
@@ -39,6 +40,7 @@ FROM node:20-alpine AS desktop-app
 LABEL description="ZPL Printer Emulator - Headless"
 WORKDIR /app
 COPY --from=core /app/core ./core
+COPY LICENSE ./
 COPY licenses/ ./licenses/
 COPY desktop-server.js ./server.js
 RUN mkdir -p /app/labels

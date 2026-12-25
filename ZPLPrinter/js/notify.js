@@ -1,15 +1,15 @@
-import { create, find } from './dom.js';
+import { create, createIcon, find } from './dom.js';
 
 const VISIBLE_MS = { danger: 5000 };
 const DEFAULT_VISIBLE_MS = 2000;
 
-/** Show a message for a moment. type: success, info, warning or danger. icon: the name of a glyphicon. */
-export function notify(text, { type = 'success', icon = 'info-sign' } = {}) {
+/** Show a message for a moment. type: success, info, warning or danger. icon: the ID of an icon in icons.svg. */
+export function notify(text, { type = 'success', icon = 'info' } = {}) {
   console[type === 'danger' ? 'error' : 'info'](text);
   const alert = create(
     'div',
     { className: `alert alert-${type}`, role: 'alert' },
-    create('i', { className: `glyphicon glyphicon-${icon}` }),
+    createIcon(icon),
     create('span', { textContent: text })
   );
   find('#notifications').append(alert);

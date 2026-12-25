@@ -47,10 +47,11 @@ assert.equal(
   const page = await (await fetch(api)).text();
   await fetch(api + '/api/print', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '${LABEL}' });
   const labels = await (await fetch(api + '/api/labels/wait')).json();
-  console.log(page.includes('id="root"'), labels[0].fields[0].data, labels[0].image.slice(0, 22));
+  const licenses = await (await fetch(api + '/licenses/THIRD_PARTY.txt')).text();
+  console.log(page.includes('id="root"'), licenses.includes('SIL OPEN FONT LICENSE'), labels[0].fields[0].data, labels[0].image.slice(0, 22));
 `
   ),
-  'true Hello data:image/png;base64,'
+  'true true Hello data:image/png;base64,'
 );
 console.log('The web image serves its page and prints');
 
@@ -68,6 +69,7 @@ assert.equal(
   });
   const reply = await until(send);
   const image = await until(() => fs.readFileSync('/app/labels/LBL000001.png'));
+  fs.accessSync('/app/LICENSE');
   console.log(reply.includes('ZPL-EMULATOR'), image.toString('latin1', 1, 4));
 `
   ),
