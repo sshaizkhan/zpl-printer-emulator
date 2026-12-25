@@ -64,6 +64,7 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `WIDTH` - Label width (default: 4)
 - `HEIGHT` - Label height (default: 6)
 - `UNIT` - Unit type (default: 1)
+- `MODEL`, `FIRMWARE`, `SERIAL_NUMBER` - What the printer says it is
 - `ZPL_PAPER_OUT`, `ZPL_HEAD_OPEN`, `ZPL_RIBBON_OUT`, `ZPL_PRINTER_PAUSED`, `ZPL_HEAD_TOO_HOT` - Set to `true` to report that fault in `~HS` and hold every label. `~PS` ends a pause; the other faults last until the container is restarted without them
 - `LABELARY_URL` - Render PNG and PDF files with a Labelary server, such as `https://api.labelary.com`, instead of offline
 

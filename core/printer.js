@@ -2,8 +2,8 @@ const { EventEmitter } = require('events');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
-const { ZplCommands, isTruthy } = require('./commands');
-const { heldBy } = require('./faults');
+const { ZplCommands } = require('./commands');
+const { heldBy, isTruthy } = require('./faults');
 const { labelSize, render: renderHere } = require('./render');
 
 const IDLE_MS = 100; // silence that marks the end of a job
@@ -63,6 +63,7 @@ class VirtualPrinter extends EventEmitter {
     this.server = null;
     this.sockets = new Set();
     this.waiting = []; // { zpl, settle }: labels that are not printed yet
+    this.odometer = { labels: 0, inches: 0 }; // printed since the start
     this.printing = null; // promise while labels are being printed
     this.busy = false; // a label is being printed right now
     this.lastStatus = JSON.stringify({ waiting: 0, heldBy: [] });
@@ -133,14 +134,19 @@ class VirtualPrinter extends EventEmitter {
     let response = '';
     let labelData = '';
     const labels = [];
+    let hasQuery = false; // a query such as ^HH was taken out of the current label
     // A command applies to the labels before it, not to those after it
     for (const [i, part] of this.commands.split(text).entries()) {
       if (i % 2 === 0) {
         labelData += part;
+        // ^XA^HH^XZ is not a label: only ^XA^XZ is left of it
+        if (hasQuery) labelData = labelData.replace(/^\s*\^XA\s*\^XZ/i, '');
+        if (/\^XZ/i.test(part)) hasQuery = false;
         const end = labelData.toUpperCase().lastIndexOf('^XZ') + 3;
         if (end > 2) labels.push(...this._addLabels(labelData.slice(0, end)));
         if (end > 2) labelData = labelData.slice(end);
       } else {
+        if (part.startsWith('^')) hasQuery = true;
         response += this._runCommand(part);
       }
     }
@@ -159,11 +165,11 @@ class VirtualPrinter extends EventEmitter {
 
   _runCommand(command) {
     const wasPaused = this.configs.zplPrinterPaused;
-    const result = this.commands.run(command, this.status.waiting);
+    const result = this.commands.run(command, { waiting: this.status.waiting, odometer: this.odometer });
     if (!result) return '';
     if (command === '~JA') this._cancelWaiting();
     if (wasPaused !== this.configs.zplPrinterPaused) this.emit('config-changed');
-    this.emit('command', { command, ...result });
+    this.emit('command', { command: command.trim(), ...result });
     return result.response || '';
   }
 
@@ -187,6 +193,8 @@ class VirtualPrinter extends EventEmitter {
       this.busy = true;
       await this._printLabel(zpl).catch((err) => console.error('Print error:', err));
       this.busy = false;
+      this.odometer.labels++;
+      this.odometer.inches += labelSize(this.configs).height;
       settle();
     }
     this.printing = null;

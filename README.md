@@ -107,7 +107,13 @@ The emulator handles these commands like a printer. Everything else is rendered 
 |---------|------|-------------|
 | `~HS` | Host Status | Returns printer status (3-string response with STX/ETX framing) |
 | `~HQES` | Host Query Error Status | Returns error/warning bitmask flags; set them on the Errors page |
-| `~HI` | Host Identification | Returns printer model and firmware info |
+| `~HI` | Host Identification | Returns model, firmware, dots per mm and memory |
+| `~HM` | Host RAM Status | Returns installed, maximum and available memory |
+| `~HQ` | Host Query | Returns a report: `~HQSN` serial number, `~HQHA` hardware address, `~HQOD` odometer, `~HQPP` Plug and Play, `~HQMA`, `~HQMI`, `~HQPH`, `~HQJT`, `~HQUI` |
+| `^HH` | Configuration Return | Returns the printer's configuration |
+| `^HW` | Directory List | Returns the files on a drive, such as `^XA^HWE:*.*^XZ` |
+| `! U1 getvar` | Get a setting | Returns the value in quotes, or `"?"` if the [setting](docs/api.md#set-get-do-settings) is not supported |
+| `! U1 setvar`, `! U1 do` | Change a setting, run an action | Kept until the printer is restarted |
 | `~WC` | Configuration Label | Returns a fixed sample configuration |
 | `~WD` | Directory Listing | Returns a fixed sample file listing |
 | `~JA` | Cancel All | Discards the labels that are waiting |
@@ -119,6 +125,7 @@ The emulator handles these commands like a printer. Everything else is rendered 
 - **Rendering is close to a real printer, not identical.** Text uses substitute fonts, and MSI barcodes ignore the bar ratio set with `^BY`. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web API has no login.** Keep it on a trusted network.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
+- **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
 - **Templates are not stored.** A format saved with `^DF` cannot be recalled by a later job with `^XF`.
 
 ## References

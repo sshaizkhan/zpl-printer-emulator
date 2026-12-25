@@ -115,7 +115,7 @@ test('commands are answered in order and separated from labels', async () => {
   await printer.receive(`~hs${LABEL}~PS~HS~HQES`, (reply) => replies.push(reply.toString()));
   assert.equal(replies.length, 1);
   assert.deepEqual(replies[0].match(/030,\d,\d/g), ['030,1,1', '030,1,0']); // ~PS ended the pause
-  assert.match(replies[0], /ERRORS: 1 00000000 00000001/);
+  assert.match(replies[0], /ERRORS: +1 00000000 00000001\r\nWARNINGS: +0 00000000 00000000\x03$/);
   assert.equal(changed, 1);
   assert.equal(printer.status.waiting, 1); // paper is still out
   Object.assign(printer.configs, { zplPaperOut: 'false', hqesMediaOut: false });
@@ -266,4 +266,92 @@ test('~HS reports an overheated printhead as over temperature', async () => {
   let reply;
   await printer.receive('~HS', (data) => (reply = data.toString()));
   assert.match(reply, /,0,1\x03\r\n\x02001/);
+});
+
+async function ask(printer, data) {
+  let reply = null;
+  await printer.receive(data, (response) => (reply = response.toString()));
+  return reply;
+}
+
+test('~HS has the field widths of a Zebra printer and the label length', async () => {
+  const printer = createPrinter({ height: '1' });
+  const lines = ['030,0,0,0203,000,0,0,0,000,0,0,0', '001,0,0,0,1,2,0,0,00000000,1,000', '0000,0'];
+  assert.equal(await ask(printer, '~HS'), lines.map((line) => `\x02${line}\x03\r\n`).join(''));
+  assert.equal(await ask(printer, '! U1 getvar "device.host_status"\r\n'), `"${lines.join('\r\n')}"`);
+});
+
+test('~HQES tells whether there is an error, and whether the printer is paused', async () => {
+  assert.match(await ask(createPrinter(), '~HQES'), /ERRORS: +0 00000000 00000000/);
+  const printer = createPrinter({ zplPrinterPaused: true, hqesRibbonOut: true, hqesCutterFault: true });
+  assert.match(await ask(printer, '~HQES'), /ERRORS: +1 00000000 0001000A/);
+});
+
+test('the printer identifies itself with its settings', async () => {
+  const printer = createPrinter({ model: 'ZD420', firmware: 'V84.1', serialNumber: 'ABC1' });
+  assert.equal(await ask(printer, '~HI'), '\x02ZD420,V84.1,8,8192KB\x03\r\n');
+  assert.equal(await ask(printer, '~HM'), '\x028192,6144,6144\x03\r\n');
+  assert.equal(await ask(printer, '~HQSN'), '\x02SERIAL NUMBER\r\nABC1\x03');
+  assert.equal(await ask(printer, '! U1 getvar "device.unique_id"\r\n'), '"ABC1"');
+  assert.match(await ask(printer, '^XA^HH^XZ'), /\r\n {2}V84.1 <- {12}FIRMWARE\r\n/);
+  const other = createPrinter({ port: '9101' });
+  assert.equal(await ask(other, '~HQSN~HQHA'), '\x02SERIAL NUMBER\r\nEMU00009101\x03\x02MAC ADDRESS\r\n02:00:00:00:23:8d\x03');
+});
+
+test('a ~HQ report that does not exist is not answered or printed', async () => {
+  const printer = createPrinter();
+  assert.equal(await ask(printer, '~HQXX'), null);
+  assert.deepEqual(printer.names(), ['command']);
+});
+
+test('the odometer counts printed labels, not waiting ones', async () => {
+  const printer = createPrinter();
+  await printer.receive(LABEL + LABEL + '~PP');
+  await printer.receive('~PS');
+  await printer.printing;
+  await printer.receive('~PP' + LABEL);
+  assert.equal(await ask(printer, '! U1 getvar "odometer.total_label_count"\r\n'), '"2"');
+  assert.match(await ask(printer, '~HQOD'), /\r\nTOTAL NONRESETTABLE: {9}12 "\r\n/);
+});
+
+test('^HH and ^HW are answered, and only a real label around them is printed', async () => {
+  const printer = createPrinter();
+  assert.match(await ask(printer, '^XA\n^HWE:*.FNT\n^XZ'), /^\x02\r\n- DIR E:\*\.FNT\r\n\* E:TT0003M_\.FNT {2}169188 {5}\r\n\r\n- +\d+ bytes free/);
+  assert.doesNotMatch(await ask(printer, '^XA^HWR:*.*^XZ'), /TT0003M_/);
+  assert.doesNotMatch(await ask(printer, '^XA^HWE:A?.*^XZ'), /TT0003M_/);
+  assert.ok(!printer.names().includes('label') && !printer.names().includes('render-error'));
+  await printer.receive('^XA^HH^XZ' + LABEL + LABEL.replace('^XZ', '^HH^XZ'));
+  assert.deepEqual(printer.log.filter(([event]) => event === 'label').map(([, { zpl }]) => zpl), [LABEL, LABEL]);
+});
+
+test('Set-Get-Do settings can be read and changed', async () => {
+  const printer = createPrinter();
+  const get = (name) => ask(printer, `! U1 getvar "${name}"\r\n`);
+  assert.equal(await get('device.languages'), '"hybrid_xml_zpl"');
+  assert.equal(await get('head.latch'), '"ok"');
+  assert.equal(await get('constructor'), '"?"');
+  assert.equal(await ask(printer, '! U1 setvar "media.speed" "6"\r\n! U1 getvar "media.speed"\r\n'), '"6"');
+  assert.match(await ask(printer, '^XA^HH^XZ'), / 6 IPS +PRINT SPEED/);
+  for (const line of ['setvar "media.speed" "99"', 'setvar "head.latch" "open"', 'setvar "constructor" "x"', 'setvar "media.speed"']) {
+    assert.equal(await ask(printer, `! U1 ${line}\r\n`), null);
+    assert.match(printer.log.at(-1)[1].message, /^Ignored/);
+  }
+  assert.equal(await get('media.speed'), '"6"');
+  assert.match(await ask(printer, '! U1 do "file.dir" "E:"\r\n'), /TT0003M_/);
+  assert.ok(!printer.names().includes('render-error'));
+});
+
+test('a Set-Get-Do command without a line end is not answered', async () => {
+  const printer = createPrinter();
+  assert.equal(await ask(printer, '! U1 getvar "appl.name"'), null);
+  assert.match(printer.log[0][1].message, /new line/);
+});
+
+test('Set-Get-Do can pause and resume the printer', async () => {
+  const printer = createPrinter();
+  await printer.receive('! U1 do "device.pause" ""\r\n' + LABEL);
+  assert.equal(printer.status.waiting, 1);
+  await printer.receive('! U1 setvar "device.unpause" ""\r\n');
+  await printer.printing;
+  assert.equal(printer.names().at(-1), 'label');
 });

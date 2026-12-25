@@ -151,7 +151,7 @@ test('a fault holds labels until it is cleared through the API', async () => {
   const zpl = '^XA^FDheld^FS^XZ';
   await api('POST', '/api/config', { zplPaperOut: true });
   const held = { waiting: 1, heldBy: ['zplPaperOut'], reason: 'paper out' };
-  assert.deepEqual((await api('POST', '/api/print', zpl, 'text/plain')).body, { success: true, ...held });
+  assert.deepEqual((await api('POST', '/api/print', zpl, 'text/plain')).body, { success: true, response: '', ...held });
   assert.deepEqual((await api('GET', '/api/status')).body, held);
   assert.deepEqual(Object.values((await api('GET', '/api/printers')).body.printStatuses), [held]);
   assert.deepEqual(await printed(), []);
@@ -160,4 +160,11 @@ test('a fault holds labels until it is cleared through the API', async () => {
   await wait(2 * RENDER_MS);
   assert.deepEqual((await api('GET', '/api/status')).body, { waiting: 0, heldBy: [], reason: '' });
   assert.deepEqual(await printed(), [zpl]);
+});
+
+test('the print API returns what the printer answers', async () => {
+  await api('POST', '/api/config', { serialNumber: 'S1' });
+  const { body } = await api('POST', '/api/print', '~HQSN', 'text/plain');
+  assert.equal(body.response, '\x02SERIAL NUMBER\r\nS1\x03');
+  assert.equal((await api('POST', '/api/print', '^XA^FDA^FS^XZ', 'text/plain')).body.response, '');
 });
