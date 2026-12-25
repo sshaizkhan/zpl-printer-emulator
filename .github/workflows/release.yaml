@@ -98,6 +98,8 @@ jobs:
         run: |
           # These have the same name for both Windows architectures. The release has the x64 ones.
           find artifacts/windows-ia32 -type f \( -name RELEASES -o -name '*.nupkg' -o -name '*portable*' \) -delete
+          # The AppImage builder only supports x64, for others it makes a file that cannot start
+          find artifacts/linux-arm64 artifacts/linux-armv7l -type f -name '*.AppImage' -delete
           mkdir files
           find artifacts -type f -exec mv --no-clobber {} files/ \;
           ls -l files
