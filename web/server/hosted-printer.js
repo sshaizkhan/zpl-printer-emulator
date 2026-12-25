@@ -1,0 +1,186 @@
+const { randomUUID } = require('crypto');
+const { EventEmitter } = require('events');
+const { VirtualPrinter, describeFaults, fields, unescapeZpl } = require('../../core');
+const { HttpError } = require('./http-error');
+
+const MAX_LABELS = 50;
+
+function parsePort(value) {
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new HttpError(400, 'Port must be a whole number between 1 and 65535');
+  }
+  return String(port);
+}
+
+/**
+ * A virtual printer with its settings and the labels it has printed.
+ *
+ * Events:
+ * - message (name, data): something the web clients should hear about, see docs/api.md
+ * - settings-changed: the settings must be saved
+ * - label: a label was printed
+ * - removed
+ */
+class HostedPrinter extends EventEmitter {
+  constructor(settings, { labelaryUrl, savePath }) {
+    super();
+    this.setMaxListeners(0); // every request that waits for a label listens
+    this.settings = settings;
+    this.labels = []; // newest first
+    this.renderErrors = []; // since the labels were last cleared
+    this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath });
+    this._forwardEvents();
+  }
+
+  get id() {
+    return this.settings.id;
+  }
+
+  get tcpStatus() {
+    return { running: this.virtual.running, host: this.settings.host, port: this.settings.port };
+  }
+
+  // Whether the printer prints, or which faults hold its labels
+  get printStatus() {
+    const { waiting, heldBy } = this.virtual.status;
+    return { waiting, heldBy, reason: describeFaults(heldBy) };
+  }
+
+  async start() {
+    const error = await this.virtual.start();
+    if (error) throw new HttpError(409, error);
+    this._saveSettings({ isOn: true });
+  }
+
+  stop() {
+    this.virtual.stop();
+    this._saveSettings({ isOn: false });
+  }
+
+  remove() {
+    this.virtual.remove();
+    this.emit('removed');
+  }
+
+  async configure(changes) {
+    const settings = changes.port === undefined ? changes : { ...changes, port: parsePort(changes.port) };
+    const { host, port } = this.settings;
+    this._saveSettings(settings);
+    if (this.virtual.running && (host !== this.settings.host || port !== this.settings.port)) {
+      this.virtual.stop();
+      await this.virtual.start();
+    }
+    this.virtual.update();
+    this._announceSettings();
+  }
+
+  /** Print ZPL. Resolves to the printer's reply once every label is printed or held. */
+  async print(zpl) {
+    let response = '';
+    await this.virtual.receive(unescapeZpl(zpl), (reply) => (response = reply.toString()));
+    return response;
+  }
+
+  /** text: part of a text on the label. barcode: the exact data of a barcode on it. */
+  findLabels({ text, barcode }) {
+    return this.labels.filter(
+      (label) =>
+        (text === undefined || label.fields.some((f) => f.type === 'text' && f.data.includes(text))) &&
+        (barcode === undefined || label.fields.some((f) => f.type !== 'text' && f.data === barcode))
+    );
+  }
+
+  /** The label with this ID, or the newest one for "latest". */
+  getLabel(labelId) {
+    const label = labelId === 'latest' ? this.labels[0] : this.labels.find(({ id }) => id === labelId);
+    if (!label) throw new HttpError(404, 'Label not found');
+    return label;
+  }
+
+  removeLabel(labelId) {
+    const { id } = this.getLabel(labelId);
+    this.labels = this.labels.filter((label) => label.id !== id);
+    this._message('label-removed', { labelId: id });
+  }
+
+  clearLabels() {
+    const removed = this.labels.length;
+    this.labels = [];
+    this.renderErrors = [];
+    this._message('labels-cleared');
+    return removed;
+  }
+
+  _saveSettings(changes) {
+    Object.assign(this.settings, changes);
+    this.emit('settings-changed');
+  }
+
+  _message(name, data) {
+    this.emit('message', name, { printerId: this.id, ...data });
+  }
+
+  _announceSettings() {
+    this._message('config-updated', { configs: this.settings });
+  }
+
+  _notify(text, type) {
+    this._message('notification', { text, type, timestamp: Date.now() });
+  }
+
+  _addLabel({ zpl, image, width, height }) {
+    const label = {
+      id: randomUUID(),
+      image: `data:image/png;base64,${image.toString('base64')}`,
+      zpl,
+      fields: fields(zpl),
+      timestamp: new Date().toISOString(),
+      width,
+      height,
+      printerId: this.id,
+    };
+    this.labels = [label, ...this.labels].slice(0, MAX_LABELS);
+    this._message('label', label);
+    this.emit('label');
+  }
+
+  _forwardEvents() {
+    const { settings, virtual } = this;
+    virtual.on('started', () => {
+      this._notify(`Printer "${settings.name}" started on ${settings.host}:${settings.port}`, 'success');
+      this._message('tcp-status', this.tcpStatus);
+    });
+    virtual.on('stopped', () => {
+      this._notify(`Printer "${settings.name}" stopped`, 'info');
+      this._message('tcp-status', this.tcpStatus);
+    });
+    virtual.on('server-error', (err) => {
+      this._notify(`Server error on "${settings.name}": ${err.message}`, 'error');
+      this._message('tcp-status', { ...this.tcpStatus, error: err.message });
+    });
+    virtual.on('connected', (client) => console.log(`Connected to "${settings.name}": ${client}`));
+    virtual.on('command', ({ command, message }) => {
+      if (message) this._notify(`Command ${command} executed: ${message}`, 'info');
+    });
+    virtual.on('label', (label) => {
+      this._addLabel(label);
+      this._notify('Label rendered successfully', 'success');
+    });
+    virtual.on('render-error', (err) => {
+      console.error('Render error:', err.message);
+      this.renderErrors = [err.message, ...this.renderErrors].slice(0, MAX_LABELS);
+      this._notify(`Render error: ${err.message}`, 'error');
+    });
+    virtual.on('status', () => this._message('print-status', this.printStatus));
+    virtual.on('saved', ({ fileName }) => this._notify(`Label ${fileName} saved`, 'success'));
+    virtual.on('save-error', (err) => this._notify(`Save error: ${err.message}`, 'error'));
+    // The printer paused or resumed itself, or saved a label and counted it
+    virtual.on('config-changed', () => {
+      this.emit('settings-changed');
+      this._announceSettings();
+    });
+  }
+}
+
+module.exports = { HostedPrinter, MAX_LABELS };
