@@ -26,9 +26,9 @@ export default function Canvas({ settings, elements, selectedId, showGrid, onSel
   };
 
   return (
-    <div className="flex flex-1 items-start justify-center overflow-auto bg-gray-100 p-6 dark:bg-gray-950">
+    <div className="flex min-w-0 flex-1 overflow-auto p-6">
       <div
-        className={`designer-canvas ${showGrid ? 'has-grid' : ''}`}
+        className={`designer-canvas mx-auto ${showGrid ? 'has-grid' : ''}`}
         style={{ ...style, '--grid': `${GRID_MM * scale}px` }}
         onMouseDown={() => onSelect(null)}
       >

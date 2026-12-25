@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { describeLabelSize, exportTemplate, generateZpl } from '@core/designer/template.mjs';
-import { useActivePrinter } from '../../store';
+import { useActivePrinter, useStore } from '../../store';
 import Canvas from './Canvas';
 import ExportDialog from './ExportDialog';
 import ImportDialog from './ImportDialog';
@@ -10,14 +10,16 @@ import Toolbar from './Toolbar';
 
 export default function DesignerTab() {
   const printer = useActivePrinter();
-  const [templateName, setTemplateName] = useState('');
-  const [elements, setElements] = useState([]);
+  const confirm = useStore((state) => state.confirm);
+  const { templateName, elements } = useStore((state) => state.template);
+  const setTemplate = useStore((state) => state.setTemplate);
   const [selectedId, setSelectedId] = useState(null);
   const [showGrid, setShowGrid] = useState(false);
   const [openDialog, setOpenDialog] = useState(null); // import, export or preview
   const selected = elements.find(({ id }) => id === selectedId);
   const closeDialog = () => setOpenDialog(null);
 
+  const setElements = (update) => setTemplate(({ elements: current }) => ({ elements: update(current) }));
   const add = (element) => {
     setElements((current) => [...current, element]);
     setSelectedId(element.id);
@@ -28,14 +30,13 @@ export default function DesignerTab() {
     setElements((current) => current.filter(({ id }) => id !== selectedId));
     setSelectedId(null);
   };
-  const clear = () => {
-    if (!confirm('Remove all elements from the canvas?')) return;
-    setElements([]);
+  const clear = async () => {
+    if (!(await confirm('Remove all elements from the label?', 'Clear label'))) return;
+    setElements(() => []);
     setSelectedId(null);
   };
   const load = (template) => {
-    setTemplateName(template.templateName);
-    setElements(template.elements);
+    setTemplate(() => template);
     setSelectedId(null);
     closeDialog();
   };
@@ -53,7 +54,7 @@ export default function DesignerTab() {
     <div className="flex h-full flex-col">
       <Toolbar
         templateName={templateName}
-        onRename={setTemplateName}
+        onRename={(name) => setTemplate(() => ({ templateName: name }))}
         showGrid={showGrid}
         onToggleGrid={() => setShowGrid(!showGrid)}
         isEmpty={elements.length === 0}
@@ -64,7 +65,7 @@ export default function DesignerTab() {
         onOpenDialog={setOpenDialog}
       />
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <Canvas
           settings={printer}
           elements={elements}
@@ -73,24 +74,22 @@ export default function DesignerTab() {
           onSelect={setSelectedId}
           onChange={replace}
         />
-        <aside className="w-64 flex-none overflow-y-auto border-l border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
-          <h2 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Properties</h2>
+        <aside className="max-h-64 flex-none overflow-y-auto border-t border-line bg-surface p-4 md:max-h-none md:w-64 md:border-l md:border-t-0">
+          <h2 className="mb-3">Properties</h2>
           {selected ? (
             <PropertiesForm key={selected.id} element={selected} onChange={replace} />
           ) : (
-            <p className="text-xs text-gray-400 dark:text-gray-500">Select an element to edit its properties</p>
+            <p className="text-muted">Select an element to edit its properties.</p>
           )}
         </aside>
       </div>
 
-      <footer className="flex items-center gap-4 border-t border-gray-200 bg-gray-50 px-4 py-1.5 text-xs text-gray-500 dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-400">
+      <footer className="flex flex-none flex-wrap gap-x-5 border-t border-line bg-surface px-4 py-2 text-xs text-muted">
+        <span>{describeLabelSize(printer)}</span>
         <span>
-          Label: <b>{describeLabelSize(printer)}</b>
+          {elements.length} element{elements.length === 1 ? '' : 's'}
         </span>
-        <span>
-          Elements: <b>{elements.length}</b>
-        </span>
-        <span>Coordinates in mm (origin: top-left)</span>
+        <span>Positions in mm from the top left</span>
       </footer>
 
       {openDialog === 'import' && <ImportDialog onImport={load} onClose={closeDialog} />}

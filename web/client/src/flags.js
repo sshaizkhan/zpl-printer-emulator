@@ -15,3 +15,7 @@ export function errorStatus(settings) {
   };
   return ['PRINTER STATUS', line('ERRORS:', [...errors, ...status]), line('WARNINGS:', warnings)];
 }
+
+/** How many faults and warnings are switched on. */
+export const countFaults = (settings) =>
+  [...status, ...errors, ...warnings].filter(({ key }) => isTruthy(settings[key])).length;

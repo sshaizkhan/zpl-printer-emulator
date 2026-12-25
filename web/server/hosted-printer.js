@@ -165,7 +165,6 @@ class HostedPrinter extends EventEmitter {
     });
     virtual.on('label', (label) => {
       this._addLabel(label);
-      this._notify('Label rendered successfully', 'success');
     });
     virtual.on('render-error', (err) => {
       console.error('Render error:', err.message);

@@ -1,48 +1,45 @@
-import { useEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
-const WIDTHS = { md: 'max-w-2xl', lg: 'max-w-4xl' };
+const WIDTHS = { sm: 'max-w-md', md: 'max-w-2xl', lg: 'max-w-4xl' };
 
 /** A dialog. footer holds its buttons. With onSubmit, the content is a form that the footer can submit. */
-export default function Modal({ title, icon: Icon, size = 'md', footer, onSubmit, onClose, children }) {
-  useEffect(() => {
-    const closeOnEscape = (event) => event.key === 'Escape' && onClose();
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
+export default function Modal({ title, size = 'md', footer, onSubmit, onClose, children }) {
+  const ref = useRef(null);
+
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    dialog.querySelector('textarea')?.focus();
+    return () => dialog.close(); // returns the focus to where it was
+  }, []);
 
   const submit = (event) => {
     event.preventDefault();
     onSubmit();
   };
+  // The browser closes the dialog on Escape. In development, React also closes and reopens it once.
+  const handleClose = () => ref.current?.open === false && onClose();
   const Content = onSubmit ? 'form' : 'div';
 
   return (
-    <div
-      onClick={(event) => event.target === event.currentTarget && onClose()}
-      className="fixed inset-0 z-40 flex animate-fade-in items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onClose={handleClose}
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+      className={`w-[calc(100%-2rem)] ${WIDTHS[size]} animate-appear rounded-2xl bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/50`}
     >
-      <div
-        role="dialog"
-        aria-label={title}
-        className={`w-full ${WIDTHS[size]} animate-slide-in rounded-2xl bg-white shadow-2xl dark:bg-gray-900`}
-      >
-        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 dark:bg-brand-900/30">
-              <Icon size={18} className="text-brand-600 dark:text-brand-400" />
-            </div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
-          </div>
-          <button type="button" onClick={onClose} className="btn-icon" title="Close">
-            <X size={20} />
+      <Content onSubmit={onSubmit && submit} className="flex max-h-[85vh] flex-col">
+        <div className="flex flex-none items-center justify-between py-3 pl-6 pr-3">
+          <h2 className="text-base">{title}</h2>
+          <button type="button" onClick={onClose} className="btn btn-icon" title="Close">
+            <X size={18} />
           </button>
         </div>
-        <Content onSubmit={onSubmit && submit}>
-          <div className="max-h-[70vh] overflow-y-auto px-6 py-4">{children}</div>
-          <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4 dark:border-gray-700">{footer}</div>
-        </Content>
-      </div>
-    </div>
+        <div className="min-h-0 overflow-y-auto px-6 pb-5 pt-1">{children}</div>
+        <div className="flex flex-none justify-end gap-2 border-t border-line px-6 py-3">{footer}</div>
+      </Content>
+    </dialog>
   );
 }

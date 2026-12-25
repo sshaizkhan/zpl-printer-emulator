@@ -9,6 +9,12 @@ let lastNotificationId = 0;
 const selectExisting = (printers, printerId) =>
   printers.some(({ id }) => id === printerId) ? printerId : (printers[0]?.id ?? null);
 
+// The user's choice, or else that of their system
+const initialDarkMode = () => {
+  const choice = localStorage.getItem('darkMode');
+  return choice ? choice === 'true' : matchMedia('(prefers-color-scheme: dark)').matches;
+};
+
 export const useStore = create((set, get) => ({
   // What the server knows. socket.js keeps it up to date.
   printers: [],
@@ -44,12 +50,30 @@ export const useStore = create((set, get) => ({
 
   // State of the user interface
   activePrinterId: null,
-  activeTab: 'printer',
-  darkMode: localStorage.getItem('darkMode') !== 'false',
+  activeTab: 'labels', // or designer
+  openPanel: null, // send, faults or settings
+  zpl: '', // what the user is about to send
+  template: { templateName: '', elements: [] }, // of the label designer
+  darkMode: initialDarkMode(),
+  confirmation: null,
   notifications: [],
 
   selectPrinter: (activePrinterId) => set({ activePrinterId }),
   selectTab: (activeTab) => set({ activeTab }),
+  togglePanel: (panel) => set(({ openPanel }) => ({ openPanel: openPanel === panel ? null : panel })),
+  setTemplate: (update) => set(({ template }) => ({ template: { ...template, ...update(template) } })),
+  setZpl: (zpl) => set({ zpl }),
+  editZpl: (zpl) => set({ zpl, openPanel: 'send' }),
+
+  // Ask the user before something is lost. Resolves to true when they agree.
+  confirm: (question, action) =>
+    new Promise((resolve) => {
+      const answer = (agreed) => {
+        set({ confirmation: null });
+        resolve(agreed);
+      };
+      set({ confirmation: { question, action, answer } });
+    }),
 
   toggleDarkMode: () => {
     const darkMode = !get().darkMode;

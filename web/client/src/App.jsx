@@ -1,27 +1,44 @@
 import { useEffect } from 'react';
 import DesignerTab from './components/designer/DesignerTab';
-import Header from './components/layout/Header';
-import PrinterTab from './components/printer/PrinterTab';
+import Sidebar from './components/layout/Sidebar';
+import TopBar from './components/layout/TopBar';
+import FaultsPanel from './components/panels/FaultsPanel';
+import SendPanel from './components/panels/SendPanel';
+import SettingsPanel from './components/panels/SettingsPanel';
+import LabelsTab from './components/printer/LabelsTab';
+import ConfirmDialog from './components/ui/ConfirmDialog';
 import Notifications from './components/ui/Notifications';
 import { useServerState } from './socket';
 import { useActivePrinter, useStore } from './store';
+
+const PANELS = { send: SendPanel, faults: FaultsPanel, settings: SettingsPanel };
 
 export default function App() {
   useServerState();
   const activeTab = useStore((state) => state.activeTab);
   const darkMode = useStore((state) => state.darkMode);
+  const Panel = PANELS[useStore((state) => state.openPanel)];
   const printer = useActivePrinter();
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
-  if (!printer) return <p className="p-6 text-sm text-gray-500">Connecting to the server...</p>;
+  if (!printer) return <p className="p-6 text-muted">Connecting to the server...</p>;
   return (
-    <div className="flex h-full flex-col">
-      <Header />
-      <main className="flex-1 overflow-hidden">{activeTab === 'printer' ? <PrinterTab /> : <DesignerTab />}</main>
+    <div className="flex h-full flex-col lg:flex-row">
+      <Sidebar />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <TopBar />
+        <div className="relative flex min-h-0 flex-1">
+          <main className="min-w-0 flex-1">
+            {activeTab === 'labels' ? <LabelsTab key={printer.id} /> : <DesignerTab />}
+          </main>
+          {Panel && <Panel key={printer.id} />}
+        </div>
+      </div>
       <Notifications />
+      <ConfirmDialog />
     </div>
   );
 }
