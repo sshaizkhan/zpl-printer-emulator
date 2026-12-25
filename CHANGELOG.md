@@ -1,0 +1,60 @@
+# Changelog
+
+## Unreleased
+
+### Fixed
+- Labels sent over TCP while another was rendering were lost or printed twice.
+- Zebra driver output starting with `CT~~CD` was mistaken for base64 and corrupted.
+- Status commands waited for rendering. They are now answered immediately.
+- Saving settings reset the label counter and could lose the on/off state.
+- Starting a printer on a busy port reported success.
+- Codabar, MSI, Postnet, Planet and USPS barcodes from the label designer were generated as Code 128.
+- Desktop: adding or removing a printer cleared every label, and closing Settings could switch a printer on or off.
+- Docker: `SAVE_LABELS` was ignored in headless mode, and `WEB_PORT` and `TCP_PORT` had no effect.
+- Docker: the config volume hid newer server code after an upgrade.
+
+### Changed
+- Labelary is called over HTTPS.
+- `POST /config` ignores `isOn` and `counter`. `POST /tcp/start` returns 409 when the port cannot be opened.
+- All packages share one version number.
+
+## 5.0
+
+- Web application with a React front end, and Docker images for web and headless use.
+- Several printers at once, each with its own port, settings and label history.
+- Label designer.
+- AppImage build for Linux.
+
+## 4.0
+* **Removed** ESC/POS support (ZPL-only emulator)
+* **New** `~HQES` (Host Query Error Status) command with configurable error/warning flags
+* **New** `~JA` (Cancel All) command support
+* **New** `~PS` (Print Start) command support
+* **Improved** `~HS` (Host Status) response with proper field structure per Zebra spec
+* **New** Dedicated Errors & Warnings page for ~HQES emulation
+* **Removed** Promo directory
+
+## 3.0
+* **Refactor** Reworked code
+* **Fix** Bug fixes
+
+## 2.2
+* **Refactor** Reworked code
+* **Upgrade** Bump dependencies
+
+## 2.1
+* **Refactor** Reworked entire app
+* **Fix** Save labels
+* **New** Support raw text file on save labels
+* **New** Support pixels for width/height
+
+## 2.0
+* **Refactor** Reworked entire app to run in an Electron app instead of the Chrome Plugin API
+
+## 1.6
+* **Fix** PDF label export.
+* **New** TCP input buffer size can be configure in settings.
+
+## 1.5
+* **New** Support to print multiple labels in one request.
+* **New** Optional setting to keep tcp connection alive.
