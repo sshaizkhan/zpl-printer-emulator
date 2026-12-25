@@ -1,7 +1,7 @@
 {
   "name": "zpl-printer",
   "productName": "ZPL Printer",
-  "version": "4.0.0",
+  "version": "5.0.6",
   "description": "ZPL Printer Emulator with support for ~HS, ~HQES, ~JA, ~PS and more.",
   "main": "main.js",
   "scripts": {
