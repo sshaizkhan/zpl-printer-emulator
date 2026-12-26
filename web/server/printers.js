@@ -3,7 +3,7 @@ const { HostedPrinter } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
 
 /**
- * Every printer of the server. store keeps their settings, and broadcast(name, data) sends a
+ * Every printer of the server. store keeps their settings and stored files, and broadcast(name, data) sends a
  * message to all web clients.
  */
 class Printers {
@@ -36,6 +36,7 @@ class Printers {
     if (this.list.length === 1) throw new HttpError(400, 'Cannot remove the last printer');
     this.list = this.list.filter((other) => other !== printer);
     printer.remove();
+    this.store.files.remove(printerId);
     this._listChanged();
   }
 
@@ -62,9 +63,15 @@ class Printers {
   }
 
   _host(settings) {
-    const printer = new HostedPrinter(settings, { labelaryUrl: this.labelaryUrl, savePath: this.store.defaults.path });
+    const { files, defaults } = this.store;
+    const printer = new HostedPrinter(settings, {
+      labelaryUrl: this.labelaryUrl,
+      savePath: defaults.path,
+      files: files.load(settings.id),
+    });
     printer.on('message', this.broadcast);
     printer.on('settings-changed', () => this._save());
+    printer.on('files-changed', () => files.save(settings.id, () => printer.storedFiles));
     this.list.push(printer);
     return printer;
   }

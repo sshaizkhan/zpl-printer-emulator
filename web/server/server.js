@@ -12,7 +12,7 @@ const LICENSES = path.join(__dirname, '..', '..', 'licenses');
 
 /**
  * The web server with its printers. The caller makes it listen, and starts the printers.
- * - store: keeps the settings of the printers, see config-store.js
+ * - store: keeps the settings and stored files of the printers, see config-store.js
  * - labelaryUrl: unset to render labels offline
  * - licenses: folder with the licences of the code and fonts in the client
  * - key: only answer requests that have it in the header X-App-Key

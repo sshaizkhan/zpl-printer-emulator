@@ -1,7 +1,7 @@
 /**
  * The files of the printer: graphics (~DG, ~DY), labels saved as an image (^IS) and formats (^DF),
  * which later labels recall.
- * They stay in memory until they are deleted or the emulator is restarted.
+ * They stay until they are deleted. This only keeps them in memory: see kept for what must survive a restart.
  */
 const { isLabel } = require('./formats');
 const { RAM_KB, FLASH_BYTES_FREE } = require('./replies');
@@ -35,9 +35,18 @@ function matches(pattern, text) {
 const FONT = { drive: 'E', name: 'TT0003M_', extension: 'FNT', size: 169188 };
 
 class Storage {
-  constructor() {
+  /** files: those that were kept. onChange is called when what must be kept has changed. */
+  constructor(files = [], onChange = () => {}) {
     // 'R:LOGO.GRF' -> { drive, name, extension, size, zpl }. An image has no zpl until its promise ready resolves.
-    this.files = new Map();
+    this.files = new Map(files.map((file) => [keyOf(file), file]));
+    this.onChange = onChange;
+  }
+
+  /** The files that a printer still has after it was switched off: all but those in its RAM. */
+  get kept() {
+    return [...this.files.values()]
+      .filter(({ drive, zpl }) => drive !== 'R' && zpl !== undefined)
+      .map(({ drive, name, extension, size, zpl }) => ({ drive, name, extension, size, zpl }));
   }
 
   clone() {
@@ -150,9 +159,10 @@ class Storage {
     file.ready = draw(key).then(
       (zpl) => {
         file.zpl = zpl;
+        if (this.files.get(key) === file) this._changed(file);
       },
       (err) => {
-        if (this.files.get(key) === file) this.files.delete(key);
+        if (this.files.get(key) === file) this._remove(file);
         return err;
       }
     );
@@ -167,7 +177,17 @@ class Storage {
       return `${key} is not stored: drive ${drive}: is full`;
     }
     this.files.set(key, file);
+    if (file.zpl !== undefined) this._changed(file);
     return null;
+  }
+
+  _remove(file) {
+    this.files.delete(keyOf(file));
+    this._changed(file);
+  }
+
+  _changed({ drive }) {
+    if (drive !== 'R') this.onChange();
   }
 
   _find(path, extension) {
@@ -205,12 +225,12 @@ class Storage {
   }
 
   _delete(zpl, messages) {
-    for (const [, command, parameters] of zpl.matchAll(/[\^~](ID|EG)([^^~]*)/gi)) {
-      const isDelete = command.toUpperCase() === 'ID';
-      const { drive = 'R', name, extension } = parsePath(isDelete ? parameters : 'R:*.GRF', 'GRF');
+    for (const [, command, parameters] of zpl.matchAll(/[\^~](ID|EG|(?<=\^)JB(?=\s*[EBA]))([^^~]*)/gi)) {
+      const wanted = { ID: parameters, EG: 'R:*.GRF', JB: `${parameters.trim()[0]}:*.*` }[command.toUpperCase()];
+      const { drive = 'R', name, extension } = parsePath(wanted, 'GRF');
       const files = this.list(drive, name, extension).filter((file) => file !== FONT);
       const keys = files.map(keyOf);
-      for (const key of keys) this.files.delete(key);
+      for (const file of files) this._remove(file);
       messages.push({
         command: `^${command.toUpperCase()}${parameters.trim()}`,
         message: keys.length ? `Deleted ${keys.join(', ')}` : 'There is no such file',

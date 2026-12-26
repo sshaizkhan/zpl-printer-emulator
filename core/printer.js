@@ -58,6 +58,7 @@ function httpResponse(status, body) {
  * - labelaryUrl  base URL of a Labelary server; without it, labels are rendered offline
  * - render       replaces render() from render.js, to render in another process
  * - savePath     folder for saved labels when the settings name none
+ * - files        what is on its drives at the start: storedFiles of an earlier printer
  *
  * Events:
  * - started, stopped, server-error (Error)
@@ -71,9 +72,10 @@ function httpResponse(status, body) {
  * - status ({ waiting, heldBy }) when printing stops or resumes, and for each label held
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed
+ * - files-changed: save storedFiles to give them to the printer after a restart
  */
 class VirtualPrinter extends EventEmitter {
-  constructor(configs, { display = true, labelaryUrl, render = renderHere, savePath } = {}) {
+  constructor(configs, { display = true, labelaryUrl, render = renderHere, savePath, files } = {}) {
     super();
     this.configs = configs;
     this.commands = new ZplCommands(configs);
@@ -85,7 +87,7 @@ class VirtualPrinter extends EventEmitter {
     this.sockets = new Set();
     this.tcpJobs = []; // received over TCP and not handled yet: { arrived, handle }
     this.tcpTimer = null; // until the first of them is due, see tcpDelay
-    this.storage = new Storage();
+    this.storage = new Storage(files, () => this.removed || this.emit('files-changed'));
     this.waiting = []; // labels that are not printed yet, see _addLabels()
     this.odometer = { labels: 0, inches: 0 }; // printed since the start
     this.printing = null; // promise while labels are being printed
@@ -95,6 +97,11 @@ class VirtualPrinter extends EventEmitter {
 
   get running() {
     return !!this.server?.listening;
+  }
+
+  // Formats, graphics and images that a printer keeps when it is switched off
+  get storedFiles() {
+    return this.storage.kept;
   }
 
   // heldBy lists the settings that stop the printer, e.g. ['zplPaperOut']

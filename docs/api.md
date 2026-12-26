@@ -186,11 +186,13 @@ To refuse connections, use `tcp/stop`.
 
 ## Stored formats and graphics
 
-Formats stored with `^DF`, graphics stored with `~DG` or `~DY`, and labels saved as an image with `^IS` stay in the printer until they are deleted or the emulator is restarted. Each printer has its own. Delete them all before a test that must not depend on an earlier one:
+Formats stored with `^DF`, graphics stored with `~DG` or `~DY`, and labels saved as an image with `^IS` stay in the printer until they are deleted. Each printer has its own. Like on a real printer, a restart clears drive `R:`, which is used when the ZPL names none, and keeps what is on `E:`, `B:` and `A:`. Delete them all before a test that must not depend on an earlier one:
 
 ```bash
 curl -X POST localhost:4000/api/print -H 'Content-Type: text/plain' -d '^XA^IDR:*.*^FS^IDE:*.*^FS^XZ'
 ```
+
+What is kept is in the folder `stored-files` beside the settings file, with one file for each printer, and is deleted with the printer. In headless mode, everything is lost on a restart. `^JBE` clears drive `E:`.
 
 An image has the size of the label in dots, up to its `^PW`, and only black and white. `^PO`, `^PM`, `^LT` and `^LS` are left out of it, because the label that recalls it can have its own. It is also stored while a fault holds labels.
 

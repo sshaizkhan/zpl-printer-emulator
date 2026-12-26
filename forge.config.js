@@ -8,7 +8,7 @@ const icon = (file) => path.join(__dirname, 'icons', file);
 // The desktop app does not need these
 const ignore = [
   /^\/(\.github|LICENSE|action|action\.yml|docs|examples|js-client|licenses|scripts)($|\/)/,
-  /^\/(core|web\/server)\/(node_modules|test|config\.json)($|\/)/,
+  /^\/(core|web\/server)\/(node_modules|test|config\.json|stored-files)($|\/)/,
   /\.test\.js$/,
   /^\/web\/(node_modules|package)/,
   /^\/web\/client\/(?!dist($|\/))/,

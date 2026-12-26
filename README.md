@@ -146,7 +146,7 @@ Two complete projects to copy from: a [webshop in Node.js](examples/node) that p
 - **The web app and its API have no login by default.** Set a [password](docs/api.md#password) to share them on a network. Printing to the TCP port never needs one, as on a real printer.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
-- **Stored formats and graphics are kept in memory** too. A real printer keeps those on drive `E:` when it is switched off.
+- **Formats and graphics on drive `R:` are lost** when the emulator restarts, like on a printer. Those on `E:` are kept, but not in headless mode.
 - **`^PQ` prints at most 1000 copies**, and `^SF` does not count up.
 - **Text is read as UTF-8**, and the prefix characters `^` and `~` cannot be changed.
 

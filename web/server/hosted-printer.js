@@ -35,22 +35,27 @@ const PARSERS = {
  * Events:
  * - message (name, data): something the web clients should hear about, see docs/api.md
  * - settings-changed: the settings must be saved
+ * - files-changed: storedFiles must be saved
  * - label: a label was printed
  * - removed
  */
 class HostedPrinter extends EventEmitter {
-  constructor(settings, { labelaryUrl, savePath }) {
+  constructor(settings, { labelaryUrl, savePath, files }) {
     super();
     this.setMaxListeners(0); // every request that waits for a label listens
     this.settings = settings;
     this.labels = []; // newest first
     this.renderErrors = []; // since the labels were last cleared
-    this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath });
+    this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath, files });
     this._forwardEvents();
   }
 
   get id() {
     return this.settings.id;
+  }
+
+  get storedFiles() {
+    return this.virtual.storedFiles;
   }
 
   get tcpStatus() {
@@ -201,6 +206,7 @@ class HostedPrinter extends EventEmitter {
     virtual.on('status', () => this._message('print-status', this.printStatus));
     virtual.on('saved', ({ fileName }) => this._notify(`Label ${fileName} saved`, 'success'));
     virtual.on('save-error', (err) => this._notify(`Save error: ${err.message}`, 'error'));
+    virtual.on('files-changed', () => this.emit('files-changed'));
     // The printer paused or resumed itself, or saved a label and counted it
     virtual.on('config-changed', () => {
       this.emit('settings-changed');

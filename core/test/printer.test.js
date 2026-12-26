@@ -292,6 +292,33 @@ test('an image that cannot be stored is reported', async () => {
   assert.equal(printer.storage.list('E', 'B').length, 0);
 });
 
+test('all drives but R: can be kept for a restart', async () => {
+  const printer = createPrinter({ width: '2', height: '1', density: '8' });
+  let changes = 0;
+  printer.on('files-changed', () => changes++);
+  await printer.receive('~DGR:A.GRF,1,1,FF^XA^DFR:A^FS^FDx^FS^XZ^XA^IDR:A.GRF^FS^XZ');
+  await printer.check('~DGE:A.GRF,1,1,FF^XA^FDx^FS^ISE:B.GRF^XZ^XA^IDE:*.*^FS^XZ');
+  assert.equal(changes, 0);
+
+  await printer.receive('~DGE:A.GRF,1,1,FF~DGE:A.GRF,1,1,FF^XA^DFB:F^FS^FO9,9^FN1^FS^XZ');
+  assert.equal(changes, 2); // the same graphic counts once
+  await printer.receive('^XA^FO0,0^GB9,9,9^FS^ISE:I.GRF,N^XZ');
+  assert.equal(changes, 3);
+
+  const files = JSON.parse(JSON.stringify(printer.storedFiles));
+  const restarted = createPrinter(printer.configs, { files });
+  assert.deepEqual(restarted.storedFiles, printer.storedFiles);
+  await restarted.receive('^XA^ILE:I.GRF^FS^FO50,0^XGE:A.GRF^FS^XFB:F.ZPL^FS^XZ');
+  assert.deepEqual(messages(restarted), []);
+  assert.equal(blackDots(restarted.log[0][1].image).length, 81 + 8);
+
+  await restarted.receive('^XA^JBE^XZ^XA^JB^XZ');
+  assert.deepEqual(
+    restarted.storedFiles.map(({ name }) => name),
+    ['F']
+  );
+});
+
 test('a full drive refuses files', async () => {
   const printer = createPrinter();
   await printer.receive('~DGR:A.GRF,6000000,1,FF~DGR:B.GRF,6000000,1,FF~DGE:B.GRF,6000000,1,FF');
