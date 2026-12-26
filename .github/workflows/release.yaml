@@ -5,6 +5,7 @@ name: Release
 #   Windows apps then update themselves to it.
 # - Unreleased entries in the changelog set the next version, in a commit on master. It is released
 #   by a run of its own.
+# The README shows a version once it is released.
 # A pull request that changes how the installers are made builds them too, but publishes nothing.
 on:
   push:
@@ -130,9 +131,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
 
+  badge:
+    name: Show the version in the README
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Update the badge on master
+        run: |
+          for attempt in 1 2 3; do # master can move on meanwhile
+            git fetch --quiet --depth 1 origin master
+            git reset --quiet --hard FETCH_HEAD
+            node scripts/version.mjs --badge
+            if git diff --quiet; then exit; fi
+            sha=$(bash scripts/commit-changes.sh "Show the released version in the README")
+            if gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/master" --silent -f "sha=$sha"; then exit; fi
+          done
+          echo "::error::The badge of the README was not updated"
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   next-version:
     name: Set the next version
-    needs: [ version, release ]
+    needs: [ version, release, badge ]
     if: ${{ !cancelled() && needs.version.result == 'success' && (needs.version.outputs.is-new == 'false' || needs.release.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -141,6 +167,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: master # it can have a new badge since this run was started
       - name: Set the version on master, and release it
         run: |
           version=$(node scripts/version.mjs --bump)
@@ -151,7 +179,7 @@ jobs:
           sha=$(bash scripts/commit-changes.sh "Set the version to $version")
           # This does nothing if master has moved on. Then the run for the newer commit does all of it.
           if ! gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/master" --silent -f "sha=$sha"; then
-            if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" != "$GITHUB_SHA" ]; then
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" != "$(git rev-parse HEAD)" ]; then
               echo "There is a newer commit on master"
               exit
             fi
