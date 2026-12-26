@@ -1,7 +1,8 @@
 name: Release
 
 # After every merge into master:
-# - A version without a tag is released: all checks, the installers, the tag and a draft release.
+# - A version without a tag is released: all checks, the installers, the tag and the release.
+#   Windows apps then update themselves to it.
 # - Unreleased entries in the changelog get a pull request that sets the next version.
 # A pull request that changes how the installers are made builds them too, but publishes nothing.
 on:
@@ -91,7 +92,7 @@ jobs:
           retention-days: 7 # time to re-run a failed job
 
   release:
-    name: Draft release
+    name: Release
     needs: [ version, build ]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
@@ -115,13 +116,14 @@ jobs:
           test -z "$(find artifacts -type f)" # no two files with one name
       - name: Write the release notes
         run: node scripts/version.mjs --notes | tee notes.md
-      - name: Create the tag and the draft
+      - name: Create the tag and publish the release
         if: github.event_name == 'push'
         run: |
           # The tag exists already if this job is run again
           gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent ||
             gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
-          gh release create "$TAG" files/* --draft --verify-tag --title "$TAG" --notes-file notes.md
+          # It becomes visible when all files are uploaded
+          gh release create "$TAG" files/* --latest --verify-tag --title "$TAG" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
@@ -152,7 +154,7 @@ jobs:
           git push --force origin "$BRANCH" # only this job writes to it
 
           number=$(gh pr list --head "$BRANCH" --base master --json number --jq '.[].number')
-          body="Merging this releases version $version: the installers are built, and a draft release is created with the entries of the changelog."
+          body="Merging this releases version $version: all checks run, the installers are built, and the release is published with the entries of the changelog. Windows apps then update themselves to it."
           if [ -n "$number" ]; then
             gh pr edit "$number" --title "$title" --body "$body"
           elif ! gh pr create --head "$BRANCH" --base master --title "$title" --body "$body"; then
