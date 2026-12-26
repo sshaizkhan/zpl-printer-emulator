@@ -8,8 +8,10 @@ import FaultsPanel from './components/panels/FaultsPanel';
 import SendPanel from './components/panels/SendPanel';
 import SettingsPanel from './components/panels/SettingsPanel';
 import LabelsTab from './components/printer/LabelsTab';
+import DemoBanner from './components/layout/DemoBanner';
 import ConfirmDialog from './components/ui/ConfirmDialog';
 import Notifications from './components/ui/Notifications';
+import { IS_DEMO } from './is-demo';
 import { useServerState } from './socket';
 import { useActivePrinter, useStore } from './store';
 
@@ -29,11 +31,13 @@ export default function App() {
   }, [darkMode]);
 
   if (!loggedIn) return <LoginPage />;
-  if (!printer) return <p className="p-6 text-muted">Connecting to the server...</p>;
+  if (!printer)
+    return <p className="p-6 text-muted">{IS_DEMO ? 'Starting the printer...' : 'Connecting to the server...'}</p>;
   return (
     <div className="flex h-full flex-col lg:flex-row">
       <Sidebar />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {IS_DEMO && <DemoBanner />}
         <TopBar />
         <div className="relative flex min-h-0 flex-1">
           <main className="min-w-0 flex-1">

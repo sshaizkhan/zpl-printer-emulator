@@ -2,9 +2,7 @@
  * Turns ZPL into PNG or PDF. Labels are rendered on this machine by Labelize
  * (WebAssembly), or by a Labelary server when a base URL for one is given.
  */
-const fs = require('fs');
-const path = require('path');
-const { pathToFileURL } = require('url');
+const { readLabelize } = require('./labelize');
 const { placeGraphics } = require('./typeset');
 
 const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
@@ -28,14 +26,15 @@ let engine;
 // replace one that crashed. Not for an Electron page: import() crashes there.
 function loadLabelize() {
   engine ??= (async () => {
-    const folder = path.dirname(require.resolve('@goodboy008/labelize-wasm/init'));
-    const labelize = await import(pathToFileURL(path.join(folder, 'labelize_wasm_bg.js')).href);
-    const wasm = fs.readFileSync(path.join(folder, 'labelize_wasm_bg.wasm'));
+    const { labelize, wasm } = await readLabelize();
     const { instance } = await WebAssembly.instantiate(wasm, { './labelize_wasm_bg.js': labelize });
     labelize.__wbg_set_wasm(instance.exports);
     instance.exports.__wbindgen_start();
     return labelize;
-  })();
+  })().catch((err) => {
+    engine = undefined; // the online demo downloads it, which can work the next time
+    throw err;
+  });
   return engine;
 }
 

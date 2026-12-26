@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { configurePrinter } from '../../api';
 import { errors, errorStatus, isTruthy, status, warnings } from '../../flags';
+import { IS_DEMO } from '../../is-demo';
 import { attempt, useActivePrinter, useStore } from '../../store';
 import { Checkbox, Field, Input } from '../ui/fields';
 import Panel from '../ui/Panel';
@@ -44,25 +45,27 @@ export default function FaultsPanel() {
         </section>
       ))}
 
-      <section>
-        <h3 className="mb-1.5 flex items-baseline justify-between font-medium">
-          Connection
-          <code className="text-muted">TCP</code>
-        </h3>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-          <Field label="Delay (ms)">
-            <AmountInput value={printer.tcpDelay} onChange={(value) => change('tcpDelay', value)} />
-          </Field>
-          <Field label="Drop after (bytes)">
-            <AmountInput value={printer.tcpDropAfter} onChange={(value) => change('tcpDropAfter', value)} />
-          </Field>
-          <div className="col-span-2">
-            <Checkbox checked={isTruthy(printer.tcpNoReply)} onChange={(checked) => change('tcpNoReply', checked)}>
-              Print, but never answer
-            </Checkbox>
+      {!IS_DEMO && (
+        <section>
+          <h3 className="mb-1.5 flex items-baseline justify-between font-medium">
+            Connection
+            <code className="text-muted">TCP</code>
+          </h3>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+            <Field label="Delay (ms)">
+              <AmountInput value={printer.tcpDelay} onChange={(value) => change('tcpDelay', value)} />
+            </Field>
+            <Field label="Drop after (bytes)">
+              <AmountInput value={printer.tcpDropAfter} onChange={(value) => change('tcpDropAfter', value)} />
+            </Field>
+            <div className="col-span-2">
+              <Checkbox checked={isTruthy(printer.tcpNoReply)} onChange={(checked) => change('tcpNoReply', checked)}>
+                Print, but never answer
+              </Checkbox>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section>
         <h3 className="mb-2 font-medium">

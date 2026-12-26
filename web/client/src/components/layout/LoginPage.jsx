@@ -34,7 +34,7 @@ export default function LoginPage() {
         className="flex w-full max-w-sm flex-col gap-5 rounded-2xl border border-line bg-surface p-6 shadow-xl"
       >
         <h1 className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
-          <img src="/icon.svg" alt="" className="h-8 w-8" />
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-8 w-8" />
           ZPL Printer Emulator
         </h1>
         <div>

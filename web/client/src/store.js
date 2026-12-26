@@ -71,6 +71,7 @@ export const useStore = create((set, get) => ({
   tornAt: savedTornAt(), // by printer ID: labels up to this timestamp do not hang out of the printer any more
   confirmation: null,
   notifications: [],
+  loading: false, // the renderer, in the online demo
   quiet: false, // only show warnings and errors
 
   selectPrinter: (activePrinterId) => set({ activePrinterId }),

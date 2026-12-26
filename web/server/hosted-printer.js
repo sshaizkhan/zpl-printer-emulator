@@ -1,11 +1,15 @@
 const { randomUUID } = require('crypto');
 const { EventEmitter } = require('events');
-const { VirtualPrinter, describeFaults, fields, unescapeZpl } = require('../../core');
+const { VirtualPrinter, defaults, describeFaults, fields, unescapeZpl } = require('../../core');
 const { HttpError } = require('./http-error');
 
 const MAX_LABELS = 50;
 const MAX_DELAY_MS = 60000;
 const MAX_DROP_AFTER = 100000000;
+
+// The server keeps these itself; clients must not overwrite them with stale copies
+const SERVER_MANAGED = ['isOn', 'counter'];
+const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_MANAGED.includes(key))];
 
 function parsePort(value) {
   const port = Number(value);
@@ -84,11 +88,14 @@ class HostedPrinter extends EventEmitter {
     this.emit('removed');
   }
 
+  /** Change settings. Others than those a client may change are ignored. */
   async configure(changes) {
-    const settings = { ...changes };
-    for (const [key, parse] of Object.entries(PARSERS)) {
-      if (changes[key] !== undefined) settings[key] = parse(changes[key]);
-    }
+    const settings = Object.fromEntries(
+      CONFIGURABLE.filter((key) => changes?.[key] !== undefined).map((key) => [
+        key,
+        PARSERS[key] ? PARSERS[key](changes[key]) : changes[key],
+      ])
+    );
     const { host, port } = this.settings;
     this._saveSettings(settings);
     if (this.virtual.running && (host !== this.settings.host || port !== this.settings.port)) {

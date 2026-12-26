@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- An [online demo](https://sshaizkhan.github.io/zpl-printer-emulator/) that runs the emulator in the browser, without installing anything.
 - An optional password for the web app and its API, set with the environment variable `PASSWORD`: browsers get a login page, and programs send it as [described](docs/api.md#password). `GET /api/health` tells without it whether the server runs.
 - [Connection faults](docs/api.md#connection-faults): the TCP port can answer late, never answer, or drop connections halfway through a label. Set them in the Faults panel, through the API or with `setFaults()` of the JavaScript client.
 - `^IS` stores a label as an image, which `^IL`, `^IM` and `^XG` recall.

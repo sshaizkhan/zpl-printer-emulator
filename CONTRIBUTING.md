@@ -38,6 +38,26 @@ The GitHub Action needs the two above as well:
 node --test action/test/action.test.js
 ```
 
+## Online demo
+
+The [online demo](https://sshaizkhan.github.io/zpl-printer-emulator/) is the web app with the printers of `web/server` in a web worker instead of a server. `web/client/vite.demo.js` lists the files that `web/client/src/demo` replaces. Build it, and open it at the address that the second command shows:
+
+```bash
+cd web/client && npm run build:demo
+```
+
+```bash
+cd web/client && npm run preview:demo
+```
+
+This checks that it prints and answers. It needs Playwright (`npm install --no-save playwright`):
+
+```bash
+node scripts/smoke-demo.js
+```
+
+After a merge into `master`, the Online demo workflow publishes it. This needs "GitHub Actions" as the source in the repository's settings under Pages; without it, the workflow only builds the demo.
+
 ## Examples
 
 The examples of the web app are in `web/client/src/examples`. This writes `docs/examples.md` and `docs/examples/` from them:
@@ -96,6 +116,7 @@ yarn package && node scripts/smoke-desktop.js
 | `core/flags.json` | Every simulated fault of the printer itself, with its label, its bit in `~HQES` and whether it stops printing |
 | `web/server/` | HTTP API and Socket.IO. `api.js` has all routes |
 | `web/client/` | Web UI in React |
+| `web/client/src/demo/` | What the online demo has in place of the server |
 | `desktop/` | Desktop app in Electron, which shows the web UI |
 | `desktop-server.js` | Headless mode |
 | `js-client/` | JavaScript client for automated tests |

@@ -1,18 +1,13 @@
 const express = require('express');
-const { defaults, render } = require('../../core');
 const { comparePng } = require('./compare');
 const { MAX_LABELS } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
+const { dataUrl, renderPreview } = require('./preview');
 
 const MAX_WAIT_MS = 60000;
 const DEFAULT_WAIT_MS = 10000;
 const MAX_BODY = '10mb';
 
-// The server keeps these itself; clients must not overwrite them with stale copies
-const SERVER_MANAGED = ['isOn', 'counter'];
-const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_MANAGED.includes(key))];
-
-const dataUrl = (png) => `data:image/png;base64,${png.toString('base64')}`;
 const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64');
 
 const requireText = (body, message) => {
@@ -141,10 +136,7 @@ function createApi(printers, { labelaryUrl, login }) {
 
   route('get', '/config', ({ settings }) => settings);
   route('post', '/config', async (printer, { body }) => {
-    const changes = Object.fromEntries(
-      CONFIGURABLE.filter((key) => body?.[key] !== undefined).map((key) => [key, body[key]])
-    );
-    await printer.configure(changes);
+    await printer.configure(body);
     return { success: true, configs: printer.settings };
   });
 
@@ -193,10 +185,7 @@ function createApi(printers, { labelaryUrl, login }) {
     '/render-preview',
     answer(async ({ body }) => {
       const zpl = requireText(body?.zpl, 'No ZPL data provided');
-      const image = await render(zpl, { ...defaults, ...body }, { labelaryUrl }).catch((err) => {
-        throw new HttpError(422, err.message);
-      });
-      return { image: dataUrl(image), zpl };
+      return { image: await renderPreview(zpl, body, labelaryUrl), zpl };
     })
   );
 

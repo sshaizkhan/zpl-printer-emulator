@@ -1,5 +1,6 @@
 import { LogOut, Moon, Plus, Sun, X } from 'lucide-react';
 import * as api from '../../api';
+import { IS_DEMO } from '../../is-demo';
 import { attempt, useStore } from '../../store';
 
 export default function Sidebar() {
@@ -16,7 +17,7 @@ export default function Sidebar() {
   return (
     <aside className="flex flex-none items-center gap-2 border-b border-line bg-surface px-3 py-2 lg:w-60 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:p-3">
       <h1 className="flex flex-none items-center gap-2.5 text-[15px] font-semibold tracking-tight lg:px-2 lg:pb-3 lg:pt-1">
-        <img src="/icon.svg" alt="" className="h-8 w-8" />
+        <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-8 w-8" />
         <span className="hidden sm:inline">ZPL Printer Emulator</span>
       </h1>
 
@@ -70,7 +71,7 @@ function PrinterItem({ printer: { id, name, port }, removable }) {
       >
         <StatusLight printerId={id} />
         <span className={`max-w-32 truncate ${active ? 'font-medium' : 'text-muted'}`}>{name}</span>
-        <span className="font-mono text-xs text-muted lg:ml-auto">{port}</span>
+        {!IS_DEMO && <span className="font-mono text-xs text-muted lg:ml-auto">{port}</span>}
       </button>
       {removable && (
         <button
