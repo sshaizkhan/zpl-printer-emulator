@@ -18,6 +18,10 @@ function labelSize({ width, height, unit }) {
   return { width: inches(width), height: inches(height) };
 }
 
+// Labels have a whole number of dots, e.g. 812 for 4 inches at 203 dpi.
+// A little is added because 0.005 * 600 is less than 3 for a computer.
+const inchesToDots = (inches, density) => Math.floor(inches * dpi(density) + 1e-6);
+
 let engine;
 // Loads the engine by hand instead of importing the package, so that a fresh copy can
 // replace one that crashed. Not for an Electron page: import() crashes there.
@@ -58,9 +62,8 @@ function forLabelize(zpl) {
 
 async function renderOffline(zpl, { density }, { width, height }, format) {
   const labelize = await loadLabelize();
-  // A label has a whole number of dots, e.g. 812 for 4 inches at 203 dpi
   const dpmm = parseInt(density, 10);
-  const mm = (inches) => Math.max(1, Math.floor(inches * dpi(dpmm))) / dpmm;
+  const mm = (inches) => Math.max(1, inchesToDots(inches, dpmm)) / dpmm;
   try {
     return Buffer.from(
       labelize.lz_render_lang(
@@ -107,4 +110,4 @@ async function render(zpl, settings, { format = 'png', labelaryUrl } = {}) {
     : renderOffline(zpl, settings, size, format);
 }
 
-module.exports = { render, labelSize, dpi };
+module.exports = { render, labelSize, inchesToDots, dpi };

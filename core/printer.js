@@ -208,13 +208,17 @@ class VirtualPrinter extends EventEmitter {
       const { zpl, messages, errors } = this.storage.process(sent);
       for (const message of errors) this.emit('render-error', new Error(message));
       for (const message of messages) this.emit('command', message);
+      const { media, changes, warnings } = this.commands.media.read(zpl ?? '');
       if (zpl && isLabel(zpl)) {
+        for (const warning of warnings) this.emit('command', warning);
         const { requested, ...quantity } = printQuantity(zpl);
         if (requested > MAX_COPIES) {
           const message = `Only ${MAX_COPIES} of ${requested} copies are printed`;
           this.emit('command', { command: '^PQ', message });
         }
-        labels.push(new Promise((settle) => this.waiting.push({ zpl, ...quantity, printed: 0, settle })));
+        labels.push(new Promise((settle) => this.waiting.push({ zpl, media, ...quantity, printed: 0, settle })));
+      } else if (changes.length) {
+        for (const change of changes) this.emit('command', change);
       } else if (zpl && !messages.length && !errors.length) {
         this.emit('command', { command: shorten(zpl.trim()), message: 'Ignored, it prints nothing' });
       }
@@ -234,7 +238,7 @@ class VirtualPrinter extends EventEmitter {
       const zpl = advanceSerials(job.zpl, Math.floor(job.printed / job.perSerial));
       await this._printLabel(zpl, job).catch((err) => console.error('Print error:', err));
       this.odometer.labels++;
-      this.odometer.inches += labelSize(this.configs).height;
+      this.odometer.inches += labelSize(this.commands.media.settingsFor(job.media)).height;
       job.printed++;
       if (this.waiting[0] !== job) continue; // cancelled meanwhile
       if (job.printed === job.copies) {
@@ -264,12 +268,14 @@ class VirtualPrinter extends EventEmitter {
 
   // job remembers what was rendered last, because most copies are the same
   async _printLabel(zpl, job) {
-    const settings = { ...this.configs };
+    const { media } = this.commands;
+    const settings = media.settingsFor(job.media);
+    const toRender = media.addPrintWidth(zpl, job.media);
     const draw = async (format) => {
       const { density, width, height, unit } = settings;
       const key = JSON.stringify([zpl, density, width, height, unit]);
       if (job.last?.key !== key) job.last = { key };
-      job.last[format] ??= await this.render(zpl, settings, { format, labelaryUrl: this.labelaryUrl });
+      job.last[format] ??= await this.render(toRender, settings, { format, labelaryUrl: this.labelaryUrl });
       return job.last[format];
     };
 

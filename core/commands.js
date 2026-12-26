@@ -2,6 +2,7 @@
  * Commands that the printer itself handles: finds them in the received data and builds the replies.
  */
 const { errorStatus, isTruthy } = require('./faults');
+const { Media } = require('./media');
 const replies = require('./replies');
 const { SgdSettings } = require('./sgd');
 
@@ -35,6 +36,7 @@ class ZplCommands {
   constructor(configs) {
     this.configs = configs;
     this.sgd = new SgdSettings(configs);
+    this.media = new Media(configs, this.sgd);
   }
 
   /**
@@ -53,11 +55,17 @@ class ZplCommands {
    */
   run(command, { waiting, copiesLeft, odometer, storage }) {
     const { configs, sgd } = this;
+    const { dots } = this.media;
     const getSetting = (name) => sgd.get(name);
     const hostStatus = () =>
-      replies.hostStatus(configs, getSetting, { waiting, copiesLeft, graphics: storage.graphics });
+      replies.hostStatus(configs, getSetting, {
+        labelLength: dots.height,
+        waiting,
+        copiesLeft,
+        graphics: storage.graphics,
+      });
 
-    if (command.startsWith('!')) return sgd.run(command, { odometer, hostStatus, storage });
+    if (command.startsWith('!')) return sgd.run(command, { odometer, hostStatus, storage, dots });
     if (command.startsWith('^HW')) return { response: replies.directory(command.slice(3), storage) };
     switch (command) {
       case '~HS':
@@ -73,7 +81,7 @@ class ZplCommands {
       case '~HM':
         return { response: replies.memory() };
       case '^HH':
-        return { response: replies.configuration(configs, getSetting) };
+        return { response: replies.configuration(configs, getSetting, dots) };
       case '~WC':
         return { response: replies.SAMPLE_CONFIGURATION };
       case '~WD':

@@ -12,6 +12,8 @@
 - [`^PM` Print mirror image](#mirror)
 - [`^PO` Print orientation](#print-orientation)
 - [`^PW` Print width](#print-width)
+- [`^LL` Label length](#label-length)
+- [`^MN` Media tracking](#media-tracking)
 
 <a id="barcode-defaults"></a>
 
@@ -225,3 +227,51 @@ Format: `^PWa`
 | Part | Meaning |
 |---|---|
 | a | Width in dots. 4 inches at 8 dots per mm are 812. |
+
+<a id="label-length"></a>
+
+## `^LL` Label length
+
+Sets how long a label is on continuous paper.
+Continuous paper has no gaps, so only `^LL` tells the printer where a label ends.
+
+![Video: ^MNN is continuous paper, and ^LL203 makes this label 1 inch long. With 508 dots, the next one is 2.5 inches long. The length stays, until another ^LL changes it. Separate labels have a fixed length, so here ^LL203 does not count.](../images/examples/label-length.webp)
+
+```zpl
+^XA
+^MNN^LL203
+^FO50,60^A0N,80^FDShort^FS
+^XZ
+```
+
+Format: `^LLy,x`
+
+| Part | Meaning |
+|---|---|
+| y | Length in dots. 1 inch at 8 dots per mm is 203. Put it before the first `^FS`. |
+| x | `Y` also sets the length on paper with separate labels, `N` does not. |
+| ^MN | `^MNN` is continuous paper, `^MNY` paper with separate labels. |
+
+<a id="media-tracking"></a>
+
+## `^MN` Media tracking
+
+Tells the printer which kind of paper is loaded.
+Use it with `^LL`. If it does not match the paper, a real printer feeds too much or reports paper out.
+
+![Video: Continuous paper: the label is as long as ^LL says. Labels with gaps: the printer feeds to the next gap. With black marks, it feeds to the next mark. Set it back to the paper that you use.](../images/examples/media-tracking.webp)
+
+```zpl
+^XA
+^MNN^LL250
+^FO50,60^A0N,80^FDReceipt^FS
+^XZ
+```
+
+Format: `^MNa`
+
+| Part | Meaning |
+|---|---|
+| N | Continuous paper. `^LL` sets the length of each label. |
+| Y or W | Separate labels with gaps between them. |
+| M | Separate labels with black marks on the back. |

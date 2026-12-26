@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `^LL` sets the length of labels on continuous paper, which `^MNN` or `ezpl.media_type` selects. On paper with separate labels it only counts as `^LL400,Y`, like on a printer, and the emulator tells when a length does not count.
+- A setting to use the size in the ZPL: with `sizeFromZpl`, each label is as wide as `^PW` and as long as `^LL` say.
+- `^PW`, `^LL` and `^MN` stay for the labels after them. `~HS`, `^HH`, `ezpl.print_width` and the new `zpl.label_length` report them.
+
 ## 6.0.0
 
 ### Added

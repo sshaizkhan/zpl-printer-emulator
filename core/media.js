@@ -1,0 +1,150 @@
+/**
+ * The size of the next label. It starts as the paper in the printer's settings. ZPL can change it with
+ * ^PW (print width), ^LL (label length) and ^MN (kind of paper), until other ZPL or the settings do.
+ */
+const { isTruthy } = require('./faults');
+const { dpi, inchesToDots, labelSize } = require('./render');
+
+const MAX_INCHES = { width: 15, height: 39 };
+const TOLERANCE = 0.02; // 1200 instead of 1218 dots is no mistake worth telling
+const MEDIA_TYPES = { N: 'continuous', V: 'continuous', Y: 'gap/notch', W: 'gap/notch', A: 'gap/notch', M: 'mark' };
+const COMMANDS = /\^(PW|LL|MN|MU|FS)([^^~]*)/gi;
+
+/** The paper that is set for the printer, in dots. */
+function paperDots(configs) {
+  const { width, height } = labelSize(configs);
+  return { width: inchesToDots(width, configs.density), height: inchesToDots(height, configs.density) };
+}
+
+// Rounded up to what labelSize() keeps, so that inchesToDots() gives the same number again
+const toInches = (dots, density) => Math.ceil((dots / dpi(density)) * 1000 - 1e-6) / 1000;
+
+class Media {
+  // sgd has the kind of paper, as ezpl.media_type
+  constructor(configs, sgd) {
+    this.configs = configs;
+    this.sgd = sgd;
+    this._reset();
+  }
+
+  _reset() {
+    if (this.typeBefore) this.sgd.set('ezpl.media_type', this.typeBefore);
+    this.typeBefore = null; // the kind of paper before ^MN changed it
+    this.printWidth = null; // dots, null while ZPL has not set it
+    this.length = null;
+    this.lengthForAll = false; // ^LL also counts on paper with separate labels
+    this.warned = null;
+  }
+
+  // Other paper in the settings makes what ZPL has set obsolete
+  _checkPaper() {
+    const { density, width, height, unit } = this.configs;
+    const paper = [density, width, height, unit].join();
+    if (this.paper !== undefined && this.paper !== paper) this._reset();
+    this.paper = paper;
+  }
+
+  /** What applies to a label that is sent now. */
+  get current() {
+    this._checkPaper();
+    const { printWidth, length, lengthForAll } = this;
+    return { printWidth, length, usesLength: lengthForAll || this.sgd.get('ezpl.media_type') === 'continuous' };
+  }
+
+  /**
+   * Take over what a format sets. Returns:
+   * - media: what applies to this format, for settingsFor()
+   * - changes: what to tell about a format that only changes settings
+   * - warnings: what to tell about a label
+   */
+  read(zpl) {
+    this._checkPaper();
+    const changes = [];
+    const warnings = [];
+    const format = zpl.slice(Math.max(zpl.search(/\^XA/i), 0));
+    let unit = 1; // dots
+    let afterField = false;
+    let sent = null; // the last ^LL
+    let late = null; // its length, if it comes too late for this label
+
+    for (const [, name, parameters] of /^\^XA/i.test(format) ? format.matchAll(COMMANDS) : []) {
+      const [first, second = ''] = parameters.split(',').map((value) => value.trim().toUpperCase());
+      const dots = Math.round(parseFloat(first) * unit);
+      const density = parseFloat(this.configs.density);
+      switch (name.toUpperCase()) {
+        case 'FS':
+          afterField = true;
+          break;
+        case 'MU':
+          unit = { D: 1, M: density, I: density * 25.4 }[first] ?? unit;
+          break;
+        case 'PW':
+          if (!(dots >= 2)) break;
+          this.printWidth = dots;
+          changes.push({ command: `^PW${first}`, message: `The print width is now ${dots} dots` });
+          break;
+        case 'MN':
+          if (!MEDIA_TYPES[first] || MEDIA_TYPES[first] === this.sgd.get('ezpl.media_type')) break;
+          this.typeBefore ??= this.sgd.get('ezpl.media_type');
+          this.sgd.set('ezpl.media_type', MEDIA_TYPES[first]);
+          changes.push({ command: `^MN${first}`, message: `The paper is now ${MEDIA_TYPES[first]}` });
+          break;
+        case 'LL':
+          if (/^[YN]$/.test(second)) this.lengthForAll = second === 'Y';
+          if (!(dots >= 1)) break;
+          sent = { dots, command: `^LL${first}` };
+          if (afterField) late = dots;
+          else this.length = dots;
+      }
+    }
+
+    const media = this.current;
+    this.length = late ?? this.length;
+    if (sent) {
+      const unused = this._describeUnused(sent.dots);
+      const message = unused ?? `The label length is now ${sent.dots} dots`;
+      changes.push({ command: sent.command, message });
+      if (unused) {
+        if (this.warned !== sent.dots) warnings.push({ command: sent.command, message });
+      } else if (late && late !== media.length) {
+        const command = sent.command;
+        warnings.push({ command, message: 'It counts from the next label, because it comes after the first ^FS' });
+      }
+      this.warned = unused ? sent.dots : null; // tell it once, not for every label
+    }
+    return { media, changes, warnings };
+  }
+
+  // Why a length does not count, or null
+  _describeUnused(length) {
+    if (isTruthy(this.configs.sizeFromZpl) || this.current.usesLength) return null;
+    const { height } = paperDots(this.configs);
+    if (Math.abs(length - height) <= height * TOLERANCE) return null;
+    return `Not used: the paper has labels of ${height} dots. It counts on continuous paper (^MNN), or as ^LL${length},Y`;
+  }
+
+  /** The printer's settings with the size of a label. */
+  settingsFor({ printWidth, length, usesLength } = this.current) {
+    const { configs } = this;
+    const fromZpl = isTruthy(configs.sizeFromZpl);
+    const size = labelSize(configs);
+    const inches = (dots, max) => Math.min(toInches(dots, configs.density), max);
+    if (fromZpl && printWidth) size.width = inches(printWidth, MAX_INCHES.width);
+    if ((fromZpl || usesLength) && length) size.height = inches(length, MAX_INCHES.height);
+    return { ...configs, ...size, unit: '1' };
+  }
+
+  /** The label with a print width that was set by an earlier one. */
+  addPrintWidth(zpl, { printWidth }) {
+    if (!printWidth || /\^PW/i.test(zpl)) return zpl;
+    return zpl.replace(/\^XA/i, `^XA^PW${printWidth}`);
+  }
+
+  /** The width and length that the printer reports, in dots. */
+  get dots() {
+    const { width, height } = paperDots(this.settingsFor());
+    return { width: Math.min(this.current.printWidth ?? width, width), height };
+  }
+}
+
+module.exports = { Media, paperDots };

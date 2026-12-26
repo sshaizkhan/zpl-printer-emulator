@@ -98,7 +98,7 @@ A label is everything from `^XA` to `^XZ`, if it has something to print. Each co
 | Graphics | [`^GB`](docs/examples/graphics.md#box) box, [`^GC`](docs/examples/graphics.md#circle) circle, [`^GD`](docs/examples/graphics.md#diagonal) diagonal line, [`^GE`](docs/examples/graphics.md#ellipse) ellipse, [`^GF`](docs/examples/graphics.md#image) image, [`^GS`](docs/examples/graphics.md#symbol) symbol |
 | Stored graphics | [`~DG`](docs/examples/stored-graphics.md#store-graphic) [`~DY`](docs/examples/stored-graphics.md#store-object) [`^XG`](docs/examples/stored-graphics.md#recall-graphic) [`^IM`](docs/examples/stored-graphics.md#move-image) [`^IL`](docs/examples/stored-graphics.md#load-image) |
 | Stored formats and copies | [`^DF`](docs/examples/formats.md#store-format) store a format, [`^XF`](docs/examples/formats.md#recall-format) recall it, [`^FN`](docs/examples/formats.md#field-number) field for its data, [`^ID`](docs/examples/formats.md#delete-object) delete, [`^PQ`](docs/examples/formats.md#print-quantity) copies |
-| Layout | [`^BY`](docs/examples/layout.md#barcode-defaults) [`^LH`](docs/examples/layout.md#label-home) [`^LS`](docs/examples/layout.md#label-shift) [`^LT`](docs/examples/layout.md#label-top) [`^LR`](docs/examples/layout.md#label-reverse) [`^MU`](docs/examples/layout.md#units) [`^PM`](docs/examples/layout.md#mirror) [`^PO`](docs/examples/layout.md#print-orientation) [`^PW`](docs/examples/layout.md#print-width) |
+| Layout | [`^BY`](docs/examples/layout.md#barcode-defaults) [`^LH`](docs/examples/layout.md#label-home) [`^LS`](docs/examples/layout.md#label-shift) [`^LT`](docs/examples/layout.md#label-top) [`^LR`](docs/examples/layout.md#label-reverse) [`^MU`](docs/examples/layout.md#units) [`^PM`](docs/examples/layout.md#mirror) [`^PO`](docs/examples/layout.md#print-orientation) [`^PW`](docs/examples/layout.md#print-width) [`^LL`](docs/examples/layout.md#label-length) [`^MN`](docs/examples/layout.md#media-tracking) |
 
 ### Everything else
 
@@ -142,7 +142,6 @@ The [API reference](docs/api.md) lists every endpoint, setting and fault.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
 - **Stored formats and graphics are kept in memory** too. A real printer keeps those on drive `E:` when it is switched off. Labels saved as an image with `^IS` cannot be recalled.
 - **`^PQ` prints at most 1000 copies**, and `^SF` does not count up.
-- **The label size comes from the printer's settings**, not from `^LL`.
 - **Text is read as UTF-8**, and the prefix characters `^` and `~` cannot be changed.
 
 ## References

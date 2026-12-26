@@ -76,6 +76,9 @@ export default function SettingsPanel() {
         <Field label="Print density">
           <Select {...select('density')} options={DENSITIES} />
         </Field>
+        <div className="col-span-2">
+          <Checkbox {...checkbox('sizeFromZpl')}>Use the size in the ZPL (^PW and ^LL) if it has one</Checkbox>
+        </div>
       </Section>
 
       <Section title="Network">
