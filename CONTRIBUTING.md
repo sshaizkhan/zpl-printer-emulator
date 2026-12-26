@@ -111,7 +111,16 @@ It fails for a licence that is not allowed yet. CI fails when the file is out of
 
 ## Releasing
 
-1. Set the same version in `package.json`, `core/package.json`, `web/package.json`, `web/server/package.json`, `web/client/package.json` and `js-client/package.json`. CI checks that they match.
-2. Move the "Unreleased" entries in `CHANGELOG.md` under the new version.
-3. Push a tag such as `v6.1.0`. It must match the version. The Release workflow runs all checks, builds every installer and creates a draft release. If an installer fails, there is no draft: re-run the failed job.
-4. Check that the macOS workflow passed on the released commit before you publish the draft. It is separate because GitHub often has no free Mac.
+Versions follow the changelog. Add each change that users notice to "Unreleased" in `CHANGELOG.md`:
+
+| Entries | Next version |
+|---|---|
+| Under "Removed", or starting with `**Breaking:**` | Major, such as 7.0.0 |
+| Under "Added" | Minor, such as 6.1.0 |
+| Only others | Patch, such as 6.0.1 |
+
+1. After every merge into `master`, the Release workflow opens or updates a pull request that sets the next version in all packages and in the changelog. GitHub does not run the checks on it. They run after the merge, before anything is released.
+2. Merge it when you want to release. The workflow runs all checks, builds every installer, creates the tag and a draft release with the entries of the changelog. If an installer fails, there is no tag and no draft: re-run the failed job.
+3. Check that the macOS workflow passed on the released commit before you publish the draft. It is separate because GitHub often has no free Mac.
+
+The workflow can only open the pull request if "Allow GitHub Actions to create and approve pull requests" is on, in Settings, Actions, General. Otherwise it shows a link to open it yourself.
