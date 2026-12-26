@@ -132,7 +132,7 @@ test('the printer keeps running for the next steps', async () => {
   const pid = Number(outputs.pid);
   try {
     const printer = new ZplPrinter(outputs.url);
-    net.connect(port, 'localhost').end(files['labels/good.zpl']);
+    net.connect(port, '127.0.0.1').end(files['labels/good.zpl']);
     const label = await printer.waitForLabel({ text: 'Hello' });
     assert.deepEqual([label.width, label.height], [2, 1]);
     assert.equal(fs.readdirSync(outputs.labels).length, 1);

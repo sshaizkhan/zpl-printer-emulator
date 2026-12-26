@@ -42,7 +42,7 @@ outputs:
     description: Number of warnings in the files
     value: ${{ steps.run.outputs.warnings }}
   url:
-    description: Address of the HTTP API, such as http://localhost:4000
+    description: Address of the HTTP API, such as http://127.0.0.1:4000
     value: ${{ steps.run.outputs.url }}
   labels:
     description: Folder with the labels that the printer prints, as PNG files

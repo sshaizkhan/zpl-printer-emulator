@@ -88,7 +88,7 @@ async function startPrinter({ paper, port, apiPort }) {
   const stopped = new Promise((_, reject) => {
     server.on('exit', () => reject(new Error(`The emulator stopped:\n${fs.readFileSync(logFile, 'utf8')}`)));
   });
-  const url = `http://localhost:${apiPort}`;
+  const url = `http://127.0.0.1:${apiPort}`;
   const printer = new ZplPrinter(url);
   await Promise.race([printer.ready(), stopped]);
   await printer.configure({ ...paper, port, saveLabels: true, filetype: '1', path: labels });

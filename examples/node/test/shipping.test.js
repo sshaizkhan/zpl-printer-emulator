@@ -18,7 +18,7 @@ before(async () => {
   await new ZplPrinter().ready();
   printer = await ZplPrinter.create(undefined, { name: 'Shipping', width: '4', height: '6' });
   const { port } = await printer.config();
-  shop = createShop({ printer: { host: 'localhost', port: Number(port) }, firstSerial: 1001 }).listen(0);
+  shop = createShop({ printer: { host: '127.0.0.1', port: Number(port) }, firstSerial: 1001 }).listen(0, '127.0.0.1');
   await once(shop, 'listening');
 });
 beforeEach(async () => {
@@ -31,7 +31,7 @@ after(async () => {
 });
 
 async function ship(order) {
-  const response = await fetch(`http://localhost:${shop.address().port}/shipments`, {
+  const response = await fetch(`http://127.0.0.1:${shop.address().port}/shipments`, {
     method: 'POST',
     body: JSON.stringify(order),
   });
