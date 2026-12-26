@@ -142,7 +142,7 @@ The [GitHub Action](docs/github-action.md) shows mistakes in ZPL files at their 
 - run: npm test # can print to localhost:9100
 ```
 
-Two complete projects to copy from: a [webshop in Node.js](examples/node) that prints shipping labels, and [shelf labels in Python](examples/python).
+Complete projects to copy from: [shipping labels in Node.js](examples/node), [shelf labels in Python](examples/python), [pallet labels in Java](examples/java), [laboratory labels in C#](examples/csharp) and [food labels in PHP](examples/php).
 
 ## Design labels and simulate faults
 
@@ -156,7 +156,7 @@ Two complete projects to copy from: a [webshop in Node.js](examples/node) that p
 - **The web app and its API have no login by default.** Set a [password](docs/api.md#password) to share them on a network. Printing to the TCP port never needs one, as on a real printer.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
-- **Formats and graphics on drive `R:` are lost** when the emulator restarts, like on a printer. Those on `E:` are kept, but not in headless mode.
+- **Formats and graphics on drive `R:` are lost** when the emulator restarts, like on a printer. Those on `E:` are kept.
 - **`^PQ` prints at most 1000 copies.**
 - **Text is read as UTF-8.**
 

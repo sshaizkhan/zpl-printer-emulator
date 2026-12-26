@@ -11,6 +11,7 @@ __pycache__/
 .idea/
 .vscode/
 
-# Settings and stored files of a local web server
+# Settings and stored files of a local server
+/stored-files/
 web/server/config.json
 web/server/stored-files/

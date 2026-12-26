@@ -83,9 +83,12 @@ For files with different label sizes, use the action once for each size, with `s
 
 ## Example projects
 
-Both are small but complete applications. Copy one to start:
+These are small but complete applications. Copy one to start:
 
 | | |
 |---|---|
 | **[Webshop in Node.js](../examples/node)**<br>Prints a 4 x 6 inch shipping label for each parcel of an order, with an SSCC barcode and a QR code. Its tests cover long and foreign addresses, text that contains ZPL commands, and a printer without paper. | <img src="../examples/node/test/labels/shipping-label.png" width="220" alt="Shipping label with sender, recipient, weight, QR code and SSCC barcode"> |
 | **[Shelf labels in Python](../examples/python)**<br>Prints 50 x 30 mm price labels at 300 dpi from a price list, with layouts stored in the printer. The application only uses Python's own modules, and its tests the Python client. | <img src="../examples/python/test/labels/shelf-label.png" width="220" alt="Price label for an oat drink"><br><br><img src="../examples/python/test/labels/sale-label.png" width="220" alt="Sale label with the old and the new price"> |
+| **[Pallet labels in Java](../examples/java)**<br>Prints 4 x 6 inch pallet labels with three GS1-128 barcodes. Its tests read what the barcodes hold, and cover wrong product numbers and a printer that is not ready. | <img src="../examples/java/src/test/labels/pallet-label.png" width="220" alt="Pallet label with product, batch, best before date and three GS1-128 barcodes"> |
+| **[Laboratory sample labels in C#](../examples/csharp)**<br>Prints 50 x 25 mm labels at 300 dpi with a Data Matrix code, and waits until the printer reports that all are out. Its tests cover paper that runs out and a connection that breaks. | <img src="../examples/csharp/test/labels/sample-label.png" width="220" alt="Sample label with a Data Matrix code, the patient and the test"> |
+| **[Food labels in PHP](../examples/php)**<br>Prints 60 x 40 mm labels with ingredients, allergens and a use-by date. Its tests check every product of the menu for texts that do not fit. | <img src="../examples/php/test/labels/food-label.png" width="220" alt="Food label with ingredients, allergens, use-by date and price"> |

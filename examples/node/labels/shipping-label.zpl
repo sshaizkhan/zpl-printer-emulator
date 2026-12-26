@@ -11,7 +11,7 @@
 
 ^FX Recipient
 ^FO40,190^A0N,26,26^FDSHIP TO^FS
-^FO40,230^A0N,54,54^FB732,2,6,L^FH^FD{{recipient.name}}^FS
+^FO40,230^A0N,48,48^FB732,2,6,L^FH^FD{{recipient.name}}^FS
 ^FO40,356^A0N,42,42^FB732,2,4,L^FH^FD{{recipient.street}}^FS
 ^FO40,456^A0N,60,60^FB732,1,0,L^FH^FD{{recipient.city}}^FS
 ^FO40,526^A0N,36,36^FH^FD{{recipient.country}}^FS

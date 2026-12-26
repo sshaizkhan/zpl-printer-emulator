@@ -110,6 +110,28 @@ test('fields that do not fit on the label are found', async () => {
   assert.deepEqual(await find(inLabel('^FO0,500^GB9,9,9^FS'), createPrinter({ height: '3' })), []);
 });
 
+test('texts that need more lines than their block has are found', async () => {
+  const block = (parameters, text, origin = '^FO20,20^A0N,30,30') => inLabel(`${origin}^FB${parameters}^FD${text}^FS`);
+  const words = 'aaaa bbbb cccc dddd eeee ffff gggg hhhh';
+  await assertFound(block('200,2,0,C', words), /^warning \^FD The text does not fit in the 2 lines of \^FB/);
+  await assertFound(block('200', words), /the one line of/);
+  await assertFound(block('400,2', 'one\\&two\\&three'), /the 2 lines of/);
+  await assertFound(block('200,2,0,J', words, '^FO200,20^A0B,30,30'), /the 2 lines of/);
+  // Only the one that is too long
+  const [found, ...others] = await find(
+    inLabel(`^FO9,9^FB700^FDx^FS\n^FO9,99^FB90^FD${words}^FS\n^FO9,199^FB700^FDy^FS`)
+  );
+  assert.match(found, /the one line of/);
+  assert.deepEqual(others, []);
+
+  await assertFound(block('200,9,0,C', words));
+  await assertFound(block('400,2', 'one\\&two\\&'));
+  await assertFound(block('750,3,0,R', words, '^FT20,300^A0N,30,30'));
+  await assertFound(block('350,3,0,J', words, '^FT200,390^A0B,30,30'));
+  await assertFound(block('90', '{{recipient.name}}')); // the text is not known
+  await assertFound(inLabel('^FO9,9^FB700^BY2^BCN,80^FD12345678901^FS'));
+});
+
 test('checking changes nothing in the printer', async () => {
   const printer = createPrinter();
   const recall = inLabel('^FO9,9^XGR:A.GRF^FS');

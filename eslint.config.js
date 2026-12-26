@@ -4,7 +4,7 @@ const reactHooks = require('eslint-plugin-react-hooks');
 const globals = require('globals');
 
 module.exports = [
-  { ignores: ['out/', '**/dist/', '**/node_modules/'] },
+  { ignores: ['out/', '**/dist/', '**/node_modules/', '**/vendor/'] },
   js.configs.recommended,
   {
     languageOptions: { globals: globals.node },

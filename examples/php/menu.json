@@ -1,0 +1,23 @@
+[
+  {
+    "id": "chicken-pesto",
+    "name": "Chicken pesto baguette",
+    "ingredients": "*Wheat* flour, water, chicken breast (28%), tomato, basil pesto (rapeseed oil, basil, hard cheese (*milk*), *cashew nuts*, garlic), rocket, yeast, salt",
+    "days": 2,
+    "price": "6.90"
+  },
+  {
+    "id": "falafel-wrap",
+    "name": "Falafel wrap with tahini",
+    "ingredients": "*Wheat* tortilla (*wheat* flour, water, rapeseed oil), falafel (32%) (chickpeas, onion, parsley, coriander), red cabbage, cucumber, *sesame* paste, lemon juice, salt",
+    "days": 3,
+    "price": "6.50"
+  },
+  {
+    "id": "fruit-salad",
+    "name": "Fruit salad",
+    "ingredients": "Melon, pineapple, grapes, mango, mint",
+    "days": 1,
+    "price": "4.20"
+  }
+]

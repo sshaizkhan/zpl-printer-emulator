@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { defaults: coreDefaults } = require('../../core');
-const { StoredFiles } = require('./stored-files');
+const { StoredFiles, defaults: coreDefaults } = require('../../core');
 
 /**
  * Keeps the settings of every printer in a file, and what they have stored in a folder beside it.
@@ -33,6 +32,7 @@ function createStore({ file, defaults: ownDefaults, firstPrinter }) {
 
     save(printers) {
       try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, JSON.stringify({ printers }, null, 2));
       } catch (err) {
         console.error('Failed to save the settings:', err.message);

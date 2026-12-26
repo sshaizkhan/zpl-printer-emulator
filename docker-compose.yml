@@ -26,6 +26,7 @@ services:
     container_name: zpl-printer-emulator-desktop
     network_mode: host
     volumes:
+      - zpl-headless-config:/app/config
       - zpl-labels:/app/labels
     environment:
       PORT: ${TCP_PORT:-9100}
@@ -40,4 +41,5 @@ services:
 
 volumes:
   zpl-config:
+  zpl-headless-config:
   zpl-labels:

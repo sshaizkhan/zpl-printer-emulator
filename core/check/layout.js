@@ -1,6 +1,6 @@
 /**
- * Renders the fields of a label on larger paper, to find those that cannot be rendered or that do
- * not fit on the label.
+ * Renders the fields of a label on larger paper, to find those that cannot be rendered, that do not
+ * fit on the label, or whose text does not fit in its block.
  */
 const { PNG } = require('pngjs');
 const { dpi, render } = require('../render');
@@ -16,8 +16,19 @@ const SIDES = ['left', 'top', 'right', 'bottom'];
 const SETUP = /^(?:BY|CF|CI|CW|FE|FW|LH|LR|MU|PA)$/;
 const WHOLE_LABEL = /^(?:LL|LS|LT|PM|PO|PQ|PW)$/;
 
+const PLACEHOLDER = /\{[^}]*\}|<[^>]*>/; // of a template, such as {{name}}: its length says nothing about the text
+
 const toDots = { D: () => 1, M: (density) => density, I: (density) => density * 25.4 };
 const position = (token, unit) => token.parameters.split(',').map((value) => (parseFloat(value) || 0) * unit);
+
+const isDark = ({ data }, i) => data[i] < DARK && data[i + 3] >= DARK;
+
+function countDark(png) {
+  const image = PNG.sync.read(png);
+  let count = 0;
+  for (let i = 0; i < image.data.length; i += 4) if (isDark(image, i)) count++;
+  return count;
+}
 
 // How far the ink reaches over each edge of the label, in dots
 function overhang(png, { width, height }) {
@@ -25,8 +36,7 @@ function overhang(png, { width, height }) {
   let [left, top, right, bottom] = [Infinity, Infinity, -1, -1];
   for (let y = 0; y < image.height; y++) {
     for (let x = 0; x < image.width; x++) {
-      const i = (y * image.width + x) * 4;
-      if (image.data[i] >= DARK || image.data[i + 3] < DARK) continue;
+      if (!isDark(image, (y * image.width + x) * 4)) continue;
       left = Math.min(left, x);
       top = Math.min(top, y);
       right = Math.max(right, x);
@@ -62,8 +72,18 @@ function startsOutside(field, { width, height }) {
   return null;
 }
 
-// The label with only some of its fields, moved to the middle of the larger paper
-function onLargerPaper(prefix, fields, chosen, density) {
+// The lines that a text block may have
+const linesOf = ({ parameters }) => Math.max(parseInt(parameters.split(',')[1], 10) || 1, 1);
+
+function withMoreLines(block, count) {
+  const values = block.parameters.split(',');
+  values[1] = linesOf(block) + count;
+  return `^FB${values}`;
+}
+
+// The label with only some of its fields, moved to the middle of the larger paper. extraLines are added to
+// each text block.
+function onLargerPaper(prefix, fields, chosen, density, extraLines = 0) {
   let unit = 1;
   const parts = [prefix, `^XA^LH${MARGIN},${MARGIN}`];
   for (const field of fields) {
@@ -75,7 +95,9 @@ function onLargerPaper(prefix, fields, chosen, density) {
             .slice(0, 2)
             .map((value) => value + MARGIN / unit)}`
         );
-      } else if (SETUP.test(token.code) || (chosen.has(field) && !WHOLE_LABEL.test(token.code))) parts.push(token.text);
+      } else if (SETUP.test(token.code) || (chosen.has(field) && !WHOLE_LABEL.test(token.code))) {
+        parts.push(extraLines && token.code === 'FB' ? withMoreLines(token, extraLines) : token.text);
+      }
     }
   }
   return `${parts.join('')}^XZ`;
@@ -111,34 +133,59 @@ async function checkLayout(zpl, { density, width, height }) {
     else if (field.hasContent && !field.tokens.some(({ code }) => code === 'IL')) visible.push(field); // ^IL fills the label
   }
 
-  // Most labels have no problem, so all fields are tried at once, and then ever smaller parts of them
   let renders = 0;
-  const search = async (chosen) => {
-    if (!chosen.length || renders++ >= MAX_RENDERS) return;
+  const draw = async (chosen, extraLines) => {
+    renders++;
     await new Promise(setImmediate); // so that the printer can answer meanwhile
-    let found;
+    return render(onLargerPaper(prefix, fields, new Set(chosen), dpmm, extraLines), paper);
+  };
+  const findCutOff = async (chosen) => {
     try {
-      const png = await render(onLargerPaper(prefix, fields, new Set(chosen), dpmm), paper);
+      const png = await draw(chosen);
       const over = isTooLarge ? {} : overhang(png, { width, height });
-      if (SIDES.some((side) => over[side])) found = ['warning', describeOverhang(over)];
+      return SIDES.some((side) => over[side]) && ['warning', describeOverhang(over)];
     } catch (err) {
-      if (err.message !== 'This ZPL prints nothing') {
-        const reason = err.message
-          .replace(/^Render error: (?:invalid data: )?/, '')
-          .replace('unreachable', 'the renderer crashed');
-        found = ['error', `It cannot be printed: ${reason}`];
-      }
+      if (err.message === 'This ZPL prints nothing') return null;
+      const reason = err.message
+        .replace(/^Render error: (?:invalid data: )?/, '')
+        .replace('unreachable', 'the renderer crashed');
+      return ['error', `It cannot be printed: ${reason}`];
     }
+  };
+  // One more line only makes a difference if there is text left for it
+  const findLongText = async (chosen) => {
+    const [as, longer] = [await draw(chosen), await draw(chosen, 1)].map(countDark);
+    if (as === longer) return null;
+    const lines = linesOf(chosen[0].tokens.find(({ code }) => code === 'FB'));
+    const room = lines === 1 ? 'the one line' : `the ${lines} lines`;
+    return ['warning', `The text does not fit in ${room} of ^FB, so printers print the rest over the last line`];
+  };
+
+  // Most labels have no problem, so all fields are tried at once, and then ever smaller parts of them
+  const search = async (chosen, find) => {
+    if (!chosen.length || renders >= MAX_RENDERS) return;
+    const found = await find(chosen);
     if (!found) return;
     if (chosen.length === 1) {
       report(chosen[0], ...found);
       return;
     }
     const half = Math.ceil(chosen.length / 2);
-    await search(chosen.slice(0, half));
-    await search(chosen.slice(half));
+    await search(chosen.slice(0, half), find);
+    await search(chosen.slice(half), find);
   };
-  await search(visible);
+  await search(visible, findCutOff);
+
+  const isBlock = ({ tokens }) =>
+    tokens.some(({ code, parameters }) => code === 'FB' && parseFloat(parameters) > 0) &&
+    !tokens.some(({ code, text }) => /^(?:B[^Y]|TB)$/.test(code) || (code === 'FD' && PLACEHOLDER.test(text)));
+  const isBroken = (field) => problems.some(({ index, severity }) => severity === 'error' && fields[index] === field);
+  if (!isTooLarge) {
+    await search(
+      visible.filter((field) => isBlock(field) && !isBroken(field)),
+      findLongText
+    );
+  }
   return { problems, fieldCount: fields.length };
 }
 

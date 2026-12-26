@@ -66,16 +66,17 @@ assert.equal(
   const fs = require('fs');
   const net = require('net');
   const send = () => new Promise((resolve, reject) => {
-    const sock = net.connect(9100, '127.0.0.1', () => sock.write('${LABEL}~HI'));
+    const sock = net.connect(9100, '127.0.0.1', () => sock.write('~DGE:LOGO.GRF,1,1,FF${LABEL}~HI'));
     sock.on('data', (data) => { sock.destroy(); resolve(String(data)); });
     sock.on('error', reject);
   });
   const reply = await until(send);
+  const stored = await until(() => fs.readFileSync('/app/config/stored-files/printer-1.json', 'utf8'));
   const image = await until(() => fs.readFileSync('/app/labels/LBL000001.png'));
   fs.accessSync('/app/LICENSE');
-  console.log(reply.includes('ZPL-EMULATOR'), image.toString('latin1', 1, 4));
+  console.log(reply.includes('ZPL-EMULATOR'), stored.includes('LOGO'), image.toString('latin1', 1, 4));
 `
   ),
-  'true PNG'
+  'true true PNG'
 );
-console.log('The headless image answers and saves labels');
+console.log('The headless image answers, and saves labels and stored files');

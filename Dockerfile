@@ -20,7 +20,7 @@ RUN npm ci --omit=dev
 COPY core/ ./
 COPY LICENSE /app/
 COPY licenses/ /app/licenses/
-RUN mkdir /app/labels
+RUN mkdir /app/labels /app/config
 
 FROM --platform=$BUILDPLATFORM core AS web-files
 WORKDIR /app/web/server
@@ -28,7 +28,6 @@ COPY web/server/package.json web/server/package-lock.json ./
 RUN npm ci --omit=dev
 COPY web/server/ ./
 COPY --from=frontend /app/web/client/dist /app/web/client/dist
-RUN mkdir /app/config
 
 FROM node:24-alpine AS web-app
 COPY --from=web-files /app /app
@@ -45,7 +44,7 @@ FROM node:24-alpine AS desktop-app
 COPY --from=core /app /app
 WORKDIR /app
 COPY desktop-server.js ./server.js
-ENV NODE_ENV=production PORT=9100
+ENV NODE_ENV=production PORT=9100 CONFIG_DIR=/app/config
 EXPOSE 9100
 CMD ["node", "server.js"]
 
