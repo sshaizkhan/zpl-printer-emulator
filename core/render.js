@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const { placeGraphics } = require('./typeset');
 
 const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
 const MAX_LABELARY_WIDTH = 15; // inches
@@ -51,8 +52,8 @@ const BARCODE_DATA = {
   9: (data) => (/^\d{10}$/.test(data) ? `0${data}` : data), // UPC-E without the number system
 };
 
-function forLabelize(zpl) {
-  return zpl
+function forLabelize(zpl, dpmm) {
+  return placeGraphics(zpl, dpmm)
     .replace(/(\^B([239])([^^~]*)(?:\^(?!F[DSV]|B|XZ)[^^~]*)*\^F[DV])([^^]*)/gi, (_, start, type, parameters, data) => {
       const text = data.replace(/[\r\n]/g, '');
       return start + BARCODE_DATA[type](text, parameters.trim().split(','));
@@ -68,7 +69,7 @@ async function renderOffline(zpl, { density }, { width, height }, format) {
   try {
     return Buffer.from(
       labelize.lz_render_lang(
-        Buffer.from(forLabelize(zpl), 'utf8'),
+        Buffer.from(forLabelize(zpl, dpmm), 'utf8'),
         mm(width),
         mm(height),
         dpmm,

@@ -15,6 +15,7 @@
 
 ### Fixed
 - Docker: the web image stops at once, not after ten seconds.
+- `^GB`, `^GC`, `^GD` and `^GE` after `^FT` stand on that position. They were too low by their height. Right justification with `^FO`, `^FT` or `^FW` also counts for them.
 
 ## 6.4.0
 
