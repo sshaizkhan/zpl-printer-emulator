@@ -1,0 +1,167 @@
+/**
+ * The characters that start commands and separate parameters. ^CC, ^CT and ^CD change them, until other ZPL
+ * does. All other files only know the usual ones, because received ZPL is first written with those.
+ */
+const USUAL = Object.freeze({ CC: '^', CT: '~', CD: ',' });
+const HEADERS = { GF: 4, DG: 3, DY: 5 }; // delimiters before the data of an image, which can contain commas
+const BINARY = /^(?:GF[BC],(\d+),[^,]*,[^,]*,|DY[^,]*,[BC],[^,]*,(\d+),[^,]*,)/i; // gives the number of bytes
+const SGD = /(! U1\s+(?:getvar|setvar|do)\s+"[^"\r\n]*"(?:[ \t]+"[^"\r\n]*")?)/i;
+
+const isUsual = (characters) => Object.keys(USUAL).every((code) => characters[code] === USUAL[code]);
+
+// Where the first of these characters is from start on, or the end of the text
+function findAny(characters, text, start) {
+  let end = start;
+  while (end < text.length && !characters.includes(text[end])) end++;
+  return end;
+}
+
+/** One text, written with the usual characters. */
+class Translation {
+  constructor(prefixes) {
+    this.prefixes = prefixes;
+    this.zpl = '';
+    this.inserted = []; // { at, length } of what is only in zpl
+    this.hex = null; // the character of ^FH in this field
+  }
+
+  insert(text) {
+    this.inserted.push({ at: this.zpl.length, length: text.length });
+    this.zpl += text;
+  }
+
+  add(text) {
+    for (let position = 0; position < text.length;) {
+      const { CC, CT } = this.prefixes.current;
+      const prefix = { [CT]: '~', [CC]: '^' }[text[position]];
+      if (prefix) {
+        position = this.addCommand(prefix, text, position + 1);
+      } else {
+        const end = findAny([CC, CT], text, position);
+        this.zpl += this.parameters(text.slice(position, end), 0);
+        position = end;
+      }
+    }
+  }
+
+  // Returns where the command ends
+  addCommand(prefix, text, start) {
+    const { prefixes } = this;
+    const { CC, CT } = prefixes.current;
+    const [name] = /^(?:[A-Z][A-Z0-9@]?)?/i.exec(text.slice(start, start + 2));
+    const code = name.toUpperCase();
+    const from = start + name.length;
+    const isData = prefix === '^' && /^F[DVX]$/.test(code);
+    const end = findAny(isData ? [CC] : [CC, CT], text, from); // data and comments can contain a tilde
+
+    if (USUAL[code] && /[!-~]/.test(text[from] ?? '')) {
+      prefixes.current = { ...prefixes.current, [code]: text[from] };
+      this.zpl += prefix + name + USUAL[code];
+      return from + 1;
+    }
+    if (code === 'JU' || prefix + code === '~JR') {
+      const [action] = /^[A-Z]?/i.exec(code === 'JU' ? text.slice(from, from + 1) : '');
+      prefixes.configure(code === 'JU' ? action.toUpperCase() : 'R');
+      this.zpl += prefix + name + action;
+      return from + action.length;
+    }
+    if (isData && code !== 'FX') {
+      this.addData(prefix + name, text.slice(from, end));
+      return end;
+    }
+
+    const parameters = this.parameters(text.slice(from, end), isData ? 0 : (HEADERS[code] ?? Infinity));
+    const [header, ...bytes] = BINARY.exec(name + parameters) ?? [];
+    if (header) {
+      const binary = start + header.length;
+      const binaryEnd = binary + Number(bytes.find(Boolean));
+      this.zpl += prefix + header + text.slice(binary, binaryEnd);
+      return binaryEnd;
+    }
+    this.zpl += prefix + name + parameters;
+    if (code === 'FH') this.hex = parameters.trim()[0] ?? '_';
+    if (/^(?:F[OST]|X[AZ])$/.test(code)) this.hex = null;
+    return end;
+  }
+
+  // Characters that only mean something by default are written as hexadecimal codes
+  addData(command, data) {
+    const literals = this.prefixes.current.CT === '~' ? '^' : '^~';
+    if (findAny(literals, data, 0) === data.length) {
+      this.zpl += command + data;
+      return;
+    }
+    const mark = this.hex ?? '_';
+    if (!this.hex) this.insert('^FH');
+    this.zpl += command;
+    for (const character of data) {
+      if (literals.includes(character) || (!this.hex && character === mark)) {
+        this.zpl += mark;
+        this.insert(character.charCodeAt(0).toString(16).toUpperCase());
+      } else this.zpl += character;
+    }
+  }
+
+  // Elsewhere, a space takes their place. delimiters is how many can follow.
+  parameters(text, delimiters) {
+    const { current } = this.prefixes;
+    if (isUsual(current)) return text;
+    let left = delimiters;
+    return text.replace(/\S/g, (character) => {
+      if (character === current.CD && left > 0) {
+        left--;
+        return ',';
+      }
+      return character === '^' || character === '~' || (character === ',' && left > 0) ? ' ' : character;
+    });
+  }
+}
+
+class Prefixes {
+  constructor() {
+    this.current = USUAL;
+    this.saved = USUAL; // by ^JUS
+  }
+
+  clone() {
+    return Object.assign(new Prefixes(), this);
+  }
+
+  get description() {
+    const { CC, CT, CD } = this.current;
+    return `Commands now start with ${CC} or ${CT}, and ${CD} separates parameters`;
+  }
+
+  startsCommand(text) {
+    return [this.current.CC, this.current.CT].includes(text.trimStart()[0]);
+  }
+
+  // What ^JU does: save, recall, or go back to the factory settings. ~JR recalls too.
+  configure(action) {
+    if (action === 'S') this.saved = this.current;
+    if (action === 'R') this.current = this.saved;
+    if (action === 'F' || action === 'A') this.current = USUAL;
+  }
+
+  /**
+   * Write ZPL with the usual characters, and remember the changes for what is sent next. ^CC/ becomes ^CC^, which
+   * still ends the data before it. Returns { zpl, toOriginal }: toOriginal turns an offset in zpl into one in text.
+   */
+  normalize(text) {
+    if (isUsual(this.current) && isUsual(this.saved) && !/[\^~]C[CDT]/i.test(text)) {
+      return { zpl: text, toOriginal: (offset) => offset };
+    }
+    const translation = new Translation(this);
+    for (const [i, part] of text.split(SGD).entries()) {
+      // Set-Get-Do commands, at odd positions, have no prefix
+      if (i % 2) translation.zpl += part;
+      else translation.add(part);
+    }
+    const { zpl, inserted } = translation;
+    const toOriginal = (offset) =>
+      inserted.reduce((result, { at, length }) => result - Math.min(Math.max(offset - at, 0), length), offset);
+    return { zpl, toOriginal };
+  }
+}
+
+module.exports = { Prefixes };

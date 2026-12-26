@@ -119,9 +119,10 @@ function hostQuery(type, configs, { labels, inches }) {
 }
 
 // ^HH: value on the left, name on the right. get reads an SGD setting,
-// width and height are the size of a label in dots.
-function configuration(configs, get, { width, height }) {
+// width and height are the size of a label in dots, and prefixes the characters of ^CC, ^CT and ^CD.
+function configuration(configs, get, { width, height }, prefixes) {
   const { firmware, serial, mac } = identity(configs);
+  const character = (value) => `<${value}>  ${value.charCodeAt(0).toString(16).toUpperCase()}H`;
   const lines = [
     [`+${get('print.tone')}`, 'DARKNESS'],
     [`${get('media.speed')} IPS`, 'PRINT SPEED'],
@@ -133,9 +134,9 @@ function configuration(configs, get, { width, height }) {
     [height, 'LABEL LENGTH'],
     ['NONE', 'PROTOCOL'],
     ['NORMAL MODE', 'COMMUNICATIONS'],
-    ['<~>  7EH', 'CONTROL PREFIX'],
-    ['<^>  5EH', 'FORMAT PREFIX'],
-    ['<,>  2CH', 'DELIMITER CHAR'],
+    [character(prefixes.CT), 'CONTROL PREFIX'],
+    [character(prefixes.CC), 'FORMAT PREFIX'],
+    [character(prefixes.CD), 'DELIMITER CHAR'],
     ['ZPL II', 'ZPL MODE'],
     ['NO MOTION', 'MEDIA POWER UP'],
     ['NO MOTION', 'HEAD CLOSE'],

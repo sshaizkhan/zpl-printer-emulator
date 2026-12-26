@@ -198,6 +198,12 @@ An image has the size of the label in dots, up to its `^PW`, and only black and 
 
 A label that recalls something that is not stored is printed without it, and the reason is in `renderErrors`.
 
+## Prefixes
+
+`^CC`, `^CT` and `^CD` change the characters `^`, `~` and `,` for everything that is sent later, also over other connections. As on a printer, `^JUS` saves them, `^JUR` and `~JR` go back to the saved ones, and `^JUF` to the usual ones. `^HH` tells which ones count. The change is lost when the emulator is restarted.
+
+The `zpl` of a label always has the usual characters. A `^` or `~` that was only text is in it as a code, such as `^FH^FDa_5Eb^FS`. `check` also names commands in `command` and `message` with the usual ones, but its positions are those in the ZPL that was sent.
+
 ## Label size
 
 By default, labels have the size in the settings, like the paper in a printer:

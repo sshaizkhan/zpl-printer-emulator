@@ -1,22 +1,29 @@
 # Changelog
 
-## 6.5.0
+## Unreleased
 
 ### Added
-- Docker images for Intel and ARM are published with every release: `ghcr.io/sshaizkhan/zpl-printer-emulator`, and the same with `:headless`.
-- Docker: the variables of the headless image also set up the first printer of the web image, such as `WIDTH` and `DENSITY`.
 - An optional password for the web app and its API, set with the environment variable `PASSWORD`: browsers get a login page, and programs send it as [described](docs/api.md#password). `GET /api/health` tells without it whether the server runs.
 - [Connection faults](docs/api.md#connection-faults): the TCP port can answer late, never answer, or drop connections halfway through a label. Set them in the Faults panel, through the API or with `setFaults()` of the JavaScript client.
 - `^IS` stores a label as an image, which `^IL`, `^IM` and `^XG` recall.
 - Formats, graphics and images on drive `E:` are kept when the web or desktop app restarts, like on a printer. Those on `R:` are lost.
 - `^SF` counts up the characters of a field from copy to copy, in digits and letters. The ZPL check finds masks and increments that do not count.
+- `^CC`, `^CT` and `^CD` change the characters that start commands and separate parameters, until other ZPL changes them. The ZPL check follows them.
+
+### Fixed
+- `^GB`, `^GC`, `^GD` and `^GE` after `^FT` stand on that position. They were too low by their height. Right justification with `^FO`, `^FT` or `^FW` also counts for them.
+
+## 6.5.0
+
+### Added
+- Docker images for Intel and ARM are published with every release: `ghcr.io/sshaizkhan/zpl-printer-emulator`, and the same with `:headless`.
+- Docker: the variables of the headless image also set up the first printer of the web image, such as `WIDTH` and `DENSITY`.
 
 ### Changed
 - Docker: the first printer of the web image is on after the first start. Set `IS_ON=false` for the old behaviour.
 
 ### Fixed
 - Docker: the web image stops at once, not after ten seconds.
-- `^GB`, `^GC`, `^GD` and `^GE` after `^FT` stand on that position. They were too low by their height. Right justification with `^FO`, `^FT` or `^FW` also counts for them.
 
 ## 6.4.0
 

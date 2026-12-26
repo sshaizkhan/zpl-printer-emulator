@@ -14,6 +14,7 @@
 - [`^FC` Field clock](#field-clock)
 - [`^SN` Serialization data](#serial-number)
 - [`^SF` Serialization field](#serial-mask)
+- [`^CC` Change the prefixes](#prefixes)
 - [`^FX` Comment](#comment)
 
 <a id="field-origin"></a>
@@ -279,6 +280,31 @@ Format: `^SFa,b`
 |---|---|
 | a | One letter for each of the last characters. `D` counts from 0 to 9, `H` to F, `O` to 7, `A` from A to Z, `N` from 0 to Z. Small letters count through small letters. `%` stays. |
 | b | How much to add, in the same characters. For `A`, B adds 1. Without it, 1 is added. |
+
+<a id="prefixes"></a>
+
+## `^CC` Change the prefixes
+
+Changes the character that starts commands. `^CT` changes the tilde, and `^CD` the comma between parameters.
+Use it when `^`, `~` or the comma cannot be sent, or for much text that contains them. The change stays for all later labels, so change it back.
+
+![Video: After ^CC/, commands start with a slash. /CC^ changes it back. Now ^ is a character like any other. After ^CD;, semicolons separate the parameters.](../images/examples/prefixes.webp)
+
+```zpl
+^XA
+^CC/
+/FO50,60/A0N,100/FDSlash/FS
+/CC^
+^XZ
+```
+
+Format: `^CCx`
+
+| Part | Meaning |
+|---|---|
+| x | The new character. It counts immediately, also for `XZ`. |
+| ^CT | Changes the `~` of commands such as `~HS`. |
+| ^CD | Changes the comma between parameters. |
 
 <a id="comment"></a>
 

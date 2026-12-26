@@ -14,6 +14,7 @@ const { Storage, withGraphics } = require('./storage');
 const IDLE_MS = 100; // silence that marks the end of a job
 const UNFINISHED_MS = 3000; // the same, while a label has not reached its ^XZ
 const HTTP_POST = /^POST [^\r\n]* HTTP\/[\d.]+\r\n(?:[^\r\n]+\r\n)*\r\n/;
+const ONLY_PREFIXES = /^(?=.*C[CDT])(?:\s|\^X[AZ]|[\^~]C(?:C\^|T~|D,))*$/is; // told when they change
 const EXTENSIONS = { 1: 'png', 2: 'pdf', 3: 'raw' };
 
 // Returns the decoded text, or null when the input is not strictly base64.
@@ -68,7 +69,7 @@ function httpResponse(status, body) {
  *   Also for files that are stored or deleted, and for ZPL that prints nothing: only
  *   ^XA...^XZ with something to print is a label
  * - label ({ zpl, image, width, height }) for each copy, render-error (Error)
- *   zpl also contains the stored formats and graphics that the label recalls
+ *   zpl also contains the stored formats and graphics that the label recalls, and has the usual prefixes
  * - status ({ waiting, heldBy }) when printing stops or resumes, and for each label held
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed
@@ -159,11 +160,15 @@ class VirtualPrinter extends EventEmitter {
    * never waits for a label to render. Resolves once every label is printed or held.
    */
   async receive(data, onResponse = () => {}) {
-    let text = data.toString('utf8');
-    if (!/^\s*[~^]/.test(text)) {
-      const decoded = decodeBase64(text);
-      if (decoded && /[~^]/.test(decoded)) text = decoded;
+    const { prefixes } = this.commands;
+    let sent = data.toString('utf8');
+    if (!prefixes.startsCommand(sent)) {
+      const decoded = decodeBase64(sent);
+      if (decoded && (decoded.includes(prefixes.current.CC) || decoded.includes(prefixes.current.CT))) sent = decoded;
     }
+    const before = prefixes.description;
+    const { zpl: text } = prefixes.normalize(sent);
+    if (prefixes.description !== before) this.emit('command', { command: '^CC', message: prefixes.description });
 
     let response = '';
     let labelData = '';
@@ -195,7 +200,9 @@ class VirtualPrinter extends EventEmitter {
 
   /** Find mistakes in ZPL without printing it, see check(). It can recall what the printer has stored. */
   check(zpl) {
-    return check(zpl, { configs: this.configs, storage: this.storage.clone(), media: this.commands.media.clone() });
+    const { media, prefixes } = this.commands;
+    const { configs, storage } = this;
+    return check(zpl, { configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
   }
 
   // Call after changing configs: handles delayed data that is now due, and prints the waiting
@@ -252,7 +259,7 @@ class VirtualPrinter extends EventEmitter {
         );
       } else if (changes.length) {
         for (const change of changes) this.emit('command', change);
-      } else if (zpl && !messages.length && !errors.length && !images.length) {
+      } else if (zpl && !messages.length && !errors.length && !images.length && !ONLY_PREFIXES.test(zpl)) {
         this.emit('command', { command: shorten(zpl.trim()), message: 'Ignored, it prints nothing' });
       }
     }
@@ -406,7 +413,8 @@ class VirtualPrinter extends EventEmitter {
         takeJob();
         return;
       }
-      timer = setTimeout(takeJob, isUnfinished(buffer) ? UNFINISHED_MS : IDLE_MS);
+      const { zpl } = this.commands.prefixes.clone().normalize(buffer.toString('utf8'));
+      timer = setTimeout(takeJob, isUnfinished(zpl) ? UNFINISHED_MS : IDLE_MS);
     });
     sock.on('close', () => {
       this.sockets.delete(sock);

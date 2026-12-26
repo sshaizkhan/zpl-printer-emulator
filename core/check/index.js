@@ -13,20 +13,21 @@ const RECALLS = /^(?:XG|XF|IM|IL)$/;
 const BUILT_IN_FONTS = /^[0A-HP-V]$/;
 const WITHOUT_PARAMETERS = /^(?:XA|XZ|FS|FR)$/;
 const SGD = /! ?U1?\s[^\r\n]*/g; // Set-Get-Do commands
-const USUAL = { CC: '^', CT: '~', CD: ',' };
-const CHANGES = { CC: 'the prefix ^', CT: 'the prefix ~', CD: 'the comma between parameters' };
 
 const quote = (value) => `"${value.length > 20 ? `${value.slice(0, 20)}...` : value}"`;
 
 /** Collects the problems of one text. Each is reported about a token, or a part of one. */
 class Report {
-  constructor(zpl) {
-    this.zpl = zpl;
+  // toOriginal turns an offset of a token into one in this text
+  constructor(text, toOriginal) {
+    this.text = text;
+    this.toOriginal = toOriginal;
     this.problems = [];
   }
 
-  add(severity, { start, end, name }, message) {
-    const before = this.zpl.slice(0, start);
+  add(severity, { name, ...token }, message) {
+    const [start, end] = [this.toOriginal(token.start), this.toOriginal(token.end)];
+    const before = this.text.slice(0, start);
     this.problems.push({
       severity,
       message,
@@ -229,8 +230,8 @@ const describe = (tokens) =>
   ).name;
 
 /**
- * Check ZPL without printing it. printer is { configs, storage, media }: storage and media are changed as if
- * the ZPL were printed, so give it copies.
+ * Check ZPL without printing it. printer is { configs, storage, media, prefixes }: all but configs are changed as
+ * if the ZPL were printed, so give it copies.
  *
  * Resolves to the problems in the order of the ZPL. Each is { severity, message, command, line, column, start, end }.
  * severity is one of:
@@ -238,8 +239,9 @@ const describe = (tokens) =>
  * - warning: it prints, but probably not what was meant
  * - info: good to know
  */
-async function check(zpl, printer) {
-  const report = new Report(zpl);
+async function check(text, printer) {
+  const { zpl, toOriginal } = printer.prefixes.normalize(text);
+  const report = new Report(text, toOriginal);
   const state = { unit: 'D', fonts: new Set(), isUnicode: false, warnedUnicode: false };
   const tokens = tokenize(zpl);
   const labels = [];
@@ -264,10 +266,6 @@ async function check(zpl, printer) {
     if (!isKnown(token)) {
       reportUnknown(token, tokens[i - 1], report);
       continue;
-    }
-    if (CHANGES[code] && token.parameters && token.parameters[0] !== USUAL[code]) {
-      report.add('info', token, `The emulator cannot change ${CHANGES[code]}, so the rest is not checked`);
-      return report.sorted;
     }
     if (WITHOUT_PARAMETERS.test(code)) checkStrayText(token, name.length, report);
     // ^MU and ^CW count for the commands after them
