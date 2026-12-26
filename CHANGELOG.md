@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.8.0
 
 ### Added
 - Headless mode keeps formats, graphics and images on drive `E:` when it restarts, in the folder `CONFIG_DIR`. In Docker, a volume for `/app/config` also keeps them when the container is replaced.
