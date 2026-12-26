@@ -84,7 +84,7 @@ class SgdSettings {
     if (verb.toLowerCase() === 'getvar') return { response: `"${this.get(name, printer)}"` };
     if (value === undefined) return { message: 'Ignored: it has no value' };
     if (verb.toLowerCase() === 'do' && name === 'file.dir') {
-      return { response: directory(value) };
+      return { response: directory(value, printer.storage) };
     }
     return {
       message: this.set(name, value)

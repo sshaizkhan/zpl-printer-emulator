@@ -14,9 +14,9 @@
 ## `~DG` Download graphic
 
 Stores an image in the printer, for `^XG` to print.
-A real printer keeps it, so you send a logo once and use it on many labels. For the emulator, send it right before each label.
+Send a logo once, and use it on many labels.
 
-![Video: Before the label, ~DG stores a heart as HEART.GRF. The label prints it by its name. Stored once, it can be printed several times.](../images/examples/store-graphic.webp)
+![Video: ~DG stores a heart as HEART.GRF. Nothing is printed yet. A label prints it by its name. Stored once, it can be printed as often as you like.](../images/examples/store-graphic.webp)
 
 ```zpl
 ~DGR:HEART.GRF,576,9,
@@ -48,7 +48,7 @@ Format: `~DGd:f.x,t,w,data`
 ## `~DY` Download object
 
 Stores an image or a font in the printer, in one of several formats.
-Newer than `~DG`. For the emulator, send it right before each label.
+Newer than `~DG`. It can store other kinds of files too.
 
 ![Video: ~DY stores a heart of 8 x 8 dots. Each byte is one row. The name has no type here, but ^XG needs it: .GRF. Print it 10 times as large. That is the most. The emulator does not read colons here. Send all rows, or use ~DG.](../images/examples/store-object.webp)
 
@@ -76,7 +76,7 @@ Format: `~DYd:f,b,x,t,w,data`
 Prints a stored image, up to 10 times as large.
 Use it for a logo that was stored with `~DG` or `~DY`.
 
-![Video: Print the stored heart in its own size. Four times as large. Twice as wide as high.](../images/examples/recall-graphic.webp)
+![Video: Store a heart, and print it in its own size. It is stored now. Print it four times as large. Twice as wide as high.](../images/examples/recall-graphic.webp)
 
 ```zpl
 ~DGR:HEART.GRF,576,9,
@@ -109,7 +109,7 @@ Format: `^XGd:f.x,mx,my`
 Prints a stored image in its own size.
 A little faster than `^XG` on a real printer, but the size is fixed.
 
-![Video: Print the stored heart. There is no size to set. ^FO sets the position. Add a text beside it.](../images/examples/move-image.webp)
+![Video: Store a heart, and print it. There is no size to set. ^FO sets the position. Add a text beside it.](../images/examples/move-image.webp)
 
 ```zpl
 ~DGR:HEART.GRF,576,9,
@@ -140,7 +140,7 @@ Format: `^IMd:f.x`
 Loads a stored image as the background of a label.
 Use it for a form that is always the same, and print only the changing fields over it.
 
-![Video: The stored heart comes out in the upper left corner. Print a text over the background. Change only the text for the next label.](../images/examples/load-image.webp)
+![Video: Store a heart. It comes out in the upper left corner. Print a text over the background. Change only the text for the next label.](../images/examples/load-image.webp)
 
 ```zpl
 ~DGR:HEART.GRF,576,9,

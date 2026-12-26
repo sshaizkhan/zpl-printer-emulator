@@ -30,7 +30,7 @@ Errors are JSON with the reason in `error`, such as `{ "error": "Printer not fou
 
 ## Labels
 
-Each label has an `id`, `zpl` (the source), `fields` (its texts and barcodes), `image` (a PNG data URL), `timestamp`, `width`, `height` and `printerId`. Labels are listed newest first. Each printer keeps its latest 50 in memory, so they are lost on restart unless saving is turned on.
+Each label has an `id`, `zpl` (its source, including the stored formats and graphics it recalls), `fields` (its texts and barcodes), `image` (a PNG data URL), `timestamp`, `width`, `height` and `printerId`. Labels are listed newest first. Each printer keeps its latest 50 in memory, so they are lost on restart unless saving is turned on.
 
 `fields` follows the order of the ZPL:
 
@@ -42,7 +42,7 @@ Each label has an `id`, `zpl` (the source), `fields` (its texts and barcodes), `
 ```
 
 - `type` is `text` or the kind of barcode, such as `code128`, `ean13`, `qrcode` or `datamatrix`.
-- `data` is decoded from the ZPL, not scanned from the image. A check digit that the printer adds is missing, and a text recalled from a template is not listed.
+- `data` is decoded from the ZPL, not scanned from the image. A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`) is listed.
 - `x` and `y` are the values of `^FO` or `^FT`, in dots.
 
 Two filters work for `labels` and `labels/wait`. A label must match both if both are given:
@@ -103,6 +103,20 @@ While a fault is set, the printer accepts labels but does not print them. `/api/
 `heldBy` lists the settings that stop the printer. Set each to `false` to print the waiting labels, or send `~JA` to discard them. `print` returns the same fields, and does not wait for a held label.
 
 Labels wait in memory, so they are lost on restart. Switching the TCP server off and on keeps them.
+
+## Stored formats and graphics
+
+Formats stored with `^DF` and graphics stored with `~DG` or `~DY` stay in the printer until they are deleted or the emulator is restarted. Each printer has its own. Delete them all before a test that must not depend on an earlier one:
+
+```bash
+curl -X POST localhost:4000/api/print -H 'Content-Type: text/plain' -d '^XA^IDR:*.*^FS^IDE:*.*^FS^XZ'
+```
+
+A label that recalls something that is not stored is printed without it, and the reason is in `renderErrors`.
+
+## Copies
+
+`^PQ` prints up to 1000 copies, and each is a label of its own. When it asks for pauses, the printer pauses until `~PS` or until `zplPrinterPaused` is set to `false`. `waiting` counts the copies that are left.
 
 ## Settings
 

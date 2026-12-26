@@ -17,10 +17,10 @@ test('every example works', async (t) => {
       if (paper) await printer.configure(paper);
       let reply = '';
       let sent = 0;
-      for (const { say, set, send, point = [] } of steps) {
+      for (const { say, set, send, labels = 1, point = [] } of steps) {
         if (set) await printer.configure(set);
         if (send) reply = await printer.print(send);
-        sent += printsLabels ? Number(!!send) : (send?.match(/\^FD[A-Z]/g)?.length ?? 0);
+        sent += printsLabels ? (send ? labels : 0) : (send?.match(/\^FD[A-Z]/g)?.length ?? 0);
         for (const key of point) {
           assert.ok(parts[key], `"${say}" points at ${key}, which does not exist`);
           const { at } = parts[key];

@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- Formats stored with `^DF` and graphics stored with `~DG` or `~DY` are kept, and later labels can recall them. `^HW` lists them, `^ID` and `^EG` delete them, and `~HS` counts the graphics. Recalling something that is not stored is reported as an error.
+- `^PQ` prints copies, with `^SN` counting up and the pauses it asks for.
 - Web: Examples show what each supported command does, step by step on the virtual printer. Change the ZPL and run it yourself. [docs/examples.md](docs/examples.md) has a video of each.
 - Web: labels come out of the virtual printer on a strip. Every new label pushes the others down, until you tear them off. Torn off labels stay in the list.
 - A JavaScript client for automated tests, in `js-client/`.

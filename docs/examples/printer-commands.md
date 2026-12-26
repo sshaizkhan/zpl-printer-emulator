@@ -150,7 +150,7 @@ Compare two printers, or see why a label prints too light or too wide.
 Asks which files are stored on a drive of the printer.
 Check whether a font or a logo is there before a label uses it.
 
-![Video: ^HWE:*.* asks for all files on drive E. There is one file: a font of 169188 bytes. The last line tells how much space is free. Now look for graphics in the RAM, drive R. The list is empty, because the emulator does not store files.](../images/examples/directory-list.webp)
+![Video: ^HWE:*.* asks for all files on drive E. There is one file: a font of 169188 bytes. The last line tells how much space is free. Now store a small graphic in the RAM, drive R. Look for graphics there. BOX.GRF is in the list, with its 8 bytes.](../images/examples/directory-list.webp)
 
 ```zpl
 ^XA^HWE:*.*^XZ
@@ -161,6 +161,7 @@ Check whether a font or a logo is there before a label uses it.
 | Drive | `E:` flash, `R:` RAM, `B:` and `A:` memory cards, `Z:` built in. |
 | Files | `*.*` is every file, `*.GRF` every graphic, `*.FNT` every font. |
 | Found file | Name, type and size in bytes. |
+| Stored file | What `~DG` or `^DF` has stored is listed too. |
 | Free space | What is left on this drive. |
 
 <a id="get-setting"></a>
