@@ -52,7 +52,7 @@ function PrinterItem({ printer: { id, name, port }, removable }) {
   };
 
   return (
-    <div className={`group flex flex-none items-center rounded-lg ${active ? 'bg-sunken' : 'hover:bg-sunken/60'}`}>
+    <div className={`group flex flex-none items-center rounded-lg ${active ? 'bg-accent/10' : 'hover:bg-sunken/60'}`}>
       <button
         onClick={() => selectPrinter(id)}
         aria-current={active || undefined}

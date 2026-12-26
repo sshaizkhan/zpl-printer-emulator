@@ -5,14 +5,14 @@
 @layer base {
   :root {
     color-scheme: light;
-    --stage: 232 235 237;
+    --stage: 243 244 246;
     --surface: 255 255 255;
-    --sunken: 243 245 246;
-    --line: 220 224 228;
-    --ink: 22 25 29;
-    --muted: 91 99 108;
-    --accent: 190 70 20;
-    --button: 196 74 24;
+    --sunken: 245 246 248;
+    --line: 230 232 235;
+    --ink: 27 29 33;
+    --muted: 100 106 115;
+    --accent: 76 95 208;
+    --button: 76 95 208;
     --ok: 22 140 84;
     --warn: 161 92 0;
     --bad: 196 36 43;
@@ -21,13 +21,14 @@
   :root.dark,
   .printer {
     color-scheme: dark;
-    --stage: 20 22 25;
-    --surface: 30 33 37;
-    --sunken: 42 46 51;
-    --line: 54 59 65;
-    --ink: 237 239 241;
-    --muted: 160 168 177;
-    --accent: 245 138 88;
+    --stage: 20 21 24;
+    --surface: 28 30 33;
+    --sunken: 39 41 45;
+    --line: 50 53 58;
+    --ink: 236 238 240;
+    --muted: 160 165 173;
+    --accent: 163 175 245;
+    --button: 90 108 216;
     --ok: 74 201 134;
     --warn: 243 183 74;
     --bad: 250 122 122;
@@ -55,11 +56,14 @@
     @apply hover:bg-sunken hover:text-ink disabled:pointer-events-none disabled:opacity-40;
   }
   .btn[aria-pressed='true'],
-  .btn[aria-expanded='true']:not(.btn-primary) {
+  .btn[aria-expanded='true']:not(.btn-tinted) {
     @apply bg-sunken text-ink;
   }
   .btn-primary {
     @apply bg-button text-white hover:bg-button/90 hover:text-white;
+  }
+  .btn-tinted {
+    @apply bg-accent/[0.12] text-accent hover:bg-accent/20 hover:text-accent;
   }
   .btn-outline {
     @apply border border-line bg-surface text-ink;
@@ -99,6 +103,7 @@
   }
   .printer-slot {
     @apply mx-1 mb-1 mt-3 h-1.5 rounded-full bg-black;
+    box-shadow: 0 1.5px 0 rgb(var(--accent) / 0.75);
   }
   .led {
     @apply h-2 w-2 flex-none rounded-full bg-muted/50;

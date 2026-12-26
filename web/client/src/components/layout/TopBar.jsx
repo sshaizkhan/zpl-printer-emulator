@@ -27,7 +27,7 @@ export default function TopBar() {
               activeTab === id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
             }`}
           >
-            <Icon size={15} />
+            <Icon size={15} className={activeTab === id ? 'text-accent' : ''} />
             {label}
           </button>
         ))}
@@ -40,7 +40,7 @@ export default function TopBar() {
             <span className="rounded-full bg-warn/20 px-1.5 text-xs tabular-nums text-warn">{faults}</span>
           )}
         </PanelButton>
-        <PanelButton panel="send" icon={SendHorizontal} label="Send ZPL" className="btn-primary ml-1" />
+        <PanelButton panel="send" icon={SendHorizontal} label="Send ZPL" className="btn-tinted ml-1" />
       </div>
     </header>
   );
