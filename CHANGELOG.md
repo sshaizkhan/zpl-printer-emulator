@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.0
 
 ### Added
 - Formats stored with `^DF` and graphics stored with `~DG` or `~DY` are kept, and later labels can recall them. `^HW` lists them, `^ID` and `^EG` delete them, and `~HS` counts the graphics. Recalling something that is not stored is reported as an error.
