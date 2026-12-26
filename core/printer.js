@@ -2,6 +2,7 @@ const { EventEmitter } = require('events');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
+const { check } = require('./check');
 const { ZplCommands } = require('./commands');
 const { MAX_COPIES, advanceSerials, printQuantity } = require('./copies');
 const { heldBy, isTruthy } = require('./faults');
@@ -173,6 +174,11 @@ class VirtualPrinter extends EventEmitter {
 
     this.update();
     await Promise.all(labels);
+  }
+
+  /** Find mistakes in ZPL without printing it, see check(). It can recall what the printer has stored. */
+  check(zpl) {
+    return check(zpl, { configs: this.configs, storage: this.storage.clone(), media: this.commands.media.clone() });
   }
 
   // Call after changing configs: prints the waiting labels if nothing holds them any more

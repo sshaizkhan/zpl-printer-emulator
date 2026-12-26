@@ -53,6 +53,20 @@ export interface Label {
   matchReference(file: string, options?: { tolerance?: number; update?: boolean }): Promise<void>;
 }
 
+export interface Problem {
+  /** error: not printed or not known, warning: probably not what was meant, info: good to know */
+  severity: 'error' | 'warning' | 'info';
+  message: string;
+  /** Such as '^FO', or null for text that belongs to no command */
+  command: string | null;
+  /** Both start at 1 */
+  line: number;
+  column: number;
+  /** Offsets in the ZPL */
+  start: number;
+  end: number;
+}
+
 export interface Faults {
   paused?: boolean;
   paperOut?: boolean;
@@ -88,6 +102,8 @@ export class ZplPrinter {
   ready(options?: { timeout?: number }): Promise<this>;
   /** Send ZPL over HTTP. Returns what the printer replied, '' if nothing. */
   print(zpl: string): Promise<string>;
+  /** Find mistakes in ZPL without printing it, in the order of the ZPL. */
+  check(zpl: string): Promise<Problem[]>;
   /** Remove the printed labels. Labels held by a fault stay. */
   clear(): Promise<void>;
   /** The printed labels, oldest first */

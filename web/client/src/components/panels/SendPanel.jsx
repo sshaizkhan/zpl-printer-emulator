@@ -1,18 +1,30 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FileUp, SendHorizontal } from 'lucide-react';
 import { print } from '../../api';
 import { HELLO_WORLD, SHIPPING_LABEL } from '../../samples';
 import { attempt, useActivePrinter, useStore } from '../../store';
+import { useCheck } from '../../useCheck';
 import Panel from '../ui/Panel';
+import Problems from './Problems';
 
 export default function SendPanel() {
-  const { id } = useActivePrinter();
+  const printer = useActivePrinter();
+  const { id } = printer;
   const zpl = useStore((state) => state.zpl);
   const setZpl = useStore((state) => state.setZpl);
   const activeTab = useStore((state) => state.activeTab);
   const notify = useStore((state) => state.notify);
   const [sending, setSending] = useState(false);
   const [reply, setReply] = useState('');
+  const problems = useCheck(printer, zpl);
+  const editor = useRef(null);
+
+  // Setting the focus after the selection also scrolls to it
+  const selectProblem = ({ start, end }) => {
+    editor.current.blur();
+    editor.current.setSelectionRange(start, end);
+    editor.current.focus();
+  };
 
   const send = async () => {
     if (sending || !zpl.trim()) return;
@@ -63,6 +75,7 @@ export default function SendPanel() {
           </label>
         </div>
         <textarea
+          ref={editor}
           aria-label="ZPL"
           value={zpl}
           onChange={(event) => setZpl(event.target.value)}
@@ -72,6 +85,8 @@ export default function SendPanel() {
           spellCheck={false}
         />
       </div>
+
+      {zpl.trim() && <Problems problems={problems} onSelect={selectProblem} />}
 
       {reply && (
         <div className="flex-none">

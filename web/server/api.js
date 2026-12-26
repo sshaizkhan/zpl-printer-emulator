@@ -146,6 +146,10 @@ function createApi(printers, { labelaryUrl }) {
     return { success: true, response, ...printer.printStatus };
   });
 
+  route('post', '/check', async (printer, { body }) => ({
+    problems: await printer.check(requireText(body, 'No ZPL data provided (send it as text/plain)')),
+  }));
+
   route('get', '/labels', (printer, { query }) => printer.findLabels(query));
   route('delete', '/labels', (printer) => ({ success: true, removed: printer.clearLabels() }));
   route('get', '/labels/wait', (printer, { query }, res) => {

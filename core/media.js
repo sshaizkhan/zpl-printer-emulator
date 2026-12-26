@@ -140,10 +140,21 @@ class Media {
     return zpl.replace(/\^XA/i, `^XA^PW${printWidth}`);
   }
 
-  /** The width and length that the printer reports, in dots. */
+  /** The width and length of a label, in dots. */
+  dotsFor(media) {
+    const { width, height } = paperDots(this.settingsFor(media));
+    return { width: Math.min(media.printWidth ?? width, width), height };
+  }
+
+  /** The width and length that the printer reports. */
   get dots() {
-    const { width, height } = paperDots(this.settingsFor());
-    return { width: Math.min(this.current.printWidth ?? width, width), height };
+    return this.dotsFor(this.current);
+  }
+
+  /** A copy that can change without this one. */
+  clone() {
+    const { sgd, ...state } = this;
+    return Object.assign(new Media(this.configs, sgd.clone()), state, { warned: null });
   }
 }
 

@@ -9,6 +9,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@goodboy008/labelize-wasm": "1.16.0"
+    "@goodboy008/labelize-wasm": "1.16.0",
+    "pngjs": "^7.0.0"
   }
 }

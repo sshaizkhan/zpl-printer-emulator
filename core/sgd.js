@@ -64,6 +64,12 @@ class SgdSettings {
     this.values = Object.fromEntries(Object.entries(WRITABLE).map(([name, [value]]) => [name, value]));
   }
 
+  clone() {
+    const copy = new SgdSettings(this.configs);
+    copy.values = { ...this.values };
+    return copy;
+  }
+
   // The value as text, or '?' when there is no such setting. printer is only needed for READABLE.
   get(name, printer) {
     if (Object.hasOwn(this.values, name)) return this.values[name] ?? identity(this.configs).serial;

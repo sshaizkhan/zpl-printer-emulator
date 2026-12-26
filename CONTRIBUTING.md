@@ -85,6 +85,7 @@ yarn package && node scripts/smoke-desktop.js
 | Folder | What it holds |
 |---|---|
 | `core/` | The printer itself: receives data, answers commands, renders and saves labels |
+| `core/check/` | Finds mistakes in ZPL. `commands.js` lists the commands and what their parameters accept |
 | `core/designer/` | The label designer without its user interface: templates, ZPL, drawing and dragging |
 | `core/flags.json` | Every simulated fault, with its label, its bit in `~HQES` and whether it stops printing |
 | `web/server/` | HTTP API and Socket.IO. `api.js` has all routes |

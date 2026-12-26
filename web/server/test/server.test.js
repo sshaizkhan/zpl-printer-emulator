@@ -287,3 +287,17 @@ test('a single label can be removed', async () => {
   assert.equal((await api('DELETE', `/api/labels/${id}`)).status, 404);
   assert.deepEqual(await printed(), ['^XA^FDone^FS^XZ']);
 });
+
+test('ZPL can be checked without printing it', async () => {
+  const check = async (zpl) => api('POST', '/api/check', zpl, 'text/plain');
+  const zpl = '^XA\\n^FO50,50^QQ^FDx^FS\n^XZ';
+  const { status, body } = await check(zpl);
+  assert.equal(status, 200);
+  assert.deepEqual(
+    body.problems.map(({ command, line, start, end }) => [command, line, zpl.slice(start, end)]),
+    [['^QQ', 1, '^QQ']]
+  );
+  assert.deepEqual((await check('^XA^FO9,9^FDx^FS^XZ')).body, { problems: [] });
+  assert.equal((await check(' ')).status, 400);
+  assert.deepEqual(await printed(), []);
+});

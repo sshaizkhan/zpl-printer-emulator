@@ -30,6 +30,10 @@ export const removeLabel = ({ printerId, id }) => request('DELETE', `${printerPa
 export const print = async (printerId, zpl) =>
   (await request('POST', `${printerPath(printerId)}/print`, zpl, 'text/plain')).response;
 
+/** Find mistakes in ZPL without printing it. */
+export const check = async (printerId, zpl) =>
+  (await request('POST', `${printerPath(printerId)}/check`, zpl, 'text/plain')).problems;
+
 /** Render ZPL without printing it. Resolves to an image URL. */
 export const renderPreview = async (zpl, { density, width, height, unit }) =>
   (await request('POST', '/render-preview', { zpl, density, width, height, unit })).image;

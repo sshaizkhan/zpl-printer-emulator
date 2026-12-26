@@ -1,0 +1,112 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { VirtualPrinter, defaults } = require('..');
+
+const createPrinter = (configs) =>
+  new VirtualPrinter({ ...defaults, density: '8', width: '4', height: '2', unit: '1', ...configs });
+const inLabel = (zpl) => `^XA${zpl}^XZ`;
+
+// What is found, as "severity command message"
+async function find(zpl, printer = createPrinter()) {
+  return (await printer.check(zpl)).map(({ severity, command, message }) => `${severity} ${command} ${message}`);
+}
+
+async function assertFound(zpl, ...expected) {
+  const found = await find(zpl);
+  assert.equal(found.length, expected.length, `${zpl}\n${found.join('\n')}`);
+  expected.forEach((pattern, i) => assert.match(found[i], pattern, zpl));
+}
+
+test('correct ZPL has no problems', async () => {
+  for (const zpl of [
+    inLabel('^CI28^FO50,50^A0N,60,60^FDCafé ~ 1^FS'),
+    'CT~~CD,~CC^~CT~\r\n^XA~TA000~JSN^LT0^MNW^MTT^PON^PMN^LH0,0^JMA^PR4,4~SD15^JUS^LRN^CI0^XZ\r\n',
+    '^xa^fo10,10^by2^bcn,60,y,n^fd>;1234^fs^xz',
+    inLabel('^FX A comment, with ~ and commas^FS^FO10,10^GB300,2,3^FS'),
+    inLabel('^MUM^FO5.5,5^GB10,5,0.5^FS'),
+    inLabel('^FO50,10^BEN,50^FD400638133393^FS^FO10,120^BQN,2,3^FDQA,https://example.com^FS'),
+    inLabel('^FO10,10^A0N,30^FH^FD_5E_7E^FS^FO10,60^GFA,4,4,2,FF00FF00^FS'),
+    inLabel('^FO10,10^GFB,4,4,2,^~^X^FS'),
+    '~HS! U1 getvar "device.languages"\r\n~HQES',
+    '~DGR:A.GRF,2,1,FFFF^XA^FO9,9^XGR:A.GRF,2,2^FS^XZ',
+    '^XA^DFR:T.ZPL^FS^FO9,9^A0N,30^FN1^FS^XZ^XA^XFR:T.ZPL^FS^FN1^FDx^FS^XZ',
+  ]) {
+    await assertFound(zpl);
+  }
+});
+
+test('problems have a position', async () => {
+  const zpl = '^XA\r\n^FO50,50^QQ^FDé^FS\n^FO9,9^FDx^FS\n^XZ extra';
+  const problems = await createPrinter().check(zpl);
+  assert.deepEqual(
+    problems.map(({ line, column, start, end }) => [line, column, zpl.slice(start, end)]),
+    [
+      [2, 9, '^QQ'],
+      [2, 12, '^FDé'],
+      [4, 5, 'extra'],
+    ]
+  );
+});
+
+test('unknown commands and stray text are found', async () => {
+  await assertFound('^XA^QQ1^XZ', /^error \^QQ There is no command \^QQ$/);
+  await assertFound(inLabel('^F050,50^FDx^FS'), /^error \^F0 .*only \^FO with the letter O/);
+  await assertFound(inLabel('^FO9,9~FDx^FS'), /^error ~FD There is no ~FD, only \^FD/);
+  await assertFound(inLabel('^FO9,9^FDa^ b^FS'), /^error \^ .*write _5E and put \^FH before \^FD/);
+  await assertFound('^XA^FDx^FS note ^XZ', /^warning null This text is ignored/);
+});
+
+test('missing ends and starts are found', async () => {
+  await assertFound('^XA^FO9,9^FDx^FS', /^error \^XA .*it has no \^XZ/);
+  await assertFound('^FO9,9^FDx^FS^FDy^FS^XZ', /^error \^FD Fields without \^XA/, /^warning \^XZ There is no \^XA/);
+  await assertFound('^XA^FDx^FS^XA^FO9,50^FDx^FS^XZ', /^warning \^XA \^XZ is missing/);
+  await assertFound(inLabel('^FO9,9^FDx^FO9,50^FDy^FS'), /^warning \^FD \^FS is missing/);
+  await assertFound(inLabel('^FO9,9^FDx^FDy^FS'), /^warning \^FD This field already has data/);
+  await assertFound(inLabel('^FO9,9^BCN,50^FS'), /^warning \^BC It prints nothing/);
+});
+
+test('parameters are compared with what a printer accepts', async () => {
+  await assertFound(inLabel('^FO9,9^GB9,9,2,X,9^FS'), /color must be B or W, not "X"/, /rounding must be .* 0 to 8/);
+  await assertFound(inLabel('^FO9,9^A0X,30^FDx^FS'), /^warning \^A The orientation must be N, R, I or B, not "X"/);
+  await assertFound(inLabel('^FO9,9^AJN,30^FDx^FS'), /no font J/);
+  await assertFound(inLabel('^CWJ,E:A.TTF^FO9,9^AJN,30^FDx^FS'));
+  await assertFound(inLabel('^FO9,9,0,5^FDx^FS'), /It has 3 parameters/);
+  await assertFound(inLabel('^MUM^FOx,9^GB9,9,0.1^FS'), /x position must be a number, not "x"/);
+});
+
+test('data that does not suit its field is found', async () => {
+  await assertFound(inLabel('^FO9,9^BEN,50^FD123^FS'), /^error \^BE It cannot be printed: .*12 digits/);
+  await assertFound(
+    inLabel('^FO50,9^BEN,50^FD4006381333930^FS'),
+    /check digit of this EAN-13 number should be 1, not 0/
+  );
+  await assertFound(inLabel('^FO9,9^B3N^FDabc^FS'), /Code 39 has no character "a"/);
+  await assertFound(inLabel('^FO9,9^B2N,50^FD123^FS'), /^info \^FD .*adds a 0/);
+  await assertFound(inLabel('^FO9,9^BQN,2,3^FDhttp://a^FS'), /QR code must start with/);
+  await assertFound(inLabel('^FO9,9^FH^FD_ZZ^FS'), /two hexadecimal digits must follow _/);
+  await assertFound(inLabel('^FO9,9^FDé^FS^FO9,50^FDü^FS'), /Put \^CI28 before it/); // told once
+  await assertFound(inLabel('^FO9,9^GFA,4,4,3,FF^FS'), /rows of 3/, /should have 4 bytes, but there are 1/);
+});
+
+test('fields that do not fit on the label are found', async () => {
+  await assertFound(inLabel('^FO9,9^GB803,9,9^FS^FO0,397^GB812,9,9^FS')); // exactly up to the edges
+  await assertFound(
+    inLabel('^FO9,9^GB804,9,9^FS^FO0,397^GB9,11,11^FS^FO9,50^FDx^FS'),
+    /^warning \^GB .*Cut off: 1 dot at the right$/,
+    /^warning \^GB .*Cut off: 2 dots at the bottom$/
+  );
+  await assertFound(inLabel('^LH800,0^FO12,9^FDx^FS'), /starts at x 812, but the label is 812 dots wide/);
+  await assertFound(inLabel('^FT9,10^A0N,60^FDTop^FS'), /dots at the top/);
+  await assertFound(inLabel('^PW400^FO390,9^GB20,9,9^FS'), /10 dots at the right/);
+  assert.deepEqual(await find(inLabel('^FO0,500^GB9,9,9^FS'), createPrinter({ height: '3' })), []);
+});
+
+test('checking changes nothing in the printer', async () => {
+  const printer = createPrinter();
+  const recall = inLabel('^FO9,9^XGR:A.GRF^FS');
+  assert.deepEqual(await find(`~DGR:A.GRF,1,1,FF^XA^PW99^MNN^LL99^XZ`, printer), []);
+  assert.match((await find(recall, printer))[0], /^error \^XG The graphic R:A.GRF is not stored/);
+  assert.equal(printer.commands.media.dots.width, 812);
+  await printer.receive('~DGR:A.GRF,1,1,FF');
+  assert.deepEqual(await find(recall, printer), []);
+});
