@@ -77,6 +77,12 @@ export interface Faults {
   cutterFault?: boolean;
   paperJam?: boolean;
   rewindFault?: boolean;
+  /** Milliseconds before the printer handles what it received over TCP, at most 60000. 0 is off. */
+  delay?: number;
+  /** Take what arrives over TCP, but never answer */
+  noReply?: boolean;
+  /** Reset each TCP connection after this many bytes. 0 is off. */
+  dropAfter?: number;
 }
 
 /** See "Settings" in docs/api.md */
@@ -90,10 +96,10 @@ export class ZplPrinterError extends Error {
 
 /** One printer of a running emulator: the first one, unless printerId is given. */
 export class ZplPrinter {
-  /** url is http://127.0.0.1:4000 by default */
-  constructor(url?: string, options?: { printerId?: string });
+  /** url is http://127.0.0.1:4000 by default. password is only for an emulator that has one. */
+  constructor(url?: string, options?: { printerId?: string; password?: string });
   /** Add a printer with its own port and labels, and start it. Call remove() when done. */
-  static create(url?: string, settings?: Settings & { name?: string }): Promise<ZplPrinter>;
+  static create(url?: string, settings?: Settings & { name?: string; password?: string }): Promise<ZplPrinter>;
 
   readonly url: string;
   readonly printerId?: string;

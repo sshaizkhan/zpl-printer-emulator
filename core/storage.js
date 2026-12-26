@@ -1,7 +1,9 @@
 /**
- * The files of the printer: graphics (~DG, ~DY) and formats (^DF), which later labels recall.
- * They stay in memory until they are deleted or the emulator is restarted.
+ * The files of the printer: graphics (~DG, ~DY), labels saved as an image (^IS) and formats (^DF),
+ * which later labels recall.
+ * They stay until they are deleted. This only keeps them in memory: see kept for what must survive a restart.
  */
+const { isLabel } = require('./formats');
 const { RAM_KB, FLASH_BYTES_FREE } = require('./replies');
 
 const DRIVES = ['R', 'E', 'B', 'A']; // in the order they are searched
@@ -18,6 +20,8 @@ function parsePath(text, defaultExtension) {
   };
 }
 
+const keyOf = ({ drive, name, extension }) => `${drive}:${name}.${extension}`;
+
 // Whether a file name matches a pattern with * and ?
 function matches(pattern, text) {
   const expression = pattern
@@ -31,8 +35,18 @@ function matches(pattern, text) {
 const FONT = { drive: 'E', name: 'TT0003M_', extension: 'FNT', size: 169188 };
 
 class Storage {
-  constructor() {
-    this.files = new Map(); // 'R:LOGO.GRF' -> { drive, name, extension, size, zpl }
+  /** files: those that were kept. onChange is called when what must be kept has changed. */
+  constructor(files = [], onChange = () => {}) {
+    // 'R:LOGO.GRF' -> { drive, name, extension, size, zpl }. An image has no zpl until its promise ready resolves.
+    this.files = new Map(files.map((file) => [keyOf(file), file]));
+    this.onChange = onChange;
+  }
+
+  /** The files that a printer still has after it was switched off: all but those in its RAM. */
+  get kept() {
+    return [...this.files.values()]
+      .filter(({ drive, zpl }) => drive !== 'R' && zpl !== undefined)
+      .map(({ drive, name, extension, size, zpl }) => ({ drive, name, extension, size, zpl }));
   }
 
   clone() {
@@ -60,10 +74,13 @@ class Storage {
   }
 
   /**
-   * Do what a format asks of the storage. Returns the rest of it as { zpl }, which then prints
-   * the same without the storage: recalled formats are filled in, and recalled graphics precede it.
-   * zpl is null for a format that was stored instead.
-   * messages lists what was stored or deleted, and errors which files are missing.
+   * Do what a format asks of the storage. Returns:
+   * - zpl: the rest of it, with recalled formats filled in, or null for a format that was stored instead
+   * - graphics: the files it recalls, see withGraphics()
+   * - prints: whether it is a label to print
+   * - images: the paths to store it at as an image, which is up to the caller, see addImage()
+   * - messages: what was stored or deleted
+   * - errors: which files are missing
    */
   process(zpl) {
     const messages = [];
@@ -72,20 +89,24 @@ class Storage {
     const store = (command, path, extension, size, content) => {
       const file = parsePath(path, extension);
       file.drive ??= 'R';
-      const key = `${file.drive}:${file.name}.${file.extension}`;
-      const old = this.files.get(key);
+      const key = keyOf(file);
       const text = content(key);
-      if (old?.zpl === text) {
+      if (this.files.get(key)?.zpl === text) {
         unchanged.push({ command, message: `Already stored as ${key}` });
         return;
       }
-      if (size > this.free(file.drive) + (old?.size ?? 0)) {
-        errors.push(`${key} is not stored: drive ${file.drive}: is full`);
-        return;
-      }
-      this.files.set(key, { ...file, size, zpl: text });
-      messages.push({ command, message: `Stored as ${key}` });
+      const error = this._add({ ...file, size, zpl: text });
+      if (error) errors.push(error);
+      else messages.push({ command, message: `Stored as ${key}` });
     };
+    const nothing = () => ({
+      zpl: null,
+      graphics: [],
+      prints: false,
+      images: [],
+      messages: [...messages, ...unchanged],
+      errors,
+    });
 
     let rest = zpl.replace(/~D([GY])([^,^~]*),([^^~]*)/gi, (_, kind, path, parameters) => {
       const isGraphic = kind.toUpperCase() === 'G';
@@ -110,14 +131,63 @@ class Storage {
         .replace(/^\s*\^FS/i, '');
       const body = format.replace(/\^XZ\s*$/i, '').trim();
       store('^DF', path, 'ZPL', Buffer.byteLength(body), () => body);
-      return { zpl: null, messages: [...messages, ...unchanged], errors };
+      return nothing();
     }
-    if (!rest.trim()) return { zpl: null, messages: [...messages, ...unchanged], errors };
+    if (!rest.trim()) return nothing();
 
     rest = fillFields(this._recallFormats(rest, errors));
-    const label = this._addGraphics(rest, errors);
+    const { label, graphics } = this._recallGraphics(rest, errors);
     this._delete(rest, messages);
-    return { zpl: label, messages, errors };
+    const hasContent = isLabel(label);
+    const images = hasContent ? [...label.matchAll(/\^IS([^,^~]*)/gi)].map(([, path]) => path) : [];
+    const prints = hasContent && !/\^IS[^,^~]*,\s*N/i.test(label);
+    return { zpl: label, graphics, prints, images, messages, errors };
+  }
+
+  /**
+   * Store a label of width x height dots as an image. draw(key) resolves to the ~DG command for it.
+   * It can be recalled right away: labels wait for it, see withGraphics().
+   * Returns { error } if there is no room, or { key, ready }, where ready resolves to the error of draw(), if any.
+   */
+  addImage(path, { width, height }, draw) {
+    const file = parsePath(path, 'GRF');
+    file.drive ??= 'R';
+    file.size = Math.ceil(width / 8) * height;
+    const key = keyOf(file);
+    const error = this._add(file);
+    if (error) return { error };
+    file.ready = draw(key).then(
+      (zpl) => {
+        file.zpl = zpl;
+        if (this.files.get(key) === file) this._changed(file);
+      },
+      (err) => {
+        if (this.files.get(key) === file) this._remove(file);
+        return err;
+      }
+    );
+    return { key, ready: file.ready };
+  }
+
+  // Returns why there is no room for a file, or null
+  _add(file) {
+    const key = keyOf(file);
+    const { drive, size } = file;
+    if (size > this.free(drive) + (this.files.get(key)?.size ?? 0)) {
+      return `${key} is not stored: drive ${drive}: is full`;
+    }
+    this.files.set(key, file);
+    if (file.zpl !== undefined) this._changed(file);
+    return null;
+  }
+
+  _remove(file) {
+    this.files.delete(keyOf(file));
+    this._changed(file);
+  }
+
+  _changed({ drive }) {
+    if (drive !== 'R') this.onChange();
   }
 
   _find(path, extension) {
@@ -140,7 +210,7 @@ class Storage {
     });
   }
 
-  _addGraphics(zpl, errors) {
+  _recallGraphics(zpl, errors) {
     const graphics = new Set();
     const label = zpl.replace(/(\^(?:XG|IM|IL))([^,^~\s]*)/gi, (recall, command, path) => {
       const { key, file } = this._find(path, 'GRF');
@@ -148,25 +218,31 @@ class Storage {
         errors.push(`The graphic ${key} is not stored`);
         return recall;
       }
-      graphics.add(file.zpl);
+      graphics.add(file);
       return command + key;
     });
-    return [...graphics, label].join('\n');
+    return { label, graphics: [...graphics] };
   }
 
   _delete(zpl, messages) {
-    for (const [, command, parameters] of zpl.matchAll(/[\^~](ID|EG)([^^~]*)/gi)) {
-      const isDelete = command.toUpperCase() === 'ID';
-      const { drive = 'R', name, extension } = parsePath(isDelete ? parameters : 'R:*.GRF', 'GRF');
+    for (const [, command, parameters] of zpl.matchAll(/[\^~](ID|EG|(?<=\^)JB(?=\s*[EBA]))([^^~]*)/gi)) {
+      const wanted = { ID: parameters, EG: 'R:*.GRF', JB: `${parameters.trim()[0]}:*.*` }[command.toUpperCase()];
+      const { drive = 'R', name, extension } = parsePath(wanted, 'GRF');
       const files = this.list(drive, name, extension).filter((file) => file !== FONT);
-      const keys = files.map((file) => `${file.drive}:${file.name}.${file.extension}`);
-      for (const key of keys) this.files.delete(key);
+      const keys = files.map(keyOf);
+      for (const file of files) this._remove(file);
       messages.push({
         command: `^${command.toUpperCase()}${parameters.trim()}`,
         message: keys.length ? `Deleted ${keys.join(', ')}` : 'There is no such file',
       });
     }
   }
+}
+
+/** The label after the graphics it recalls, so that it prints the same without the storage. */
+async function withGraphics(zpl, graphics) {
+  await Promise.all(graphics.map(({ ready }) => ready));
+  return [...graphics.map((file) => file.zpl).filter(Boolean), zpl].join('\n');
 }
 
 // The commands of a format, grouped by field. ^FS ends a field, and so does the next ^FO or ^FT.
@@ -223,4 +299,4 @@ function fillFields(zpl) {
     .join('');
 }
 
-module.exports = { Storage };
+module.exports = { Storage, withGraphics };

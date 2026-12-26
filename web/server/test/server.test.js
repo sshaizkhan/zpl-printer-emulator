@@ -73,6 +73,7 @@ before(async () => {
       ...process.env,
       PORT: String(httpPort),
       CONFIG_DIR: configDir,
+      PASSWORD: '',
       LABELARY_URL: `http://127.0.0.1:${labelaryPort}`,
     },
     stdio: ['ignore', 'ignore', 'inherit'],
@@ -180,6 +181,34 @@ test('a fault holds labels until it is cleared through the API', async () => {
   await wait(2 * RENDER_MS);
   assert.deepEqual((await api('GET', '/api/status')).body, { waiting: 0, heldBy: [], reason: '' });
   assert.deepEqual(await printed(), [zpl]);
+});
+
+test('connection faults are checked, and only affect TCP clients', async (t) => {
+  const off = { tcpDelay: 0, tcpNoReply: false, tcpDropAfter: 0 };
+  t.after(() => api('POST', '/api/config', off));
+  for (const value of ['', 'abc', -1, 1.5, true, null, 1e9]) {
+    for (const key of ['tcpDelay', 'tcpDropAfter']) {
+      const { status, body } = await api('POST', '/api/config', { width: '9', [key]: value });
+      assert.equal(status, 400);
+      assert.match(body.error, new RegExp(`^${key} must be a whole number between 0 and `));
+    }
+  }
+  const { body: before } = await api('GET', '/api/config');
+  assert.equal(before.width, '4'); // nothing of a refused change is saved
+  assert.deepEqual([before.tcpDelay, before.tcpNoReply, before.tcpDropAfter], Object.values(off));
+
+  const { configs } = (await api('POST', '/api/config', { tcpDelay: '60000', tcpDropAfter: 20 })).body;
+  assert.deepEqual([configs.tcpDelay, configs.tcpDropAfter], [60000, 20]);
+  assert.match((await api('POST', '/api/print', '~HI^XA^FDhttp^FS^XZ', 'text/plain')).body.response, /ZPL-EMULATOR/);
+  assert.deepEqual(await printed(), ['^XA^FDhttp^FS^XZ']);
+
+  const sock = await connect();
+  const error = new Promise((resolve) => sock.once('error', resolve));
+  sock.write('^XA^FDtoo long for this^FS^XZ');
+  assert.equal((await error).code, 'ECONNRESET');
+  await api('POST', '/api/config', off);
+  const { body } = await api('GET', '/api/labels/wait?count=2&timeout=0');
+  assert.deepEqual(body.renderErrors, ['A label without ^XZ at its end is not printed']);
 });
 
 test('the print API returns what the printer answers', async () => {

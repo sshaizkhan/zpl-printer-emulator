@@ -163,6 +163,7 @@ const PARAMETERS = {
   ],
   GE: [dots('width', 3, 4095), dots('height', 3, 4095), dots('thickness', 1, 4095), COLOR],
   GS: [ORIENTATION, dots('height', 0), dots('width', 0)],
+  IS: [anything, yesNo('setting to print the label')],
   LH: [dots('x position', 0), dots('y position', 0)],
   LL: [dots('length'), yesNo('setting for all kinds of paper')],
   LR: [yesNo('setting')],
@@ -180,6 +181,14 @@ const PARAMETERS = {
     yesNo('setting to cut after an error'),
   ],
   PW: [dots('width', 2)],
+  SF: [
+    {
+      name: 'mask',
+      expected: 'made of the letters D, H, O, A and N, and % for what stays',
+      accepts: (value) => /^[DHOAN%]+$/i.test(value),
+    },
+    anything,
+  ],
   SN: [anything, number('increment', -999999999999, 999999999999), yesNo('setting for leading zeros')],
   TB: [ORIENTATION, dots('width'), dots('height')],
   XG: [anything, number('magnification', 1, 10), number('magnification', 1, 10)],

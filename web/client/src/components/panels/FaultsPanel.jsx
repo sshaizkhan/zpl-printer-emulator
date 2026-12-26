@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { configurePrinter } from '../../api';
 import { errors, errorStatus, isTruthy, status, warnings } from '../../flags';
+import { IS_DEMO } from '../../is-demo';
 import { attempt, useActivePrinter, useStore } from '../../store';
-import { Checkbox } from '../ui/fields';
+import { Checkbox, Field, Input } from '../ui/fields';
 import Panel from '../ui/Panel';
 
 const GROUPS = [
@@ -43,6 +45,28 @@ export default function FaultsPanel() {
         </section>
       ))}
 
+      {!IS_DEMO && (
+        <section>
+          <h3 className="mb-1.5 flex items-baseline justify-between font-medium">
+            Connection
+            <code className="text-muted">TCP</code>
+          </h3>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+            <Field label="Delay (ms)">
+              <AmountInput value={printer.tcpDelay} onChange={(value) => change('tcpDelay', value)} />
+            </Field>
+            <Field label="Drop after (bytes)">
+              <AmountInput value={printer.tcpDropAfter} onChange={(value) => change('tcpDropAfter', value)} />
+            </Field>
+            <div className="col-span-2">
+              <Checkbox checked={isTruthy(printer.tcpNoReply)} onChange={(checked) => change('tcpNoReply', checked)}>
+                Print, but never answer
+              </Checkbox>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section>
         <h3 className="mb-2 font-medium">
           Reply to <code>~HQES</code>
@@ -55,5 +79,27 @@ export default function FaultsPanel() {
         </div>
       </section>
     </Panel>
+  );
+}
+
+/** Applies a number when the user is done, because half of it would already be another fault. 0 is off. */
+function AmountInput({ value, onChange }) {
+  const [draft, setDraft] = useState(null);
+
+  const apply = () => {
+    setDraft(null);
+    if (draft !== null && Number(draft) !== Number(value)) onChange(draft || 0);
+  };
+
+  return (
+    <Input
+      type="number"
+      min="0"
+      placeholder="Off"
+      value={draft ?? (value || '')}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={apply}
+      onKeyDown={(event) => event.key === 'Enter' && apply()}
+    />
   );
 }

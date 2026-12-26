@@ -1,0 +1,105 @@
+// Opens the online demo in a browser, and checks that it prints and answers without a server.
+// Usage: node scripts/smoke-demo.js (after `npm run build:demo` in web/client, needs Playwright)
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const FOLDER = path.join(__dirname, '..', 'web', 'client', 'demo', 'dist');
+const BASE = '/zpl-printer-emulator/';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+
+/** Serves the files as GitHub Pages does: below the name of the repository, and nothing else. */
+async function serve() {
+  const server = http.createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    const file = path.join(FOLDER, pathname.slice(BASE.length) || 'index.html');
+    if (!pathname.startsWith(BASE) || !fs.existsSync(file)) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', TYPES[path.extname(file)] ?? 'application/octet-stream');
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return server;
+}
+
+async function check(browser, origin) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const problems = [];
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+  page.on('pageerror', (err) => problems.push(err.message));
+  page.on('response', (res) => res.status() >= 400 && problems.push(`${res.status()} ${res.url()}`));
+  const requests = [];
+  page.on('request', (request) => requests.push(request.url()));
+
+  const labels = page.getByRole('region', { name: 'Printed labels' }).locator('img');
+  const editor = page.getByRole('textbox', { name: 'ZPL', exact: true });
+  const waitForLabels = (count) => labels.nth(count - 1).waitFor();
+  const send = async (zpl) => {
+    await editor.fill(zpl);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+  };
+
+  await page.goto(origin + BASE);
+  await waitForLabels(1);
+  assert.equal(await labels.first().evaluate((image) => image.naturalWidth), 812); // 4 inches at 203 dpi
+  console.log('Prints a label at the start');
+
+  await send('^XA^FO50,50^A0N,60,60^FDHello^FS^XZ');
+  await waitForLabels(2);
+  console.log('Prints a label that is sent');
+
+  await send('^XA^FO50,50^A0N,60,60^FDStored^FS^ISR:STORED.GRF,N^XZ^XA^FO0,0^XGR:STORED.GRF^FS^XZ');
+  await waitForLabels(3);
+  console.log('Stores an image and recalls it');
+
+  await page.getByRole('button', { name: 'Faults' }).click();
+  await page.getByRole('checkbox', { name: 'Paper out' }).first().check();
+  await page.getByRole('button', { name: 'Send ZPL' }).click();
+  await send('~HS');
+  const reply = page.locator('pre.reply', { hasText: '<STX>030,1,' }); // the 1 says that paper is out
+  await reply.waitFor();
+  await send('^XA^FO50,50^A0N,60,60^FDHeld^FS^XZ');
+  await page.getByText('1 label waiting').waitFor();
+  assert.equal(await labels.count(), 3);
+  await page.getByRole('button', { name: 'Clear and print' }).click();
+  await waitForLabels(4);
+  console.log('Answers ~HS, and holds labels while paper is out');
+
+  await editor.fill('^XA^FO790,50^A0N,60,60^FDCut off^FS^XY^XZ');
+  await page.getByRole('region', { name: 'Problems' }).getByText('^XY').waitFor();
+  await page.getByRole('region', { name: 'Problems' }).getByText('cut off').waitFor(); // found by drawing it
+  console.log('Finds mistakes');
+
+  await page.getByRole('button', { name: 'Add printer' }).click();
+  await page.getByRole('heading', { name: 'Printer 2' }).waitFor();
+  await page.getByText('Ready', { exact: true }).waitFor();
+  console.log('Adds a printer');
+
+  const licenses = await page.request.get(`${origin}${BASE}licenses/THIRD_PARTY.txt`);
+  assert.equal(licenses.status(), 200);
+  assert.deepEqual(problems, []);
+  assert.ok(requests.some((url) => url.endsWith('.wasm'))); // those of the worker are seen too
+  const elsewhere = requests.filter((url) => !/^(data|blob):/.test(url) && !url.startsWith(origin + BASE));
+  assert.deepEqual(elsewhere, []);
+  console.log('Shows no errors, and asks no other server for anything');
+}
+
+async function main() {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    await check(browser, `http://127.0.0.1:${server.address().port}`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

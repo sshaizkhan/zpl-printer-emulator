@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- An [online demo](https://sshaizkhan.github.io/zpl-printer-emulator/) that runs the emulator in the browser, without installing anything.
+- An optional password for the web app and its API, set with the environment variable `PASSWORD`: browsers get a login page, and programs send it as [described](docs/api.md#password). `GET /api/health` tells without it whether the server runs.
+- [Connection faults](docs/api.md#connection-faults): the TCP port can answer late, never answer, or drop connections halfway through a label. Set them in the Faults panel, through the API or with `setFaults()` of the JavaScript client.
+- `^IS` stores a label as an image, which `^IL`, `^IM` and `^XG` recall.
+- Formats, graphics and images on drive `E:` are kept when the web or desktop app restarts, like on a printer. Those on `R:` are lost.
+- `^SF` counts up the characters of a field from copy to copy, in digits and letters. The ZPL check finds masks and increments that do not count.
+- `^CC`, `^CT` and `^CD` change the characters that start commands and separate parameters, until other ZPL changes them. The ZPL check follows them.
+
+### Fixed
+- After ZPL that crashes the renderer, such as `^A0N,99999`, no label was drawn until the emulator was restarted.
+- `^GB`, `^GC`, `^GD` and `^GE` after `^FT` stand on that position. They were too low by their height. Right justification with `^FO`, `^FT` or `^FW` also counts for them.
+
 ## 6.5.0
 
 ### Added

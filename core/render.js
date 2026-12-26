@@ -2,9 +2,8 @@
  * Turns ZPL into PNG or PDF. Labels are rendered on this machine by Labelize
  * (WebAssembly), or by a Labelary server when a base URL for one is given.
  */
-const fs = require('fs');
-const path = require('path');
-const { pathToFileURL } = require('url');
+const { readLabelize } = require('./labelize');
+const { placeGraphics } = require('./typeset');
 
 const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
 const MAX_LABELARY_WIDTH = 15; // inches
@@ -23,18 +22,22 @@ function labelSize({ width, height, unit }) {
 const inchesToDots = (inches, density) => Math.floor(inches * dpi(density) + 1e-6);
 
 let engine;
+let memory; // of the engine
 // Loads the engine by hand instead of importing the package, so that a fresh copy can
 // replace one that crashed. Not for an Electron page: import() crashes there.
 function loadLabelize() {
   engine ??= (async () => {
-    const folder = path.dirname(require.resolve('@goodboy008/labelize-wasm/init'));
-    const labelize = await import(pathToFileURL(path.join(folder, 'labelize_wasm_bg.js')).href);
-    const wasm = fs.readFileSync(path.join(folder, 'labelize_wasm_bg.wasm'));
+    const { labelize, wasm } = await readLabelize();
     const { instance } = await WebAssembly.instantiate(wasm, { './labelize_wasm_bg.js': labelize });
+    memory?.grow(0); // detaches the memory of the crashed copy, which the JavaScript half would go on using
+    memory = instance.exports.memory;
     labelize.__wbg_set_wasm(instance.exports);
     instance.exports.__wbindgen_start();
     return labelize;
-  })();
+  })().catch((err) => {
+    engine = undefined; // the online demo downloads it, which can work the next time
+    throw err;
+  });
   return engine;
 }
 
@@ -51,12 +54,13 @@ const BARCODE_DATA = {
   9: (data) => (/^\d{10}$/.test(data) ? `0${data}` : data), // UPC-E without the number system
 };
 
-function forLabelize(zpl) {
-  return zpl
+function forLabelize(zpl, dpmm) {
+  return placeGraphics(zpl, dpmm)
     .replace(/(\^B([239])([^^~]*)(?:\^(?!F[DSV]|B|XZ)[^^~]*)*\^F[DV])([^^]*)/gi, (_, start, type, parameters, data) => {
       const text = data.replace(/[\r\n]/g, '');
       return start + BARCODE_DATA[type](text, parameters.trim().split(','));
     })
+    .replace(/\^IS[^^~]*/gi, '') // it prints no label with it
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }
 
@@ -67,7 +71,7 @@ async function renderOffline(zpl, { density }, { width, height }, format) {
   try {
     return Buffer.from(
       labelize.lz_render_lang(
-        Buffer.from(forLabelize(zpl), 'utf8'),
+        Buffer.from(forLabelize(zpl, dpmm), 'utf8'),
         mm(width),
         mm(height),
         dpmm,

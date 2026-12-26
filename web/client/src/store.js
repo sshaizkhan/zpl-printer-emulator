@@ -56,6 +56,10 @@ export const useStore = create((set, get) => ({
       labels: { ...state.labels, [printerId]: update(state.labels[printerId] ?? []).slice(0, MAX_LABELS) },
     })),
 
+  // Without a login, the server refuses the connection. socket.js then asks it for the reason.
+  login: { required: false, loggedIn: true },
+  setLogin: (login) => set({ login }),
+
   // State of the user interface
   activePrinterId: null,
   activeTab: linkedExample() ? 'examples' : 'labels', // or designer
@@ -67,6 +71,7 @@ export const useStore = create((set, get) => ({
   tornAt: savedTornAt(), // by printer ID: labels up to this timestamp do not hang out of the printer any more
   confirmation: null,
   notifications: [],
+  loading: false, // the renderer, in the online demo
   quiet: false, // only show warnings and errors
 
   selectPrinter: (activePrinterId) => set({ activePrinterId }),

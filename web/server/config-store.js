@@ -1,8 +1,10 @@
 const fs = require('fs');
+const path = require('path');
 const { defaults: coreDefaults } = require('../../core');
+const { StoredFiles } = require('./stored-files');
 
 /**
- * Keeps the settings of every printer in a file.
+ * Keeps the settings of every printer in a file, and what they have stored in a folder beside it.
  * - defaults: other defaults than those of the core
  * - firstPrinter: settings of the printer that exists at the first start
  */
@@ -12,6 +14,7 @@ function createStore({ file, defaults: ownDefaults, firstPrinter }) {
 
   return {
     defaults,
+    files: new StoredFiles(path.join(path.dirname(file), 'stored-files')),
     exists: () => fs.existsSync(file),
 
     /** There is always at least one printer. */

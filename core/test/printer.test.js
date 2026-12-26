@@ -5,6 +5,7 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { PNG } = require('pngjs');
 const { VirtualPrinter, defaults, fields, render } = require('..');
 
 const LABEL = '^XA^FO50,50^A0N,50,50^FDHello^FS^XZ';
@@ -93,6 +94,12 @@ test('completes barcode data like a printer', async () => {
   assert.deepEqual(await field('^B2N,100', '12345'), await field('^B2N,100', '012345'));
   // UPC-E is given as manufacturer and product, without the number system
   assert.deepEqual(await field('^B9N,100', '1230000045'), await field('^B9N,100', '01230000045'));
+});
+
+test('rendering goes on after the renderer has crashed', async () => {
+  const before = await render(LABEL, defaults);
+  await assert.rejects(render('^XA^FO1,1^A0N,99999^FDx^FS^XZ', defaults), /unreachable/);
+  assert.deepEqual(await render(LABEL, defaults), before);
 });
 
 test('a PDF is rendered offline', async () => {
@@ -226,6 +233,98 @@ test('stored graphics are kept until they are deleted', async () => {
   ]);
 });
 
+// The black dots of an image, as "x,y"
+function blackDots(image) {
+  const { width, data } = PNG.sync.read(image);
+  const dots = [];
+  for (let i = 0; i < data.length / 4; i++) if (data[i * 4] < 128) dots.push(`${i % width},${Math.floor(i / width)}`);
+  return dots;
+}
+
+test('^IS stores a label as an image, which other labels recall', async () => {
+  const printer = createPrinter({ width: '2', height: '1', density: '8' });
+  const images = () => printer.log.filter(([event]) => event === 'label').map(([, { image }]) => blackDots(image));
+  const form = '^FO10,10^GB99,50,3^FS^FO20,20^A0N,30^FDForm^FS';
+  await printer.receive(`^XA${form}^ISR:FORM.GRF,Y^XZ^XA^ILR:FORM.GRF^FS^XZ`); // recalled in the same job
+  const [original, recalled] = images();
+  assert.ok(original.length > 500);
+  assert.deepEqual(recalled, original);
+
+  // N does not print. ^XG recalls it too, also as PNG, and a stored image can be part of another.
+  await printer.receive('^XA^FO0,0^ILR:FORM.GRF^FS^FO0,99^GB9,9,9^FS^PQ5^ISE:FORM.PNG,N^FS^XZ');
+  assert.equal(images().length, 2);
+  await printer.receive('^XA^FO100,0^XGE:FORM.PNG,1,1^FS^XZ');
+  assert.equal(images().at(-1).length, original.length + 81);
+  assert.ok(images().at(-1).includes('100,99'));
+
+  let reply;
+  await printer.receive('^XA^HWE:*.PNG^XZ', (response) => (reply = response.toString()));
+  assert.match(reply, /E:FORM +\.PNG +10353 /); // 203 rows of 51 bytes
+  printer.log = [];
+  await printer.receive('^XA^IDE:FORM.PNG^FS^XZ^XA^ILE:FORM.PNG^FS^FDx^FS^XZ');
+  assert.deepEqual(messages(printer), ['Deleted E:FORM.PNG', 'The graphic E:FORM.PNG is not stored']);
+});
+
+test('an image is replaced, also while a fault holds the labels', async () => {
+  const printer = createPrinter({ width: '2', height: '1', density: '8', zplPaperOut: true });
+  const store = (x) => `^XA^FO${x},0^GB9,9,9^FS^ISR:A.GRF,N^FS^XZ`;
+  await printer.receive(`${store(0)}^XA^ILR:A.GRF^FS^XZ${store(50)}^XA^ILR:A.GRF^FS^XZ`);
+  printer.configs.zplPaperOut = false;
+  printer.update();
+  await printer.printing;
+  const first = printer.log.filter(([event]) => event === 'label').map(([, { image }]) => blackDots(image)[0]);
+  assert.deepEqual(first, ['0,0', '50,0']);
+});
+
+test('an image is as wide as ^PW, and is not turned twice', async () => {
+  const printer = createPrinter({ width: '2', height: '1', density: '8' });
+  const setup = '^XA^PW200^POI^LT5';
+  await printer.receive(`${setup}^FO0,0^GB300,9,9^FS^ISR:A.GRF,Y^FS^XZ${setup}^ILR:A.GRF^FS^XZ`);
+  const [original, recalled] = printer.log.filter(([event]) => event === 'label').map(([, { image }]) => image);
+  assert.equal(blackDots(original).length, 200 * 9);
+  assert.deepEqual(blackDots(recalled), blackDots(original));
+});
+
+test('an image that cannot be stored is reported', async () => {
+  let fail = false;
+  const renderOrFail = (...args) => (fail ? Promise.reject(new Error('Failed')) : render(...args));
+  const printer = createPrinter({}, { render: renderOrFail });
+  await printer.receive('~DGR:A.GRF,6250000,1,FF');
+  await printer.receive('^XA^FDx^FS^ISR:B.GRF,N^XZ');
+  assert.equal(messages(printer).at(-1), 'R:B.GRF is not stored: drive R: is full');
+  fail = true;
+  await printer.receive('^XA^FDx^FS^ISE:B.GRF,N^XZ');
+  assert.equal(messages(printer).at(-1), 'Failed');
+  assert.equal(printer.storage.list('E', 'B').length, 0);
+});
+
+test('all drives but R: can be kept for a restart', async () => {
+  const printer = createPrinter({ width: '2', height: '1', density: '8' });
+  let changes = 0;
+  printer.on('files-changed', () => changes++);
+  await printer.receive('~DGR:A.GRF,1,1,FF^XA^DFR:A^FS^FDx^FS^XZ^XA^IDR:A.GRF^FS^XZ');
+  await printer.check('~DGE:A.GRF,1,1,FF^XA^FDx^FS^ISE:B.GRF^XZ^XA^IDE:*.*^FS^XZ');
+  assert.equal(changes, 0);
+
+  await printer.receive('~DGE:A.GRF,1,1,FF~DGE:A.GRF,1,1,FF^XA^DFB:F^FS^FO9,9^FN1^FS^XZ');
+  assert.equal(changes, 2); // the same graphic counts once
+  await printer.receive('^XA^FO0,0^GB9,9,9^FS^ISE:I.GRF,N^XZ');
+  assert.equal(changes, 3);
+
+  const files = JSON.parse(JSON.stringify(printer.storedFiles));
+  const restarted = createPrinter(printer.configs, { files });
+  assert.deepEqual(restarted.storedFiles, printer.storedFiles);
+  await restarted.receive('^XA^ILE:I.GRF^FS^FO50,0^XGE:A.GRF^FS^XFB:F.ZPL^FS^XZ');
+  assert.deepEqual(messages(restarted), []);
+  assert.equal(blackDots(restarted.log[0][1].image).length, 81 + 8);
+
+  await restarted.receive('^XA^JBE^XZ^XA^JB^XZ');
+  assert.deepEqual(
+    restarted.storedFiles.map(({ name }) => name),
+    ['F']
+  );
+});
+
 test('a full drive refuses files', async () => {
   const printer = createPrinter();
   await printer.receive('~DGR:A.GRF,6000000,1,FF~DGR:B.GRF,6000000,1,FF~DGE:B.GRF,6000000,1,FF');
@@ -255,6 +354,67 @@ test('^PQ prints copies with serial numbers', async () => {
   assert.deepEqual(await serials('2', '7'), ['7', '8']);
   for (const one of ['', '0', '1,0,1,Y']) assert.deepEqual(await serials(one), ['BOX0009A']);
   assert.equal((await serials('5000')).length, 1000);
+});
+
+// The data of each copy of a field
+async function serials(field, copies = 4) {
+  const printer = createPrinter({}, { display: true, render: async () => Buffer.alloc(1) });
+  await printer.receive(`^XA^FO9,9${field}^FS^PQ${copies}^XZ`);
+  const labels = printer.log.filter(([event]) => event === 'label');
+  return labels.map(([, { zpl }]) => fields(zpl)[0].data).join(' ');
+}
+
+test('^SF counts through the characters of its mask', async () => {
+  for (const [field, expected] of Object.entries({
+    // From Zebra's programming guide
+    '^FD12A^SFnnA,F': '12A 12F 12K 12P',
+    '^FDBL0098^SFAAdddd,1': 'BL0098 BL0099 BL0100 BL0101',
+    '^FDBL9999^SFAAdddd,1': 'BL9999 BM0000 BM0001 BM0002',
+    '^FDBL00-8^SFAAdd%d,1%1': 'BL00-8 BL01-9 BL03-0 BL04-1',
+    '^FDzzZ^SFnnN,I': 'zzZ 00H 00Z 01H',
+    '^FDzzZ^SFnnN,i': 'zzZ zzZ zzZ zzZ', // the mask counts through capital letters
+    // As printed by Labelary
+    '^FD08^SFdd': '08 09 10 11',
+    '^FDAZ^SFAA': 'AZ BA BB BC',
+    '^FDfe^SFhh,1': 'fe ff 00 01',
+    '^FD06^SFOO,1': '06 07 10 11',
+    '^FD05^SFdd,99': '05 04 03 02',
+    '^FD98^SFdddddd,1': '98 99 00 01',
+    '^FD108^SFddd,11111': '108 219 330 441',
+    '^FD123^SF%d%,1%': '123 133 143 153',
+    '^FD1X9^SFddd,1': '1X9 2X0 2X1 2X2',
+    '^FD05^SF,1': '05 05 05 05',
+    '^FD_31^SFdd,1': '_31 _32 _33 _34',
+    '^SFdd,1^FV08': '08 09 10 11',
+    '^FH^FD0_38^SFdd,1': '08 09 10 11',
+    '^FH$^FD8$C3$A9^SFd%,1%': '8é 9é 0é 1é',
+    '^FH^FD_5E8^SFdd,1': '^8 ^9 ^0 ^1',
+  })) {
+    assert.equal(await serials(field), expected, field);
+  }
+});
+
+test('^SF counts per serial number of ^PQ, only in its own field', async () => {
+  const printer = createPrinter();
+  await printer.receive('^XA^FO9,9^FD08^SFdd,1^FS^FO9,90^FD08^FS^SN08^FS^PQ4,0,2^XZ');
+  const data = printer.log.map(([, { zpl }]) => fields(zpl).map((field) => field.data));
+  assert.deepEqual(data, [
+    ['08', '08', '08'],
+    ['08', '08', '08'],
+    ['09', '08', '09'],
+    ['09', '08', '09'],
+  ]);
+});
+
+test('^SF in a stored format counts with the data of the label', async () => {
+  const printer = createPrinter();
+  await printer.receive('^XA^DFR:T.ZPL^FS^FO9,9^FN1^SFdd,5^FS^XZ^XA^XFR:T.ZPL^FS^FN1^FD07^FS^PQ2^XZ');
+  const labels = printer.log.filter(([event]) => event === 'label');
+  assert.deepEqual(
+    labels.map(([, { zpl }]) => fields(zpl)[0].data),
+    ['07', '12']
+  );
+  assert.ok(!labels[0][1].image.equals(labels[1][1].image));
 });
 
 test('copies pause the printer, wait and can be cancelled', async () => {

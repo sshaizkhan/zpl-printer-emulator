@@ -9,6 +9,10 @@ module.exports = Object.freeze({
   host: '0.0.0.0',
   port: '9100',
   keepTcpSocket: true,
+  // Connection faults, only for TCP clients
+  tcpDelay: 0, // ms before the printer handles what it received
+  tcpNoReply: false,
+  tcpDropAfter: 0, // bytes before a connection is reset, 0 = never
   // What the printer says it is
   model: 'ZPL-EMULATOR',
   firmware: 'V5.0.0',

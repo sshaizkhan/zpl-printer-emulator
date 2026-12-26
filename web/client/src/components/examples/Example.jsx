@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, SendHorizontal, SkipForward, Square, Terminal } from 'lucide-react';
 import { print } from '../../api';
 import { copyText } from '../../clipboard';
+import { IS_DEMO } from '../../is-demo';
 import { attempt, NO_LABELS, useActivePrinter, useStore } from '../../store';
 import LabelStage from '../printer/LabelStage';
 import PlayedZpl from './PlayedZpl';
@@ -130,14 +131,16 @@ export default function Example({ example }) {
               >
                 <RotateCcw size={15} />
               </button>
-              <button
-                onClick={() => copyText(terminalCommand)}
-                disabled={playing}
-                className="btn btn-icon"
-                title="Copy as a terminal command"
-              >
-                <Terminal size={16} />
-              </button>
+              {!IS_DEMO && (
+                <button
+                  onClick={() => copyText(terminalCommand)}
+                  disabled={playing}
+                  className="btn btn-icon"
+                  title="Copy as a terminal command"
+                >
+                  <Terminal size={16} />
+                </button>
+              )}
               <button
                 onClick={run}
                 disabled={!playing && (sending || !zpl.trim())}

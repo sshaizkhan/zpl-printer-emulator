@@ -3,6 +3,7 @@
  */
 const { errorStatus, isTruthy } = require('./faults');
 const { Media } = require('./media');
+const { Prefixes } = require('./prefixes');
 const replies = require('./replies');
 const { SgdSettings } = require('./sgd');
 
@@ -37,6 +38,7 @@ class ZplCommands {
     this.configs = configs;
     this.sgd = new SgdSettings(configs);
     this.media = new Media(configs, this.sgd);
+    this.prefixes = new Prefixes();
   }
 
   /**
@@ -81,7 +83,7 @@ class ZplCommands {
       case '~HM':
         return { response: replies.memory() };
       case '^HH':
-        return { response: replies.configuration(configs, getSetting, dots) };
+        return { response: replies.configuration(configs, getSetting, dots, this.prefixes.current) };
       case '~WC':
         return { response: replies.SAMPLE_CONFIGURATION };
       case '~WD':

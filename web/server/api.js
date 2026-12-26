@@ -1,18 +1,13 @@
 const express = require('express');
-const { defaults, render } = require('../../core');
 const { comparePng } = require('./compare');
 const { MAX_LABELS } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
+const { dataUrl, renderPreview } = require('./preview');
 
 const MAX_WAIT_MS = 60000;
 const DEFAULT_WAIT_MS = 10000;
 const MAX_BODY = '10mb';
 
-// The server keeps these itself; clients must not overwrite them with stale copies
-const SERVER_MANAGED = ['isOn', 'counter'];
-const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_MANAGED.includes(key))];
-
-const dataUrl = (png) => `data:image/png;base64,${png.toString('base64')}`;
 const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64');
 
 const requireText = (body, message) => {
@@ -80,8 +75,25 @@ function compareLabel(label, reference, query) {
 }
 
 /** The routes of the HTTP API, see docs/api.md. */
-function createApi(printers, { labelaryUrl }) {
+function createApi(printers, { labelaryUrl, login }) {
   const api = express.Router();
+
+  // Everybody can use these. All other routes are below the check.
+  api.get('/health', (req, res) => res.json({ status: 'ok' }));
+  api.get('/login', (req, res) => res.json({ required: login.required, loggedIn: login.isLoggedIn(req) }));
+  api.post('/login', express.json(), (req, res) => {
+    login.start(req, res);
+    res.json({ success: true });
+  });
+  api.post('/logout', (req, res) => {
+    login.stop(req, res);
+    res.json({ success: true });
+  });
+  api.use((req, res, next) => {
+    login.check(req);
+    next();
+  });
+
   api.use(express.json());
   api.use(express.text({ type: 'text/plain', limit: MAX_BODY }));
 
@@ -124,10 +136,7 @@ function createApi(printers, { labelaryUrl }) {
 
   route('get', '/config', ({ settings }) => settings);
   route('post', '/config', async (printer, { body }) => {
-    const changes = Object.fromEntries(
-      CONFIGURABLE.filter((key) => body?.[key] !== undefined).map((key) => [key, body[key]])
-    );
-    await printer.configure(changes);
+    await printer.configure(body);
     return { success: true, configs: printer.settings };
   });
 
@@ -176,10 +185,7 @@ function createApi(printers, { labelaryUrl }) {
     '/render-preview',
     answer(async ({ body }) => {
       const zpl = requireText(body?.zpl, 'No ZPL data provided');
-      const image = await render(zpl, { ...defaults, ...body }, { labelaryUrl }).catch((err) => {
-        throw new HttpError(422, err.message);
-      });
-      return { image: dataUrl(image), zpl };
+      return { image: await renderPreview(zpl, body, labelaryUrl), zpl };
     })
   );
 

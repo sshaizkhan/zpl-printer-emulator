@@ -16,6 +16,11 @@ async function request(method, path, body, type = 'application/json') {
   return answer;
 }
 
+/** Whether the server has a password, and whether this browser is logged in: { required, loggedIn } */
+export const getLogin = () => request('GET', '/login');
+export const logIn = (password) => request('POST', '/login', { password });
+export const logOut = () => request('POST', '/logout');
+
 const printerPath = (printerId) => `/printers/${encodeURIComponent(printerId)}`;
 
 export const addPrinter = async () => (await request('POST', '/printers', {})).printer;

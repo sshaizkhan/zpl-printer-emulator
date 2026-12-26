@@ -4,6 +4,7 @@ import { describeLabelSize } from '@core/designer/template.mjs';
 import { configurePrinter, print, removeLabel, startPrinter } from '../../api';
 import { copyText } from '../../clipboard';
 import { isTruthy } from '../../flags';
+import { IS_DEMO } from '../../is-demo';
 import { SHIPPING_LABEL } from '../../samples';
 import { attempt, useActivePrinter, useStore } from '../../store';
 import LabelStrip, { Paper } from './LabelStrip';
@@ -115,7 +116,9 @@ function describePaper(printer) {
 function PrinterFront({ printer, printing }) {
   const running = useStore((state) => state.tcpStatuses[printer.id]?.running);
   const { waiting, heldBy, reason } = useStore((state) => state.printStatuses[printer.id] ?? PRINTING);
+  const loading = useStore((state) => state.loading);
   const held = heldBy.length > 0;
+  const busy = printing || loading;
 
   const clearFaults = () =>
     attempt(
@@ -126,10 +129,18 @@ function PrinterFront({ printer, printing }) {
   return (
     <div className="printer">
       <div className="printer-display" role="status">
-        <span className={`led ${held ? 'led-held' : printing ? 'led-printing' : running ? 'led-on' : ''}`} />
+        <span className={`led ${held ? 'led-held' : busy ? 'led-printing' : running ? 'led-on' : ''}`} />
         <div className="min-w-0 flex-1 leading-snug">
           <p className={held ? 'text-warn' : ''}>
-            {held ? `Not printing: ${reason}` : printing ? 'Printing' : running ? 'Ready' : 'Offline'}
+            {held
+              ? `Not printing: ${reason}`
+              : loading
+                ? 'Warming up'
+                : printing
+                  ? 'Printing'
+                  : running
+                    ? 'Ready'
+                    : 'Offline'}
           </p>
           <p className="text-xs text-muted">
             {held ? `${waiting} label${waiting === 1 ? '' : 's'} waiting` : describePaper(printer)}
@@ -151,17 +162,29 @@ function PrinterFront({ printer, printing }) {
 
 function FirstSteps({ printer: { id, port } }) {
   const running = useStore((state) => state.tcpStatuses[id]?.running);
+  const loading = useStore((state) => state.loading);
   const command = `nc -w 1 ${location.hostname} ${port} < label.zpl`;
+
+  if (loading) {
+    return (
+      <div className="mt-8 w-full max-w-[440px] animate-appear">
+        <h2 className="text-xl tracking-tight">Your first label is on its way</h2>
+        <p className="mt-1 text-muted">The renderer is loading, about 4 MB.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-8 w-full max-w-[440px] animate-appear">
       <h2 className="text-xl tracking-tight">{running ? 'Waiting for a label' : 'This printer is off'}</h2>
       <p className="mb-4 mt-1 text-muted">
         {running
-          ? 'Send ZPL from your application, or try it from a terminal.'
+          ? IS_DEMO
+            ? 'Send ZPL with the button above, or print a sample.'
+            : 'Send ZPL from your application, or try it from a terminal.'
           : 'Turn it on to accept labels over the network. A sample prints right away.'}
       </p>
-      {running && (
+      {running && !IS_DEMO && (
         <div className="reply mb-4 flex items-center gap-2 py-1.5 pr-1.5 text-[13px]">
           <code className="mr-auto">{command}</code>
           <button

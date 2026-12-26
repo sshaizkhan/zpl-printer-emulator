@@ -1,5 +1,7 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
+const { serialCharacters } = require('../copies');
 const { decodeHex } = require('../fields');
+const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
 const { COMMANDS, NUMBER, PARAMETERS, isKnown } = require('./commands');
 const { checkLayout } = require('./layout');
@@ -11,24 +13,21 @@ const RECALLS = /^(?:XG|XF|IM|IL)$/;
 const BUILT_IN_FONTS = /^[0A-HP-V]$/;
 const WITHOUT_PARAMETERS = /^(?:XA|XZ|FS|FR)$/;
 const SGD = /! ?U1?\s[^\r\n]*/g; // Set-Get-Do commands
-const USUAL = { CC: '^', CT: '~', CD: ',' };
-const CHANGES = { CC: 'the prefix ^', CT: 'the prefix ~', CD: 'the comma between parameters' };
-const NOT_EMULATED = {
-  SF: 'The emulator does not count up with ^SF',
-  IS: 'The emulator does not store labels as an image',
-};
 
 const quote = (value) => `"${value.length > 20 ? `${value.slice(0, 20)}...` : value}"`;
 
 /** Collects the problems of one text. Each is reported about a token, or a part of one. */
 class Report {
-  constructor(zpl) {
-    this.zpl = zpl;
+  // toOriginal turns an offset of a token into one in this text
+  constructor(text, toOriginal) {
+    this.text = text;
+    this.toOriginal = toOriginal;
     this.problems = [];
   }
 
-  add(severity, { start, end, name }, message) {
-    const before = this.zpl.slice(0, start);
+  add(severity, { name, ...token }, message) {
+    const [start, end] = [this.toOriginal(token.start), this.toOriginal(token.end)];
+    const before = this.text.slice(0, start);
     this.problems.push({
       severity,
       message,
@@ -90,6 +89,20 @@ function checkParameters(token, { unit, fonts }, report) {
   });
   if (values.slice(specs.length).some(Boolean)) {
     report.add('warning', token, `It has ${specs.length} parameters, the others are ignored`);
+  }
+}
+
+// ^SF: both end with the last character of the data
+function checkIncrement(token, report) {
+  const [mask, increment = ''] = token.parameters.split(',').map((value) => value.trim());
+  for (let i = 1; i <= Math.min(mask.length, increment.length); i++) {
+    const [letter, step] = [mask.at(-i), increment.at(-i)];
+    const counted = serialCharacters(letter);
+    if (!counted || counted.includes(step)) continue;
+    const [first, last] = [counted[0], counted.at(-1)];
+    const message = `${quote(step)} in the increment adds nothing: ${letter} in the mask counts from ${first} to ${last}`;
+    report.add('warning', token, message);
+    return;
   }
 }
 
@@ -173,7 +186,7 @@ function checkField({ tokens, hasContent, closed }, state, report) {
 
 // What the printer does with a complete label: tokens are its commands from ^XA to ^XZ
 async function checkLabel(tokens, sent, { storage, media, configs }, report) {
-  const { zpl, errors } = storage.process(sent);
+  const { zpl, graphics, images, errors } = storage.process(sent);
   const recalls = tokens.filter(({ code }) => RECALLS.test(code ?? ''));
   for (const error of errors) {
     const named = recalls.find(({ parameters }) => {
@@ -188,9 +201,17 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
     const token = tokens.findLast(({ code }) => command.startsWith(`^${code}`));
     report.add('warning', token ?? tokens[0], message);
   }
+  for (const path of images) {
+    // Its name and size are enough to check the labels that recall it
+    const { error } = storage.addImage(path, media.dotsFor(paper), async () => '');
+    if (error) report.add('error', tokens.find(({ code }) => code === 'IS') ?? tokens[0], error);
+  }
   if (!zpl || errors.length || !tokens.some(({ code }) => PRINTS.test(code ?? ''))) return;
 
-  const { problems, fieldCount } = await checkLayout(zpl, { density: configs.density, ...media.dotsFor(paper) });
+  const { problems, fieldCount } = await checkLayout(await withGraphics(zpl, graphics), {
+    density: configs.density,
+    ...media.dotsFor(paper),
+  });
   // Fields that a stored format or ^FN fills in cannot be found in what was sent
   const fields = groupFields(tokens);
   for (const { index, severity, message } of problems) {
@@ -209,8 +230,8 @@ const describe = (tokens) =>
   ).name;
 
 /**
- * Check ZPL without printing it. printer is { configs, storage, media }: storage and media are changed as if
- * the ZPL were printed, so give it copies.
+ * Check ZPL without printing it. printer is { configs, storage, media, prefixes }: all but configs are changed as
+ * if the ZPL were printed, so give it copies.
  *
  * Resolves to the problems in the order of the ZPL. Each is { severity, message, command, line, column, start, end }.
  * severity is one of:
@@ -218,8 +239,9 @@ const describe = (tokens) =>
  * - warning: it prints, but probably not what was meant
  * - info: good to know
  */
-async function check(zpl, printer) {
-  const report = new Report(zpl);
+async function check(text, printer) {
+  const { zpl, toOriginal } = printer.prefixes.normalize(text);
+  const report = new Report(text, toOriginal);
   const state = { unit: 'D', fonts: new Set(), isUnicode: false, warnedUnicode: false };
   const tokens = tokenize(zpl);
   const labels = [];
@@ -245,16 +267,12 @@ async function check(zpl, printer) {
       reportUnknown(token, tokens[i - 1], report);
       continue;
     }
-    if (CHANGES[code] && token.parameters && token.parameters[0] !== USUAL[code]) {
-      report.add('info', token, `The emulator cannot change ${CHANGES[code]}, so the rest is not checked`);
-      return report.sorted;
-    }
     if (WITHOUT_PARAMETERS.test(code)) checkStrayText(token, name.length, report);
-    if (NOT_EMULATED[code]) report.add('info', token, NOT_EMULATED[code]);
     // ^MU and ^CW count for the commands after them
     if (code === 'MU' || code === 'CW') readSettings(token, state);
     checkParameters(token, state, report);
     if (code === 'GF' || code === 'DG') checkImage(token, report);
+    if (code === 'SF') checkIncrement(token, report);
 
     if (code === 'XA') {
       if (label) report.add('warning', token, '^XZ is missing before this ^XA');

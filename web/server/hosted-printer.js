@@ -1,9 +1,15 @@
 const { randomUUID } = require('crypto');
 const { EventEmitter } = require('events');
-const { VirtualPrinter, describeFaults, fields, unescapeZpl } = require('../../core');
+const { VirtualPrinter, defaults, describeFaults, fields, unescapeZpl } = require('../../core');
 const { HttpError } = require('./http-error');
 
 const MAX_LABELS = 50;
+const MAX_DELAY_MS = 60000;
+const MAX_DROP_AFTER = 100000000;
+
+// The server keeps these itself; clients must not overwrite them with stale copies
+const SERVER_MANAGED = ['isOn', 'counter'];
+const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_MANAGED.includes(key))];
 
 function parsePort(value) {
   const port = Number(value);
@@ -13,28 +19,47 @@ function parsePort(value) {
   return String(port);
 }
 
+// Settings also come as text, from forms
+function parseWhole(name, value, max) {
+  const number = /^\d+$/.test(value) ? Number(value) : NaN;
+  if (!(number <= max)) throw new HttpError(400, `${name} must be a whole number between 0 and ${max}`);
+  return number;
+}
+
+// Only these have to be valid for the printer to work
+const PARSERS = {
+  port: parsePort,
+  tcpDelay: (value) => parseWhole('tcpDelay', value, MAX_DELAY_MS),
+  tcpDropAfter: (value) => parseWhole('tcpDropAfter', value, MAX_DROP_AFTER),
+};
+
 /**
  * A virtual printer with its settings and the labels it has printed.
  *
  * Events:
  * - message (name, data): something the web clients should hear about, see docs/api.md
  * - settings-changed: the settings must be saved
+ * - files-changed: storedFiles must be saved
  * - label: a label was printed
  * - removed
  */
 class HostedPrinter extends EventEmitter {
-  constructor(settings, { labelaryUrl, savePath }) {
+  constructor(settings, { labelaryUrl, savePath, files }) {
     super();
     this.setMaxListeners(0); // every request that waits for a label listens
     this.settings = settings;
     this.labels = []; // newest first
     this.renderErrors = []; // since the labels were last cleared
-    this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath });
+    this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath, files });
     this._forwardEvents();
   }
 
   get id() {
     return this.settings.id;
+  }
+
+  get storedFiles() {
+    return this.virtual.storedFiles;
   }
 
   get tcpStatus() {
@@ -63,8 +88,14 @@ class HostedPrinter extends EventEmitter {
     this.emit('removed');
   }
 
+  /** Change settings. Others than those a client may change are ignored. */
   async configure(changes) {
-    const settings = changes.port === undefined ? changes : { ...changes, port: parsePort(changes.port) };
+    const settings = Object.fromEntries(
+      CONFIGURABLE.filter((key) => changes?.[key] !== undefined).map((key) => [
+        key,
+        PARSERS[key] ? PARSERS[key](changes[key]) : changes[key],
+      ])
+    );
     const { host, port } = this.settings;
     this._saveSettings(settings);
     if (this.virtual.running && (host !== this.settings.host || port !== this.settings.port)) {
@@ -165,6 +196,9 @@ class HostedPrinter extends EventEmitter {
       this._message('tcp-status', { ...this.tcpStatus, error: err.message });
     });
     virtual.on('connected', (client) => console.log(`Connected to "${settings.name}": ${client}`));
+    virtual.on('dropped', ({ client, bytes }) => {
+      this._notify(`Connection from ${client} dropped after ${bytes} bytes`, 'warning');
+    });
     virtual.on('command', ({ command, message }) => {
       if (message) this._notify(`${command}: ${message}`, 'info');
     });
@@ -179,6 +213,7 @@ class HostedPrinter extends EventEmitter {
     virtual.on('status', () => this._message('print-status', this.printStatus));
     virtual.on('saved', ({ fileName }) => this._notify(`Label ${fileName} saved`, 'success'));
     virtual.on('save-error', (err) => this._notify(`Save error: ${err.message}`, 'error'));
+    virtual.on('files-changed', () => this.emit('files-changed'));
     // The printer paused or resumed itself, or saved a label and counted it
     virtual.on('config-changed', () => {
       this.emit('settings-changed');

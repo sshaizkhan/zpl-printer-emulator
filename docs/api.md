@@ -2,12 +2,32 @@
 
 The web application serves its API on the same port as its UI (4000 by default).
 
-**There is no authentication**, and requests from any website are accepted. Anyone who can reach the port can change settings, including the folder labels are saved to. Keep it on a trusted network.
+**By default there is no login**, and requests from any website are accepted. Anyone who can reach the port can change settings, including the folder labels are saved to. Keep it on a trusted network, or set a password.
+
+## Password
+
+Start the web application with the environment variable `PASSWORD` to protect the web app, the API and the Socket.IO events. Programs send the password with every request:
+
+```bash
+curl -s localhost:4000/api/config -H 'Authorization: Bearer <password>'
+```
+
+HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without the right password, the answer is 401.
+
+- **Browsers** show a login page. They stay logged in for 24 hours, until they log out or the server is restarted.
+- **Guessing** is limited: after 10 wrong passwords in a minute, passwords from that address are refused with 429 until the minute is over. Browsers that are logged in are not affected. Behind a reverse proxy, all clients have the same address.
+- **Other websites** are refused with 403, also with the right password.
+- **HTTPS** needs a reverse proxy, without which the password can be read on the network. The proxy must keep the header `Host`, including the port, or send it as `X-Forwarded-Host`. In nginx: `proxy_set_header Host $http_host;`
+- **Not protected** are the files of the web app, the licences, `/api/health`, and the TCP ports of the printers. Anyone who can reach those can print, as on a real printer.
 
 ## Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| GET | `/api/health` | `{ "status": "ok" }` while the server runs, without a password |
+| GET | `/api/login` | See whether there is a password, and whether this browser is logged in: `{ "required": true, "loggedIn": false }` |
+| POST | `/api/login` | Log a browser in with `{ "password": "..." }`. The answer sets a cookie |
+| POST | `/api/logout` | Log the browser out |
 | GET | `/api/printers` | List all printers and get state |
 | POST | `/api/printers` | Add a new printer |
 | DELETE | `/api/printers/:printerId` | Remove a printer (requires at least one remaining) |
@@ -27,7 +47,7 @@ The web application serves its API on the same port as its UI (4000 by default).
 
 The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/status` and `/api/labels`, including everything below `labels`.
 
-Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port.
+Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
 
 ## Check ZPL
 
@@ -144,15 +164,45 @@ While a fault is set, the printer accepts labels but does not print them. `/api/
 
 Labels wait in memory, so they are lost on restart. Switching the TCP server off and on keeps them.
 
+## Connection faults
+
+These settings simulate a bad connection. They are off by default, can be combined, and only affect the TCP port, not `print`:
+
+| Setting | What happens |
+|---|---|
+| `tcpDelay` | The printer answers and prints this many milliseconds late (at most 60000). `0` is off |
+| `tcpNoReply` | `true` accepts and prints everything, but never answers |
+| `tcpDropAfter` | Each connection is reset once it has sent this many bytes (at most 100000000). `0` is off |
+
+```bash
+curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"tcpDelay":2000}'
+```
+
+- **Delay:** jobs keep their order, and are handled even if the client disconnects meanwhile. A change also counts for jobs that are already delayed, so `0` handles them at once. Switching the TCP server off discards them.
+- **No reply:** the replies are lost. They are not sent later.
+- **Drop:** what arrives after the cut is lost. Labels that are complete before it are printed, but replies that were not sent yet are lost. An incomplete label is not printed, and is listed in `renderErrors` if any of its fields had arrived. The next connection starts to count again, and one that is already open counts from when the setting is switched on.
+
+To refuse connections, use `tcp/stop`.
+
 ## Stored formats and graphics
 
-Formats stored with `^DF` and graphics stored with `~DG` or `~DY` stay in the printer until they are deleted or the emulator is restarted. Each printer has its own. Delete them all before a test that must not depend on an earlier one:
+Formats stored with `^DF`, graphics stored with `~DG` or `~DY`, and labels saved as an image with `^IS` stay in the printer until they are deleted. Each printer has its own. Like on a real printer, a restart clears drive `R:`, which is used when the ZPL names none, and keeps what is on `E:`, `B:` and `A:`. Delete them all before a test that must not depend on an earlier one:
 
 ```bash
 curl -X POST localhost:4000/api/print -H 'Content-Type: text/plain' -d '^XA^IDR:*.*^FS^IDE:*.*^FS^XZ'
 ```
 
+What is kept is in the folder `stored-files` beside the settings file, with one file for each printer, and is deleted with the printer. In headless mode, everything is lost on a restart. `^JBE` clears drive `E:`.
+
+An image has the size of the label in dots, up to its `^PW`, and only black and white. `^PO`, `^PM`, `^LT` and `^LS` are left out of it, because the label that recalls it can have its own. It is also stored while a fault holds labels.
+
 A label that recalls something that is not stored is printed without it, and the reason is in `renderErrors`.
+
+## Prefixes
+
+`^CC`, `^CT` and `^CD` change the characters `^`, `~` and `,` for everything that is sent later, also over other connections. As on a printer, `^JUS` saves them, `^JUR` and `~JR` go back to the saved ones, and `^JUF` to the usual ones. `^HH` tells which ones count. The change is lost when the emulator is restarted.
+
+The `zpl` of a label always has the usual characters. A `^` or `~` that was only text is in it as a code, such as `^FH^FDa_5Eb^FS`. `check` also names commands in `command` and `message` with the usual ones, but its positions are those in the ZPL that was sent.
 
 ## Label size
 
@@ -188,6 +238,7 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 | `width`, `height`, `unit` | Label size. Units: 1 = inches, 2 = cm, 3 = mm, 4 = pixels |
 | `sizeFromZpl` | `true` uses the size in the ZPL instead, see [Label size](#label-size) |
 | `keepTcpSocket` | Keep the connection open after a label |
+| `tcpDelay`, `tcpNoReply`, `tcpDropAfter` | Simulate a bad connection, see [Connection faults](#connection-faults) |
 | `model`, `firmware`, `serialNumber` | What the printer says it is. Without a serial number, one is made from the port |
 | `saveLabels`, `path`, `filetype` | Save labels to disk. File types: 1 = PNG, 2 = PDF, 3 = raw ZPL |
 

@@ -1,6 +1,7 @@
 import { AlertTriangle, BookOpen, PenTool, SendHorizontal, Settings, Tag } from 'lucide-react';
 import * as api from '../../api';
 import { countFaults } from '../../flags';
+import { IS_DEMO } from '../../is-demo';
 import { useActivePrinter, useStore } from '../../store';
 
 const TABS = [
@@ -10,13 +11,14 @@ const TABS = [
 ];
 
 export default function TopBar() {
-  const faults = countFaults(useActivePrinter());
+  const printer = useActivePrinter();
+  const faults = countFaults(printer);
   const activeTab = useStore((state) => state.activeTab);
   const selectTab = useStore((state) => state.selectTab);
 
   return (
     <header className="flex flex-none flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-surface px-4 py-2.5">
-      <PowerSwitch />
+      {IS_DEMO ? <h2 className="max-w-56 truncate">{printer.name}</h2> : <PowerSwitch />}
 
       <nav aria-label="Views" className="order-last flex w-full rounded-lg bg-sunken p-0.5 sm:order-none sm:w-auto">
         {TABS.map(({ id, label, icon: Icon }) => (

@@ -12,12 +12,14 @@
 
 **ZPL Printer Emulator is a free, open source virtual Zebra printer.** It listens on TCP port 9100, renders the ZPL II labels it receives, and answers printer commands such as `~HS`, `^HH` and `! U1 getvar`. Use it to develop and test label printing without a printer, by hand or in CI.
 
+**[Try it in the browser](https://sshaizkhan.github.io/zpl-printer-emulator/)**, without installing anything. The online demo is the real emulator, but your own programs cannot print to it.
+
 ![Demo: a label sent to port 9100 appears in the web app, ~HS returns the printer status, with paper out a label waits until paper is loaded, and the strip of labels is torn off](docs/images/demo.gif)
 
 ## It behaves like a printer
 
 - **It talks back.** Status, configuration, serial number and odometer come from the same settings, so the replies agree with each other.
-- **It breaks.** Simulate paper out, head open, ribbon out, a pause and more. Labels wait in the queue and print once the fault is cleared.
+- **It breaks.** Simulate paper out, head open, ribbon out, a pause and more. Labels wait in the queue and print once the fault is cleared. The connection can be slow, silent or [dropped halfway](docs/api.md#connection-faults) too.
 - **It prints only labels.** Settings, unknown commands and stray text print nothing.
 - **It finds mistakes.** Unknown commands, wrong parameters and fields that are cut off are listed while you type.
 - **It works offline.** Labels are rendered on your machine and never leave it.
@@ -78,12 +80,12 @@ A label is everything from `^XA` to `^XZ`, if it has something to print. Each co
 | Group | Commands |
 |---|---|
 | Text | [`^A`](docs/examples/text.md#font) [`^A@`](docs/examples/text.md#font-file) [`^CF`](docs/examples/text.md#default-font) [`^CW`](docs/examples/text.md#font-letter) [`^FB`](docs/examples/text.md#field-block) [`^TB`](docs/examples/text.md#text-block) [`^FP`](docs/examples/text.md#text-direction) |
-| Fields | [`^FO`](docs/examples/fields.md#field-origin) [`^FT`](docs/examples/fields.md#field-typeset) [`^FD`](docs/examples/fields.md#field-data) [`^FV`](docs/examples/fields.md#field-variable) [`^FS`](docs/examples/fields.md#field-separator) [`^FH`](docs/examples/fields.md#field-hex) [`^FR`](docs/examples/fields.md#field-reverse) [`^FW`](docs/examples/fields.md#field-orientation) [`^FC`](docs/examples/fields.md#field-clock) [`^SN`](docs/examples/fields.md#serial-number) [`^FX`](docs/examples/fields.md#comment) |
+| Fields | [`^FO`](docs/examples/fields.md#field-origin) [`^FT`](docs/examples/fields.md#field-typeset) [`^FD`](docs/examples/fields.md#field-data) [`^FV`](docs/examples/fields.md#field-variable) [`^FS`](docs/examples/fields.md#field-separator) [`^FH`](docs/examples/fields.md#field-hex) [`^FR`](docs/examples/fields.md#field-reverse) [`^FW`](docs/examples/fields.md#field-orientation) [`^FC`](docs/examples/fields.md#field-clock) [`^SN`](docs/examples/fields.md#serial-number) [`^SF`](docs/examples/fields.md#serial-mask) [`^CC`](docs/examples/fields.md#prefixes) [`^CT`](docs/examples/fields.md#prefixes) [`^CD`](docs/examples/fields.md#prefixes) [`^FX`](docs/examples/fields.md#comment) |
 | 1D barcodes | [`^B1`](docs/examples/barcodes-1d.md#code-11) Code 11, [`^B2`](docs/examples/barcodes-1d.md#interleaved-2-of-5) Interleaved 2 of 5, [`^B3`](docs/examples/barcodes-1d.md#code-39) Code 39, [`^B8`](docs/examples/barcodes-1d.md#ean-8) EAN-8, [`^B9`](docs/examples/barcodes-1d.md#upc-e) UPC-E, [`^BA`](docs/examples/barcodes-1d.md#code-93) Code 93, [`^BC`](docs/examples/barcodes-1d.md#code-128) Code 128, [`^BE`](docs/examples/barcodes-1d.md#ean-13) EAN-13, [`^BI`](docs/examples/barcodes-1d.md#industrial-2-of-5) Industrial 2 of 5, [`^BJ`](docs/examples/barcodes-1d.md#standard-2-of-5) Standard 2 of 5, [`^BK`](docs/examples/barcodes-1d.md#codabar) Codabar, [`^BL`](docs/examples/barcodes-1d.md#logmars) LOGMARS, [`^BM`](docs/examples/barcodes-1d.md#msi) MSI, [`^BP`](docs/examples/barcodes-1d.md#plessey) Plessey, [`^BS`](docs/examples/barcodes-1d.md#upc-extension) UPC/EAN extension, [`^BU`](docs/examples/barcodes-1d.md#upc-a) UPC-A |
 | 2D and stacked barcodes | [`^B0`](docs/examples/barcodes-2d.md#aztec) [`^BO`](docs/examples/barcodes-2d.md#aztec) Aztec, [`^B4`](docs/examples/barcodes-2d.md#code-49) Code 49, [`^B7`](docs/examples/barcodes-2d.md#pdf417) PDF417, [`^BB`](docs/examples/barcodes-2d.md#codablock) Codablock, [`^BD`](docs/examples/barcodes-2d.md#maxicode) MaxiCode, [`^BF`](docs/examples/barcodes-2d.md#micro-pdf417) MicroPDF417, [`^BQ`](docs/examples/barcodes-2d.md#qr-code) QR Code, [`^BR`](docs/examples/barcodes-2d.md#gs1-databar) GS1 DataBar, [`^BT`](docs/examples/barcodes-2d.md#tlc39) TLC39, [`^BX`](docs/examples/barcodes-2d.md#data-matrix) Data Matrix |
 | Postal barcodes | [`^B5`](docs/examples/barcodes-postal.md#planet) Planet, [`^BZ`](docs/examples/barcodes-postal.md#postal) POSTNET, Planet and USPS Intelligent Mail |
 | Graphics | [`^GB`](docs/examples/graphics.md#box) box, [`^GC`](docs/examples/graphics.md#circle) circle, [`^GD`](docs/examples/graphics.md#diagonal) diagonal line, [`^GE`](docs/examples/graphics.md#ellipse) ellipse, [`^GF`](docs/examples/graphics.md#image) image, [`^GS`](docs/examples/graphics.md#symbol) symbol |
-| Stored graphics | [`~DG`](docs/examples/stored-graphics.md#store-graphic) [`~DY`](docs/examples/stored-graphics.md#store-object) [`^XG`](docs/examples/stored-graphics.md#recall-graphic) [`^IM`](docs/examples/stored-graphics.md#move-image) [`^IL`](docs/examples/stored-graphics.md#load-image) |
+| Stored graphics | [`~DG`](docs/examples/stored-graphics.md#store-graphic) [`~DY`](docs/examples/stored-graphics.md#store-object) [`^XG`](docs/examples/stored-graphics.md#recall-graphic) [`^IM`](docs/examples/stored-graphics.md#move-image) [`^IL`](docs/examples/stored-graphics.md#load-image) [`^IS`](docs/examples/stored-graphics.md#save-image) |
 | Stored formats and copies | [`^DF`](docs/examples/formats.md#store-format) store a format, [`^XF`](docs/examples/formats.md#recall-format) recall it, [`^FN`](docs/examples/formats.md#field-number) field for its data, [`^ID`](docs/examples/formats.md#delete-object) delete, [`^PQ`](docs/examples/formats.md#print-quantity) copies |
 | Layout | [`^BY`](docs/examples/layout.md#barcode-defaults) [`^LH`](docs/examples/layout.md#label-home) [`^LS`](docs/examples/layout.md#label-shift) [`^LT`](docs/examples/layout.md#label-top) [`^LR`](docs/examples/layout.md#label-reverse) [`^MU`](docs/examples/layout.md#units) [`^PM`](docs/examples/layout.md#mirror) [`^PO`](docs/examples/layout.md#print-orientation) [`^PW`](docs/examples/layout.md#print-width) [`^LL`](docs/examples/layout.md#label-length) [`^MN`](docs/examples/layout.md#media-tracking) |
 
@@ -142,13 +144,13 @@ Two complete projects to copy from: a [webshop in Node.js](examples/node) that p
 
 ## Limitations
 
-- **Rendering is close to a real printer, not identical.** Text uses substitute fonts, MSI barcodes ignore the bar ratio set with `^BY`, and the stacked kinds of GS1 DataBar are too flat. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
-- **The web API has no login.** Keep it on a trusted network.
+- **Rendering is close to a real printer, not identical.** Text uses substitute fonts, MSI barcodes ignore the bar ratio set with `^BY`, the stacked kinds of GS1 DataBar are too flat, and `^FT` does not justify texts, barcodes and images to the right. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
+- **The web app and its API have no login by default.** Set a [password](docs/api.md#password) to share them on a network. Printing to the TCP port never needs one, as on a real printer.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
-- **Stored formats and graphics are kept in memory** too. A real printer keeps those on drive `E:` when it is switched off. Labels saved as an image with `^IS` cannot be recalled.
-- **`^PQ` prints at most 1000 copies**, and `^SF` does not count up.
-- **Text is read as UTF-8**, and the prefix characters `^` and `~` cannot be changed.
+- **Formats and graphics on drive `R:` are lost** when the emulator restarts, like on a printer. Those on `E:` are kept, but not in headless mode.
+- **`^PQ` prints at most 1000 copies.**
+- **Text is read as UTF-8.**
 
 ## References
 

@@ -303,6 +303,72 @@ export default [
     ],
   },
   {
+    id: 'serial-mask',
+    command: '^SF',
+    name: 'Serialization field',
+    format: '^SFa,b',
+    summary: 'Counts up the text of `^FD` from copy to copy, also in letters.',
+    when: 'Use it instead of `^SN` when letters count too, or when only some of the characters may change.',
+    parts: {
+      a: {
+        name: 'a',
+        text: 'One letter for each of the last characters. `D` counts from 0 to 9, `H` to F, `O` to 7, `A` from A to Z, `N` from 0 to Z. Small letters count through small letters. `%` stays.',
+      },
+      b: { name: 'b', text: 'How much to add, in the same characters. For `A`, B adds 1. Without it, 1 is added.' },
+    },
+    steps: [
+      {
+        say: 'The last four digits count, and `^PQ2` prints two labels. After 9999, the letters go on.',
+        send: label('^FO50,60^A0N,100', '^FDBL9999^SFAAdddd,1^FS', '^PQ2'),
+        labels: 2,
+        point: ['a', 'b'],
+      },
+      {
+        say: '`%` keeps the hyphen. Both numbers count.',
+        send: label('^FO50,60^A0N,100', '^FDBL00-0^SFAAdd%d,1%1^FS', '^PQ2'),
+        labels: 2,
+        point: ['a'],
+      },
+      {
+        say: 'F is the fifth letter after A, so it adds 5.',
+        send: label('^FO50,60^A0N,100', '^FD12A^SFnnA,F^FS', '^PQ3'),
+        labels: 3,
+        point: ['b'],
+      },
+    ],
+  },
+  {
+    id: 'prefixes',
+    command: '^CC',
+    name: 'Change the prefixes',
+    format: '^CCx',
+    summary:
+      'Changes the character that starts commands. `^CT` changes the tilde, and `^CD` the comma between parameters.',
+    when: 'Use it when `^`, `~` or the comma cannot be sent, or for much text that contains them. The change stays for all later labels, so change it back.',
+    parts: {
+      x: { name: 'x', text: 'The new character. It counts immediately, also for `XZ`.' },
+      ct: { name: '^CT', text: 'Changes the `~` of commands such as `~HS`.' },
+      cd: { name: '^CD', text: 'Changes the comma between parameters.' },
+    },
+    steps: [
+      {
+        say: 'After `^CC/`, commands start with a slash. `/CC^` changes it back.',
+        send: label('^CC/', '/FO50,60/A0N,100/FDSlash/FS', '/CC^'),
+        point: ['x'],
+      },
+      {
+        say: 'Now `^` is a character like any other.',
+        send: label('^CC/', '/FO50,60/A0N,100/FD5 ^ 2/FS', '/CC^'),
+        point: ['x'],
+      },
+      {
+        say: 'After `^CD;`, semicolons separate the parameters.',
+        send: label('^CD;', '^FO50;60^A0N;100^FD1,000^FS', '^CD,'),
+        point: ['cd'],
+      },
+    ],
+  },
+  {
     id: 'comment',
     command: '^FX',
     name: 'Comment',

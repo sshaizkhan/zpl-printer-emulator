@@ -15,7 +15,7 @@ Without a tag you get the latest version. Use a tag such as `6` or `6.5.0`, or `
 docker run -d -p 4000:4000 -p 9100:9100 -v zpl-config:/app/config ghcr.io/sshaizkhan/zpl-printer-emulator
 ```
 
-The UI and the [API](api.md) are at `http://localhost:4000`, and the first printer is on port 9100. Publish one more port for each printer you add. The volume keeps the settings.
+The UI and the [API](api.md) are at `http://localhost:4000`, and the first printer is on port 9100. Publish one more port for each printer you add. The volume keeps the settings, and the formats and graphics on drive `E:`.
 
 [Variables](#environment-variables) set up the first printer, for example for 50 x 30 mm labels at 300 dpi:
 
@@ -104,10 +104,12 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `SIZE_FROM_ZPL` - Use the size in `^PW` and `^LL` instead, if the ZPL has one (default: false)
 - `MODEL`, `FIRMWARE`, `SERIAL_NUMBER` - What the printer says it is
 - `ZPL_PAPER_OUT`, `ZPL_HEAD_OPEN`, `ZPL_RIBBON_OUT`, `ZPL_PRINTER_PAUSED`, `ZPL_HEAD_TOO_HOT` - Set to `true` to report that fault in `~HS` and hold every label
+- `TCP_DELAY`, `TCP_NO_REPLY`, `TCP_DROP_AFTER` - Simulate a bad connection, see [Connection faults](api.md#connection-faults)
 - `LABELARY_URL` - Render with a Labelary server, such as `https://api.labelary.com`, instead of offline
 
 **Web:**
 - `PORT` - Web UI and API port (default: 4000)
+- `PASSWORD` - Password for the web UI and API, see [Password](api.md#password) (default: none)
 - `CONFIG_DIR` - Where the settings are stored (default: `/app/config`)
 
 **Headless:**
@@ -118,5 +120,5 @@ A headless printer keeps a fault until the container is restarted without it. On
 
 ## Volumes
 
-- `/app/config` - Settings of the printers in the web UI
+- `/app/config` - Settings of the printers in the web UI, and what they have stored on drive `E:`
 - `/app/labels` - Saved labels

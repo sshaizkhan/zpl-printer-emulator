@@ -1,4 +1,5 @@
 import { isTruthy } from '../../flags';
+import { IS_DEMO } from '../../is-demo';
 import { useStore } from '../../store';
 import { useSettingsForm } from '../../useSettingsForm';
 import { Checkbox, Field, Input, Select } from '../ui/fields';
@@ -87,40 +88,44 @@ export default function SettingsPanel() {
         </div>
       </Section>
 
-      <Section title="Network">
-        <Field label="Host">
-          <Input {...input('host')} required />
-        </Field>
-        <Field label="Port">
-          <Input {...input('port')} type="number" min="1" max="65535" required />
-        </Field>
-        <div className="col-span-2">
-          <Checkbox {...checkbox('keepTcpSocket')}>Keep connections open</Checkbox>
-        </div>
-      </Section>
-
-      <Section title="Files">
-        <div className="col-span-2">
-          <Checkbox {...checkbox('saveLabels')}>Save labels to disk</Checkbox>
-        </div>
-        {saveLabels && (
-          <>
-            <div className="col-span-2 flex items-end gap-2">
-              <Field label="Folder" className="min-w-0 flex-1">
-                <Input {...input('path')} required />
-              </Field>
-              {window.desktop && (
-                <button type="button" onClick={chooseFolder} className="btn btn-outline">
-                  Choose
-                </button>
-              )}
-            </div>
-            <Field label="File type">
-              <Select {...select('filetype')} options={FILE_TYPES} />
+      {!IS_DEMO && (
+        <>
+          <Section title="Network">
+            <Field label="Host">
+              <Input {...input('host')} required />
             </Field>
-          </>
-        )}
-      </Section>
+            <Field label="Port">
+              <Input {...input('port')} type="number" min="1" max="65535" required />
+            </Field>
+            <div className="col-span-2">
+              <Checkbox {...checkbox('keepTcpSocket')}>Keep connections open</Checkbox>
+            </div>
+          </Section>
+
+          <Section title="Files">
+            <div className="col-span-2">
+              <Checkbox {...checkbox('saveLabels')}>Save labels to disk</Checkbox>
+            </div>
+            {saveLabels && (
+              <>
+                <div className="col-span-2 flex items-end gap-2">
+                  <Field label="Folder" className="min-w-0 flex-1">
+                    <Input {...input('path')} required />
+                  </Field>
+                  {window.desktop && (
+                    <button type="button" onClick={chooseFolder} className="btn btn-outline">
+                      Choose
+                    </button>
+                  )}
+                </div>
+                <Field label="File type">
+                  <Select {...select('filetype')} options={FILE_TYPES} />
+                </Field>
+              </>
+            )}
+          </Section>
+        </>
+      )}
     </Panel>
   );
 }

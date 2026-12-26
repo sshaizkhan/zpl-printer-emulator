@@ -18,4 +18,5 @@ export function errorStatus(settings) {
 
 /** How many faults and warnings are switched on. */
 export const countFaults = (settings) =>
-  [...status, ...errors, ...warnings].filter(({ key }) => isTruthy(settings[key])).length;
+  [...status, ...errors, ...warnings].filter(({ key }) => isTruthy(settings[key])).length +
+  [settings.tcpDelay > 0, isTruthy(settings.tcpNoReply), settings.tcpDropAfter > 0].filter(Boolean).length;

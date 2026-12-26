@@ -189,3 +189,25 @@ jobs:
         run: docker build --build-arg APP_MODE=desktop -t zpl-printer-headless .
       - name: Start both images and print a label
         run: node scripts/smoke-docker.js zpl-printer-web zpl-printer-headless
+
+  demo:
+    name: Online demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: web/client
+      - run: npm run build:demo
+        working-directory: web/client
+      - name: Install a browser outside of the project
+        run: |
+          npm install --prefix "$RUNNER_TEMP/playwright" playwright
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Open the demo and print a label
+        run: NODE_PATH="$RUNNER_TEMP/playwright/node_modules" node scripts/smoke-demo.js

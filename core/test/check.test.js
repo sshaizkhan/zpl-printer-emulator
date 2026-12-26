@@ -30,6 +30,7 @@ test('correct ZPL has no problems', async () => {
     '~HS! U1 getvar "device.languages"\r\n~HQES',
     '~DGR:A.GRF,2,1,FFFF^XA^FO9,9^XGR:A.GRF,2,2^FS^XZ',
     '^XA^DFR:T.ZPL^FS^FO9,9^A0N,30^FN1^FS^XZ^XA^XFR:T.ZPL^FS^FN1^FDx^FS^XZ',
+    '^XA^FO9,9^FDx^FS^ISR:F.GRF,N^XZ^XA^ILR:F.GRF^FS^FO9,50^FDy^FS^XZ',
   ]) {
     await assertFound(zpl);
   }
@@ -71,6 +72,14 @@ test('parameters are compared with what a printer accepts', async () => {
   await assertFound(inLabel('^FO9,9^AJN,30^FDx^FS'), /no font J/);
   await assertFound(inLabel('^CWJ,E:A.TTF^FO9,9^AJN,30^FDx^FS'));
   await assertFound(inLabel('^FO9,9,0,5^FDx^FS'), /It has 3 parameters/);
+  await assertFound(inLabel('^FO9,9^FDx^FS^ISR:F.GRF,X^FS'), /^warning \^IS .*must be Y or N, not "X"/);
+  await assertFound(inLabel('^FO9,9^FDBL00-0^SFAAdd%d,1%1^FS^FO9,50^FD12A^SFnnA,F^FS^FO9,90^FD1^SFd^FS'));
+  await assertFound(inLabel('^FO9,9^FDx1^SFxd,1^FS'), /mask must be made of the letters .*, not "xd"/);
+  await assertFound(
+    inLabel('^FO9,9^FD05^SFdd,-1^FS'),
+    /^warning \^SF "-" in the increment adds nothing: .* from 0 to 9$/
+  );
+  await assertFound(inLabel('^FO9,9^FDAA^SFAA,b^FS'), /^warning \^SF "b" .* from A to Z$/);
   await assertFound(inLabel('^MUM^FOx,9^GB9,9,0.1^FS'), /x position must be a number, not "x"/);
 });
 
@@ -107,6 +116,8 @@ test('checking changes nothing in the printer', async () => {
   assert.deepEqual(await find(`~DGR:A.GRF,1,1,FF^XA^PW99^MNN^LL99^XZ`, printer), []);
   assert.match((await find(recall, printer))[0], /^error \^XG The graphic R:A.GRF is not stored/);
   assert.equal(printer.commands.media.dots.width, 812);
+  assert.deepEqual(await find(inLabel('^FO9,9^FDx^FS^ISR:A.GRF,N'), printer), []);
+  assert.match((await find(recall, printer))[0], /not stored/);
   await printer.receive('~DGR:A.GRF,1,1,FF');
   assert.deepEqual(await find(recall, printer), []);
 });

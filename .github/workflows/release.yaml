@@ -228,5 +228,6 @@ jobs:
             exit 1
           fi
           gh workflow run release.yaml --ref master
+          gh workflow run pages.yaml --ref master # the push of this job does not start it, and it shows the version
         env:
           GH_TOKEN: ${{ github.token }}

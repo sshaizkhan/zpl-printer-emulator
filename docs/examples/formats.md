@@ -140,6 +140,6 @@ Format: `^PQq,p,r,o`
 |---|---|
 | q | Number of labels. |
 | p | Pause after this many labels. 0 is never. |
-| r | Labels with the same serial number, if there is an `^SN`. |
+| r | Labels with the same serial number, if there is an `^SN` or `^SF`. |
 | o | `Y` does not pause. A printer with a cutter then only cuts. |
 | ~PS | Ends the pause. |

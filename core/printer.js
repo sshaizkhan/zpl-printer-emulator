@@ -6,13 +6,15 @@ const { check } = require('./check');
 const { ZplCommands } = require('./commands');
 const { MAX_COPIES, advanceSerials, printQuantity } = require('./copies');
 const { heldBy, isTruthy } = require('./faults');
-const { isLabel, splitFormats } = require('./formats');
+const { splitFormats } = require('./formats');
+const { imageSource, toGraphic } = require('./images');
 const { labelSize, render: renderHere } = require('./render');
-const { Storage } = require('./storage');
+const { Storage, withGraphics } = require('./storage');
 
 const IDLE_MS = 100; // silence that marks the end of a job
 const UNFINISHED_MS = 3000; // the same, while a label has not reached its ^XZ
 const HTTP_POST = /^POST [^\r\n]* HTTP\/[\d.]+\r\n(?:[^\r\n]+\r\n)*\r\n/;
+const ONLY_PREFIXES = /^(?=.*C[CDT])(?:\s|\^X[AZ]|[\^~]C(?:C\^|T~|D,))*$/is; // told when they change
 const EXTENSIONS = { 1: 'png', 2: 'pdf', 3: 'raw' };
 
 // Returns the decoded text, or null when the input is not strictly base64.
@@ -49,26 +51,32 @@ function httpResponse(status, body) {
  * While a fault such as paper out is set, labels wait in memory. They print once every
  * fault is cleared.
  *
+ * tcpDelay, tcpNoReply and tcpDropAfter simulate a bad connection. They only affect data that
+ * arrives over TCP, not receive().
+ *
  * Options:
  * - display      false to skip rendering unless a label is saved as PNG or PDF
  * - labelaryUrl  base URL of a Labelary server; without it, labels are rendered offline
  * - render       replaces render() from render.js, to render in another process
  * - savePath     folder for saved labels when the settings name none
+ * - files        what is on its drives at the start: storedFiles of an earlier printer
  *
  * Events:
  * - started, stopped, server-error (Error)
  * - connected (client), disconnected (client), received ({ client, bytes }), rejected
+ * - dropped ({ client, bytes }) when tcpDropAfter resets a connection
  * - command ({ command, message, response })
  *   Also for files that are stored or deleted, and for ZPL that prints nothing: only
  *   ^XA...^XZ with something to print is a label
  * - label ({ zpl, image, width, height }) for each copy, render-error (Error)
- *   zpl also contains the stored formats and graphics that the label recalls
+ *   zpl also contains the stored formats and graphics that the label recalls, and has the usual prefixes
  * - status ({ waiting, heldBy }) when printing stops or resumes, and for each label held
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed
+ * - files-changed: save storedFiles to give them to the printer after a restart
  */
 class VirtualPrinter extends EventEmitter {
-  constructor(configs, { display = true, labelaryUrl, render = renderHere, savePath } = {}) {
+  constructor(configs, { display = true, labelaryUrl, render = renderHere, savePath, files } = {}) {
     super();
     this.configs = configs;
     this.commands = new ZplCommands(configs);
@@ -78,7 +86,9 @@ class VirtualPrinter extends EventEmitter {
     this.savePath = savePath;
     this.server = null;
     this.sockets = new Set();
-    this.storage = new Storage();
+    this.tcpJobs = []; // received over TCP and not handled yet: { arrived, handle }
+    this.tcpTimer = null; // until the first of them is due, see tcpDelay
+    this.storage = new Storage(files, () => this.removed || this.emit('files-changed'));
     this.waiting = []; // labels that are not printed yet, see _addLabels()
     this.odometer = { labels: 0, inches: 0 }; // printed since the start
     this.printing = null; // promise while labels are being printed
@@ -88,6 +98,11 @@ class VirtualPrinter extends EventEmitter {
 
   get running() {
     return !!this.server?.listening;
+  }
+
+  // Formats, graphics and images that a printer keeps when it is switched off
+  get storedFiles() {
+    return this.storage.kept;
   }
 
   // heldBy lists the settings that stop the printer, e.g. ['zplPaperOut']
@@ -126,7 +141,10 @@ class VirtualPrinter extends EventEmitter {
     if (!this.server) return;
     this.server.close();
     this.server = null;
-    for (const sock of this.sockets) sock.destroy(); // a printer that is off must not keep printing
+    // A printer that is off must not keep printing
+    for (const sock of this.sockets) sock.destroy();
+    clearTimeout(this.tcpTimer);
+    this.tcpJobs = [];
     this.emit('stopped');
   }
 
@@ -142,11 +160,15 @@ class VirtualPrinter extends EventEmitter {
    * never waits for a label to render. Resolves once every label is printed or held.
    */
   async receive(data, onResponse = () => {}) {
-    let text = data.toString('utf8');
-    if (!/^\s*[~^]/.test(text)) {
-      const decoded = decodeBase64(text);
-      if (decoded && /[~^]/.test(decoded)) text = decoded;
+    const { prefixes } = this.commands;
+    let sent = data.toString('utf8');
+    if (!prefixes.startsCommand(sent)) {
+      const decoded = decodeBase64(sent);
+      if (decoded && (decoded.includes(prefixes.current.CC) || decoded.includes(prefixes.current.CT))) sent = decoded;
     }
+    const before = prefixes.description;
+    const { zpl: text } = prefixes.normalize(sent);
+    if (prefixes.description !== before) this.emit('command', { command: '^CC', message: prefixes.description });
 
     let response = '';
     let labelData = '';
@@ -172,17 +194,25 @@ class VirtualPrinter extends EventEmitter {
     labels.push(...this._addLabels(labelData)); // what follows the last command
     if (response) onResponse(Buffer.from(response, 'utf8'));
 
-    this.update();
+    this._continuePrinting();
     await Promise.all(labels);
   }
 
   /** Find mistakes in ZPL without printing it, see check(). It can recall what the printer has stored. */
   check(zpl) {
-    return check(zpl, { configs: this.configs, storage: this.storage.clone(), media: this.commands.media.clone() });
+    const { media, prefixes } = this.commands;
+    const { configs, storage } = this;
+    return check(zpl, { configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
   }
 
-  // Call after changing configs: prints the waiting labels if nothing holds them any more
+  // Call after changing configs: handles delayed data that is now due, and prints the waiting
+  // labels if nothing holds them any more
   update() {
+    this._handleTcpJobs();
+    this._continuePrinting();
+  }
+
+  _continuePrinting() {
     this.printing ??= this._printWaiting();
     this._reportStatus();
   }
@@ -205,31 +235,51 @@ class VirtualPrinter extends EventEmitter {
 
   // Returns a promise per label, which resolves once it is printed, held or cancelled
   _addLabels(data) {
-    const labels = [];
+    const labels = []; // and images
     for (const { zpl: sent, error } of splitFormats(data)) {
       if (error) {
         this.emit('render-error', new Error(error));
         continue;
       }
-      const { zpl, messages, errors } = this.storage.process(sent);
+      const { zpl, graphics, prints, images, messages, errors } = this.storage.process(sent);
       for (const message of errors) this.emit('render-error', new Error(message));
       for (const message of messages) this.emit('command', message);
       const { media, changes, warnings } = this.commands.media.read(zpl ?? '');
-      if (zpl && isLabel(zpl)) {
+      const complete = withGraphics(zpl, graphics);
+      for (const image of images) labels.push(this._storeImage(image, complete, media));
+      if (prints) {
         for (const warning of warnings) this.emit('command', warning);
         const { requested, ...quantity } = printQuantity(zpl);
         if (requested > MAX_COPIES) {
           const message = `Only ${MAX_COPIES} of ${requested} copies are printed`;
           this.emit('command', { command: '^PQ', message });
         }
-        labels.push(new Promise((settle) => this.waiting.push({ zpl, media, ...quantity, printed: 0, settle })));
+        labels.push(
+          new Promise((settle) => this.waiting.push({ zpl: complete, media, ...quantity, printed: 0, settle }))
+        );
       } else if (changes.length) {
         for (const change of changes) this.emit('command', change);
-      } else if (zpl && !messages.length && !errors.length) {
+      } else if (zpl && !messages.length && !errors.length && !images.length && !ONLY_PREFIXES.test(zpl)) {
         this.emit('command', { command: shorten(zpl.trim()), message: 'Ignored, it prints nothing' });
       }
     }
     return labels;
+  }
+
+  // ^IS. zpl is a promise of the label. Resolves once the image is rendered, also while a fault holds labels.
+  async _storeImage(path, zpl, forMedia) {
+    const { media } = this.commands;
+    const settings = media.imageSettingsFor(forMedia);
+    const { error, key, ready } = this.storage.addImage(path, media.dotsFor(forMedia), async (name) => {
+      const image = await this.render(imageSource(await zpl), settings, {
+        format: 'png',
+        labelaryUrl: this.labelaryUrl,
+      });
+      return `~DG${name},${toGraphic(image)}`;
+    });
+    if (!error) this.emit('command', { command: '^IS', message: `Stored as ${key}` });
+    const problem = error ? new Error(error) : await ready;
+    if (problem && !this.removed) this.emit('render-error', problem);
   }
 
   _cancelWaiting() {
@@ -241,7 +291,7 @@ class VirtualPrinter extends EventEmitter {
     await null; // let update() store the promise first
     while (this.waiting.length && !heldBy(this.configs).length) {
       const job = this.waiting[0];
-      const zpl = advanceSerials(job.zpl, Math.floor(job.printed / job.perSerial));
+      const zpl = advanceSerials(await job.zpl, Math.floor(job.printed / job.perSerial));
       await this._printLabel(zpl, job).catch((err) => console.error('Print error:', err));
       this.odometer.labels++;
       this.odometer.inches += labelSize(this.commands.media.settingsFor(job.media)).height;
@@ -335,21 +385,36 @@ class VirtualPrinter extends EventEmitter {
     const keepConnection = isTruthy(this.configs.keepTcpSocket);
     let buffer = Buffer.alloc(0);
     let timer = null;
+    let counted = 0; // bytes since tcpDropAfter was set
+
+    const takeJob = () => {
+      // Take the data out now: more may arrive while this job is rendering
+      const job = buffer;
+      buffer = Buffer.alloc(0);
+      if (this.server !== server) return;
+      this.tcpJobs.push({ arrived: performance.now(), handle: () => this._handleJob(sock, job, keepConnection) });
+      this._handleTcpJobs();
+    };
 
     this.sockets.add(sock);
     this.emit('connected', client);
 
     sock.on('data', (data) => {
-      buffer = Buffer.concat([buffer, data]);
+      const limit = Number(this.configs.tcpDropAfter);
+      const room = limit > 0 ? Math.max(limit - counted, 0) : Infinity;
+      counted = limit > 0 ? counted + data.length : 0;
+      buffer = Buffer.concat([buffer, data.subarray(0, room)]);
       this.emit('received', { client, bytes: buffer.length });
       clearTimeout(timer);
-      const silence = isUnfinished(buffer) ? UNFINISHED_MS : IDLE_MS;
-      timer = setTimeout(() => {
-        // Take the data out now: more may arrive while this job is rendering
-        const job = buffer;
-        buffer = Buffer.alloc(0);
-        if (this.server === server) this._handleJob(sock, job, keepConnection);
-      }, silence);
+      if (data.length >= room) {
+        // What came before the cut has reached the printer, so its complete labels are printed
+        sock.resetAndDestroy();
+        this.emit('dropped', { client, bytes: limit });
+        takeJob();
+        return;
+      }
+      const { zpl } = this.commands.prefixes.clone().normalize(buffer.toString('utf8'));
+      timer = setTimeout(takeJob, isUnfinished(zpl) ? UNFINISHED_MS : IDLE_MS);
     });
     sock.on('close', () => {
       this.sockets.delete(sock);
@@ -358,23 +423,39 @@ class VirtualPrinter extends EventEmitter {
     sock.on('error', (err) => console.error('Socket error:', err.message));
   }
 
+  // In the order of arrival, also between connections. The delay is read each time, so that
+  // changing it also counts for what is already waiting.
+  _handleTcpJobs() {
+    clearTimeout(this.tcpTimer);
+    while (this.tcpJobs.length) {
+      const passed = performance.now() - this.tcpJobs[0].arrived;
+      const left = Number(this.configs.tcpDelay) - passed;
+      if (left > 0) {
+        this.tcpTimer = setTimeout(() => this._handleTcpJobs(), left).unref();
+        return;
+      }
+      this.tcpJobs.shift().handle();
+    }
+  }
+
   async _handleJob(sock, job, keepConnection) {
     let text = job.toString('utf8');
+    // The client can be gone by now
+    const canReply = () => sock.writable && !isTruthy(this.configs.tcpNoReply);
 
     // Labels can also be sent as the body of an HTTP POST
     if (HTTP_POST.test(text)) {
-      sock.end(httpResponse('200 OK', { success: true }));
+      if (canReply()) sock.end(httpResponse('200 OK', { success: true }));
       text = text.replace(HTTP_POST, '');
     } else if (text.includes('Host:') && text.includes('Connection: keep-alive') && text.includes('HTTP')) {
       this.emit('rejected');
-      sock.end(
-        httpResponse('500 Internal Server Error', { success: false, message: 'Ajax call could not be handled' })
-      );
+      const answer = { success: false, message: 'Ajax call could not be handled' };
+      if (canReply()) sock.end(httpResponse('500 Internal Server Error', answer));
       return;
     }
 
     await this.receive(text, (response) => {
-      if (sock.writable) sock.write(response);
+      if (canReply()) sock.write(response);
     });
     if (!keepConnection) sock.end();
   }

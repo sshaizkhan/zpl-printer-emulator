@@ -15,6 +15,6 @@ export const SHIPPING_LABEL = `^XA
 ^FO50,295^A0N,25,25^FD456 Oak Avenue^FS
 ^FO50,330^A0N,25,25^FDLos Angeles, CA 90001^FS
 ^FO50,380^GB700,1,3^FS
-^FO200,420^BQN,2,6^FDQA,https://example.com/track/12345^FS
+^FO50,455^BQN,2,6^FDQA,https://example.com/track/12345^FS
 ^FO50,420^A0N,20,20^FDTracking: 1Z999AA10123456784^FS
 ^XZ`;
