@@ -89,6 +89,61 @@
     @apply overflow-auto rounded-lg bg-[#16191d] p-3 font-mono text-xs leading-relaxed text-[#cfe8d8];
   }
 
+  .reply mark {
+    @apply rounded-sm bg-[#a3aff5] px-0.5 text-[#0f1215];
+  }
+
+  /* The examples: a list, the text and the printer beside each other where there is room */
+  .examples {
+    container-type: inline-size;
+  }
+  .examples-layout {
+    @apply flex h-full flex-col;
+  }
+  .examples-list {
+    @apply hidden;
+  }
+  .example {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  }
+  .example-header {
+    @apply flex flex-none items-center gap-4;
+  }
+  .example-text {
+    @apply mt-0.5 min-h-12 leading-6;
+  }
+  .example-body {
+    @apply min-h-0 flex-1 overflow-y-auto;
+  }
+  .example-part {
+    @apply -mx-2 grid grid-cols-[8.5rem_1fr] gap-x-3 rounded-md px-2 py-1 transition-colors;
+  }
+  .example-printer {
+    @apply flex h-[560px];
+  }
+  @container (min-width: 700px) {
+    .example-body {
+      @apply grid grid-cols-2 overflow-hidden;
+    }
+    .example-text-column {
+      @apply overflow-y-auto border-r border-line;
+    }
+    .example-printer {
+      @apply h-auto min-h-0;
+    }
+  }
+  @container (min-width: 960px) {
+    .examples-layout {
+      @apply flex-row;
+    }
+    .examples-list {
+      @apply flex w-56 flex-none;
+    }
+    .examples-select {
+      @apply hidden;
+    }
+  }
+
   /* The front of the virtual printer. It is dark in both themes, like the real one. */
   .printer {
     @apply relative z-10 w-full max-w-[440px] flex-none rounded-2xl bg-[#2b2f34] px-4 pb-3 pt-3.5 text-white;

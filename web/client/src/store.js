@@ -1,7 +1,10 @@
 import { create } from 'zustand';
+import { EXAMPLES } from './examples';
 
 const MAX_LABELS = 50; // the server keeps as many
 const MAX_NOTIFICATIONS = 5;
+
+export const NO_LABELS = []; // always the same, so that nothing is drawn again
 
 let lastNotificationId = 0;
 
@@ -16,6 +19,9 @@ const initialDarkMode = () => {
   const choice = localStorage.getItem('darkMode');
   return choice ? choice === 'true' : matchMedia('(prefers-color-scheme: dark)').matches;
 };
+
+// The example that the address links to, such as #examples/host-status
+const linkedExample = () => EXAMPLES.find(({ id }) => location.hash === `#examples/${id}`)?.id;
 
 export const useStore = create((set, get) => ({
   // What the server knows. socket.js keeps it up to date.
@@ -52,7 +58,8 @@ export const useStore = create((set, get) => ({
 
   // State of the user interface
   activePrinterId: null,
-  activeTab: 'labels', // or designer
+  activeTab: linkedExample() ? 'examples' : 'labels', // or designer
+  exampleId: linkedExample() ?? EXAMPLES[0].id,
   openPanel: null, // send, faults or settings
   zpl: '', // what the user is about to send
   template: { templateName: '', elements: [] }, // of the label designer
@@ -60,9 +67,19 @@ export const useStore = create((set, get) => ({
   tornAt: savedTornAt(), // by printer ID: labels up to this timestamp do not hang out of the printer any more
   confirmation: null,
   notifications: [],
+  quiet: false, // only show warnings and errors
 
   selectPrinter: (activePrinterId) => set({ activePrinterId }),
-  selectTab: (activeTab) => set({ activeTab }),
+  selectTab: (activeTab) => {
+    if (activeTab === 'examples') get().selectExample(get().exampleId);
+    else history.replaceState(null, '', location.pathname);
+    set({ activeTab });
+  },
+  // The address then links to the example
+  selectExample: (exampleId) => {
+    history.replaceState(null, '', `#examples/${exampleId}`);
+    set({ exampleId });
+  },
   tearOff: ({ printerId, timestamp }) =>
     set((state) => {
       const tornAt = { ...state.tornAt, [printerId]: timestamp };
@@ -90,11 +107,15 @@ export const useStore = create((set, get) => ({
     set({ darkMode });
   },
 
+  setQuiet: (quiet) => set({ quiet }),
+
   // type: success, info, warning or error
-  notify: (text, type = 'info') =>
+  notify: (text, type = 'info') => {
+    if (get().quiet && ['success', 'info'].includes(type)) return;
     set((state) => ({
       notifications: [{ id: ++lastNotificationId, text, type }, ...state.notifications].slice(0, MAX_NOTIFICATIONS),
-    })),
+    }));
+  },
 
   dismissNotification: (id) =>
     set((state) => ({ notifications: state.notifications.filter((notification) => notification.id !== id) })),

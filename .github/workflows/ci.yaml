@@ -46,6 +46,8 @@ jobs:
         run: yarn lint
       - name: Check the formatting
         run: yarn check-format
+      - name: Check that every example is in the docs and has a video
+        run: node scripts/examples.mjs --check
       - name: Check the types of the JavaScript client
         run: yarn check-types
       - name: Check that the licences of all packages are allowed and included

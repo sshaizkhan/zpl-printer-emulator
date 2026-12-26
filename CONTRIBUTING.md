@@ -32,6 +32,20 @@ The JavaScript client is tested against the server, so run this after the two ab
 cd js-client && npm test
 ```
 
+## Examples
+
+The examples of the web app are in `web/client/src/examples`. This writes `docs/examples.md` from them:
+
+```bash
+node scripts/examples.mjs
+```
+
+After changing the steps of an example, record its video again. This needs a build of the web client, ffmpeg and Playwright (`npm install --no-save playwright`):
+
+```bash
+node scripts/examples.mjs --record host-status
+```
+
 ## Code checks
 
 CI also checks all code with ESLint and its formatting with Prettier. It fails when a lockfile does not match its `package.json`:
