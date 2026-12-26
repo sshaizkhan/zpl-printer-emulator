@@ -11,7 +11,7 @@ const store = createStore({
   defaults,
   firstPrinter: readEnvironment(env, defaults),
 });
-const { server, printers } = createWebServer({ store, labelaryUrl: env.LABELARY_URL });
+const { server, printers } = createWebServer({ store, labelaryUrl: env.LABELARY_URL, password: env.PASSWORD });
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`ZPL Printer Web Server running on http://0.0.0.0:${PORT}`);

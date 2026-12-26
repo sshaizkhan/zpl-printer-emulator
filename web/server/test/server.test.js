@@ -73,6 +73,7 @@ before(async () => {
       ...process.env,
       PORT: String(httpPort),
       CONFIG_DIR: configDir,
+      PASSWORD: '',
       LABELARY_URL: `http://127.0.0.1:${labelaryPort}`,
     },
     stdio: ['ignore', 'ignore', 'inherit'],

@@ -108,6 +108,7 @@ WEB_PORT=5000 docker compose --profile web up -d
 
 **Web:**
 - `PORT` - Web UI and API port (default: 4000)
+- `PASSWORD` - Password for the web UI and API, see [Password](api.md#password) (default: none)
 - `CONFIG_DIR` - Where the settings are stored (default: `/app/config`)
 
 **Headless:**

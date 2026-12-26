@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import DesignerTab from './components/designer/DesignerTab';
 import ExamplesTab from './components/examples/ExamplesTab';
+import LoginPage from './components/layout/LoginPage';
 import Sidebar from './components/layout/Sidebar';
 import TopBar from './components/layout/TopBar';
 import FaultsPanel from './components/panels/FaultsPanel';
@@ -21,11 +22,13 @@ export default function App() {
   const darkMode = useStore((state) => state.darkMode);
   const Panel = PANELS[useStore((state) => state.openPanel)];
   const printer = useActivePrinter();
+  const loggedIn = useStore((state) => state.login.loggedIn);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
+  if (!loggedIn) return <LoginPage />;
   if (!printer) return <p className="p-6 text-muted">Connecting to the server...</p>;
   return (
     <div className="flex h-full flex-col lg:flex-row">

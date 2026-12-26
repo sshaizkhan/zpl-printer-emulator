@@ -143,7 +143,7 @@ Two complete projects to copy from: a [webshop in Node.js](examples/node) that p
 ## Limitations
 
 - **Rendering is close to a real printer, not identical.** Text uses substitute fonts, MSI barcodes ignore the bar ratio set with `^BY`, and the stacked kinds of GS1 DataBar are too flat. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
-- **The web API has no login.** Keep it on a trusted network.
+- **The web app and its API have no login by default.** Set a [password](docs/api.md#password) to share them on a network. Printing to the TCP port never needs one, as on a real printer.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
 - **Stored formats and graphics are kept in memory** too. A real printer keeps those on drive `E:` when it is switched off. Labels saved as an image with `^IS` cannot be recalled.

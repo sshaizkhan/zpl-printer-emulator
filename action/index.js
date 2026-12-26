@@ -83,7 +83,7 @@ async function startPrinter({ paper, port, apiPort }) {
     detached: true,
     windowsHide: true,
     stdio: ['ignore', log, log],
-    env: { ...env, PORT: apiPort, CONFIG_DIR: folder },
+    env: { ...env, PORT: apiPort, CONFIG_DIR: folder, PASSWORD: '' }, // a password of the workflow is not meant for it
   });
   const stopped = new Promise((_, reject) => {
     server.on('exit', () => reject(new Error(`The emulator stopped:\n${fs.readFileSync(logFile, 'utf8')}`)));

@@ -13,7 +13,8 @@ export default defineConfig({
   resolve: { alias: { '@core': core } }, // the label designer and the list of faults
   server: {
     port: 3000,
-    proxy: { '/api': server, '/socket.io': { target: server, ws: true } },
+    // As objects, these keep the header Host, which the server compares with Origin when it has a password
+    proxy: { '/api': { target: server }, '/socket.io': { target: server, ws: true } },
     fs: { allow: ['.', core] },
   },
 });

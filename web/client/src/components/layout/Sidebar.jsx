@@ -1,4 +1,4 @@
-import { Moon, Plus, Sun, X } from 'lucide-react';
+import { LogOut, Moon, Plus, Sun, X } from 'lucide-react';
 import * as api from '../../api';
 import { attempt, useStore } from '../../store';
 
@@ -7,8 +7,11 @@ export default function Sidebar() {
   const selectPrinter = useStore((state) => state.selectPrinter);
   const darkMode = useStore((state) => state.darkMode);
   const toggleDarkMode = useStore((state) => state.toggleDarkMode);
+  const hasPassword = useStore((state) => state.login.required);
 
   const add = () => attempt(async () => selectPrinter((await api.addPrinter()).id), 'Printer not added');
+  // Loading the page again forgets the labels
+  const logOut = () => attempt(() => api.logOut().then(() => location.reload()), 'Not logged out');
 
   return (
     <aside className="flex flex-none items-center gap-2 border-b border-line bg-surface px-3 py-2 lg:w-60 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:p-3">
@@ -32,9 +35,16 @@ export default function Sidebar() {
 
       <div className="flex flex-none items-center justify-between text-xs text-muted lg:pl-2">
         <span className="hidden lg:inline">EN Systems &middot; v{__APP_VERSION__}</span>
-        <button onClick={toggleDarkMode} className="btn btn-icon" title="Toggle dark mode">
-          {darkMode ? <Sun size={17} /> : <Moon size={17} />}
-        </button>
+        <div className="flex">
+          <button onClick={toggleDarkMode} className="btn btn-icon" title="Toggle dark mode">
+            {darkMode ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+          {hasPassword && (
+            <button onClick={logOut} className="btn btn-icon" title="Log out">
+              <LogOut size={17} />
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   );

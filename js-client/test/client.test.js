@@ -6,7 +6,10 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { inspect } = require('node:util');
 const { ZplPrinter, ZplPrinterError } = require('..');
+const { createStore } = require('../../web/server/config-store');
+const { createWebServer } = require('../../web/server/server');
 
 const order = (id) => `^XA^FO20,20^A0N,40,40^FDOrder ${id}^FS^FO20,80^BCN,60,N^FD${id}^FS^XZ`;
 let folder, server, url, printer;
@@ -25,7 +28,7 @@ before(async () => {
   url = `http://127.0.0.1:${port}`;
   const { LABELARY_URL, ...env } = process.env;
   server = spawn(process.execPath, [path.join(__dirname, '..', '..', 'web', 'server', 'index.js')], {
-    env: { ...env, PORT: String(port), CONFIG_DIR: folder },
+    env: { ...env, PORT: String(port), CONFIG_DIR: folder, PASSWORD: '' },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   printer = await new ZplPrinter(url + '/').ready();
@@ -197,4 +200,28 @@ test('ZPL can be checked without printing it', async () => {
   const [problem] = await printer.check('^XA^FO900,20^FDx^FS^XZ');
   assert.deepEqual([problem.severity, problem.command, problem.line], ['warning', '^FD', 1]);
   assert.deepEqual(await printer.labels(), []);
+});
+
+test('an emulator with a password only answers a client that has it', async (t) => {
+  const password = 'pässword: 1 €';
+  const store = createStore({ file: path.join(folder, 'protected.json') });
+  const { server: guarded, printers } = createWebServer({ store, password });
+  await new Promise((resolve) => guarded.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    printers.first.stop();
+    guarded.close();
+  });
+  const address = `http://127.0.0.1:${guarded.address().port}`;
+
+  const own = await ZplPrinter.create(address, { password, host: '127.0.0.1', port: String(await freePort()) });
+  assert.match(await own.print('~HS'), /^\x02030,/);
+  assert.ok(!inspect(own).includes(password));
+  assert.equal((await own.config()).password, undefined);
+  await own.remove();
+
+  const refused = (message) => (err) =>
+    err instanceof ZplPrinterError && err.status === 401 && err.message.includes(address) && message.test(err.message);
+  await assert.rejects(new ZplPrinter(address, { password: 'wrong' }).ready(), refused(/refuses the password/));
+  await assert.rejects(new ZplPrinter(address).ready(), refused(/needs a password/));
+  await assert.rejects(ZplPrinter.create(address, { password: 'wrong' }), refused(/refuses the password/));
 });

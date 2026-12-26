@@ -84,6 +84,14 @@ await printer.remove();
 
 If the emulator runs in Docker without host networking, publish the ports of these printers too. They count up from 9100.
 
+## Password
+
+If the emulator has a password, pass it along. It is also an option of `ZplPrinter.create()`:
+
+```js
+const printer = new ZplPrinter('http://localhost:4000', { password: process.env.PRINTER_PASSWORD });
+```
+
 ## Methods
 
 | Method | Description |

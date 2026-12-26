@@ -80,8 +80,25 @@ function compareLabel(label, reference, query) {
 }
 
 /** The routes of the HTTP API, see docs/api.md. */
-function createApi(printers, { labelaryUrl }) {
+function createApi(printers, { labelaryUrl, login }) {
   const api = express.Router();
+
+  // Everybody can use these. All other routes are below the check.
+  api.get('/health', (req, res) => res.json({ status: 'ok' }));
+  api.get('/login', (req, res) => res.json({ required: login.required, loggedIn: login.isLoggedIn(req) }));
+  api.post('/login', express.json(), (req, res) => {
+    login.start(req, res);
+    res.json({ success: true });
+  });
+  api.post('/logout', (req, res) => {
+    login.stop(req, res);
+    res.json({ success: true });
+  });
+  api.use((req, res, next) => {
+    login.check(req);
+    next();
+  });
+
   api.use(express.json());
   api.use(express.text({ type: 'text/plain', limit: MAX_BODY }));
 

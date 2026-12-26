@@ -2,12 +2,32 @@
 
 The web application serves its API on the same port as its UI (4000 by default).
 
-**There is no authentication**, and requests from any website are accepted. Anyone who can reach the port can change settings, including the folder labels are saved to. Keep it on a trusted network.
+**By default there is no login**, and requests from any website are accepted. Anyone who can reach the port can change settings, including the folder labels are saved to. Keep it on a trusted network, or set a password.
+
+## Password
+
+Start the web application with the environment variable `PASSWORD` to protect the web app, the API and the Socket.IO events. Programs send the password with every request:
+
+```bash
+curl -s localhost:4000/api/config -H 'Authorization: Bearer <password>'
+```
+
+HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without the right password, the answer is 401.
+
+- **Browsers** show a login page. They stay logged in for 24 hours, until they log out or the server is restarted.
+- **Guessing** is limited: after 10 wrong passwords in a minute, passwords from that address are refused with 429 until the minute is over. Browsers that are logged in are not affected. Behind a reverse proxy, all clients have the same address.
+- **Other websites** are refused with 403, also with the right password.
+- **HTTPS** needs a reverse proxy, without which the password can be read on the network. The proxy must keep the header `Host`, including the port, or send it as `X-Forwarded-Host`. In nginx: `proxy_set_header Host $http_host;`
+- **Not protected** are the files of the web app, the licences, `/api/health`, and the TCP ports of the printers. Anyone who can reach those can print, as on a real printer.
 
 ## Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| GET | `/api/health` | `{ "status": "ok" }` while the server runs, without a password |
+| GET | `/api/login` | See whether there is a password, and whether this browser is logged in: `{ "required": true, "loggedIn": false }` |
+| POST | `/api/login` | Log a browser in with `{ "password": "..." }`. The answer sets a cookie |
+| POST | `/api/logout` | Log the browser out |
 | GET | `/api/printers` | List all printers and get state |
 | POST | `/api/printers` | Add a new printer |
 | DELETE | `/api/printers/:printerId` | Remove a printer (requires at least one remaining) |

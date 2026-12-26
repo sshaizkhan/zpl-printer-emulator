@@ -101,17 +101,18 @@ class Label {
 /** One printer of a running emulator: the first one, unless printerId is given. */
 class ZplPrinter {
   // Not localhost: Node.js 18 only tries its first address, which can be ::1
-  constructor(url = 'http://127.0.0.1:4000', { printerId } = {}) {
+  constructor(url = 'http://127.0.0.1:4000', { printerId, password } = {}) {
     this.url = url.replace(/\/+$/, '');
     this.printerId = printerId;
+    Object.defineProperty(this, 'password', { value: password }); // not shown when a printer is logged
   }
 
   /** Add a printer with its own port and labels, and start it. Call remove() when done. */
-  static async create(url, { name, ...settings } = {}) {
+  static async create(url, { name, password, ...settings } = {}) {
     const {
       printer: { id },
-    } = await new ZplPrinter(url)._call('POST', '/api/printers', { name });
-    const printer = new ZplPrinter(url, { printerId: id });
+    } = await new ZplPrinter(url, { password })._call('POST', '/api/printers', { name });
+    const printer = new ZplPrinter(url, { printerId: id, password });
     try {
       if (Object.keys(settings).length) await printer.configure(settings);
       await printer.start();
@@ -247,12 +248,15 @@ class ZplPrinter {
   }
 
   async _call(method, path, body, type = 'application/json', timeout = 30000) {
+    const headers = body === undefined ? {} : { 'Content-Type': type };
+    // Unlike a bearer token, this can hold any character
+    if (this.password) headers.Authorization = `Basic ${Buffer.from(`:${this.password}`).toString('base64')}`;
     let status;
     let text;
     try {
       const response = await fetch(this.url + path, {
         method,
-        headers: body === undefined ? {} : { 'Content-Type': type },
+        headers,
         body: type === 'application/json' && body !== undefined ? JSON.stringify(body) : body,
         signal: AbortSignal.timeout(timeout),
       });
@@ -270,6 +274,10 @@ class ZplPrinter {
         `${this.url} is not a ZPL printer emulator, or an old version (${method} ${path} returned ${status})`,
         { status }
       );
+    }
+    if (status === 401) {
+      const problem = this.password ? 'refuses the password' : 'needs a password. Pass it as the option "password"';
+      throw new ZplPrinterError(`The ZPL printer emulator at ${this.url} ${problem}`, { status, details: answer });
     }
     if (status >= 400)
       throw new ZplPrinterError(answer.error || `${method} ${path} returned ${status}`, { status, details: answer });

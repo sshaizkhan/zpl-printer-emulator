@@ -38,7 +38,7 @@ WORKDIR /app/web/server
 ENV NODE_ENV=production PORT=4000 IS_ON=true CONFIG_DIR=/app/config LABELS_PATH=/app/labels
 EXPOSE 4000 9100
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=1s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:${PORT}/api/config || exit 1
+  CMD wget -qO- http://127.0.0.1:${PORT}/api/health || exit 1
 CMD ["node", "index.js"]
 
 FROM node:24-alpine AS desktop-app
