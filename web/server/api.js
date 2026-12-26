@@ -1,7 +1,6 @@
 const express = require('express');
-const { render } = require('../../core');
+const { defaults, render } = require('../../core');
 const { comparePng } = require('./compare');
-const { defaults } = require('./config-store');
 const { MAX_LABELS } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
 

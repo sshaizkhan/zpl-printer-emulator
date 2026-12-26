@@ -13,7 +13,7 @@
     "label",
     "barcode"
   ],
-  "main": "main.js",
+  "main": "desktop/main.js",
   "scripts": {
     "test": "cd core && node --test",
     "lint": "eslint .",
@@ -45,7 +45,6 @@
     "@rabbitholesyndrome/electron-forge-maker-portable": "^0.2.0",
     "@types/node": "^22.0.0",
     "electron": "^33.0.0",
-    "electron-reload": "^2.0.0-alpha.1",
     "eslint": "^9.39.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -55,9 +54,11 @@
   },
   "dependencies": {
     "@goodboy008/labelize-wasm": "1.16.0",
-    "@popperjs/core": "^2.11.8",
-    "bootstrap": "^5.3.2",
+    "cors": "^2.8.5",
     "electron-squirrel-startup": "^1.0.0",
+    "express": "^4.18.2",
+    "pngjs": "^7.0.0",
+    "socket.io": "^4.7.4",
     "update-electron-app": "^3.0.0"
   }
 }

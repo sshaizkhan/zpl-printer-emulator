@@ -74,8 +74,7 @@ function createList() {
   const sections = [...byText].map(([text, packages]) => `${[...packages].sort().join('\n')}\n\n${text}\n`).sort();
   return [
     'ZPL Printer Emulator is distributed with the packages below, each under its own licence.\n' +
-      'The licences of the label renderer are in the folder labelize.\n' +
-      'The icons of the desktop app are from Lucide, see lucide-react.\n',
+      'The licences of the label renderer are in the folder labelize.\n',
     ...sections,
   ].join(`\n${'='.repeat(80)}\n\n`);
 }

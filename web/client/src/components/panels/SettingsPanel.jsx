@@ -35,6 +35,12 @@ export default function SettingsPanel() {
   const checkbox = (key) => ({ checked: isTruthy(settings[key]), onChange: (checked) => change(key, checked) });
   const saveLabels = isTruthy(settings.saveLabels);
 
+  // Only the desktop app can do this, see desktop/preload.js
+  const chooseFolder = async () => {
+    const folder = await window.desktop.chooseFolder();
+    if (folder) change('path', folder);
+  };
+
   return (
     <Panel
       title="Settings"
@@ -99,9 +105,16 @@ export default function SettingsPanel() {
         </div>
         {saveLabels && (
           <>
-            <Field label="Folder" className="col-span-2">
-              <Input {...input('path')} required />
-            </Field>
+            <div className="col-span-2 flex items-end gap-2">
+              <Field label="Folder" className="min-w-0 flex-1">
+                <Input {...input('path')} required />
+              </Field>
+              {window.desktop && (
+                <button type="button" onClick={chooseFolder} className="btn btn-outline">
+                  Choose
+                </button>
+              )}
+            </div>
             <Field label="File type">
               <Select {...select('filetype')} options={FILE_TYPES} />
             </Field>

@@ -57,7 +57,7 @@ Send a label. It appears in the browser:
 echo '^XA^FO50,50^A0N,60,60^FDHello^FS^XZ' | nc -w 1 localhost 9100
 ```
 
-- **Desktop app:** download the installer for Windows, macOS or Linux from the [latest release](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest).
+- **Desktop app:** the same interface in a window of its own, without the HTTP API. Download the installer for Windows, macOS or Linux from the [latest release](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest).
 - **Compose, headless mode and all options:** see [Docker](docs/docker.md).
 - **Without Docker:** see [Contributing](CONTRIBUTING.md).
 

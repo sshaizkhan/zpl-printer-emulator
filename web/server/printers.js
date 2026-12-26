@@ -1,15 +1,18 @@
 const { newPrinter } = require('../../core');
-const { defaults, loadPrinters, savePrinters } = require('./config-store');
 const { HostedPrinter } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
 
-/** Every printer of the server. broadcast(name, data) sends a message to all web clients. */
+/**
+ * Every printer of the server. store keeps their settings, and broadcast(name, data) sends a
+ * message to all web clients.
+ */
 class Printers {
-  constructor({ broadcast, labelaryUrl }) {
+  constructor({ store, broadcast, labelaryUrl }) {
+    this.store = store;
     this.broadcast = broadcast;
     this.labelaryUrl = labelaryUrl;
     this.list = [];
-    for (const settings of loadPrinters()) this._host(settings);
+    for (const settings of store.load()) this._host(settings);
   }
 
   get first() {
@@ -23,7 +26,7 @@ class Printers {
   }
 
   add(name) {
-    const printer = this._host(newPrinter(this._settings(), { ...defaults, name }));
+    const printer = this._host(newPrinter(this._settings(), { ...this.store.defaults, name }));
     this._listChanged();
     return printer;
   }
@@ -59,7 +62,7 @@ class Printers {
   }
 
   _host(settings) {
-    const printer = new HostedPrinter(settings, { labelaryUrl: this.labelaryUrl, savePath: defaults.path });
+    const printer = new HostedPrinter(settings, { labelaryUrl: this.labelaryUrl, savePath: this.store.defaults.path });
     printer.on('message', this.broadcast);
     printer.on('settings-changed', () => this._save());
     this.list.push(printer);
@@ -75,7 +78,7 @@ class Printers {
   }
 
   _save() {
-    savePrinters(this._settings());
+    this.store.save(this._settings());
   }
 
   _listChanged() {

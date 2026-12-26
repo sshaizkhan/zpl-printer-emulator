@@ -102,9 +102,14 @@ async function check() {
   console.log('Answers ~HI');
 
   await send('^XA^FO50,50^A0N,60,60^FDHello^FS^XZ~HI', (text) => text.length > 0);
-  const width = await until('Label', () => evaluate("document.querySelector('img.label-zpl')?.naturalWidth"));
+  const width = await until('Label', () => evaluate("document.querySelector('.strip img')?.naturalWidth"));
   assert.equal(width, 812); // 4 inches at 203 dpi
   console.log('Draws a label');
+
+  const { status } = await fetch(`${await evaluate('location.origin')}/api/labels`);
+  assert.equal(status, 403); // only the window may control the printers
+  assert.equal(await evaluate('typeof window.desktop.chooseFolder'), 'function');
+  console.log('Is closed to other programs');
 }
 
 main().catch((err) => {

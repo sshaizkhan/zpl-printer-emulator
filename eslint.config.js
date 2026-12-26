@@ -13,9 +13,7 @@ module.exports = [
       'no-control-regex': 'off', // printer replies contain STX and ETX
     },
   },
-  { files: ['**/*.js'], ignores: ['web/client/**', 'ZPLPrinter/**'], languageOptions: { sourceType: 'commonjs' } },
-  // The pages of the desktop app can use Node.js too
-  { files: ['ZPLPrinter/**'], languageOptions: { globals: { ...globals.browser, require: 'readonly' } } },
+  { files: ['**/*.js'], ignores: ['web/client/**'], languageOptions: { sourceType: 'commonjs' } },
   { files: ['core/designer/**'], languageOptions: { globals: { structuredClone: 'readonly' } } },
   {
     files: ['web/client/**/*.{js,jsx}'],

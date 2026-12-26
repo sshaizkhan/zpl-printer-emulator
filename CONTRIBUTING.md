@@ -60,7 +60,9 @@ This formats the code:
 yarn format
 ```
 
-## Desktop app (`main.js`, `ZPLPrinter/`)
+## Desktop app (`desktop/`)
+
+The app runs the web server on a free port that only its own window may use, and shows the web interface in it. Change the interface in `web/client`. What it can do only in the app is in `desktop/preload.js`.
 
 ```bash
 yarn install
@@ -70,7 +72,7 @@ yarn install
 yarn start
 ```
 
-`yarn make` builds installers for your operating system.
+Both this and `yarn make` build the web interface first. `yarn make` builds installers for your operating system.
 
 With Node.js 22 or later, this checks that the packaged app starts, answers and prints. Stop anything that uses port 9100 first:
 
@@ -87,11 +89,13 @@ yarn package && node scripts/smoke-desktop.js
 | `core/flags.json` | Every simulated fault, with its label, its bit in `~HQES` and whether it stops printing |
 | `web/server/` | HTTP API and Socket.IO. `api.js` has all routes |
 | `web/client/` | Web UI in React |
-| `main.js`, `ZPLPrinter/` | Desktop app in Electron |
+| `desktop/` | Desktop app in Electron, which shows the web UI |
 | `desktop-server.js` | Headless mode |
 | `js-client/` | JavaScript client for automated tests |
 
-Both user interfaces take the faults and the designer from `core/`. Add a fault or a designer property there, and it appears in both.
+The web UI takes the faults and the designer from `core/`. Add a fault or a designer property there.
+
+The packages in `web/server/package.json` are also in the main `package.json`, for the desktop app.
 
 The renderer's version is set in `package.json` and `core/package.json`. Change both, and copy the licences from the [Labelize release](https://github.com/GoodBoy008/labelize/releases) to `licenses/labelize`. Then unpack its source and list its Rust libraries, which needs Cargo:
 
@@ -107,7 +111,7 @@ Every package that is distributed must have a permissive licence, and its text m
 yarn run licenses
 ```
 
-It fails for a licence that is not allowed yet. CI fails when the file is out of date. Icons of the desktop app are in `ZPLPrinter/icons.svg`. Take new ones from [Lucide](https://lucide.dev), like the web app.
+It fails for a licence that is not allowed yet. CI fails when the file is out of date.
 
 ## Releasing
 
