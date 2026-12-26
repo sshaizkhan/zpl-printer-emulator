@@ -123,7 +123,7 @@ Versions follow the changelog. Add each change that users notice to "Unreleased"
 | Under "Added" | Minor, such as 6.1.0 |
 | Only others | Patch, such as 6.0.1 |
 
-Everything else happens by itself. After a merge into `master` with such entries, the Release workflow sets the next version in all packages and in the changelog, in a commit on `master`. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. Windows apps update themselves to it.
+Everything else happens by itself. After a merge into `master` with such entries, the Release workflow sets the next version in all packages, the changelog and the badge of the README, in a commit on `master`. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. Windows apps update themselves to it.
 
 - A merge without entries releases nothing. To release several changes together, add their entries with the last one.
 - If a check or an installer fails, nothing is published: re-run the failed job.
