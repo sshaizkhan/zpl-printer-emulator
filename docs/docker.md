@@ -33,6 +33,8 @@ This saves every label as a PNG file into `./labels`:
 docker run -d -p 9100:9100 -e SAVE_LABELS=true -e FILETYPE=1 -v "$PWD/labels:/app/labels" ghcr.io/sshaizkhan/zpl-printer-emulator:headless
 ```
 
+Formats and graphics that your application stores on drive `E:` survive a restart of the container. To keep them when you replace it, for example after an update, add a volume: `-v zpl-config:/app/config`.
+
 ## In a Compose file
 
 Your application prints to `zpl-printer`, port 9100:
@@ -105,12 +107,12 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `MODEL`, `FIRMWARE`, `SERIAL_NUMBER` - What the printer says it is
 - `ZPL_PAPER_OUT`, `ZPL_HEAD_OPEN`, `ZPL_RIBBON_OUT`, `ZPL_PRINTER_PAUSED`, `ZPL_HEAD_TOO_HOT` - Set to `true` to report that fault in `~HS` and hold every label
 - `TCP_DELAY`, `TCP_NO_REPLY`, `TCP_DROP_AFTER` - Simulate a bad connection, see [Connection faults](api.md#connection-faults)
+- `CONFIG_DIR` - Where the settings and stored files are kept (default: `/app/config`)
 - `LABELARY_URL` - Render with a Labelary server, such as `https://api.labelary.com`, instead of offline
 
 **Web:**
 - `PORT` - Web UI and API port (default: 4000)
 - `PASSWORD` - Password for the web UI and API, see [Password](api.md#password) (default: none)
-- `CONFIG_DIR` - Where the settings are stored (default: `/app/config`)
 
 **Headless:**
 - `PORT` - TCP port of the printer (default: 9100)
@@ -120,5 +122,5 @@ A headless printer keeps a fault until the container is restarted without it. On
 
 ## Volumes
 
-- `/app/config` - Settings of the printers in the web UI, and what they have stored on drive `E:`
+- `/app/config` - What printers have stored on drive `E:`, and the settings of the printers in the web UI
 - `/app/labels` - Saved labels

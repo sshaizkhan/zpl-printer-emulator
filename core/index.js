@@ -4,9 +4,11 @@ const { describeFaults, errorStatus, isTruthy } = require('./faults');
 const { fields } = require('./fields');
 const { newPrinter, unescapeZpl } = require('./helpers');
 const { render } = require('./render');
+const { StoredFiles } = require('./stored-files');
 const defaults = require('./defaults');
 
 module.exports = {
+  StoredFiles,
   VirtualPrinter,
   defaults,
   describeFaults,

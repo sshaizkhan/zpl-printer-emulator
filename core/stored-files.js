@@ -1,4 +1,3 @@
-const { mkdir, rename, rm, writeFile } = require('fs/promises');
 const fs = require('fs');
 const path = require('path');
 
@@ -59,6 +58,7 @@ class StoredFiles {
 
   // The old file is only replaced by a complete one
   async _write(file, files) {
+    const { mkdir, rename, rm, writeFile } = fs.promises;
     if (!files.length) return rm(file, { force: true });
     await mkdir(this.folder, { recursive: true });
     await writeFile(`${file}.tmp`, JSON.stringify({ files }));

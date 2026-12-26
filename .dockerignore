@@ -4,6 +4,8 @@
 **/dist
 **/test
 **/*.log
+**/stored-files
+**/config.json
 out
 docs
 action
