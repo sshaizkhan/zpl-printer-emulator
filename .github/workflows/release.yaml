@@ -3,11 +3,13 @@ name: Release
 # After every merge into master:
 # - A version without a tag is released: all checks, the installers, the tag and the release.
 #   Windows apps then update themselves to it.
-# - Unreleased entries in the changelog get a pull request that sets the next version.
+# - Unreleased entries in the changelog set the next version, in a commit on master. It is released
+#   by a run of its own.
 # A pull request that changes how the installers are made builds them too, but publishes nothing.
 on:
   push:
     branches: [ master ]
+  workflow_dispatch: # by the last job, because a commit of a workflow starts no other one
   pull_request:
     paths:
       - .github/workflows/release.yaml
@@ -25,7 +27,7 @@ concurrency:
 jobs:
   version:
     name: Look for a new version
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -117,7 +119,7 @@ jobs:
       - name: Write the release notes
         run: node scripts/version.mjs --notes | tee notes.md
       - name: Create the tag and publish the release
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         run: |
           # The tag exists already if this job is run again
           gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent ||
@@ -129,37 +131,33 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
 
   next-version:
-    name: Propose the next version
+    name: Set the next version
     needs: [ version, release ]
     if: ${{ !cancelled() && needs.version.result == 'success' && (needs.version.outputs.is-new == 'false' || needs.release.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: write
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@v7
-      - name: Set the version, and open or update the pull request
+      - name: Set the version on master, and release it
         run: |
           version=$(node scripts/version.mjs --bump)
           if [ -z "$version" ]; then
             echo "There is nothing to release"
             exit
           fi
-          title="Set the version to $version"
-          git config user.name "$(git log -1 --format=%an)"
-          git config user.email "$(git log -1 --format=%ae)"
-          git checkout -b "$BRANCH"
-          git commit --all --message "$title"
-          git push --force origin "$BRANCH" # only this job writes to it
-
-          number=$(gh pr list --head "$BRANCH" --base master --json number --jq '.[].number')
-          body="Merging this releases version $version: all checks run, the installers are built, and the release is published with the entries of the changelog. Windows apps then update themselves to it."
-          if [ -n "$number" ]; then
-            gh pr edit "$number" --title "$title" --body "$body"
-          elif ! gh pr create --head "$BRANCH" --base master --title "$title" --body "$body"; then
-            echo "::warning::Open the pull request yourself: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/master...$BRANCH?expand=1 - or allow it in Settings, Actions, General: Allow GitHub Actions to create and approve pull requests"
+          sha=$(bash scripts/commit-changes.sh "Set the version to $version")
+          # This does nothing if master has moved on. Then the run for the newer commit does all of it.
+          if ! gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/master" --silent -f "sha=$sha"; then
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" != "$GITHUB_SHA" ]; then
+              echo "There is a newer commit on master"
+              exit
+            fi
+            echo "::error::Version $version was not set. Workflows must be allowed to push to master: in Settings, Branches, master, turn off 'Require a pull request before merging'"
+            exit 1
           fi
+          gh workflow run release.yaml --ref master
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: release/next
