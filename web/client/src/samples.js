@@ -7,7 +7,7 @@ export const HELLO_WORLD = `^XA
 export const SHIPPING_LABEL = `^XA
 ^FO50,50^A0N,40,40^FDShipping Label^FS
 ^FO50,100^GB700,1,3^FS
-^FO50,120^A0N,25,25^FDFrom: EN Systems Corp.^FS
+^FO50,120^A0N,25,25^FDFrom: Example Corp.^FS
 ^FO50,155^A0N,25,25^FD123 Main Street^FS
 ^FO50,190^A0N,25,25^FDNew York, NY 10001^FS
 ^FO50,240^GB700,1,3^FS
