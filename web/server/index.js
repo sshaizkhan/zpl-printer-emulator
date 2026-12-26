@@ -19,4 +19,9 @@ server.listen(PORT, '0.0.0.0', () => {
 });
 
 // Without this, Docker waits ten seconds before it stops the container
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => process.exit());
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, async () => {
+    await store.files.saving;
+    process.exit();
+  });
+}

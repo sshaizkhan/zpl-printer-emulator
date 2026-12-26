@@ -15,7 +15,7 @@ Without a tag you get the latest version. Use a tag such as `6` or `6.5.0`, or `
 docker run -d -p 4000:4000 -p 9100:9100 -v zpl-config:/app/config ghcr.io/sshaizkhan/zpl-printer-emulator
 ```
 
-The UI and the [API](api.md) are at `http://localhost:4000`, and the first printer is on port 9100. Publish one more port for each printer you add. The volume keeps the settings.
+The UI and the [API](api.md) are at `http://localhost:4000`, and the first printer is on port 9100. Publish one more port for each printer you add. The volume keeps the settings, and the formats and graphics on drive `E:`.
 
 [Variables](#environment-variables) set up the first printer, for example for 50 x 30 mm labels at 300 dpi:
 
@@ -120,5 +120,5 @@ A headless printer keeps a fault until the container is restarted without it. On
 
 ## Volumes
 
-- `/app/config` - Settings of the printers in the web UI
+- `/app/config` - Settings of the printers in the web UI, and what they have stored on drive `E:`
 - `/app/labels` - Saved labels
