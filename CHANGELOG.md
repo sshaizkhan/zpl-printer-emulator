@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.5.0
 
 ### Added
 - Docker images for Intel and ARM are published with every release: `ghcr.io/sshaizkhan/zpl-printer-emulator`, and the same with `:headless`.
