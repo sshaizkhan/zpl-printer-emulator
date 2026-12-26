@@ -1,7 +1,7 @@
 {
   "name": "zpl-printer",
   "productName": "ZPL Printer",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "description": "Virtual Zebra printer: renders ZPL II labels offline and answers printer commands such as ~HS, ~HQES and ^HH",
   "keywords": [
     "zpl",

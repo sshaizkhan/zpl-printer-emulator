@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.1.0
 
 ### Added
 - `^LL` sets the length of labels on continuous paper, which `^MNN` or `ezpl.media_type` selects. On paper with separate labels it only counts as `^LL400,Y`, like on a printer, and the emulator tells when a length does not count.
