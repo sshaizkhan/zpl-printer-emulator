@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.9.0
 
 ### Added
 - A new label designer. It works on the ZPL itself: what you change on the canvas changes only its own commands, and what you type in the ZPL appears on the canvas. Every element looks as the printer draws it.
