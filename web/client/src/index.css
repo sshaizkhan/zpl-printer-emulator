@@ -79,11 +79,13 @@
     @apply block w-full rounded-lg border border-line bg-surface px-3 text-ink transition-colors placeholder:text-muted;
     @apply focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:opacity-50;
   }
-  .field:not(textarea) {
+  .field:not(textarea, pre) {
     @apply h-9;
   }
-  textarea.field {
-    @apply resize-none bg-sunken py-2.5 font-mono text-[13px] leading-relaxed;
+  textarea.field,
+  pre.field {
+    @apply resize-none whitespace-pre-wrap bg-sunken py-2.5 font-mono text-[13px] leading-relaxed;
+    overflow-wrap: anywhere;
   }
   .reply {
     @apply overflow-auto rounded-lg bg-[#16191d] p-3 font-mono text-xs leading-relaxed text-[#cfe8d8];
@@ -93,6 +95,9 @@
     @apply rounded-sm bg-[#a3aff5] px-0.5 text-[#0f1215];
   }
 
+  .field mark {
+    @apply rounded-sm bg-accent/20 text-accent;
+  }
   /* The examples: a list, the text and the printer beside each other where there is room */
   .examples {
     container-type: inline-size;

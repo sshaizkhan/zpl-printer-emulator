@@ -1,8 +1,8 @@
 /**
- * Writes docs/examples.md from the examples of the web app, and records their videos.
+ * Writes docs/examples.md and docs/examples from the examples of the web app, and records their videos.
  *
- *   node scripts/examples.mjs             write the page
- *   node scripts/examples.mjs --check     only check that the page is up to date
+ *   node scripts/examples.mjs             write the pages
+ *   node scripts/examples.mjs --check     only check that the pages are up to date
  *   node scripts/examples.mjs --record    record all videos, or only those with the given IDs
  *
  * Recording needs a build of the web client, ffmpeg and Playwright (npm install --no-save playwright).
@@ -20,48 +20,70 @@ import { fileURLToPath } from 'node:url';
 import { EXAMPLES, GROUPS } from '../web/client/src/examples/index.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const PAGE = path.join(ROOT, 'docs/examples.md');
 const VIDEOS = path.join(ROOT, 'docs/images/examples');
 const RECORDERS = 4; // printers that are recorded at the same time
 const VIEWPORT = { width: 920, height: 850 };
 
-function page() {
-  const lines = [
-    '<!-- Written by scripts/examples.mjs from web/client/src/examples. Do not edit it here. -->',
+const NOTE = '<!-- Written by scripts/examples.mjs from web/client/src/examples. Do not edit it here. -->';
+
+/** The pages of the documentation: { path: content } */
+function pages() {
+  const index = [
+    NOTE,
     '# Examples',
     '',
-    'Every command, shown on the virtual printer. The same examples are in the web app under **Examples**, where you can change the ZPL and run it yourself.',
+    'Every command, shown on the virtual printer, with a video of each. The same examples are in the web app under **Examples**, where you can change the ZPL and run it yourself.',
     '',
+    '| Group | Commands |',
+    '|---|---|',
+    ...GROUPS.map(({ id, title, examples }) => {
+      const links = examples.map((example) => `[\`${example.command}\`](examples/${id}.md#${example.id})`);
+      return `| [${title}](examples/${id}.md) | ${links.join(' ')} |`;
+    }),
   ];
-  for (const { title, examples } of GROUPS) {
-    lines.push(`- ${title}: ${examples.map(({ id, command }) => `[\`${command}\`](#${id})`).join(' ')}`);
+  const result = { 'docs/examples.md': index };
+  for (const { id, title, examples } of GROUPS) {
+    result[`docs/examples/${id}.md`] = [
+      NOTE,
+      `# ${title}`,
+      '',
+      `[All examples](../examples.md)`,
+      '',
+      ...examples.map((example) => `- [\`${example.command}\` ${example.name}](#${example.id})`),
+      ...examples.flatMap(describe),
+    ];
   }
-  for (const { title, examples } of GROUPS) {
-    lines.push('', `## ${title}`);
-    for (const { id, command, name, summary, when, zpl, parts, steps } of examples) {
-      lines.push(
-        '',
-        `<a id="${id}"></a>`,
-        '',
-        `### \`${command}\` ${name}`,
-        '',
-        summary,
-        when,
-        '',
-        '```zpl',
-        zpl.trimEnd(),
-        '```',
-        '',
-        `![Video: ${steps.map(({ say }) => say.replaceAll('`', '')).join(' ')}](images/examples/${id}.webp)`,
-        '',
-        '| Part | Meaning |',
-        '|---|---|',
-        ...Object.values(parts).map((part) => `| ${part.name.replaceAll('|', '\\|')} | ${part.text} |`)
-      );
-    }
-  }
-  return `${lines.join('\n')}\n`;
+  return Object.fromEntries(Object.entries(result).map(([file, lines]) => [file, `${lines.join('\n')}\n`]));
 }
+
+const describe = ({ id, command, name, format, summary, when, zpl, parts, steps }) => [
+  '',
+  `<a id="${id}"></a>`,
+  '',
+  `## \`${command}\` ${name}`,
+  '',
+  summary,
+  when,
+  '',
+  `![Video: ${steps.map(({ say }) => say.replaceAll('`', '')).join(' ')}](../images/examples/${id}.webp)`,
+  '',
+  '```zpl',
+  zpl.trimEnd(),
+  '```',
+  '',
+  ...(format ? [`Format: \`${format}\``, ''] : []),
+  '| Part | Meaning |',
+  '|---|---|',
+  ...Object.values(parts).map((part) => `| ${escapeCell(part.name)} | ${escapeCell(part.text)} |`),
+];
+
+// Outside of `code`, Markdown needs a backslash before these characters. A | ends a cell even inside of it.
+const escapeCell = (text) =>
+  text
+    .split('`')
+    .map((part, i) => (i % 2 ? part : part.replace(/[\\*_]/g, '\\$&')))
+    .join('`')
+    .replaceAll('|', '\\|');
 
 async function freePort() {
   const server = net.createServer().listen(0, '127.0.0.1');
@@ -180,13 +202,15 @@ if (mode === '--record') {
 } else if (mode === '--check') {
   const missing = EXAMPLES.filter(({ id }) => !existsSync(path.join(VIDEOS, `${id}.webp`)));
   const problems = missing.map(({ id }) => `There is no video of ${id}. Run node scripts/examples.mjs --record ${id}`);
-  if (readFileSync(PAGE, 'utf8') !== page()) {
-    problems.push('docs/examples.md is out of date. Run node scripts/examples.mjs');
+  for (const [file, content] of Object.entries(pages())) {
+    const current = existsSync(path.join(ROOT, file)) && readFileSync(path.join(ROOT, file), 'utf8');
+    if (current !== content) problems.push(`${file} is out of date. Run node scripts/examples.mjs`);
   }
   if (problems.length) {
     console.error(problems.join('\n'));
     process.exitCode = 1;
   }
 } else {
-  writeFileSync(PAGE, page());
+  mkdirSync(path.join(ROOT, 'docs/examples'), { recursive: true });
+  for (const [file, content] of Object.entries(pages())) writeFileSync(path.join(ROOT, file), content);
 }

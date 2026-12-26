@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- Web: Examples show what each printer command does, step by step on the virtual printer. Change the ZPL and run it yourself. `docs/examples.md` has a video of each.
+- Web: Examples show what each supported command does, step by step on the virtual printer. Change the ZPL and run it yourself. [docs/examples.md](docs/examples.md) has a video of each.
 - Web: labels come out of the virtual printer on a strip. Every new label pushes the others down, until you tear them off. Torn off labels stay in the list.
 - A JavaScript client for automated tests, in `js-client/`.
 - For automated tests: `GET /api/labels/wait` waits until a label with a given text or barcode is printed, `compare` checks a label against a reference image, and `image.png` returns it as a file.
@@ -20,6 +20,9 @@
 - Web: "Edit ZPL" opens the ZPL of a printed label, to change and send it again.
 
 ### Fixed
+- `^B3` with a check character printed the barcode without it.
+- `^B9` with 10 digits, as printers expect them, was not printed.
+- `^B2` with an odd number of digits added a check digit. It now adds a 0 at the front, like a printer.
 - Listing or clearing the labels of a printer that does not exist reported success. It now returns 404.
 - Labels sent over TCP while another was rendering were lost or printed twice.
 - Zebra driver output starting with `CT~~CD` was mistaken for base64 and corrupted.

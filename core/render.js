@@ -34,16 +34,44 @@ function loadLabelize() {
   return engine;
 }
 
+const CODE39 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%';
+
+// What a printer does with the data of a barcode, but Labelize does not
+const BARCODE_DATA = {
+  2: (data, parameters) => (parameters[4]?.toUpperCase() !== 'Y' && data.length % 2 ? `0${data}` : data),
+  3: (data, parameters) => {
+    const values = [...data].map((character) => CODE39.indexOf(character));
+    if (parameters[1]?.toUpperCase() !== 'Y' || values.includes(-1)) return data;
+    return data + CODE39[values.reduce((sum, value) => sum + value, 0) % 43]; // check character
+  },
+  9: (data) => (/^\d{10}$/.test(data) ? `0${data}` : data), // UPC-E without the number system
+};
+
+function forLabelize(zpl) {
+  return zpl
+    .replace(/(\^B([239])([^^~]*)(?:\^(?!F[DSV]|B|XZ)[^^~]*)*\^F[DV])([^^]*)/gi, (_, start, type, parameters, data) => {
+      const text = data.replace(/[\r\n]/g, '');
+      return start + BARCODE_DATA[type](text, parameters.trim().split(','));
+    })
+    .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
+}
+
 async function renderOffline(zpl, { density }, { width, height }, format) {
   const labelize = await loadLabelize();
   // A label has a whole number of dots, e.g. 812 for 4 inches at 203 dpi
   const dpmm = parseInt(density, 10);
   const mm = (inches) => Math.max(1, Math.floor(inches * dpi(dpmm))) / dpmm;
-  // Labelize skips a last field without ^FS, which printers do print
-  const closed = zpl.replace(/\^XZ/gi, '^FS^XZ');
   try {
     return Buffer.from(
-      labelize.lz_render_lang(Buffer.from(closed, 'utf8'), mm(width), mm(height), dpmm, true, format === 'pdf', 'zpl')
+      labelize.lz_render_lang(
+        Buffer.from(forLabelize(zpl), 'utf8'),
+        mm(width),
+        mm(height),
+        dpmm,
+        true,
+        format === 'pdf',
+        'zpl'
+      )
     );
   } catch (err) {
     if (err instanceof WebAssembly.RuntimeError) engine = undefined; // it crashed: load a fresh copy next time

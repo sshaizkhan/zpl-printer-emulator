@@ -85,6 +85,16 @@ test('a last field without ^FS is printed', async () => {
   assert.deepEqual(await render(LABEL.replace('^FS', ''), defaults), await render(LABEL, defaults));
 });
 
+test('completes barcode data like a printer', async () => {
+  const field = (barcode, data) => render(`^XA^FO50,50^BY3${barcode}^FD${data}^FS^XZ`, defaults);
+  // The check character of Code 39 is asked for with Y
+  assert.deepEqual(await field('^B3N,Y,100', 'BIN 7'), await field('^B3N,N,100', 'BIN 7B'));
+  // Interleaved 2 of 5 needs pairs of digits
+  assert.deepEqual(await field('^B2N,100', '12345'), await field('^B2N,100', '012345'));
+  // UPC-E is given as manufacturer and product, without the number system
+  assert.deepEqual(await field('^B9N,100', '1230000045'), await field('^B9N,100', '01230000045'));
+});
+
 test('a PDF is rendered offline', async () => {
   assert.equal((await render(LABEL, defaults, { format: 'pdf' })).subarray(0, 5).toString(), '%PDF-');
 });
