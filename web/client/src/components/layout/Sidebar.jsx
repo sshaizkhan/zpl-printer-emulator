@@ -3,6 +3,8 @@ import * as api from '../../api';
 import { IS_DEMO } from '../../is-demo';
 import { attempt, useStore } from '../../store';
 
+const REPOSITORY = 'https://github.com/sshaizkhan/zpl-printer-emulator';
+
 export default function Sidebar() {
   const printers = useStore((state) => state.printers);
   const selectPrinter = useStore((state) => state.selectPrinter);
@@ -35,7 +37,14 @@ export default function Sidebar() {
       </nav>
 
       <div className="flex flex-none items-center justify-between text-xs text-muted lg:pl-2">
-        <span className="hidden lg:inline">EN Systems &middot; v{__APP_VERSION__}</span>
+        <a
+          href={REPOSITORY}
+          target="_blank"
+          className="hidden hover:text-ink lg:inline"
+          title="Open the project on GitHub"
+        >
+          v{__APP_VERSION__}
+        </a>
         <div className="flex">
           <button onClick={toggleDarkMode} className="btn btn-icon" title="Toggle dark mode">
             {darkMode ? <Sun size={17} /> : <Moon size={17} />}

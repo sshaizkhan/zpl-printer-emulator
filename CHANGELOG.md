@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The web and desktop app no longer show "EN Systems", a name from an earlier project. The version links to this project instead.
+
 ## 6.6.0
 
 ### Added
