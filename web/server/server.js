@@ -6,6 +6,7 @@ const { Server: SocketServer } = require('socket.io');
 const { createApi } = require('./api');
 const { Login } = require('./login');
 const { Printers } = require('./printers');
+const { ignoreOtherUpgrades } = require('./upgrades');
 
 const CLIENT = path.join(__dirname, '..', 'client', 'dist'); // exists after `npm run build`
 const LICENSES = path.join(__dirname, '..', '..', 'licenses');
@@ -37,7 +38,9 @@ function createWebServer({ store, labelaryUrl, licenses = LICENSES, key, passwor
   const io = new SocketServer(server, {
     cors: isPublic ? { origin: '*' } : undefined,
     allowRequest: (req, answer) => answer(null, mayConnect(req)),
+    destroyUpgrade: false, // left to ignoreOtherUpgrades()
   });
+  ignoreOtherUpgrades(server, io.path());
   const printers = new Printers({ store, labelaryUrl, broadcast: (name, data) => io.emit(name, data) });
 
   app.use((req, res, next) => (isAllowed(req) ? next() : res.status(403).json({ error: 'Not allowed' })));

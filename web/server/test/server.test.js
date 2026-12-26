@@ -112,6 +112,30 @@ for (const gap of [200, 450]) {
   });
 }
 
+test('a client that asks for HTTP/2 gets an answer over HTTP/1.1', async () => {
+  const { hostname, port } = new URL(base);
+  const upgrade = 'Connection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\nHTTP2-Settings: AAEAAEAA\r\n';
+  const ask = async (head, body = '') => {
+    const sock = net.connect(port, hostname);
+    sock.write(`${head} HTTP/1.1\r\nHost: x\r\n`);
+    await wait(20); // in several packets
+    sock.write(`${upgrade}Content-Type: text/plain\r\nContent-Length: ${body.length}\r\n\r\n${body.slice(0, 2)}`);
+    await wait(20);
+    sock.write(`${body.slice(2)}GET /api/health HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`);
+    let answer = '';
+    for await (const data of sock) answer += data;
+    return answer;
+  };
+  assert.match(await ask('POST /api/print', '~HI'), /^HTTP\/1\.1 200 OK[^]*ZPL-EMULATOR[^]*HTTP\/1\.1 200 OK/);
+  // Longer than Socket.IO waits before it closes a connection that asks for something else
+  assert.match(await ask('GET /api/labels/wait?timeout=1200'), /^HTTP\/1\.1 408 [^]*HTTP\/1\.1 200 OK/);
+
+  const webSocket = 'Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n';
+  const sock = net.connect(port, hostname, () => sock.write(`GET /other HTTP/1.1\r\nHost: x\r\n${webSocket}`));
+  sock.on('error', () => {});
+  await new Promise((resolve) => sock.once('close', resolve));
+});
+
 test('a status query is answered while a label is still rendering', async () => {
   const sock = await connect();
   sock.write('^XA^FDA^FS^XZ~HS');
