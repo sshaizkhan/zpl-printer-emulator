@@ -38,6 +38,12 @@ In JavaScript, use the [client](../js-client/README.md). The action has a copy o
 - run: npm install --no-save "${{ steps.printer.outputs.js-client }}"
 ```
 
+The [Python client](../python-client/README.md) is there too:
+
+```yaml
+- run: pip install "${{ steps.printer.outputs.python-client }}"
+```
+
 Attach the printed labels to the run as images:
 
 ```yaml
@@ -70,7 +76,7 @@ For files with different label sizes, use the action once for each size, with `s
 | `errors`, `warnings` | How many were found, if `files` is set |
 | `url` | Address of the HTTP API, such as `http://localhost:4000` |
 | `labels` | Folder in which each printed label is saved as a PNG file |
-| `js-client` | Folder of the JavaScript client |
+| `js-client`, `python-client` | Folders of the JavaScript and the Python client |
 | `pid` | Process ID of the emulator, to stop it earlier |
 
 `v6` is always the latest version 6. An update can change how labels are rendered, so use a complete version such as `v6.4.0` if your tests compare images.
@@ -82,4 +88,4 @@ Both are small but complete applications. Copy one to start:
 | | |
 |---|---|
 | **[Webshop in Node.js](../examples/node)**<br>Prints a 4 x 6 inch shipping label for each parcel of an order, with an SSCC barcode and a QR code. Its tests cover long and foreign addresses, text that contains ZPL commands, and a printer without paper. | <img src="../examples/node/test/labels/shipping-label.png" width="220" alt="Shipping label with sender, recipient, weight, QR code and SSCC barcode"> |
-| **[Shelf labels in Python](../examples/python)**<br>Prints 50 x 30 mm price labels at 300 dpi from a price list, with layouts stored in the printer. Only uses Python's own modules, also for the tests. | <img src="../examples/python/test/labels/shelf-label.png" width="220" alt="Price label for an oat drink"><br><br><img src="../examples/python/test/labels/sale-label.png" width="220" alt="Sale label with the old and the new price"> |
+| **[Shelf labels in Python](../examples/python)**<br>Prints 50 x 30 mm price labels at 300 dpi from a price list, with layouts stored in the printer. The application only uses Python's own modules, and its tests the Python client. | <img src="../examples/python/test/labels/shelf-label.png" width="220" alt="Price label for an oat drink"><br><br><img src="../examples/python/test/labels/sale-label.png" width="220" alt="Sale label with the old and the new price"> |

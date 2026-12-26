@@ -22,6 +22,7 @@ jobs:
           unit: mm
           density: 12
 
+      - run: pip install "${{ steps.printer.outputs.python-client }}"
       - run: python -m unittest discover -s test
 
       - name: Print the whole price list

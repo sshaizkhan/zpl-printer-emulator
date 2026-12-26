@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zpl-printer-client"
+version = "6.6.1"
+description = "Test what your application prints on Zebra printers, with ZPL Printer Emulator"
+readme = "README.md"
+license = "ISC"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Shahwaz Khan" }]
+keywords = ["zpl", "zebra", "label", "printer", "emulator", "testing"]
+classifiers = [
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Topic :: Printing",
+  "Topic :: Software Development :: Testing",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/sshaizkhan/zpl-printer-emulator"
+Changelog = "https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/CHANGELOG.md"
+
+[tool.hatch.build.targets.sdist]
+include = ["/zpl_printer_client"]
+
+[tool.ruff]
+line-length = 120
+lint.select = ["E", "F", "I", "UP", "B", "RUF100"]

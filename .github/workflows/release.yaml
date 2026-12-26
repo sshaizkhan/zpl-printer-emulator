@@ -172,6 +172,52 @@ jobs:
         env:
           TAG: ${{ needs.version.outputs.tag || 'v0.0.0' }}
 
+  # Both packages are published without a token: npm and PyPI trust this workflow. Set the variables
+  # PUBLISH_NPM and PUBLISH_PYPI of the repository to "true" once they do, see CONTRIBUTING.md.
+  npm:
+    name: JavaScript client for npm
+    needs: [ version, release ]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # trusted publishing needs npm 11.5
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm pack --dry-run
+        working-directory: js-client
+      - name: Publish it, unless this version is there already
+        if: github.event_name != 'pull_request' && vars.PUBLISH_NPM == 'true'
+        run: npm view "zpl-printer-client@${TAG#v}" version | grep . || npm publish
+        working-directory: js-client
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+
+  pypi:
+    name: Python client for PyPI
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run build python-client
+      - name: Publish it, unless this version is there already
+        if: github.event_name != 'pull_request' && vars.PUBLISH_PYPI == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python-client/dist
+          skip-existing: true
+
   badge:
     name: Show the version in the README
     needs: release

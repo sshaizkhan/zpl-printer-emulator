@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = new URL('../', import.meta.url);
 const CHANGELOG = 'CHANGELOG.md';
 const PACKAGES = ['', 'core/', 'web/', 'web/server/', 'web/client/', 'js-client/'];
+const PYTHON_PACKAGE = 'python-client/pyproject.toml';
 const LOCK_FILES = ['core/', 'web/', 'web/server/', 'web/client/'];
 const REPOSITORY = 'https://github.com/sshaizkhan/zpl-printer-emulator';
 
@@ -30,10 +31,12 @@ export function nextVersion(version, changes) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
-/** Replace the version of a package.json, or both of a package-lock.json. The rest stays as it is. */
-export function setVersion(json, from, to, count = 1) {
+/** Replace the version of a package.json or pyproject.toml, or both of a package-lock.json. The rest stays as it is. */
+export function setVersion(text, from, to, count = 1) {
   let left = count;
-  const changed = json.replaceAll(`"version": "${from}"`, (match) => (left-- > 0 ? `"version": "${to}"` : match));
+  const changed = text.replace(/("version": |^version = )"([^"]+)"/gm, (match, name, version) =>
+    version === from && left-- > 0 ? `${name}"${to}"` : match
+  );
   if (left > 0) throw new Error(`Version ${from} was not found`);
   return changed;
 }
@@ -50,8 +53,7 @@ function bump() {
   const changelog = read(CHANGELOG);
   const next = nextVersion(version, findSection(changelog, 'Unreleased'));
   if (!next) return;
-  for (const folder of PACKAGES) {
-    const file = `${folder}package.json`;
+  for (const file of [...PACKAGES.map((folder) => `${folder}package.json`), PYTHON_PACKAGE]) {
     write(file, setVersion(read(file), version, next));
   }
   for (const folder of LOCK_FILES) {

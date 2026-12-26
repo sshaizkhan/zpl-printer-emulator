@@ -31,7 +31,8 @@ jobs:
         run: |
           versions=$(for f in package.json core/package.json web/package.json web/server/package.json web/client/package.json js-client/package.json; do
             node -p "require('./$f').version"
-          done | sort -u)
+          done; sed -n 's/^version = "\(.*\)"/\1/p' python-client/pyproject.toml)
+          versions=$(echo "$versions" | sort -u)
           echo "$versions"
           test "$(echo "$versions" | wc -l)" -eq 1
       - name: Check that desktop and web use the same renderer version
@@ -121,6 +122,10 @@ jobs:
           unit: mm
           density: 12
           start: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: pip install "${{ steps.printer.outputs.python-client }}"
       - run: python -m unittest discover -s test
         working-directory: examples/python
       - name: Print to the port of the action, and find the label in its folder
@@ -132,6 +137,40 @@ jobs:
         env:
           URL: ${{ steps.printer.outputs.url }}
           LABELS: ${{ steps.printer.outputs.labels }}
+
+  python:
+    name: Python client (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: [ '3.9', '3.14' ]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: web/server
+      - name: Install it as a package
+        run: pip install ./python-client
+      - name: Test the installed package
+        run: python -m unittest discover -s python-client/test
+        env:
+          TEST_INSTALLED: 1
+      - name: Lint and check the types
+        if: matrix.python == '3.14'
+        run: |
+          pip install ruff==0.17.8 mypy==2.5.0
+          ruff check --config python-client/pyproject.toml python-client examples/python
+          ruff format --config python-client/pyproject.toml --check python-client examples/python
+          mypy --strict python-client/zpl_printer_client
 
   platform:
     name: Tests and desktop app (${{ matrix.name }})
