@@ -1,34 +1,33 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { AlertTriangle, CheckCircle, Info, X, XCircle } from 'lucide-react';
 import { useStore } from '../../store';
 
 const VISIBLE_MS = 4000;
 
 const STYLES = {
-  success: {
-    icon: CheckCircle,
-    colors:
-      'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300',
-  },
-  error: {
-    icon: XCircle,
-    colors: 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300',
-  },
-  warning: {
-    icon: AlertTriangle,
-    colors:
-      'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300',
-  },
-  info: {
-    icon: Info,
-    colors: 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
-  },
+  success: { icon: CheckCircle, color: 'text-ok' },
+  error: { icon: XCircle, color: 'text-bad' },
+  warning: { icon: AlertTriangle, color: 'text-warn' },
+  info: { icon: Info, color: 'text-muted' },
 };
 
 export default function Notifications() {
   const notifications = useStore((state) => state.notifications);
+  const ref = useRef(null);
+
+  // As a popover that is shown again, it is above any dialog that was opened in the meantime
+  useLayoutEffect(() => {
+    ref.current.hidePopover();
+    ref.current.showPopover();
+  }, [notifications]);
+
   return (
-    <div role="status" className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-96 flex-col gap-2">
+    <div
+      ref={ref}
+      popover="manual"
+      role="status"
+      className="pointer-events-none inset-x-4 bottom-16 top-auto m-0 flex w-auto flex-col items-center gap-2 overflow-visible bg-transparent p-0 text-ink lg:left-60"
+    >
       {notifications.map((notification) => (
         <Notification key={notification.id} {...notification} />
       ))}
@@ -38,7 +37,7 @@ export default function Notifications() {
 
 function Notification({ id, text, type }) {
   const dismiss = useStore((state) => state.dismissNotification);
-  const { icon: Icon, colors } = STYLES[type] ?? STYLES.info;
+  const { icon: Icon, color } = STYLES[type] ?? STYLES.info;
 
   useEffect(() => {
     const timer = setTimeout(() => dismiss(id), VISIBLE_MS);
@@ -46,17 +45,11 @@ function Notification({ id, text, type }) {
   }, [id, dismiss]);
 
   return (
-    <div
-      className={`pointer-events-auto flex animate-notification items-start gap-3 rounded-lg border p-3 shadow-lg backdrop-blur-sm ${colors}`}
-    >
-      <Icon size={18} className="mt-0.5 flex-none" />
-      <p className="flex-1 text-sm">{text}</p>
-      <button
-        onClick={() => dismiss(id)}
-        className="flex-none rounded p-0.5 opacity-60 hover:opacity-100"
-        title="Dismiss"
-      >
-        <X size={14} />
+    <div className="pointer-events-auto flex max-w-md animate-appear items-start gap-2.5 rounded-xl border border-line bg-surface py-2.5 pl-3.5 pr-2.5 shadow-xl">
+      <Icon size={17} className={`mt-0.5 flex-none ${color}`} />
+      <p className="min-w-0 break-words">{text}</p>
+      <button onClick={() => dismiss(id)} className="flex-none rounded p-0.5 text-muted hover:text-ink" title="Dismiss">
+        <X size={15} />
       </button>
     </div>
   );

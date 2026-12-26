@@ -3,7 +3,7 @@ import { useState } from 'react';
 export function Field({ label, className = '', children }) {
   return (
     <label className={`block ${className}`}>
-      <span className="field-label">{label}</span>
+      <span className="mb-1 block text-xs text-muted">{label}</span>
       {children}
     </label>
   );
@@ -32,7 +32,7 @@ export function Select({ options, onChange, ...props }) {
 /** onChange gets the new state. */
 export function Checkbox({ checked, onChange, children }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2.5 py-1 text-sm text-gray-700 dark:text-gray-300">
+    <label className="flex cursor-pointer items-center gap-2.5 py-1.5 leading-tight">
       <input
         type="checkbox"
         className="h-4 w-4 flex-none"

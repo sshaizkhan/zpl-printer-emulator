@@ -1,0 +1,119 @@
+import { isTruthy } from '../../flags';
+import { useStore } from '../../store';
+import { useSettingsForm } from '../../useSettingsForm';
+import { Checkbox, Field, Input, Select } from '../ui/fields';
+import Panel from '../ui/Panel';
+
+const DENSITIES = [
+  ['6', '6 dpmm (152 dpi)'],
+  ['8', '8 dpmm (203 dpi)'],
+  ['12', '12 dpmm (300 dpi)'],
+  ['24', '24 dpmm (600 dpi)'],
+];
+const UNITS = [
+  ['1', 'inches (in)'],
+  ['2', 'centimeters (cm)'],
+  ['3', 'millimeters (mm)'],
+  ['4', 'pixels (px)'],
+];
+const FILE_TYPES = [
+  ['1', 'PNG'],
+  ['2', 'PDF'],
+  ['3', 'RAW'],
+];
+
+export default function SettingsPanel() {
+  const togglePanel = useStore((state) => state.togglePanel);
+  const close = () => togglePanel(null);
+  const { settings, change, save } = useSettingsForm(close);
+
+  const input = (key) => ({
+    value: settings[key] ?? '',
+    onChange: (event) => change(key, event.target.value),
+  });
+  const select = (key) => ({ value: settings[key], onChange: (value) => change(key, value) });
+  const checkbox = (key) => ({ checked: isTruthy(settings[key]), onChange: (checked) => change(key, checked) });
+  const saveLabels = isTruthy(settings.saveLabels);
+
+  return (
+    <Panel
+      title="Settings"
+      onSubmit={save}
+      footer={
+        <>
+          <button type="button" onClick={close} className="btn">
+            Cancel
+          </button>
+          <button className="btn btn-primary">Save changes</button>
+        </>
+      }
+    >
+      <Section title="Printer">
+        <Field label="Name" className="col-span-2">
+          <Input {...input('name')} required />
+        </Field>
+        <Field label="Model">
+          <Input {...input('model')} placeholder="ZPL-EMULATOR" />
+        </Field>
+        <Field label="Firmware">
+          <Input {...input('firmware')} placeholder="V5.0.0" />
+        </Field>
+        <Field label="Serial number" className="col-span-2">
+          <Input {...input('serialNumber')} placeholder="Made from the port" />
+        </Field>
+      </Section>
+
+      <Section title="Label">
+        <Field label="Width">
+          <Input {...input('width')} type="number" min="0.1" step="any" required />
+        </Field>
+        <Field label="Height">
+          <Input {...input('height')} type="number" min="0.1" step="any" required />
+        </Field>
+        <Field label="Unit">
+          <Select {...select('unit')} options={UNITS} />
+        </Field>
+        <Field label="Print density">
+          <Select {...select('density')} options={DENSITIES} />
+        </Field>
+      </Section>
+
+      <Section title="Network">
+        <Field label="Host">
+          <Input {...input('host')} required />
+        </Field>
+        <Field label="Port">
+          <Input {...input('port')} type="number" min="1" max="65535" required />
+        </Field>
+        <div className="col-span-2">
+          <Checkbox {...checkbox('keepTcpSocket')}>Keep connections open</Checkbox>
+        </div>
+      </Section>
+
+      <Section title="Files">
+        <div className="col-span-2">
+          <Checkbox {...checkbox('saveLabels')}>Save labels to disk</Checkbox>
+        </div>
+        {saveLabels && (
+          <>
+            <Field label="Folder" className="col-span-2">
+              <Input {...input('path')} required />
+            </Field>
+            <Field label="File type">
+              <Select {...select('filetype')} options={FILE_TYPES} />
+            </Field>
+          </>
+        )}
+      </Section>
+    </Panel>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <section>
+      <h3 className="mb-2.5 font-medium">{title}</h3>
+      <div className="grid grid-cols-2 gap-3">{children}</div>
+    </section>
+  );
+}

@@ -15,6 +15,7 @@
 - `POST /api/print` returns the printer's reply, and the web test window shows it.
 - Labels are rendered offline. Set `LABELARY_URL=https://api.labelary.com` to use Labelary as before.
 - The licences of all third-party software, in `licenses/` and in every image and installer. The web app serves them at `/licenses/THIRD_PARTY.txt`.
+- Web: "Edit ZPL" opens the ZPL of a printed label, to change and send it again.
 
 ### Fixed
 - Listing or clearing the labels of a printer that does not exist reported success. It now returns 404.
@@ -32,6 +33,7 @@
 - Web: saving the settings or errors undid changes made in the meantime, such as a pause with `~PP`.
 - Web: the settings form replaced some label sizes and other values by its own defaults.
 - Label designer: a comma or a decimal number could not be typed in some fields.
+- Web: switching from the label designer to the labels and back lost the template.
 - Desktop: closing the errors dialog without saving kept its changes, and the printer was off while its settings were open.
 - Desktop: a printer name could contain HTML.
 - Desktop: the app only looks for updates on Windows. On Linux and for the unsigned macOS app they never worked.
@@ -42,6 +44,7 @@
 - Docker: the config volume hid newer server code after an upgrade.
 
 ### Changed
+- Web: a new design. The latest label hangs out of a virtual printer that shows its status, with all printed labels beside it. Sending ZPL, faults and settings open beside the labels, faults apply at once, and it works on phones. The theme follows the system until you choose one.
 - Only a format from `^XA` to `^XZ` with something to print becomes a label. Other commands, text and formats that only change settings are ignored. They were reported as failed labels, waited in the queue and could be saved as files.
 - Fields without `^XA` or `^XZ` are not printed any more, and are reported as an error.
 - The web app, desktop app and headless mode share one implementation of the printer, in `core/`.
@@ -52,6 +55,7 @@
 - API errors are always JSON with the reason in `error`. A label that cannot be previewed returns 422 instead of 500.
 - The web UI needs no internet access: its fonts are included.
 - The web and desktop apps share the label designer and the list of faults, in `core/`.
+- A new app icon, for the web app, the desktop app and its installers.
 - Desktop: the icons are from Lucide, like in the web app. The licence of the Glyphicons did not clearly allow their use.
 - All packages share one version number.
 - A release is only created when every check passes and every installer was built.

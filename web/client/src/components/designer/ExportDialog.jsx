@@ -1,4 +1,4 @@
-import { Copy, Download } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { copyText } from '../../clipboard';
 import Modal from '../ui/Modal';
 
@@ -7,21 +7,20 @@ export default function ExportDialog({ template, onClose }) {
 
   return (
     <Modal
-      title="Export Template"
-      icon={Download}
+      title="Export template"
       onClose={onClose}
       footer={
         <>
-          <button onClick={onClose} className="btn-secondary">
+          <button onClick={onClose} className="btn">
             Close
           </button>
-          <button onClick={() => copyText(json)} className="btn-primary">
-            <Copy size={14} /> Copy to Clipboard
+          <button onClick={() => copyText(json)} className="btn btn-primary">
+            <Copy size={16} /> Copy
           </button>
         </>
       }
     >
-      <textarea aria-label="Template JSON" className="field h-[350px] font-mono text-xs" value={json} readOnly />
+      <textarea aria-label="Template JSON" className="field h-80" value={json} readOnly />
     </Modal>
   );
 }

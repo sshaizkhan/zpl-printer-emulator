@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { configurePrinter } from '../../api';
-import { attempt, useActivePrinter } from '../../store';
+import { configurePrinter } from './api';
+import { attempt, useActivePrinter } from './store';
 
 /**
  * Edits settings of the selected printer. Only what the user changed is saved, so that a change

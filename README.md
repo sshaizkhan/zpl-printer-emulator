@@ -70,7 +70,7 @@ The emulator answers or carries out these commands, and prints nothing for them.
 | Command | Name | What the emulator does |
 |---------|------|-------------|
 | `~HS` | Host Status | Returns printer status (3-string response with STX/ETX framing) |
-| `~HQES` | Host Query Error Status | Returns error/warning bitmask flags; set them in the Errors window |
+| `~HQES` | Host Query Error Status | Returns error/warning bitmask flags; set them in the Faults panel |
 | `~HI` | Host Identification | Returns model, firmware, dots per mm and memory |
 | `~HM` | Host RAM Status | Returns installed, maximum and available memory |
 | `~HQ` | Host Query | Returns a report: `~HQSN` serial number, `~HQHA` hardware address, `~HQOD` odometer, `~HQPP` Plug and Play, `~HQMA`, `~HQMI`, `~HQPH`, `~HQJT`, `~HQUI` |
@@ -129,9 +129,9 @@ The [API reference](docs/api.md) lists every endpoint, setting and fault.
 
 ## Design labels and simulate faults
 
-| Label designer with ZPL export | Errors and warnings |
+| Label designer with ZPL export | Simulated faults |
 |---|---|
-| ![Label designer with a shipping label and the properties of a barcode](docs/images/designer.png) | ![Errors window with media out selected and the resulting ~HQES reply](docs/images/faults.png) |
+| ![Label designer with a shipping label and the properties of a barcode](docs/images/designer.png) | ![The web app with paper out: the printer holds a label, and the Faults panel shows the resulting ~HQES reply](docs/images/faults.png) |
 
 ## Limitations
 
