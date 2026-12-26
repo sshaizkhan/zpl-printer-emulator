@@ -1,0 +1,28 @@
+name: Labels
+
+on: [ push, pull_request ]
+
+permissions:
+  contents: read
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start a printer
+        id: printer
+        uses: sshaizkhan/zpl-printer-emulator@v6
+
+      - run: composer install
+      - run: composer test
+
+      - name: Attach the labels to the run
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: labels
+          path: |
+            ${{ steps.printer.outputs.labels }}
+            test/labels

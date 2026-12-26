@@ -4,3 +4,7 @@ out/
 *.yaml
 *.yml
 package-lock.json
+vendor/
+target/
+**/bin/Debug/
+obj/

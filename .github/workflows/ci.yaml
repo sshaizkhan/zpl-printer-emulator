@@ -138,6 +138,42 @@ jobs:
           URL: ${{ steps.printer.outputs.url }}
           LABELS: ${{ steps.printer.outputs.labels }}
 
+  # The same steps as in the workflow of each example
+  examples:
+    name: Example (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Java
+            folder: java
+            test: mvn -B test
+          - name: C#
+            folder: csharp
+            test: dotnet test test
+          - name: PHP
+            folder: php
+            test: composer install && composer test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: ./
+      - uses: actions/setup-java@v6
+        if: matrix.folder == 'java'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-dotnet@v6
+        if: matrix.folder == 'csharp'
+        with:
+          dotnet-version: 10.0.x
+      - run: ${{ matrix.test }}
+        working-directory: examples/${{ matrix.folder }}
+
   python:
     name: Python client (Python ${{ matrix.python }})
     runs-on: ubuntu-24.04 # there is no Python 3.9 for newer ones

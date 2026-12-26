@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Headless mode keeps formats, graphics and images on drive `E:` when it restarts, in the folder `CONFIG_DIR`. In Docker, a volume for `/app/config` also keeps them when the container is replaced.
+- ZPL checking finds texts that need more lines than their `^FB` allows. A printer prints the rest over the last line.
+- Example projects in [Java](examples/java), [C#](examples/csharp) and [PHP](examples/php).
+
+### Fixed
+- The HTTP API closed the connection to clients that ask for HTTP/2, such as the `HttpClient` of Java.
+- Settings could not be saved if the folder `CONFIG_DIR` did not exist.
+
 ## 6.7.0
 
 ### Added
