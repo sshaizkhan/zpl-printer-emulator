@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Desktop: the app now has the interface of the web app, with the strip of labels, the examples, dark mode and all settings. Printers and their settings are taken over from older versions.
+
+### Changed
+- Desktop: starting the app twice shows the window that is already open.
+- Desktop: labels are saved in "ZPL labels" in the documents folder, unless another folder is chosen.
+
 ## 6.1.0
 
 ### Added

@@ -304,8 +304,7 @@ class VirtualPrinter extends EventEmitter {
   }
 
   _save(content, extension, configuredPath) {
-    // The desktop app stores settings as text, so an unset path can be "null"
-    const folder = configuredPath && configuredPath !== 'null' ? configuredPath : this.savePath;
+    const folder = configuredPath || this.savePath;
     if (!folder) throw new Error('No folder is set for saved labels');
     fs.mkdirSync(folder, { recursive: true });
 

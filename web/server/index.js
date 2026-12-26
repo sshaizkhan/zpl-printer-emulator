@@ -1,30 +1,14 @@
-const http = require('http');
+// Starts the web server. The desktop app starts it in desktop/main.js.
 const path = require('path');
-const cors = require('cors');
-const express = require('express');
-const { Server: SocketServer } = require('socket.io');
-const { createApi } = require('./api');
-const { Printers } = require('./printers');
+const { createStore } = require('./config-store');
+const { createWebServer } = require('./server');
 
 const PORT = process.env.PORT || 4000;
-const LABELARY_URL = process.env.LABELARY_URL; // unset: labels are rendered offline
-const CLIENT = path.join(__dirname, '..', 'client', 'dist'); // exists after `npm run build`
-const LICENSES = path.join(__dirname, '..', '..', 'licenses');
-
-const app = express();
-const server = http.createServer(app);
-const io = new SocketServer(server, { cors: { origin: '*' } });
-const printers = new Printers({
-  broadcast: (name, data) => io.emit(name, data),
-  labelaryUrl: LABELARY_URL,
+const store = createStore({
+  file: path.join(process.env.CONFIG_DIR || __dirname, 'config.json'),
+  defaults: { path: '/tmp/labels' },
 });
-
-app.use(cors());
-app.use('/api', createApi(printers, { labelaryUrl: LABELARY_URL }));
-app.use(express.static(CLIENT));
-app.use('/licenses', express.static(LICENSES)); // of the code and fonts in the client
-
-io.on('connection', (socket) => socket.emit('printers-state', printers.snapshot()));
+const { server, printers } = createWebServer({ store, labelaryUrl: process.env.LABELARY_URL });
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`ZPL Printer Web Server running on http://0.0.0.0:${PORT}`);

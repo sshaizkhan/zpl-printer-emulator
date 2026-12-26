@@ -42,8 +42,8 @@ jobs:
         run: yarn install --frozen-lockfile
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
-      - name: Test the version script
-        run: node --test scripts/version.test.mjs
+      - name: Test the version script, and that the desktop app takes over old settings
+        run: node --test scripts/version.test.mjs desktop/old-settings.test.js
       - name: Lint
         run: yarn lint
       - name: Check the formatting

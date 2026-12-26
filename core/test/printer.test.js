@@ -348,7 +348,7 @@ test('saved labels continue after existing files', async () => {
 });
 
 test('saving without a folder is reported', async () => {
-  const printer = createPrinter({ saveLabels: true, path: 'null' }, { display: false });
+  const printer = createPrinter({ saveLabels: true, path: null }, { display: false });
   await printer.receive(LABEL);
   assert.deepEqual(printer.names(), ['save-error']);
 });

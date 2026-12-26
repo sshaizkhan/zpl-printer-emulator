@@ -1,32 +1,41 @@
 const fs = require('fs');
-const path = require('path');
 const { defaults: coreDefaults } = require('../../core');
 
-const CONFIG_FILE = path.join(process.env.CONFIG_DIR || __dirname, 'config.json');
+/**
+ * Keeps the settings of every printer in a file.
+ * - defaults: other defaults than those of the core
+ * - firstPrinter: settings of the printer that exists at the first start
+ */
+function createStore({ file, defaults: ownDefaults, firstPrinter }) {
+  const defaults = { ...coreDefaults, ...ownDefaults };
+  const first = (settings) => ({ id: 'printer-1', name: 'Printer 1', ...defaults, ...settings });
 
-const defaults = { ...coreDefaults, path: '/tmp/labels' };
-const firstPrinter = (settings) => ({ id: 'printer-1', name: 'Printer 1', ...defaults, ...settings });
+  return {
+    defaults,
+    exists: () => fs.existsSync(file),
 
-/** The saved settings of every printer. There is always at least one. */
-function loadPrinters() {
-  if (!fs.existsSync(CONFIG_FILE)) return [firstPrinter()];
-  try {
-    const saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-    // Before version 5 the file held the settings of a single printer
-    if (!saved.printers) return [firstPrinter(saved)];
-    if (saved.printers.length) return saved.printers.map((printer) => ({ ...defaults, ...printer }));
-  } catch (err) {
-    console.error('Failed to load the settings:', err.message);
-  }
-  return [firstPrinter()];
+    /** There is always at least one printer. */
+    load() {
+      if (!fs.existsSync(file)) return [first(firstPrinter)];
+      try {
+        const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+        // Before version 5 the file held the settings of a single printer
+        if (!saved.printers) return [first(saved)];
+        if (saved.printers.length) return saved.printers.map((printer) => ({ ...defaults, ...printer }));
+      } catch (err) {
+        console.error('Failed to load the settings:', err.message);
+      }
+      return [first(firstPrinter)];
+    },
+
+    save(printers) {
+      try {
+        fs.writeFileSync(file, JSON.stringify({ printers }, null, 2));
+      } catch (err) {
+        console.error('Failed to save the settings:', err.message);
+      }
+    },
+  };
 }
 
-function savePrinters(printers) {
-  try {
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify({ printers }, null, 2));
-  } catch (err) {
-    console.error('Failed to save the settings:', err.message);
-  }
-}
-
-module.exports = { defaults, loadPrinters, savePrinters };
+module.exports = { createStore };

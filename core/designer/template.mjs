@@ -1,5 +1,5 @@
 /**
- * Label designer: templates and the ZPL they become. The web and desktop user interfaces share it.
+ * Label designer: templates and the ZPL they become.
  *
  * An element is { id, type, x, y, props }. Positions and sizes are in mm from the top left corner.
  */

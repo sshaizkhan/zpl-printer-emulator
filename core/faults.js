@@ -1,4 +1,4 @@
-// flags.json lists the simulated faults, with the labels that the web and desktop settings show.
+// flags.json lists the simulated faults, with the labels that the web interface shows.
 // bit is the flag's position in the ~HQES reply. A fault with "holds" stops the printer.
 const { status, errors, warnings } = require('./flags.json');
 
