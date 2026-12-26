@@ -146,9 +146,11 @@ Complete projects to copy from: [shipping labels in Node.js](examples/node), [sh
 
 ## Design labels and simulate faults
 
-| Label designer with ZPL export | Simulated faults |
+The designer opens any ZPL file, and changes only the commands of what you move or edit. Texts can have variables such as `{{name}}` for your application to fill in.
+
+| Label designer that works on the ZPL itself | Simulated faults |
 |---|---|
-| ![Label designer with a shipping label and the properties of a barcode](docs/images/designer.png) | ![The web app with paper out: the printer holds a label, and the Faults panel shows the resulting ~HQES reply](docs/images/faults.png) |
+| ![The label designer: elements to add, a shipping label with rulers and a selected barcode, its properties, and the ZPL with the same barcode marked](docs/images/designer.png) | ![The web app with paper out: the printer holds a label, and the Faults panel shows the resulting ~HQES reply](docs/images/faults.png) |
 
 ## Limitations
 

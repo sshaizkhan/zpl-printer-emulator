@@ -8,6 +8,7 @@ const { MAX_COPIES, advanceSerials, printQuantity } = require('./copies');
 const { heldBy, isTruthy } = require('./faults');
 const { splitFormats } = require('./formats');
 const { imageSource, toGraphic } = require('./images');
+const { drawPiece } = require('./pieces');
 const { labelSize, render: renderHere } = require('./render');
 const { Storage, withGraphics } = require('./storage');
 
@@ -203,6 +204,20 @@ class VirtualPrinter extends EventEmitter {
     const { media, prefixes } = this.commands;
     const { configs, storage } = this;
     return check(zpl, { configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
+  }
+
+  /**
+   * Draw fields without printing them, for the label designer. zpls are labels with one field each, and width
+   * and height are the size of the label in dots. Resolves to what drawPiece() does for each.
+   */
+  async draw(zpls, { width, height }) {
+    const { configs, storage } = this;
+    const pieces = [];
+    for (const zpl of zpls) {
+      await new Promise(setImmediate); // so that the printer can answer meanwhile
+      pieces.push(await drawPiece(zpl, { storage, density: configs.density, width, height }));
+    }
+    return pieces;
   }
 
   // Call after changing configs: handles delayed data that is now due, and prints the waiting

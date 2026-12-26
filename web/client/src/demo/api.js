@@ -20,3 +20,4 @@ export const removeLabel = remote('removeLabel');
 export const print = remote('print');
 export const check = remote('check');
 export const renderPreview = remote('renderPreview');
+export const draw = remote('draw');

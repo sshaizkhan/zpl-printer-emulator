@@ -16,7 +16,6 @@
     --ok: 22 140 84;
     --warn: 161 92 0;
     --bad: 196 36 43;
-    --designer-accent: rgb(var(--button));
   }
   :root.dark,
   .printer {
@@ -147,6 +146,113 @@
     .examples-select {
       @apply hidden;
     }
+  }
+
+  /* The designer: tools, the label and properties beside each other where there is room */
+  .designer {
+    @apply flex h-full min-h-0 flex-col;
+    container-type: size;
+  }
+  .designer-body {
+    @apply flex min-h-0 flex-1 flex-col overflow-y-auto;
+  }
+  .designer-side {
+    @apply flex flex-none flex-col gap-5 border-b border-line bg-surface p-3;
+  }
+  .designer-elements {
+    @apply flex gap-1.5 overflow-x-auto;
+  }
+  .designer-elements > button {
+    @apply w-[72px] flex-none;
+  }
+  .designer-lists {
+    @apply hidden;
+  }
+  .designer-stage {
+    @apply flex h-[420px] min-w-0 flex-none flex-col bg-stage;
+  }
+  .designer-inspector {
+    @apply flex-none border-t border-line bg-surface;
+  }
+  .designer-zpl {
+    @apply hidden;
+  }
+  @container (min-width: 720px) {
+    .designer-body {
+      @apply flex-row overflow-hidden;
+    }
+    .designer-side {
+      @apply w-24 overflow-y-auto border-b-0 border-r;
+    }
+    .designer-elements {
+      @apply flex-col;
+    }
+    .designer-elements > button {
+      @apply w-full;
+    }
+    .designer-stage {
+      @apply h-auto flex-1;
+    }
+    .designer-inspector {
+      @apply w-64 overflow-y-auto border-l border-t-0;
+    }
+  }
+  @container (min-width: 720px) and (min-height: 480px) {
+    .designer-zpl {
+      @apply flex h-[clamp(130px,26cqh,260px)] flex-none border-t border-line bg-surface;
+    }
+  }
+  @container (min-width: 960px) {
+    .designer-side {
+      @apply w-52;
+    }
+    .designer-elements {
+      @apply grid grid-cols-2 overflow-visible;
+    }
+    .designer-lists {
+      @apply block;
+    }
+    .designer-inspector {
+      @apply w-72;
+    }
+  }
+  .designer-handle {
+    @apply pointer-events-auto absolute h-[9px] w-[9px] touch-none rounded-[2px] border border-[#4c5fd0] bg-white;
+  }
+  /* A larger area to grab */
+  .designer-handle::after {
+    @apply absolute -inset-1.5;
+    content: '';
+  }
+  .designer-handle-e {
+    @apply -right-[5px] top-1/2 -translate-y-1/2;
+  }
+  .designer-handle-s {
+    @apply -bottom-[5px] left-1/2 -translate-x-1/2;
+  }
+  .designer-handle-se {
+    @apply -bottom-[5px] -right-[5px];
+  }
+
+  /* A transparent text field on top of the same text in color */
+  .zpl-editor {
+    @apply relative min-w-0 flex-1 font-mono text-[12.5px] leading-[1.6];
+  }
+  .zpl-editor > * {
+    @apply absolute inset-0 m-0 h-full w-full overflow-y-scroll whitespace-pre-wrap border-0 px-4 py-3;
+    font: inherit;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+  }
+  .zpl-editor > pre {
+    @apply text-ink;
+  }
+  .zpl-editor > textarea {
+    @apply resize-none bg-transparent text-transparent outline-none;
+    caret-color: rgb(var(--ink));
+  }
+  .zpl-editor mark {
+    @apply rounded-sm bg-accent/[0.16] text-ink;
   }
 
   /* The front of the virtual printer. It is dark in both themes, like the real one. */

@@ -15,7 +15,7 @@ function placeGraphics(zpl, dpmm) {
   const inUnit = ([x, y]) => `${x / unit},${y / unit}`;
 
   const place = (command, name, [x, y, aligned = justification], field) => {
-    const [, kind, size] = /.*\^(G[BCDE])([^^~]*)/is.exec(field) ?? [];
+    const [, kind, size] = [...field.matchAll(/\^(G[BCDE])([^^~]*)/gi)].at(-1) ?? [];
     const isRight = aligned === '1';
     // Without a position, ^FT continues after the last field, and only Labelize knows where that is
     if (!kind || !(name === 'FT' ? x && y : isRight)) return command;

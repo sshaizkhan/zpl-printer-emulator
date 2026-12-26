@@ -66,7 +66,6 @@ export const useStore = create((set, get) => ({
   exampleId: linkedExample() ?? EXAMPLES[0].id,
   openPanel: null, // send, faults or settings
   zpl: '', // what the user is about to send
-  template: { templateName: '', elements: [] }, // of the label designer
   darkMode: initialDarkMode(),
   tornAt: savedTornAt(), // by printer ID: labels up to this timestamp do not hang out of the printer any more
   confirmation: null,
@@ -92,7 +91,6 @@ export const useStore = create((set, get) => ({
       return { tornAt };
     }),
   togglePanel: (panel) => set(({ openPanel }) => ({ openPanel: openPanel === panel ? null : panel })),
-  setTemplate: (update) => set(({ template }) => ({ template: { ...template, ...update(template) } })),
   setZpl: (zpl) => set({ zpl }),
   editZpl: (zpl) => set({ zpl, openPanel: 'send' }),
 

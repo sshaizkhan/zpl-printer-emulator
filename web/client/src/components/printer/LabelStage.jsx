@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ArrowLeft, Code, Copy, Download, Scissors, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
-import { describeLabelSize } from '@core/designer/template.mjs';
+import { ArrowLeft, Code, Copy, Download, PenTool, Scissors, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import { describeLabelSize } from '@core/label-size.mjs';
 import { configurePrinter, print, removeLabel, startPrinter } from '../../api';
 import { copyText } from '../../clipboard';
+import { useDesign } from '../../design';
 import { isTruthy } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
 import { SHIPPING_LABEL } from '../../samples';
@@ -20,12 +21,18 @@ export default function LabelStage({ hanging, opened, onOpen, empty }) {
   const printer = useActivePrinter();
   const editZpl = useStore((state) => state.editZpl);
   const tearOff = useStore((state) => state.tearOff);
+  const selectTab = useStore((state) => state.selectTab);
+  const openDesign = useDesign((state) => state.open);
   const [actualSize, setActualSize] = useState(false);
   const [feeding, setFeeding] = useState(0); // labels that are not all the way out of the printer
   const label = opened ?? hanging[0];
   const alone = opened || (label && actualSize);
   const finished = hanging.slice(feeding);
 
+  const design = ({ zpl }) => {
+    openDesign({ name: 'Printed label', zpl });
+    selectTab('designer');
+  };
   const backToPrinter = () => {
     setActualSize(false);
     onOpen(null);
@@ -78,6 +85,10 @@ export default function LabelStage({ hanging, opened, onOpen, empty }) {
               <button onClick={() => editZpl(label.zpl)} title="Edit ZPL" className="btn">
                 <Code size={16} />
                 <span>Edit ZPL</span>
+              </button>
+              <button onClick={() => design(label)} title="Open in the designer" className="btn">
+                <PenTool size={16} />
+                <span>Design</span>
               </button>
               <button
                 onClick={() => setActualSize(!actualSize)}

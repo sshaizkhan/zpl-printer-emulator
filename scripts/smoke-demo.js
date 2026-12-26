@@ -79,6 +79,17 @@ async function check(browser, origin) {
   await page.getByText('Ready', { exact: true }).waitFor();
   console.log('Adds a printer');
 
+  await page.getByRole('button', { name: 'Designer' }).click();
+  await page.getByRole('region', { name: 'Add' }).getByRole('button', { name: 'Circle' }).click();
+  const canvas = page.getByRole('application', { name: 'Label' });
+  await canvas.locator('canvas').nth(13).waitFor(); // the example has 13 elements
+  await page.getByLabel('Diameter').fill('20');
+  await page.locator('.zpl-editor pre', { hasText: '^GC160,' }).waitFor();
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  await page.getByRole('button', { name: 'Labels', exact: true }).click();
+  await waitForLabels(1);
+  console.log('Designs a label and prints it');
+
   const licenses = await page.request.get(`${origin}${BASE}licenses/THIRD_PARTY.txt`);
   assert.equal(licenses.status(), 200);
   assert.deepEqual(problems, []);

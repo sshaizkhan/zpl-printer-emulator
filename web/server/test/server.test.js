@@ -258,6 +258,18 @@ test('the designer preview renders without printing', async () => {
 
 const print = (zpl) => api('POST', '/api/print', zpl, 'text/plain');
 
+test('the designer draws fields without printing them', async () => {
+  const draw = (body) => api('POST', '/api/draw', body);
+  const size = { width: 812, height: 1218 };
+  const { body } = await draw({ zpl: ['^XA^FO20,30^GB80,8,8^FS^XZ', '^XA^FO9,9^FD^FS^XZ'], ...size });
+  const bits = Buffer.alloc(80, 0xff).toString('base64');
+  assert.deepEqual(body.pieces, [{ x: 20, y: 30, width: 80, height: 8, bits }, null]);
+  assert.deepEqual(await printed(), []);
+  for (const wrong of [{ zpl: '^XA^XZ', ...size }, { zpl: [1], ...size }, { zpl: [], width: 0, height: 9 }, {}]) {
+    assert.equal((await draw(wrong)).status, 400);
+  }
+});
+
 test('waiting ends as soon as enough labels match', async () => {
   const waiting = api('GET', '/api/labels/wait?count=2&text=Order');
   await print('^XA^FO1,1^FDOther^FS^XZ^XA^FO1,1^FDOrder 1^FS^XZ^XA^FO1,1^BCN^FD42^FS^FO1,1^FDOrder 2^FS^XZ');

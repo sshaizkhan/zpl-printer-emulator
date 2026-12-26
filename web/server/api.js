@@ -7,6 +7,8 @@ const { dataUrl, renderPreview } = require('./preview');
 const MAX_WAIT_MS = 60000;
 const DEFAULT_WAIT_MS = 10000;
 const MAX_BODY = '10mb';
+const MAX_PIECES = 500;
+const MAX_DOTS = 24000; // 1 m at 600 dpi
 
 const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64');
 
@@ -94,7 +96,7 @@ function createApi(printers, { labelaryUrl, login }) {
     next();
   });
 
-  api.use(express.json());
+  api.use(express.json({ limit: MAX_BODY })); // the designer sends images
   api.use(express.text({ type: 'text/plain', limit: MAX_BODY }));
 
   // Answers with what the handler returns, unless it has answered itself
@@ -158,6 +160,17 @@ function createApi(printers, { labelaryUrl, login }) {
   route('post', '/check', async (printer, { body }) => ({
     problems: await printer.check(requireText(body, 'No ZPL data provided (send it as text/plain)')),
   }));
+
+  // Used by the label designer: draws fields one by one
+  route('post', '/draw', async (printer, { body }) => {
+    const { zpl, width, height } = body ?? {};
+    const isSize = (dots) => Number.isInteger(dots) && dots > 0 && dots <= MAX_DOTS;
+    if (!Array.isArray(zpl) || zpl.length > MAX_PIECES || !zpl.every((label) => typeof label === 'string')) {
+      throw new HttpError(400, `zpl must be a list of up to ${MAX_PIECES} labels`);
+    }
+    if (!isSize(width) || !isSize(height)) throw new HttpError(400, `width and height must be 1 to ${MAX_DOTS} dots`);
+    return { pieces: await printer.draw(zpl, { width, height }) };
+  });
 
   route('get', '/labels', (printer, { query }) => printer.findLabels(query));
   route('delete', '/labels', (printer) => ({ success: true, removed: printer.clearLabels() }));

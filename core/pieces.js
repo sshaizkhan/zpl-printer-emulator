@@ -1,0 +1,50 @@
+/** Draws the fields of a label one by one, so that the designer can move them on its canvas. */
+const { PNG } = require('pngjs');
+const { dpi, render } = require('./render');
+const { withGraphics } = require('./storage');
+
+const DARK = 128;
+
+// The printed part of an image: { x, y, width, height, bits }, where bits has one bit for each dot, 1 is black
+function crop(png) {
+  const { width, height, data } = PNG.sync.read(png);
+  const isDark = (x, y) => data[(y * width + x) * 4] < DARK;
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!isDark(x, y)) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = y;
+    }
+  }
+  if (right < 0) return null;
+  const piece = { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+  const row = Math.ceil(piece.width / 8);
+  const bits = Buffer.alloc(row * piece.height);
+  for (let y = 0; y < piece.height; y++) {
+    for (let x = 0; x < piece.width; x++) {
+      if (isDark(left + x, top + y)) bits[y * row + (x >> 3)] |= 0x80 >> (x & 7);
+    }
+  }
+  return { ...piece, bits: bits.toString('base64') };
+}
+
+/**
+ * Draw ZPL that prints one field. storage has the graphics that it recalls, and width and height are the size
+ * of the label in dots. Resolves to the printed part, { error }, or null when nothing is printed.
+ */
+async function drawPiece(zpl, { storage, density, width, height }) {
+  const toInches = (dots) => Math.ceil((dots / dpi(density)) * 1000 - 1e-6) / 1000;
+  const processed = storage.clone().process(zpl);
+  if (processed.errors.length) return { error: processed.errors[0] };
+  try {
+    const complete = await withGraphics(processed.zpl ?? '', processed.graphics);
+    return crop(await render(complete, { density, width: toInches(width), height: toInches(height), unit: '1' }));
+  } catch (err) {
+    return err.message === 'This ZPL prints nothing' ? null : { error: err.message.replace(/^Render error: /, '') };
+  }
+}
+
+module.exports = { drawPiece };

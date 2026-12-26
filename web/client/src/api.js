@@ -42,3 +42,7 @@ export const check = async (printerId, zpl) =>
 /** Render ZPL without printing it. Resolves to an image URL. */
 export const renderPreview = async (zpl, { density, width, height, unit }) =>
   (await request('POST', '/render-preview', { zpl, density, width, height, unit })).image;
+
+/** Draw labels with one field each, see core/pieces.js. width and height are the size of the label in dots. */
+export const draw = async (printerId, zpl, { width, height }) =>
+  (await request('POST', `${printerPath(printerId)}/draw`, { zpl, width, height })).pieces;
