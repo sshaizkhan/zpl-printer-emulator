@@ -86,7 +86,7 @@ The emulator answers or carries out these commands, and prints nothing for them.
 
 ### Label commands
 
-A label is everything from `^XA` to `^XZ`, if it has something to print. These commands are drawn. Each one links to a [video](docs/examples.md):
+A label is everything from `^XA` to `^XZ`, if it has something to print. Each command links to a [video](docs/examples.md):
 
 | Group | Commands |
 |---|---|
@@ -96,7 +96,8 @@ A label is everything from `^XA` to `^XZ`, if it has something to print. These c
 | 2D and stacked barcodes | [`^B0`](docs/examples/barcodes-2d.md#aztec) [`^BO`](docs/examples/barcodes-2d.md#aztec) Aztec, [`^B4`](docs/examples/barcodes-2d.md#code-49) Code 49, [`^B7`](docs/examples/barcodes-2d.md#pdf417) PDF417, [`^BB`](docs/examples/barcodes-2d.md#codablock) Codablock, [`^BD`](docs/examples/barcodes-2d.md#maxicode) MaxiCode, [`^BF`](docs/examples/barcodes-2d.md#micro-pdf417) MicroPDF417, [`^BQ`](docs/examples/barcodes-2d.md#qr-code) QR Code, [`^BR`](docs/examples/barcodes-2d.md#gs1-databar) GS1 DataBar, [`^BT`](docs/examples/barcodes-2d.md#tlc39) TLC39, [`^BX`](docs/examples/barcodes-2d.md#data-matrix) Data Matrix |
 | Postal barcodes | [`^B5`](docs/examples/barcodes-postal.md#planet) Planet, [`^BZ`](docs/examples/barcodes-postal.md#postal) POSTNET, Planet and USPS Intelligent Mail |
 | Graphics | [`^GB`](docs/examples/graphics.md#box) box, [`^GC`](docs/examples/graphics.md#circle) circle, [`^GD`](docs/examples/graphics.md#diagonal) diagonal line, [`^GE`](docs/examples/graphics.md#ellipse) ellipse, [`^GF`](docs/examples/graphics.md#image) image, [`^GS`](docs/examples/graphics.md#symbol) symbol |
-| Stored graphics | [`~DG`](docs/examples/stored-graphics.md#store-graphic) [`~DY`](docs/examples/stored-graphics.md#store-object) [`^XG`](docs/examples/stored-graphics.md#recall-graphic) [`^IM`](docs/examples/stored-graphics.md#move-image) [`^IL`](docs/examples/stored-graphics.md#load-image), when they are sent right before their label |
+| Stored graphics | [`~DG`](docs/examples/stored-graphics.md#store-graphic) [`~DY`](docs/examples/stored-graphics.md#store-object) [`^XG`](docs/examples/stored-graphics.md#recall-graphic) [`^IM`](docs/examples/stored-graphics.md#move-image) [`^IL`](docs/examples/stored-graphics.md#load-image) |
+| Stored formats and copies | [`^DF`](docs/examples/formats.md#store-format) store a format, [`^XF`](docs/examples/formats.md#recall-format) recall it, [`^FN`](docs/examples/formats.md#field-number) field for its data, [`^ID`](docs/examples/formats.md#delete-object) delete, [`^PQ`](docs/examples/formats.md#print-quantity) copies |
 | Layout | [`^BY`](docs/examples/layout.md#barcode-defaults) [`^LH`](docs/examples/layout.md#label-home) [`^LS`](docs/examples/layout.md#label-shift) [`^LT`](docs/examples/layout.md#label-top) [`^LR`](docs/examples/layout.md#label-reverse) [`^MU`](docs/examples/layout.md#units) [`^PM`](docs/examples/layout.md#mirror) [`^PO`](docs/examples/layout.md#print-orientation) [`^PW`](docs/examples/layout.md#print-width) |
 
 ### Everything else
@@ -139,8 +140,8 @@ The [API reference](docs/api.md) lists every endpoint, setting and fault.
 - **The web API has no login.** Keep it on a trusted network.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
-- **Nothing is stored between labels.** A format saved with `^DF` or a graphic saved with `~DG` cannot be recalled later.
-- **Each label is printed once**, whatever number of copies `^PQ` asks for.
+- **Stored formats and graphics are kept in memory** too. A real printer keeps those on drive `E:` when it is switched off. Labels saved as an image with `^IS` cannot be recalled.
+- **`^PQ` prints at most 1000 copies**, and `^SF` does not count up.
 - **The label size comes from the printer's settings**, not from `^LL`.
 - **Text is read as UTF-8**, and the prefix characters `^` and `~` cannot be changed.
 

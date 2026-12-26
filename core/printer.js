@@ -3,9 +3,11 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const { ZplCommands } = require('./commands');
+const { MAX_COPIES, advanceSerials, printQuantity } = require('./copies');
 const { heldBy, isTruthy } = require('./faults');
-const { splitFormats } = require('./formats');
+const { isLabel, splitFormats } = require('./formats');
 const { labelSize, render: renderHere } = require('./render');
+const { Storage } = require('./storage');
 
 const IDLE_MS = 100; // silence that marks the end of a job
 const UNFINISHED_MS = 3000; // the same, while a label has not reached its ^XZ
@@ -56,8 +58,10 @@ function httpResponse(status, body) {
  * - started, stopped, server-error (Error)
  * - connected (client), disconnected (client), received ({ client, bytes }), rejected
  * - command ({ command, message, response })
- *   Also for ZPL that prints nothing: only ^XA...^XZ with something to print is a label
- * - label ({ zpl, image, width, height }), render-error (Error)
+ *   Also for files that are stored or deleted, and for ZPL that prints nothing: only
+ *   ^XA...^XZ with something to print is a label
+ * - label ({ zpl, image, width, height }) for each copy, render-error (Error)
+ *   zpl also contains the stored formats and graphics that the label recalls
  * - status ({ waiting, heldBy }) when printing stops or resumes, and for each label held
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed
@@ -73,10 +77,10 @@ class VirtualPrinter extends EventEmitter {
     this.savePath = savePath;
     this.server = null;
     this.sockets = new Set();
-    this.waiting = []; // { zpl, settle }: labels that are not printed yet
+    this.storage = new Storage();
+    this.waiting = []; // labels that are not printed yet, see _addLabels()
     this.odometer = { labels: 0, inches: 0 }; // printed since the start
     this.printing = null; // promise while labels are being printed
-    this.busy = false; // a label is being printed right now
     this.lastStatus = JSON.stringify({ waiting: 0, heldBy: [] });
     this.removed = false;
   }
@@ -87,7 +91,8 @@ class VirtualPrinter extends EventEmitter {
 
   // heldBy lists the settings that stop the printer, e.g. ['zplPaperOut']
   get status() {
-    return { waiting: this.waiting.length + (this.busy ? 1 : 0), heldBy: heldBy(this.configs) };
+    const waiting = this.waiting.reduce((sum, { copies, printed }) => sum + copies - printed, 0);
+    return { waiting, heldBy: heldBy(this.configs) };
   }
 
   // Resolves to null once listening, or to an error message if the port could not be opened
@@ -147,21 +152,23 @@ class VirtualPrinter extends EventEmitter {
     const labels = [];
     let hasQuery = false; // a query such as ^HH was taken out of the current label
     // A command applies to the labels before it, not to those after it
-    for (const [i, part] of this.commands.split(text).entries()) {
+    const parts = this.commands.split(text);
+    for (const [i, part] of parts.entries()) {
       if (i % 2 === 0) {
         labelData += part;
         // ^XA^HH^XZ is not a label: only ^XA^XZ is left of it
         if (hasQuery) labelData = labelData.replace(/^\s*\^XA\s*\^XZ/i, '');
         if (/\^XZ/i.test(part)) hasQuery = false;
-        const end = labelData.toUpperCase().lastIndexOf('^XZ') + 3;
-        if (end > 2) labels.push(...this._addLabels(labelData.slice(0, end)));
-        if (end > 2) labelData = labelData.slice(end);
+        if (i === parts.length - 1) break;
+        const end = isUnfinished(labelData) ? labelData.toUpperCase().lastIndexOf('^XA') : labelData.length;
+        labels.push(...this._addLabels(labelData.slice(0, end)));
+        labelData = labelData.slice(end);
       } else {
         if (part.startsWith('^')) hasQuery = true;
         response += this._runCommand(part);
       }
     }
-    labels.push(...this._addLabels(labelData)); // what follows the last ^XZ
+    labels.push(...this._addLabels(labelData)); // what follows the last command
     if (response) onResponse(Buffer.from(response, 'utf8'));
 
     this.update();
@@ -176,7 +183,13 @@ class VirtualPrinter extends EventEmitter {
 
   _runCommand(command) {
     const wasPaused = this.configs.zplPrinterPaused;
-    const result = this.commands.run(command, { waiting: this.status.waiting, odometer: this.odometer });
+    const [first] = this.waiting;
+    const result = this.commands.run(command, {
+      waiting: this.waiting.length,
+      copiesLeft: first?.printed ? first.copies - first.printed : 0,
+      odometer: this.odometer,
+      storage: this.storage,
+    });
     if (!result) return '';
     if (command === '~JA') this._cancelWaiting();
     if (wasPaused !== this.configs.zplPrinterPaused) this.emit('config-changed');
@@ -187,10 +200,24 @@ class VirtualPrinter extends EventEmitter {
   // Returns a promise per label, which resolves once it is printed, held or cancelled
   _addLabels(data) {
     const labels = [];
-    for (const { label, ignored, error } of splitFormats(data)) {
-      if (label) labels.push(new Promise((settle) => this.waiting.push({ zpl: label, settle })));
-      else if (error) this.emit('render-error', new Error(error));
-      else this.emit('command', { command: shorten(ignored), message: 'Ignored, it prints nothing' });
+    for (const { zpl: sent, error } of splitFormats(data)) {
+      if (error) {
+        this.emit('render-error', new Error(error));
+        continue;
+      }
+      const { zpl, messages, errors } = this.storage.process(sent);
+      for (const message of errors) this.emit('render-error', new Error(message));
+      for (const message of messages) this.emit('command', message);
+      if (zpl && isLabel(zpl)) {
+        const { requested, ...quantity } = printQuantity(zpl);
+        if (requested > MAX_COPIES) {
+          const message = `Only ${MAX_COPIES} of ${requested} copies are printed`;
+          this.emit('command', { command: '^PQ', message });
+        }
+        labels.push(new Promise((settle) => this.waiting.push({ zpl, ...quantity, printed: 0, settle })));
+      } else if (zpl && !messages.length && !errors.length) {
+        this.emit('command', { command: shorten(zpl.trim()), message: 'Ignored, it prints nothing' });
+      }
     }
     return labels;
   }
@@ -203,13 +230,22 @@ class VirtualPrinter extends EventEmitter {
   async _printWaiting() {
     await null; // let update() store the promise first
     while (this.waiting.length && !heldBy(this.configs).length) {
-      const { zpl, settle } = this.waiting.shift();
-      this.busy = true;
-      await this._printLabel(zpl).catch((err) => console.error('Print error:', err));
-      this.busy = false;
+      const job = this.waiting[0];
+      const zpl = advanceSerials(job.zpl, Math.floor(job.printed / job.perSerial));
+      await this._printLabel(zpl, job).catch((err) => console.error('Print error:', err));
       this.odometer.labels++;
       this.odometer.inches += labelSize(this.configs).height;
-      settle();
+      job.printed++;
+      if (this.waiting[0] !== job) continue; // cancelled meanwhile
+      if (job.printed === job.copies) {
+        this.waiting.shift();
+        job.settle();
+      } else if (job.pauseEvery && job.printed % job.pauseEvery === 0) {
+        this.configs.zplPrinterPaused = true;
+        this.emit('config-changed');
+      } else {
+        await new Promise(setImmediate); // so that ~JA can stop many copies
+      }
     }
     this.printing = null;
     for (const { settle } of this.waiting) settle(); // held
@@ -226,9 +262,16 @@ class VirtualPrinter extends EventEmitter {
     this.emit('status', status);
   }
 
-  async _printLabel(zpl) {
+  // job remembers what was rendered last, because most copies are the same
+  async _printLabel(zpl, job) {
     const settings = { ...this.configs };
-    const draw = (format) => this.render(zpl, settings, { format, labelaryUrl: this.labelaryUrl });
+    const draw = async (format) => {
+      const { density, width, height, unit } = settings;
+      const key = JSON.stringify([zpl, density, width, height, unit]);
+      if (job.last?.key !== key) job.last = { key };
+      job.last[format] ??= await this.render(zpl, settings, { format, labelaryUrl: this.labelaryUrl });
+      return job.last[format];
+    };
 
     let image = null;
     if (this.display) {

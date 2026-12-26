@@ -8,7 +8,6 @@ const { labelSize, dpi } = require('./render');
 
 const RAM_KB = { total: 8192, free: 6144 };
 const FLASH_BYTES_FREE = 65536000;
-const FILES = { E: [['TT0003M_', 'FNT', 169188]] }; // the only font that is not built in
 const DRIVES = { R: 'RAM', E: 'ONBOARD FLASH', B: 'MEMORY CARD', A: 'MEMORY CARD', Z: 'INTERNAL' };
 
 // ~WC and ~WD print on a real printer, so these replies are only samples
@@ -40,7 +39,7 @@ function labelDots(configs) {
 }
 
 // The three lines of ~HS, without framing. get reads an SGD setting.
-function hostStatus(configs, get, waiting) {
+function hostStatus(configs, get, { waiting, copiesLeft, graphics }) {
   const flag = (key) => (isTruthy(configs[key]) ? '1' : '0');
   const digits = (value, length) => String(Math.min(value, 10 ** length - 1)).padStart(length, '0');
   const thermalTransfer = get('ezpl.print_method') === 'thermal trans' ? 1 : 0;
@@ -69,9 +68,9 @@ function hostStatus(configs, get, waiting) {
       '2', // print mode: tear-off
       '0', // print width mode
       '0', // label waiting
-      '00000000', // labels remaining in the batch
+      digits(copiesLeft, 8), // labels remaining in the batch
       '1', // format while printing, always 1
-      '000', // graphics stored
+      digits(graphics, 3), // graphics stored
     ],
     [
       '0000', // password
@@ -159,28 +158,20 @@ function configuration(configs, get) {
   return frame(['', ...lines.map(([value, name]) => `  ${String(value).padEnd(20)}${name}`), '']);
 }
 
-// ^HWd:o.x: a line per file. Downloaded files are not kept, so most drives are empty.
-function directory(parameters) {
+// ^HWd:o.x: a line per file
+function directory(parameters, storage) {
   const [, drive = 'R', name = '*', extension = '*'] = /^\s*(?:([A-Z]):)?([^.,\s]+)?(?:\.([^,\s]+))?/i.exec(
     parameters.toUpperCase()
   );
-  const matches = (pattern, text) =>
-    new RegExp(
-      `^${pattern
-        .replace(/[^*?\w]/g, '\\$&')
-        .replace(/\*/g, '.*')
-        .replace(/\?/g, '.')}$`
-    ).test(text);
-  const files = (FILES[drive] || []).filter((file) => matches(name, file[0]) && matches(extension, file[1]));
-  const free = { R: RAM_KB.free * 1024, E: FLASH_BYTES_FREE }[drive] || 0;
+  const files = storage.list(drive, name, extension);
   return frame([
     '',
     `- DIR ${drive}:${name}.${extension}`,
     ...files.map(
-      ([file, ext, size]) => `* ${drive}:${file.padEnd(8)}.${ext}  ${String(size).padStart(6)}  ${''.padEnd(3)}`
+      (file) => `* ${drive}:${file.name.padEnd(8)}.${file.extension}  ${String(file.size).padStart(6)}  ${''.padEnd(3)}`
     ),
     '',
-    `-${String(free).padStart(10)} bytes free ${drive}: ${DRIVES[drive] || 'UNKNOWN'}`,
+    `-${String(storage.free(drive)).padStart(10)} bytes free ${drive}: ${DRIVES[drive] || 'UNKNOWN'}`,
     '',
   ]);
 }

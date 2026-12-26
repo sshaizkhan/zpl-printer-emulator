@@ -176,14 +176,16 @@ export default [
       drive: { name: 'Drive', text: '`E:` flash, `R:` RAM, `B:` and `A:` memory cards, `Z:` built in.' },
       file: { name: 'Files', text: '`*.*` is every file, `*.GRF` every graphic, `*.FNT` every font.' },
       font: { name: 'Found file', at: 'TT0003M_', text: 'Name, type and size in bytes.' },
+      stored: { name: 'Stored file', at: 'R:BOX', text: 'What `~DG` or `^DF` has stored is listed too.' },
       free: { name: 'Free space', at: 'bytes free', text: 'What is left on this drive.' },
     },
     steps: [
       { say: '`^HWE:*.*` asks for all files on drive E.', send: '^XA^HWE:*.*^XZ', point: ['drive', 'file'] },
       { say: 'There is one file: a font of 169188 bytes.', point: ['font'] },
       { say: 'The last line tells how much space is free.', point: ['free'] },
-      { say: 'Now look for graphics in the RAM, drive R.', send: '^XA^HWR:*.GRF^XZ', point: ['drive', 'file'] },
-      { say: 'The list is empty, because the emulator does not store files.', point: ['free'] },
+      { say: 'Now store a small graphic in the RAM, drive R.', send: '~DGR:BOX.GRF,8,1,FF818181818181FF' },
+      { say: 'Look for graphics there.', send: '^XA^HWR:*.GRF^XZ', point: ['drive', 'file'] },
+      { say: 'BOX.GRF is in the list, with its 8 bytes.', point: ['stored'] },
     ],
   },
   {

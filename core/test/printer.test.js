@@ -108,8 +108,7 @@ test('ZPL that prints nothing is reported, and the next label still prints', asy
 
 test('only ^XA...^XZ with something to print becomes a label', async () => {
   const setup = '^XA~TA000~JSN^LT0^MNW^MTT^PON^LH0,0^PR4,4^JUS^LRN^CI0^XZ';
-  const store = '^XA^DFR:A.ZPL^FS^FO1,1^FN1^FDx^FS^XZ';
-  for (const zpl of ['~JR', '^XA^XZ', '^XA^PH^XZ', setup, store, '^XA^IDR:A.GRF^FS^XZ', 'no ZPL', '^XZ', '^PW812']) {
+  for (const zpl of ['~JR', '^XA^XZ', '^XA^PH^XZ', setup, 'no ZPL', '^XZ', '^PW812']) {
     const printer = createPrinter({ zplPaperOut: true, saveLabels: true, path: folder, filetype: '3' });
     await printer.receive(zpl);
     assert.deepEqual(printer.names(), ['command'], zpl);
@@ -142,10 +141,147 @@ test('the output of a Zebra driver prints one label, with the graphic sent befor
   const graphic = '~DGR:A.GRF,8,1,FF818181818181FF';
   const printer = createPrinter();
   await printer.receive(`CT~~CD,~CC^~CT~^XA~TA000^MNW^XZ${graphic}^XA^FO5,5^XGR:A.GRF,9,9^FS^XZ^XA^IDR:A.GRF^FS^XZ`);
-  assert.deepEqual(printer.names(), ['command', 'command', 'label']);
+  assert.deepEqual(
+    printer.log.slice(0, -1).map(([, { message }]) => message),
+    ['Ignored, it prints nothing', 'Stored as R:A.GRF', 'Deleted R:A.GRF']
+  );
   const [, { zpl, image }] = printer.log.at(-1);
   assert.ok(zpl.startsWith(graphic));
   assert.ok(!image.equals(await render('^XA^FO5,5^FD ^FS^XZ', defaults)));
+});
+
+// The labels of a printer, as their ZPL without line breaks
+const printed = (printer) =>
+  printer.log.filter(([event]) => event === 'label').map(([, { zpl }]) => zpl.replaceAll('\n', ''));
+const messages = (printer) => printer.log.filter(([event]) => event !== 'label').map(([, { message }]) => message);
+
+test('a stored format prints with the data of later jobs', async () => {
+  const printer = createPrinter();
+  await printer.receive(
+    '^XA^DFE:Order.zpl^FS^FO50,50^A0N,50^FN1"Name"^FS^FO50,150^BCN,80^FN2^FS^FO50,300^FDFixed^FS^XZ'
+  );
+  assert.deepEqual(messages(printer), ['Stored as E:ORDER.ZPL']);
+  await printer.receive('^XA^XFE:ORDER.ZPL^FS^FN1^FH^FDJ_41N^FS^FN2^FD12345^FS^XZ');
+  await printer.receive('^XA^XFORDER^FS^FN2^FD678^FS^FO9,9^FDmore^FS^XZ'); // any drive, and no data for field 1
+  assert.deepEqual(
+    printer.log.filter(([event]) => event === 'label').map(([, { zpl }]) => fields(zpl).map(({ data }) => data)),
+    [
+      ['JAN', '12345', 'Fixed'],
+      ['678', 'Fixed', 'more'],
+    ]
+  );
+  const [first] = printed(printer);
+  assert.equal(first, '^XA^FO50,50^A0N,50^FH^FDJ_41N^FS^FO50,150^BCN,80^FD12345^FS^FO50,300^FDFixed^FS^FS^XZ');
+});
+
+test('field numbers are merged like the documentation says', async () => {
+  const merge = async (...jobs) => {
+    const printer = createPrinter();
+    for (const job of jobs) await printer.receive(job);
+    return printed(printer).at(-1);
+  };
+  // One value for several fields, also without a stored format
+  assert.equal(
+    await merge('^XA^FO1,1^FN1^FDa^FS^FO2,2^FN1^FS^FO3,3^FN1^FO4,4^FDb^FS^XZ'),
+    '^XA^FO1,1^FDa^FS^FO2,2^FDa^FS^FO3,3^FDa^FO4,4^FDb^FS^XZ'
+  );
+  // The data of the stored format wins, and a tilde is part of the data
+  assert.equal(
+    await merge('^XA^DFT^FS^FO1,1^FN1^FDa^FS^FO2,2^FN2^FS^XZ', '^XA^XFT^FS^FN2^FDb~c^FS^XZ'),
+    '^XA^FO1,1^FDa^FS^FO2,2^FDb~c^FS^FS^XZ'
+  );
+  // A stored format can recall another one, but not itself
+  assert.equal(
+    await merge('^XA^DFA^FS^FO1,1^BCN,9^FN1^FS^XFB^FS^XZ', '^XA^DFB^FS^FO2,2^FN2^FS^XFA^XZ', '^XA^XFA^FN2^FDx^FS^XZ'),
+    '^XA^FO1,1^FS^FO2,2^FDx^FS^FS^XZ'
+  );
+});
+
+test('stored graphics are kept until they are deleted', async () => {
+  const graphic = '~DGR:BOX.GRF,8,1,FF818181818181FF';
+  const label = '^XA^FO5,5^XGbox,9,9^FS^XZ';
+  const printer = createPrinter();
+  await printer.receive(graphic);
+  await printer.receive(label);
+  await printer.receive(label.replace('box', 'R:BOX.GRF'));
+  assert.deepEqual(printed(printer), Array(2).fill(`${graphic}^XA^FO5,5^XGR:BOX.GRF,9,9^FS^XZ`));
+
+  let reply = '';
+  const ask = async (zpl) => {
+    await printer.receive(zpl, (response) => (reply = response.toString()));
+    return reply;
+  };
+  assert.match(await ask('~HS'), /,1,001\x03/); // a graphic is stored
+  assert.match(await ask('~DYR:LOGO,A,G,1,1,FF^XA^HWR:*.GRF^XZ'), /R:BOX +\.GRF +8 .*\r\n.*R:LOGO +\.GRF +1 /);
+
+  printer.log = [];
+  await printer.receive(`^XA^IDR:B*.GRF^FS^XZ${label}^XA^XFR:NONE^FS^XZ^XA^EG^XZ^XA^IDR:LOGO.GRF^XZ`);
+  assert.deepEqual(messages(printer), [
+    'Deleted R:BOX.GRF',
+    'The graphic BOX.GRF is not stored',
+    'The format R:NONE.ZPL is not stored',
+    'Deleted R:LOGO.GRF',
+    'There is no such file',
+    'This ZPL prints nothing', // the label without its graphic
+  ]);
+});
+
+test('a full drive refuses files', async () => {
+  const printer = createPrinter();
+  await printer.receive('~DGR:A.GRF,6000000,1,FF~DGR:B.GRF,6000000,1,FF~DGE:B.GRF,6000000,1,FF');
+  assert.deepEqual(messages(printer), [
+    'R:B.GRF is not stored: drive R: is full',
+    'Stored as R:A.GRF',
+    'Stored as E:B.GRF',
+  ]);
+  await printer.receive('~DGR:A.GRF,6000001,1,FF'); // replaces the file
+  assert.equal(messages(printer).at(-1), 'Stored as R:A.GRF');
+});
+
+test('^PQ prints copies with serial numbers', async () => {
+  let rendered = 0;
+  const render = async () => Buffer.from(String(++rendered));
+  const serials = async (parameters, serial = 'BOX0009A,1,Y') => {
+    rendered = 0;
+    const printer = createPrinter({}, { render });
+    await printer.receive(`^XA^FO5,5^SN${serial}^FS^PQ${parameters}^XZ`);
+    assert.equal(printer.odometer.labels, printed(printer).length);
+    return printed(printer).map((zpl) => fields(zpl)[0].data);
+  };
+  assert.deepEqual(await serials('3'), ['BOX0009A', 'BOX0010A', 'BOX0011A']);
+  assert.deepEqual(await serials('3,0,2,Y'), ['BOX0009A', 'BOX0009A', 'BOX0010A']);
+  assert.equal(rendered, 2); // the same label is not rendered again
+  assert.deepEqual(await serials('3', '01,-1'), ['01', '00', '99']);
+  assert.deepEqual(await serials('2', '7'), ['7', '8']);
+  for (const one of ['', '0', '1,0,1,Y']) assert.deepEqual(await serials(one), ['BOX0009A']);
+  assert.equal((await serials('5000')).length, 1000);
+});
+
+test('copies pause the printer, wait and can be cancelled', async () => {
+  const printer = createPrinter();
+  const hostStatus = async () => {
+    let reply;
+    await printer.receive('~HS', (response) => (reply = response.toString()));
+    return reply.match(/^\x02030,0,(\d),\d+,(\d+).*\r\n.*,(\d{8}),1,/).slice(1);
+  };
+  await printer.receive(LABEL.replace('^XZ', '^PQ5,2^XZ') + LABEL);
+  assert.equal(printed(printer).length, 2);
+  assert.deepEqual(printer.status, { waiting: 4, heldBy: ['zplPrinterPaused'] });
+  assert.deepEqual(await hostStatus(), ['1', '002', '00000003']);
+  await printer.receive('~PS');
+  await printer.printing;
+  assert.equal(printed(printer).length, 4);
+  await printer.receive('~JA~PS');
+  await printer.printing;
+  assert.deepEqual([printed(printer).length, printer.status.waiting], [4, 0]);
+
+  // While they are printed
+  const job = printer.receive(LABEL.replace('^XZ', '^PQ900^XZ'));
+  await new Promise((resolve) => printer.once('label', resolve));
+  await printer.receive('~JA');
+  await job;
+  await printer.printing;
+  assert.ok(printed(printer).length < 100);
 });
 
 test('a Labelary server is used when one is set', async () => {

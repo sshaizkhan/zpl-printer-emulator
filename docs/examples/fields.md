@@ -235,10 +235,10 @@ Format: `^FCa,b,c`
 
 ## `^SN` Serialization data
 
-Prints a number that a printer counts up from copy to copy.
-Use it with `^PQ` to print many numbered labels from one format. The emulator prints one label, with the first number.
+Prints a number that the printer counts up from copy to copy.
+Use it with `^PQ` to print many numbered labels from one format.
 
-![Video: ^SN takes the place of ^FD. The count starts at 1. Letters can stand before the number. It works in a barcode too. For the next numbers in the emulator, send one label for each.](../images/examples/serial-number.webp)
+![Video: ^SN takes the place of ^FD. The count starts at 1. Letters can stand before the number. It works in a barcode too. ^PQ3 prints three labels. Each gets the next number.](../images/examples/serial-number.webp)
 
 ```zpl
 ^XA

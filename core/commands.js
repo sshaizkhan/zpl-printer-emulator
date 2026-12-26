@@ -48,16 +48,17 @@ class ZplCommands {
   /**
    * Run one command. Returns { response } for a query, { message } for an action or a
    * command that is ignored, or null when the command is switched off.
-   * waiting is the number of labels that have not been printed yet, and odometer what
-   * has been printed since the start.
+   * waiting is the number of formats that have not been printed yet, copiesLeft what is left
+   * of the one that is printing, and odometer what has been printed since the start.
    */
-  run(command, { waiting, odometer }) {
+  run(command, { waiting, copiesLeft, odometer, storage }) {
     const { configs, sgd } = this;
     const getSetting = (name) => sgd.get(name);
-    const hostStatus = () => replies.hostStatus(configs, getSetting, waiting);
+    const hostStatus = () =>
+      replies.hostStatus(configs, getSetting, { waiting, copiesLeft, graphics: storage.graphics });
 
-    if (command.startsWith('!')) return sgd.run(command, { odometer, hostStatus });
-    if (command.startsWith('^HW')) return { response: replies.directory(command.slice(3)) };
+    if (command.startsWith('!')) return sgd.run(command, { odometer, hostStatus, storage });
+    if (command.startsWith('^HW')) return { response: replies.directory(command.slice(3), storage) };
     switch (command) {
       case '~HS':
         return {

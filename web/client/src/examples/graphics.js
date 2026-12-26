@@ -1,22 +1,9 @@
-import { label } from './label.js';
+import { HEART_GRAPHIC, HEART_ROWS, label } from './label.js';
 
-// A heart, 72 x 64 dots. Each line is one row of 9 bytes, repeated by 7 colons.
-const HEART = [
-  '00FFFF000000FFFF00',
-  'FFFFFFFF00FFFFFFFF',
-  'FFFFFFFFFFFFFFFFFF',
-  'FFFFFFFFFFFFFFFFFF',
-  '00FFFFFFFFFFFFFF00',
-  '0000FFFFFFFFFF0000',
-  '000000FFFFFF000000',
-  '00000000FF00000000',
-]
-  .map((row) => `${row}:::::::`)
-  .join('\n');
-const STORED = `~DGR:HEART.GRF,576,9,\n${HEART}`;
-const withHeart = (...lines) => `${STORED}\n${label(...lines)}`;
-const withSmallHeart = (size) =>
-  `~DYR:HEART,A,G,8,1,66FFFFFF7E3C1800\n${label('^FO50,50', `^XGR:HEART.GRF,${size},${size}^FS`)}`;
+const withHeart = (...lines) => `${HEART_GRAPHIC}\n${label(...lines)}`;
+const heart = (size) => label('^FO50,50', `^XGR:HEART.GRF,${size},${size}^FS`);
+
+const SMALL_HEART = '~DYR:HEART,A,G,8,1,66FFFFFF7E3C1800';
 
 const COLOUR = { name: 'c', text: '`B` black or `W` white.' };
 const THICKNESS = { name: 't', text: 'Thickness of the line in dots.' };
@@ -141,11 +128,11 @@ export default [
     steps: [
       {
         say: 'Each line of data is a row of the heart. The colons repeat it 7 times.',
-        send: label('^FO50,50', `^GFA,576,576,9,\n${HEART}^FS`),
+        send: label('^FO50,50', `^GFA,576,576,9,\n${HEART_ROWS}^FS`),
         point: ['data', 'colon'],
       },
       { say: 'A row has 9 bytes, and 64 rows make 576 bytes.', point: ['b', 'd'] },
-      { say: 'Move it like any other field.', send: label('^FO300,150', `^GFA,576,576,9,\n${HEART}^FS`) },
+      { say: 'Move it like any other field.', send: label('^FO300,150', `^GFA,576,576,9,\n${HEART_ROWS}^FS`) },
       { say: '`^GF` cannot make it larger. For that, store it and use `^XG`.' },
     ],
   },
@@ -184,7 +171,8 @@ export const storedGraphics = [
     name: 'Download graphic',
     format: '~DGd:f.x,t,w,data',
     summary: 'Stores an image in the printer, for `^XG` to print.',
-    when: 'A real printer keeps it, so you send a logo once and use it on many labels. For the emulator, send it right before each label.',
+    when: 'Send a logo once, and use it on many labels.',
+    zpl: withHeart('^FO50,50', '^XGR:HEART.GRF,1,1^FS'),
     parts: {
       file: { name: 'd:f.x', text: 'Drive, name and type. `R:` is the RAM.' },
       t: { name: 't', text: 'Bytes of the whole image.' },
@@ -193,14 +181,15 @@ export const storedGraphics = [
     },
     steps: [
       {
-        say: 'Before the label, `~DG` stores a heart as HEART.GRF.',
-        send: withHeart('^FO50,50', '^XGR:HEART.GRF,1,1^FS'),
+        say: '`~DG` stores a heart as HEART.GRF. Nothing is printed yet.',
+        send: HEART_GRAPHIC,
+        labels: 0,
         point: ['file', 'data'],
       },
-      { say: 'The label prints it by its name.', point: ['file'] },
+      { say: 'A label prints it by its name.', send: heart(1), point: ['file'] },
       {
-        say: 'Stored once, it can be printed several times.',
-        send: withHeart('^FO50,50', '^XGR:HEART.GRF,1,1^FS', '^FO200,50', '^XGR:HEART.GRF,1,1^FS'),
+        say: 'Stored once, it can be printed as often as you like.',
+        send: label('^FO50,50', '^XGR:HEART.GRF,1,1^FS', '^FO200,50', '^XGR:HEART.GRF,1,1^FS'),
         point: ['file'],
       },
     ],
@@ -211,7 +200,8 @@ export const storedGraphics = [
     name: 'Download object',
     format: '~DYd:f,b,x,t,w,data',
     summary: 'Stores an image or a font in the printer, in one of several formats.',
-    when: 'Newer than `~DG`. For the emulator, send it right before each label.',
+    when: 'Newer than `~DG`. It can store other kinds of files too.',
+    zpl: `${SMALL_HEART}\n${heart(5)}`,
     parts: {
       file: { name: 'd:f', text: 'Drive and name, without the type.' },
       b: { name: 'b', text: 'How the data is written: `A` is hexadecimal text.' },
@@ -221,11 +211,12 @@ export const storedGraphics = [
     steps: [
       {
         say: '`~DY` stores a heart of 8 x 8 dots. Each byte is one row.',
-        send: withSmallHeart(5),
+        send: SMALL_HEART,
+        labels: 0,
         point: ['b', 'x', 't'],
       },
-      { say: 'The name has no type here, but `^XG` needs it: .GRF.', point: ['file'] },
-      { say: 'Print it 10 times as large. That is the most.', send: withSmallHeart(10), point: ['file'] },
+      { say: 'The name has no type here, but `^XG` needs it: .GRF.', send: heart(5), point: ['file'] },
+      { say: 'Print it 10 times as large. That is the most.', send: heart(10), point: ['file'] },
       { say: 'The emulator does not read colons here. Send all rows, or use `~DG`.', point: ['b'] },
     ],
   },
@@ -243,12 +234,12 @@ export const storedGraphics = [
     },
     steps: [
       {
-        say: 'Print the stored heart in its own size.',
+        say: 'Store a heart, and print it in its own size.',
         send: withHeart('^FO50,50', '^XGR:HEART.GRF,1,1^FS'),
         point: ['file'],
       },
-      { say: 'Four times as large.', send: withHeart('^FO50,50', '^XGR:HEART.GRF,4,4^FS'), point: ['mx', 'my'] },
-      { say: 'Twice as wide as high.', send: withHeart('^FO50,50', '^XGR:HEART.GRF,8,4^FS'), point: ['mx'] },
+      { say: 'It is stored now. Print it four times as large.', send: heart(4), point: ['mx', 'my'] },
+      { say: 'Twice as wide as high.', send: label('^FO50,50', '^XGR:HEART.GRF,8,4^FS'), point: ['mx'] },
     ],
   },
   {
@@ -261,14 +252,14 @@ export const storedGraphics = [
     parts: { file: { name: 'd:f.x', text: 'Drive, name and type of the image.' } },
     steps: [
       {
-        say: 'Print the stored heart. There is no size to set.',
+        say: 'Store a heart, and print it. There is no size to set.',
         send: withHeart('^FO50,50', '^IMR:HEART.GRF^FS'),
         point: ['file'],
       },
-      { say: '`^FO` sets the position.', send: withHeart('^FO400,200', '^IMR:HEART.GRF^FS') },
+      { say: '`^FO` sets the position.', send: label('^FO400,200', '^IMR:HEART.GRF^FS') },
       {
         say: 'Add a text beside it.',
-        send: withHeart('^FO400,200', '^IMR:HEART.GRF^FS', '^FO50,200^A0N,70^FDMade with^FS'),
+        send: label('^FO400,200', '^IMR:HEART.GRF^FS', '^FO50,200^A0N,70^FDMade with^FS'),
       },
     ],
   },
@@ -285,17 +276,17 @@ export const storedGraphics = [
     },
     steps: [
       {
-        say: 'The stored heart comes out in the upper left corner.',
+        say: 'Store a heart. It comes out in the upper left corner.',
         send: withHeart('^ILR:HEART.GRF^FS'),
         point: ['file', 'place'],
       },
       {
         say: 'Print a text over the background.',
-        send: withHeart('^ILR:HEART.GRF^FS', '^FO100,10^A0N,60^FDWith love^FS'),
+        send: label('^ILR:HEART.GRF^FS', '^FO100,10^A0N,60^FDWith love^FS'),
       },
       {
         say: 'Change only the text for the next label.',
-        send: withHeart('^ILR:HEART.GRF^FS', '^FO100,10^A0N,60^FDGet well soon^FS'),
+        send: label('^ILR:HEART.GRF^FS', '^FO100,10^A0N,60^FDGet well soon^FS'),
       },
     ],
   },
