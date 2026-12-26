@@ -22,12 +22,15 @@ function labelSize({ width, height, unit }) {
 const inchesToDots = (inches, density) => Math.floor(inches * dpi(density) + 1e-6);
 
 let engine;
+let memory; // of the engine
 // Loads the engine by hand instead of importing the package, so that a fresh copy can
 // replace one that crashed. Not for an Electron page: import() crashes there.
 function loadLabelize() {
   engine ??= (async () => {
     const { labelize, wasm } = await readLabelize();
     const { instance } = await WebAssembly.instantiate(wasm, { './labelize_wasm_bg.js': labelize });
+    memory?.grow(0); // detaches the memory of the crashed copy, which the JavaScript half would go on using
+    memory = instance.exports.memory;
     labelize.__wbg_set_wasm(instance.exports);
     instance.exports.__wbindgen_start();
     return labelize;

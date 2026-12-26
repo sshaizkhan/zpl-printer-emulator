@@ -12,6 +12,7 @@
 - `^CC`, `^CT` and `^CD` change the characters that start commands and separate parameters, until other ZPL changes them. The ZPL check follows them.
 
 ### Fixed
+- After ZPL that crashes the renderer, such as `^A0N,99999`, no label was drawn until the emulator was restarted.
 - `^GB`, `^GC`, `^GD` and `^GE` after `^FT` stand on that position. They were too low by their height. Right justification with `^FO`, `^FT` or `^FW` also counts for them.
 
 ## 6.5.0

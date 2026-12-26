@@ -96,6 +96,12 @@ test('completes barcode data like a printer', async () => {
   assert.deepEqual(await field('^B9N,100', '1230000045'), await field('^B9N,100', '01230000045'));
 });
 
+test('rendering goes on after the renderer has crashed', async () => {
+  const before = await render(LABEL, defaults);
+  await assert.rejects(render('^XA^FO1,1^A0N,99999^FDx^FS^XZ', defaults), /unreachable/);
+  assert.deepEqual(await render(LABEL, defaults), before);
+});
+
 test('a PDF is rendered offline', async () => {
   assert.equal((await render(LABEL, defaults, { format: 'pdf' })).subarray(0, 5).toString(), '%PDF-');
 });
