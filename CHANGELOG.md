@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.6.0
 
 ### Added
 - An [online demo](https://sshaizkhan.github.io/zpl-printer-emulator/) that runs the emulator in the browser, without installing anything.
