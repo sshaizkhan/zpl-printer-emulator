@@ -1,6 +1,6 @@
 {
   "name": "zpl-printer-client",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "description": "Test what your application prints on Zebra printers, with ZPL Printer Emulator",
   "license": "ISC",
   "repository": {

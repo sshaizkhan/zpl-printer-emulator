@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.2.0
 
 ### Added
 - Desktop: the app now has the interface of the web app, with the strip of labels, the examples, dark mode and all settings. Printers and their settings are taken over from older versions.

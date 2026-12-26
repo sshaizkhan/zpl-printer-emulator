@@ -1,6 +1,6 @@
 {
   "name": "zpl-printer-server",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "license": "ISC",
   "description": "ZPL Printer Emulator - Web Backend",
   "main": "index.js",

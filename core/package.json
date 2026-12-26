@@ -1,6 +1,6 @@
 {
   "name": "zpl-printer-core",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "description": "ZPL Printer Emulator - Printer shared by the web, desktop and headless versions",
   "license": "ISC",
   "private": true,
