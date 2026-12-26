@@ -55,6 +55,7 @@
 - API errors are always JSON with the reason in `error`. A label that cannot be previewed returns 422 instead of 500.
 - The web UI needs no internet access: its fonts are included.
 - The web and desktop apps share the label designer and the list of faults, in `core/`.
+- A new app icon, for the web app, the desktop app and its installers.
 - Desktop: the icons are from Lucide, like in the web app. The licence of the Glyphicons did not clearly allow their use.
 - All packages share one version number.
 - A release is only created when every check passes and every installer was built.
