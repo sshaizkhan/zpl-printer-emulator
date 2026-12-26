@@ -4,6 +4,8 @@ const { VirtualPrinter, describeFaults, fields, unescapeZpl } = require('../../c
 const { HttpError } = require('./http-error');
 
 const MAX_LABELS = 50;
+const MAX_DELAY_MS = 60000;
+const MAX_DROP_AFTER = 100000000;
 
 function parsePort(value) {
   const port = Number(value);
@@ -12,6 +14,20 @@ function parsePort(value) {
   }
   return String(port);
 }
+
+// Settings also come as text, from forms
+function parseWhole(name, value, max) {
+  const number = /^\d+$/.test(value) ? Number(value) : NaN;
+  if (!(number <= max)) throw new HttpError(400, `${name} must be a whole number between 0 and ${max}`);
+  return number;
+}
+
+// Only these have to be valid for the printer to work
+const PARSERS = {
+  port: parsePort,
+  tcpDelay: (value) => parseWhole('tcpDelay', value, MAX_DELAY_MS),
+  tcpDropAfter: (value) => parseWhole('tcpDropAfter', value, MAX_DROP_AFTER),
+};
 
 /**
  * A virtual printer with its settings and the labels it has printed.
@@ -64,7 +80,10 @@ class HostedPrinter extends EventEmitter {
   }
 
   async configure(changes) {
-    const settings = changes.port === undefined ? changes : { ...changes, port: parsePort(changes.port) };
+    const settings = { ...changes };
+    for (const [key, parse] of Object.entries(PARSERS)) {
+      if (changes[key] !== undefined) settings[key] = parse(changes[key]);
+    }
     const { host, port } = this.settings;
     this._saveSettings(settings);
     if (this.virtual.running && (host !== this.settings.host || port !== this.settings.port)) {
@@ -165,6 +184,9 @@ class HostedPrinter extends EventEmitter {
       this._message('tcp-status', { ...this.tcpStatus, error: err.message });
     });
     virtual.on('connected', (client) => console.log(`Connected to "${settings.name}": ${client}`));
+    virtual.on('dropped', ({ client, bytes }) => {
+      this._notify(`Connection from ${client} dropped after ${bytes} bytes`, 'warning');
+    });
     virtual.on('command', ({ command, message }) => {
       if (message) this._notify(`${command}: ${message}`, 'info');
     });

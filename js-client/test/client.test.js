@@ -128,6 +128,26 @@ test('faults hold labels, and both status commands report them', async () => {
   }
 });
 
+test('a bad connection only affects TCP, and is cleared with the other faults', async () => {
+  const settings = async () => {
+    const { tcpDelay, tcpNoReply, tcpDropAfter } = await printer.config();
+    return [tcpDelay, tcpNoReply, tcpDropAfter];
+  };
+  await printer.setFaults({ delay: 60000, noReply: true });
+  await printer.setFaults({ dropAfter: 10 });
+  assert.deepEqual(await settings(), [60000, true, 10]);
+  assert.match(await printer.print('~HS'), /^\x02030,/);
+  await assert.rejects(sendTcp(printer, order(1)), /ECONNRESET/);
+  await assert.rejects(printer.setFaults({ delay: -1 }), /tcpDelay must be a whole number/);
+  await printer.clearFaults();
+  assert.deepEqual(await settings(), [0, false, 0]);
+  await printer.print(order(2));
+  assert.deepEqual(
+    (await printer.labels()).map(({ texts }) => texts),
+    [['Order 2']]
+  );
+});
+
 test('a label is checked against a reference image', async (t) => {
   const ci = process.env.CI;
   t.after(() => (ci === undefined ? delete process.env.CI : (process.env.CI = ci)));

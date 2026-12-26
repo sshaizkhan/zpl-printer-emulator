@@ -47,7 +47,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 
 The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/status` and `/api/labels`, including everything below `labels`.
 
-Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port.
+Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
 
 ## Check ZPL
 
@@ -164,6 +164,26 @@ While a fault is set, the printer accepts labels but does not print them. `/api/
 
 Labels wait in memory, so they are lost on restart. Switching the TCP server off and on keeps them.
 
+## Connection faults
+
+These settings simulate a bad connection. They are off by default, can be combined, and only affect the TCP port, not `print`:
+
+| Setting | What happens |
+|---|---|
+| `tcpDelay` | The printer answers and prints this many milliseconds late (at most 60000). `0` is off |
+| `tcpNoReply` | `true` accepts and prints everything, but never answers |
+| `tcpDropAfter` | Each connection is reset once it has sent this many bytes (at most 100000000). `0` is off |
+
+```bash
+curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"tcpDelay":2000}'
+```
+
+- **Delay:** jobs keep their order, and are handled even if the client disconnects meanwhile. A change also counts for jobs that are already delayed, so `0` handles them at once. Switching the TCP server off discards them.
+- **No reply:** the replies are lost. They are not sent later.
+- **Drop:** what arrives after the cut is lost. Labels that are complete before it are printed, but replies that were not sent yet are lost. An incomplete label is not printed, and is listed in `renderErrors` if any of its fields had arrived. The next connection starts to count again, and one that is already open counts from when the setting is switched on.
+
+To refuse connections, use `tcp/stop`.
+
 ## Stored formats and graphics
 
 Formats stored with `^DF` and graphics stored with `~DG` or `~DY` stay in the printer until they are deleted or the emulator is restarted. Each printer has its own. Delete them all before a test that must not depend on an earlier one:
@@ -208,6 +228,7 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 | `width`, `height`, `unit` | Label size. Units: 1 = inches, 2 = cm, 3 = mm, 4 = pixels |
 | `sizeFromZpl` | `true` uses the size in the ZPL instead, see [Label size](#label-size) |
 | `keepTcpSocket` | Keep the connection open after a label |
+| `tcpDelay`, `tcpNoReply`, `tcpDropAfter` | Simulate a bad connection, see [Connection faults](#connection-faults) |
 | `model`, `firmware`, `serialNumber` | What the printer says it is. Without a serial number, one is made from the port |
 | `saveLabels`, `path`, `filetype` | Save labels to disk. File types: 1 = PNG, 2 = PDF, 3 = raw ZPL |
 

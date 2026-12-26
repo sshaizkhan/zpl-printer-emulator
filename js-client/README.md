@@ -44,6 +44,11 @@ test('the label is printed after paper is refilled', async () => {
   await printer.setFaults({ paperOut: false });
   await printer.waitForLabel({ text: 'Order 43' });
 });
+
+test('an order fails when the connection breaks', async () => {
+  await printer.setFaults({ dropAfter: 20 });
+  await assert.rejects(printOrder({ id: 44, host: 'localhost', port: 9100 }));
+});
 ```
 
 If no label arrives, the error tells why:
@@ -62,6 +67,15 @@ Printed:
 ```js
 assert.deepEqual(await printer.check(createOrderLabel(42)), []);
 ```
+
+## Bad connections
+
+These faults only affect the TCP port, not `print()`. `clearFaults()` clears them too:
+
+- `setFaults({ delay: 2000 })` answers and prints 2 seconds late.
+- `setFaults({ noReply: true })` prints, but never answers.
+- `setFaults({ dropAfter: 500 })` resets each connection after 500 bytes. Only labels that are complete by then are printed.
+- `stop()` refuses connections.
 
 ## Reference images
 
@@ -103,7 +117,7 @@ const printer = new ZplPrinter('http://localhost:4000', { password: process.env.
 | `labels({ text, barcode })` | List the printed labels, oldest first |
 | `waitForLabel({ text, barcode, timeout })` | Wait for a label and return it |
 | `waitForLabels(count, { text, barcode, timeout })` | Wait for several labels |
-| `setFaults(faults)`, `clearFaults()` | Simulate `paused`, `paperOut`, `headOpen`, `ribbonOut`, `headTooHot`, `motorTooHot`, `cutterFault`, `paperJam` or `rewindFault` |
+| `setFaults(faults)`, `clearFaults()` | Simulate `paused`, `paperOut`, `headOpen`, `ribbonOut`, `headTooHot`, `motorTooHot`, `cutterFault`, `paperJam` or `rewindFault`, or a [bad connection](#bad-connections) |
 | `status()` | See how many labels a fault holds |
 | `config()`, `configure(settings)` | Read or change the [settings](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/api.md#settings) |
 | `start()`, `stop()` | Switch the TCP port on or off |

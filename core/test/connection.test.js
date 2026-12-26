@@ -1,0 +1,191 @@
+// Connection faults: slow replies, no replies and dropped connections
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const net = require('node:net');
+const path = require('node:path');
+const { VirtualPrinter, defaults } = require('..');
+
+const label = (text) => `^XA^FO50,50^A0N,50,50^FD${text}^FS^XZ`;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function startPrinter(t, configs) {
+  // Port 0 is any free port
+  const printer = new VirtualPrinter({ ...defaults, host: '127.0.0.1', port: '0', ...configs });
+  printer.printed = [];
+  printer.errors = [];
+  printer.on('label', ({ zpl }) => printer.printed.push(/\^FD(.*)\^FS/.exec(zpl)[1]));
+  printer.on('render-error', ({ message }) => printer.errors.push(message));
+  t.after(() => printer.stop());
+  assert.equal(await printer.start(), null);
+  return printer;
+}
+
+// error is the code of the error that closed the connection
+async function connect(printer) {
+  const sock = net.connect(printer.server.address().port, '127.0.0.1');
+  sock.reply = '';
+  sock.on('data', (data) => (sock.reply += data));
+  sock.on('error', ({ code }) => (sock.error = code));
+  await new Promise((resolve) => sock.once('connect', resolve));
+  return sock;
+}
+
+async function until(condition) {
+  for (const end = Date.now() + 5000; !condition(); await wait(10)) assert.ok(Date.now() < end, `${condition}`);
+}
+
+const change = (printer, configs) => {
+  Object.assign(printer.configs, configs);
+  printer.update();
+};
+
+test('a delay holds back replies and labels, and keeps their order between connections', async (t) => {
+  const printer = await startPrinter(t, { tcpDelay: '600' }); // text, as from an environment variable
+  const handled = [];
+  printer.on('command', ({ command }) => handled.push(command));
+  const [one, two] = [await connect(printer), await connect(printer)];
+  const start = performance.now();
+  one.write(`~HI${label('1')}`);
+  await wait(200);
+  two.write(`~HQSN${label('2')}`);
+  await wait(200);
+  one.write(`~HM${label('3')}`);
+
+  await printer.receive(label('HTTP')); // does not wait
+  assert.deepEqual([one.reply, two.reply, printer.printed], ['', '', ['HTTP']]);
+  await until(() => one.reply);
+  assert.ok(performance.now() - start >= 600);
+  assert.equal(two.reply, '');
+  await until(() => printer.printed.length === 4);
+  assert.deepEqual(printer.printed, ['HTTP', '1', '2', '3']);
+  assert.deepEqual(handled, ['~HI', '~HQSN', '~HM']);
+  await until(() => /^\x02ZPL-EMULATOR[^\x03]*\x03\s*\x02[^\x03]*\x03/.test(one.reply)); // ~HI, then ~HM
+});
+
+test('delayed data is handled at once when the delay is switched off', async (t) => {
+  const printer = await startPrinter(t, { tcpDelay: 60000 });
+  const sock = await connect(printer);
+  sock.write(`~HI${label('1')}`);
+  await until(() => printer.tcpJobs.length);
+  sock.write(label('2'));
+  await until(() => printer.tcpJobs.length === 2);
+  change(printer, { tcpDelay: 0 });
+  await until(() => sock.reply && printer.printed.length === 2);
+  assert.deepEqual(printer.printed, ['1', '2']);
+});
+
+test('a client that leaves during a delay still gets its label printed', async (t) => {
+  const printer = await startPrinter(t, { tcpDelay: 300 });
+  const sock = await connect(printer);
+  sock.write(`~HI${label('1')}`);
+  await until(() => printer.tcpJobs.length);
+  sock.destroy();
+  await until(() => printer.printed.length);
+  assert.deepEqual(printer.printed, ['1']);
+});
+
+test('a printer that is switched off forgets delayed data', async (t) => {
+  const printer = await startPrinter(t, { tcpDelay: 200 });
+  const sock = await connect(printer);
+  sock.write(label('1'));
+  await until(() => printer.tcpJobs.length);
+  printer.stop();
+  await printer.start();
+  change(printer, { tcpDelay: 0 });
+  await wait(300);
+  assert.deepEqual(printer.printed, []);
+});
+
+test('a delay does not keep the process alive', () => {
+  const script = `
+    const { VirtualPrinter, defaults } = require(${JSON.stringify(path.join(__dirname, '..'))});
+    const net = require('node:net');
+    const printer = new VirtualPrinter({ ...defaults, host: '127.0.0.1', port: '0', tcpDelay: 60000 });
+    printer.start().then(() => {
+      const sock = net.connect(printer.server.address().port, '127.0.0.1', () => sock.write('~HI'));
+      const timer = setInterval(() => {
+        if (!printer.tcpJobs.length) return;
+        clearInterval(timer);
+        sock.destroy();
+        printer.server.close(); // without stop(), which clears the timer
+      }, 10);
+    });`;
+  assert.equal(spawnSync(process.execPath, ['-e', script], { timeout: 10000 }).status, 0);
+});
+
+test('without replies, labels are printed and the connection stays open', async (t) => {
+  const printer = await startPrinter(t, { tcpNoReply: 'true' });
+  const [sock, post] = [await connect(printer), await connect(printer)];
+  sock.write(`~HI${label('1')}`);
+  await until(() => printer.printed.length === 1);
+  post.write(`POST / HTTP/1.1\r\nHost: x\r\n\r\n${label('2')}`);
+  await until(() => printer.printed.length === 2);
+  await wait(50);
+  assert.deepEqual([sock.reply, post.reply, printer.sockets.size], ['', '', 2]);
+
+  let reply = '';
+  await printer.receive('~HI', (data) => (reply += data));
+  assert.match(reply, /ZPL-EMULATOR/);
+
+  change(printer, { tcpNoReply: false });
+  sock.write('~HQSN');
+  await until(() => sock.reply);
+  assert.match(sock.reply, /^\x02SERIAL NUMBER/); // the reply to ~HI is lost
+});
+
+test('a dropped connection prints only the labels that were complete', async (t) => {
+  const printer = await startPrinter(t, { tcpDropAfter: 2 * label('1').length - 3 });
+  const dropped = [];
+  printer.on('dropped', ({ bytes }) => dropped.push(bytes));
+  const sock = await connect(printer);
+  sock.write(label('1') + label('2') + label('3'));
+  await until(() => sock.destroyed && printer.printed.length);
+  assert.equal(sock.error, 'ECONNRESET');
+  assert.deepEqual(printer.printed, ['1']);
+  assert.deepEqual(printer.errors, ['A label without ^XZ at its end is not printed']);
+  assert.deepEqual(dropped, [printer.configs.tcpDropAfter]);
+});
+
+test('the bytes of a connection are counted over all its jobs', async (t) => {
+  const size = label('1').length;
+  const printer = await startPrinter(t, { tcpDropAfter: 2 * size });
+  const [one, two] = [await connect(printer), await connect(printer)];
+  one.write(label('1'));
+  two.write(label('2'));
+  await until(() => printer.printed.length === 2);
+  assert.ok(!one.destroyed && !two.destroyed);
+  one.write(label('3')); // the last byte arrives, so it is printed
+  await until(() => one.destroyed && printer.printed.length === 3);
+  assert.equal(printer.printed[2], '3');
+  assert.ok(!two.destroyed);
+
+  // A lower limit than what has arrived already
+  change(printer, { tcpDropAfter: size - 10 });
+  two.write(label('4'));
+  await until(() => two.destroyed);
+  await wait(200);
+  assert.equal(printer.printed.length, 3);
+});
+
+test('an open connection counts from when dropping is switched on', async (t) => {
+  const printer = await startPrinter(t);
+  const sock = await connect(printer);
+  sock.write(label('1'));
+  await until(() => printer.printed.length === 1);
+  change(printer, { tcpDropAfter: label('2').length + 1 });
+  sock.write(label('2'));
+  await until(() => printer.printed.length === 2);
+  assert.ok(!sock.destroyed);
+  sock.write('~');
+  await until(() => sock.destroyed);
+});
+
+test('a dropped connection is closed at once, also when printing is delayed', async (t) => {
+  const printer = await startPrinter(t, { tcpDelay: 400, tcpDropAfter: label('1').length });
+  const sock = await connect(printer);
+  sock.write(label('1'));
+  await until(() => sock.destroyed);
+  assert.deepEqual(printer.printed, []);
+  await until(() => printer.printed.length);
+});

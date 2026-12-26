@@ -22,6 +22,7 @@ printer.on('started', () => {
   console.log('Configuration:', { density, width, height, unit, keepTcpSocket });
 });
 printer.on('connected', (client) => console.log(`CONNECTED: ${client}`));
+printer.on('dropped', ({ client, bytes }) => console.log(`DROPPED: ${client} after ${bytes} bytes`));
 printer.on('disconnected', (client) => console.log(`DISCONNECTED: ${client}`));
 printer.on('command', ({ command, message }) => console.log(`COMMAND: ${command}${message ? `: ${message}` : ''}`));
 printer.on('render-error', (err) => console.error('NOT PRINTED:', err.message));

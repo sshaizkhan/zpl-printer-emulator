@@ -17,7 +17,7 @@
 ## It behaves like a printer
 
 - **It talks back.** Status, configuration, serial number and odometer come from the same settings, so the replies agree with each other.
-- **It breaks.** Simulate paper out, head open, ribbon out, a pause and more. Labels wait in the queue and print once the fault is cleared.
+- **It breaks.** Simulate paper out, head open, ribbon out, a pause and more. Labels wait in the queue and print once the fault is cleared. The connection can be slow, silent or [dropped halfway](docs/api.md#connection-faults) too.
 - **It prints only labels.** Settings, unknown commands and stray text print nothing.
 - **It finds mistakes.** Unknown commands, wrong parameters and fields that are cut off are listed while you type.
 - **It works offline.** Labels are rendered on your machine and never leave it.

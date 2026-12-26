@@ -77,6 +77,12 @@ export interface Faults {
   cutterFault?: boolean;
   paperJam?: boolean;
   rewindFault?: boolean;
+  /** Milliseconds before the printer handles what it received over TCP, at most 60000. 0 is off. */
+  delay?: number;
+  /** Take what arrives over TCP, but never answer */
+  noReply?: boolean;
+  /** Reset each TCP connection after this many bytes. 0 is off. */
+  dropAfter?: number;
 }
 
 /** See "Settings" in docs/api.md */

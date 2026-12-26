@@ -12,7 +12,12 @@ const FAULTS = {
   cutterFault: ['zplCutterFault', 'hqesCutterFault'],
   paperJam: ['zplPaperJam'],
   rewindFault: ['zplRewindFault'],
+  noReply: ['tcpNoReply'],
 };
+
+// Connection faults that have an amount instead of being on or off
+const AMOUNTS = { delay: 'tcpDelay', dropAfter: 'tcpDropAfter' };
+const FAULT_NAMES = [...Object.keys(FAULTS), ...Object.keys(AMOUNTS)];
 
 const REPLY_MARGIN_MS = 10000; // how long the emulator may take on top of a requested wait
 
@@ -178,21 +183,25 @@ class ZplPrinter {
     return this._request('GET', '/status');
   }
 
-  /** Set or clear faults, e.g. { paperOut: true }. Faults that are not named stay as they are. */
+  /**
+   * Set or clear faults, e.g. { paperOut: true } or { delay: 2000 }. Faults that are not named
+   * stay as they are.
+   */
   async setFaults(faults) {
     const settings = {};
     for (const [name, on] of Object.entries(faults)) {
-      if (!Object.hasOwn(FAULTS, name)) {
-        throw new TypeError(`Unknown fault "${name}". Known faults: ${Object.keys(FAULTS).join(', ')}`);
+      if (!FAULT_NAMES.includes(name)) {
+        throw new TypeError(`Unknown fault "${name}". Known faults: ${FAULT_NAMES.join(', ')}`);
       }
-      for (const key of FAULTS[name]) settings[key] = !!on;
+      if (AMOUNTS[name]) settings[AMOUNTS[name]] = on || 0;
+      else for (const key of FAULTS[name]) settings[key] = !!on;
     }
     await this.configure(settings);
   }
 
   /** Clear every fault. Labels that were held are printed. */
   async clearFaults() {
-    await this.setFaults(Object.fromEntries(Object.keys(FAULTS).map((name) => [name, false])));
+    await this.setFaults(Object.fromEntries(FAULT_NAMES.map((name) => [name, false])));
   }
 
   /** The settings, including the TCP port. */

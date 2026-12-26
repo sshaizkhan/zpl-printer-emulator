@@ -49,6 +49,9 @@ function httpResponse(status, body) {
  * While a fault such as paper out is set, labels wait in memory. They print once every
  * fault is cleared.
  *
+ * tcpDelay, tcpNoReply and tcpDropAfter simulate a bad connection. They only affect data that
+ * arrives over TCP, not receive().
+ *
  * Options:
  * - display      false to skip rendering unless a label is saved as PNG or PDF
  * - labelaryUrl  base URL of a Labelary server; without it, labels are rendered offline
@@ -58,6 +61,7 @@ function httpResponse(status, body) {
  * Events:
  * - started, stopped, server-error (Error)
  * - connected (client), disconnected (client), received ({ client, bytes }), rejected
+ * - dropped ({ client, bytes }) when tcpDropAfter resets a connection
  * - command ({ command, message, response })
  *   Also for files that are stored or deleted, and for ZPL that prints nothing: only
  *   ^XA...^XZ with something to print is a label
@@ -78,6 +82,8 @@ class VirtualPrinter extends EventEmitter {
     this.savePath = savePath;
     this.server = null;
     this.sockets = new Set();
+    this.tcpJobs = []; // received over TCP and not handled yet: { arrived, handle }
+    this.tcpTimer = null; // until the first of them is due, see tcpDelay
     this.storage = new Storage();
     this.waiting = []; // labels that are not printed yet, see _addLabels()
     this.odometer = { labels: 0, inches: 0 }; // printed since the start
@@ -126,7 +132,10 @@ class VirtualPrinter extends EventEmitter {
     if (!this.server) return;
     this.server.close();
     this.server = null;
-    for (const sock of this.sockets) sock.destroy(); // a printer that is off must not keep printing
+    // A printer that is off must not keep printing
+    for (const sock of this.sockets) sock.destroy();
+    clearTimeout(this.tcpTimer);
+    this.tcpJobs = [];
     this.emit('stopped');
   }
 
@@ -172,7 +181,7 @@ class VirtualPrinter extends EventEmitter {
     labels.push(...this._addLabels(labelData)); // what follows the last command
     if (response) onResponse(Buffer.from(response, 'utf8'));
 
-    this.update();
+    this._continuePrinting();
     await Promise.all(labels);
   }
 
@@ -181,8 +190,14 @@ class VirtualPrinter extends EventEmitter {
     return check(zpl, { configs: this.configs, storage: this.storage.clone(), media: this.commands.media.clone() });
   }
 
-  // Call after changing configs: prints the waiting labels if nothing holds them any more
+  // Call after changing configs: handles delayed data that is now due, and prints the waiting
+  // labels if nothing holds them any more
   update() {
+    this._handleTcpJobs();
+    this._continuePrinting();
+  }
+
+  _continuePrinting() {
     this.printing ??= this._printWaiting();
     this._reportStatus();
   }
@@ -335,21 +350,35 @@ class VirtualPrinter extends EventEmitter {
     const keepConnection = isTruthy(this.configs.keepTcpSocket);
     let buffer = Buffer.alloc(0);
     let timer = null;
+    let counted = 0; // bytes since tcpDropAfter was set
+
+    const takeJob = () => {
+      // Take the data out now: more may arrive while this job is rendering
+      const job = buffer;
+      buffer = Buffer.alloc(0);
+      if (this.server !== server) return;
+      this.tcpJobs.push({ arrived: performance.now(), handle: () => this._handleJob(sock, job, keepConnection) });
+      this._handleTcpJobs();
+    };
 
     this.sockets.add(sock);
     this.emit('connected', client);
 
     sock.on('data', (data) => {
-      buffer = Buffer.concat([buffer, data]);
+      const limit = Number(this.configs.tcpDropAfter);
+      const room = limit > 0 ? Math.max(limit - counted, 0) : Infinity;
+      counted = limit > 0 ? counted + data.length : 0;
+      buffer = Buffer.concat([buffer, data.subarray(0, room)]);
       this.emit('received', { client, bytes: buffer.length });
       clearTimeout(timer);
-      const silence = isUnfinished(buffer) ? UNFINISHED_MS : IDLE_MS;
-      timer = setTimeout(() => {
-        // Take the data out now: more may arrive while this job is rendering
-        const job = buffer;
-        buffer = Buffer.alloc(0);
-        if (this.server === server) this._handleJob(sock, job, keepConnection);
-      }, silence);
+      if (data.length >= room) {
+        // What came before the cut has reached the printer, so its complete labels are printed
+        sock.resetAndDestroy();
+        this.emit('dropped', { client, bytes: limit });
+        takeJob();
+        return;
+      }
+      timer = setTimeout(takeJob, isUnfinished(buffer) ? UNFINISHED_MS : IDLE_MS);
     });
     sock.on('close', () => {
       this.sockets.delete(sock);
@@ -358,23 +387,39 @@ class VirtualPrinter extends EventEmitter {
     sock.on('error', (err) => console.error('Socket error:', err.message));
   }
 
+  // In the order of arrival, also between connections. The delay is read each time, so that
+  // changing it also counts for what is already waiting.
+  _handleTcpJobs() {
+    clearTimeout(this.tcpTimer);
+    while (this.tcpJobs.length) {
+      const passed = performance.now() - this.tcpJobs[0].arrived;
+      const left = Number(this.configs.tcpDelay) - passed;
+      if (left > 0) {
+        this.tcpTimer = setTimeout(() => this._handleTcpJobs(), left).unref();
+        return;
+      }
+      this.tcpJobs.shift().handle();
+    }
+  }
+
   async _handleJob(sock, job, keepConnection) {
     let text = job.toString('utf8');
+    // The client can be gone by now
+    const canReply = () => sock.writable && !isTruthy(this.configs.tcpNoReply);
 
     // Labels can also be sent as the body of an HTTP POST
     if (HTTP_POST.test(text)) {
-      sock.end(httpResponse('200 OK', { success: true }));
+      if (canReply()) sock.end(httpResponse('200 OK', { success: true }));
       text = text.replace(HTTP_POST, '');
     } else if (text.includes('Host:') && text.includes('Connection: keep-alive') && text.includes('HTTP')) {
       this.emit('rejected');
-      sock.end(
-        httpResponse('500 Internal Server Error', { success: false, message: 'Ajax call could not be handled' })
-      );
+      const answer = { success: false, message: 'Ajax call could not be handled' };
+      if (canReply()) sock.end(httpResponse('500 Internal Server Error', answer));
       return;
     }
 
     await this.receive(text, (response) => {
-      if (sock.writable) sock.write(response);
+      if (canReply()) sock.write(response);
     });
     if (!keepConnection) sock.end();
   }
