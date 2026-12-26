@@ -5,6 +5,8 @@ const MAX_NOTIFICATIONS = 5;
 
 let lastNotificationId = 0;
 
+const savedTornAt = () => JSON.parse(localStorage.getItem('tornAt') ?? '{}');
+
 // Keep the selected printer if it still exists
 const selectExisting = (printers, printerId) =>
   printers.some(({ id }) => id === printerId) ? printerId : (printers[0]?.id ?? null);
@@ -55,11 +57,18 @@ export const useStore = create((set, get) => ({
   zpl: '', // what the user is about to send
   template: { templateName: '', elements: [] }, // of the label designer
   darkMode: initialDarkMode(),
+  tornAt: savedTornAt(), // by printer ID: labels up to this timestamp do not hang out of the printer any more
   confirmation: null,
   notifications: [],
 
   selectPrinter: (activePrinterId) => set({ activePrinterId }),
   selectTab: (activeTab) => set({ activeTab }),
+  tearOff: ({ printerId, timestamp }) =>
+    set((state) => {
+      const tornAt = { ...state.tornAt, [printerId]: timestamp };
+      localStorage.setItem('tornAt', JSON.stringify(tornAt));
+      return { tornAt };
+    }),
   togglePanel: (panel) => set(({ openPanel }) => ({ openPanel: openPanel === panel ? null : panel })),
   setTemplate: (update) => set(({ template }) => ({ template: { ...template, ...update(template) } })),
   setZpl: (zpl) => set({ zpl }),

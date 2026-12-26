@@ -12,7 +12,7 @@
 
 **ZPL Printer Emulator is a free, open source virtual Zebra printer.** It listens on TCP port 9100, renders the ZPL II labels it receives, and answers printer commands such as `~HS`, `^HH` and `! U1 getvar`. Use it to develop and test label printing without a printer, by hand or in CI.
 
-![Demo: a label sent to port 9100 appears in the web app, ~HS returns the printer status, and with paper out a label waits until paper is loaded](docs/images/demo.gif)
+![Demo: a label sent to port 9100 appears in the web app, ~HS returns the printer status, with paper out a label waits until paper is loaded, and the strip of labels is torn off](docs/images/demo.gif)
 
 ## It behaves like a printer
 

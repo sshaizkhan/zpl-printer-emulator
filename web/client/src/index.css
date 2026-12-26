@@ -111,6 +111,9 @@
   .led-on {
     @apply bg-ok;
   }
+  .led-printing {
+    @apply animate-printing bg-ok;
+  }
   .led-held {
     @apply bg-warn;
   }
@@ -119,19 +122,37 @@
   .stage {
     @apply overflow-auto;
     container-type: size;
+    overflow-anchor: none;
   }
+  /* --ratio and --inches come from the label. Below a whole label, the top of the next one stays visible. */
   .paper {
-    @apply block bg-white;
-    max-width: min(392px, calc(100cqw - 72px));
-    max-height: max(320px, calc(100cqh - 172px));
-    box-shadow: 0 12px 28px rgb(0 0 0 / 0.2);
+    @apply block rounded-[3px] bg-white;
+    --fit-height: max(300px, calc(100cqh - 236px));
+    width: min(392px, 100cqw - 72px, var(--fit-height) * var(--ratio), var(--inches) * 203px);
+    aspect-ratio: var(--ratio);
+  }
+  /* Hides only what is still in the printer, above the top edge */
+  .strip-window {
+    @apply relative z-[1] flex w-full flex-none justify-center;
+    clip-path: inset(0 -100vw -1000vh);
+  }
+  /* The backing paper that carries the labels, perforated between them */
+  .strip {
+    @apply relative flex flex-col;
+    box-shadow: 0 10px 26px rgb(0 0 0 / 0.18);
+  }
+  .strip-part {
+    @apply flex justify-center bg-[#dfe2e7] px-2 py-1.5;
+  }
+  .strip-part + .strip-part {
+    @apply border-t border-dashed border-[#9aa1ab];
   }
 
   /* The buttons for a label lose their text where there is no room for it */
   .label-actions {
     container-type: inline-size;
   }
-  @container (max-width: 580px) {
+  @container (max-width: 680px) {
     .label-actions span {
       @apply sr-only;
     }
