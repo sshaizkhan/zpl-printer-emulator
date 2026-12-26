@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Web: labels come out of the virtual printer on a strip. Every new label pushes the others down, until you tear them off. Torn off labels stay in the list.
 - A JavaScript client for automated tests, in `js-client/`.
 - For automated tests: `GET /api/labels/wait` waits until a label with a given text or barcode is printed, `compare` checks a label against a reference image, and `image.png` returns it as a file.
 - Each label in the API lists its texts and barcodes in `fields`.
@@ -44,7 +45,7 @@
 - Docker: the config volume hid newer server code after an upgrade.
 
 ### Changed
-- Web: a new design. The latest label hangs out of a virtual printer that shows its status, with all printed labels beside it. Sending ZPL, faults and settings open beside the labels, faults apply at once, and it works on phones. The theme follows the system until you choose one.
+- Web: a new design. A virtual printer shows its status, with all printed labels beside it. Sending ZPL, faults and settings open beside the labels, faults apply at once, and it works on phones. The theme follows the system until you choose one.
 - Only a format from `^XA` to `^XZ` with something to print becomes a label. Other commands, text and formats that only change settings are ignored. They were reported as failed labels, waited in the queue and could be saved as files.
 - Fields without `^XA` or `^XZ` are not printed any more, and are reported as an error.
 - The web app, desktop app and headless mode share one implementation of the printer, in `core/`.

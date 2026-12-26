@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { LayoutGrid, Trash2 } from 'lucide-react';
 import { clearLabels } from '../../api';
 import { attempt, useActivePrinter, useStore } from '../../store';
@@ -6,17 +6,20 @@ import LabelStage from './LabelStage';
 
 const NO_LABELS = [];
 
-/** The printer with a label, and all labels beside it, or on their own. */
+/** The printer with the labels that hang out of it, and all printed labels beside it, or on their own. */
 export default function LabelsTab() {
   const { id } = useActivePrinter();
   const labels = useStore((state) => state.labels[id] ?? NO_LABELS);
   const confirm = useStore((state) => state.confirm);
-  const [selectedId, setSelectedId] = useState(null); // null: the latest, also when a new one is printed
+  const tornAt = useStore((state) => state.tornAt[id] ?? '');
+  const [openedId, setOpenedId] = useState(null); // null: the printer is shown
   const [overview, setOverview] = useState(false);
-  const selected = labels.find((label) => label.id === selectedId) ?? labels[0];
+  const hanging = useMemo(() => labels.filter(({ timestamp }) => timestamp > tornAt), [labels, tornAt]);
+  const opened = labels.find((label) => label.id === openedId);
+  const current = opened ?? hanging[0];
 
   const open = (label) => {
-    setSelectedId(label === labels[0] ? null : label.id);
+    setOpenedId(label === hanging[0] ? null : label.id);
     setOverview(false);
   };
   const clear = async () => {
@@ -27,7 +30,7 @@ export default function LabelsTab() {
 
   return (
     <div className="flex h-full flex-col md:flex-row">
-      {(!overview || labels.length === 0) && <LabelStage label={selected} />}
+      {(!overview || labels.length === 0) && <LabelStage hanging={hanging} opened={opened} onOpen={setOpenedId} />}
 
       {labels.length > 0 && (
         <section
@@ -63,7 +66,7 @@ export default function LabelsTab() {
               <Thumbnail
                 key={label.id}
                 label={label}
-                current={!overview && label === selected}
+                current={!overview && label === current}
                 className={overview ? '' : 'w-20 flex-none md:w-auto'}
                 onOpen={() => open(label)}
               />

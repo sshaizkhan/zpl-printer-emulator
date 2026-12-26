@@ -1,75 +1,111 @@
 import { useState } from 'react';
-import { Code, Copy, Download, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Code, Copy, Download, Scissors, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { describeLabelSize } from '@core/designer/template.mjs';
 import { configurePrinter, print, removeLabel, startPrinter } from '../../api';
 import { copyText } from '../../clipboard';
 import { SHIPPING_LABEL } from '../../samples';
 import { attempt, useActivePrinter, useStore } from '../../store';
+import LabelStrip, { Paper } from './LabelStrip';
 
 const PRINTING = { waiting: 0, heldBy: [], reason: '' };
 
-/** The virtual printer, with the label hanging out of it. */
-export default function LabelStage({ label }) {
+/**
+ * The virtual printer with the strip of labels that hang out of it, or one label on its own.
+ * onOpen gets the ID of the label to show on its own, or null for the printer.
+ */
+export default function LabelStage({ hanging, opened, onOpen }) {
   const printer = useActivePrinter();
   const editZpl = useStore((state) => state.editZpl);
+  const tearOff = useStore((state) => state.tearOff);
   const [actualSize, setActualSize] = useState(false);
+  const [feeding, setFeeding] = useState(0); // labels that are not all the way out of the printer
+  const label = opened ?? hanging[0];
+  const alone = opened || (label && actualSize);
+  const finished = hanging.slice(feeding);
+
+  const backToPrinter = () => {
+    setActualSize(false);
+    onOpen(null);
+  };
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="stage min-h-0 flex-1">
-        {label && actualSize ? (
-          <img src={label.image} alt="Printed label" className="m-6 max-w-none bg-white shadow-xl" />
-        ) : (
-          <div className="flex min-h-full flex-col items-center px-4 pb-6 pt-6">
-            <PrinterFront printer={printer} />
-            {label ? (
-              <div className="overflow-hidden px-8 pb-10">
-                <img key={label.id} src={label.image} alt="Printed label" className="paper animate-feed" />
-              </div>
+        {alone ? (
+          <div className="flex min-h-full w-fit min-w-full p-6">
+            {actualSize ? (
+              <img src={label.image} alt="Printed label" className="m-auto max-w-none bg-white shadow-xl" />
             ) : (
-              <FirstSteps printer={printer} />
+              <div className="m-auto shadow-xl">
+                <Paper label={label} />
+              </div>
             )}
+          </div>
+        ) : (
+          <div className="flex min-h-full flex-col items-center overflow-clip px-4 pb-10 pt-6">
+            <PrinterFront printer={printer} printing={feeding > 0} />
+            <LabelStrip labels={hanging} onOpen={({ id }) => onOpen(id)} onFeeding={setFeeding} />
+            {!label && <FirstSteps printer={printer} />}
           </div>
         )}
       </div>
 
-      {label && (
-        <div className="label-actions flex-none border-t border-line bg-surface">
-          <div className="flex items-center gap-1 px-4 py-1.5">
-            <time className="mr-auto truncate text-muted">{new Date(label.timestamp).toLocaleString()}</time>
-            <button onClick={() => editZpl(label.zpl)} title="Edit ZPL" className="btn">
-              <Code size={16} />
-              <span>Edit ZPL</span>
+      {/* Also without a label, so that the stage keeps its size and the paper does not jump */}
+      <div className="label-actions flex-none border-t border-line bg-surface">
+        <div className="flex items-center gap-1 px-4 py-1.5">
+          {alone ? (
+            <button onClick={backToPrinter} title="Back to the printer" className="btn">
+              <ArrowLeft size={16} />
+              <span>Printer</span>
             </button>
+          ) : (
             <button
-              onClick={() => setActualSize(!actualSize)}
-              aria-pressed={actualSize}
-              title="Actual size"
+              onClick={() => tearOff(finished[0])}
+              disabled={finished.length === 0}
+              title="Tear off the labels"
               className="btn"
             >
-              {actualSize ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
-              <span>Actual size</span>
+              <Scissors size={16} />
+              <span>Tear off{finished.length > 1 ? ` ${finished.length} labels` : ''}</span>
             </button>
-            <a href={label.image} download={`label-${label.id}.png`} title="Download" className="btn">
-              <Download size={16} />
-              <span>Download</span>
-            </a>
-            <button
-              onClick={() => attempt(() => removeLabel(label), 'Label not removed')}
-              title="Delete"
-              className="btn btn-danger"
-            >
-              <Trash2 size={16} />
-              <span>Delete</span>
-            </button>
-          </div>
+          )}
+          {label && (
+            <>
+              <time className="mx-auto truncate px-1 text-muted">{new Date(label.timestamp).toLocaleString()}</time>
+              <button onClick={() => editZpl(label.zpl)} title="Edit ZPL" className="btn">
+                <Code size={16} />
+                <span>Edit ZPL</span>
+              </button>
+              <button
+                onClick={() => setActualSize(!actualSize)}
+                aria-pressed={actualSize}
+                title="Actual size"
+                className="btn"
+              >
+                {actualSize ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+                <span>Actual size</span>
+              </button>
+              <a href={label.image} download={`label-${label.id}.png`} title="Download" className="btn">
+                <Download size={16} />
+                <span>Download</span>
+              </a>
+              <button
+                onClick={() => attempt(() => removeLabel(label), 'Label not removed')}
+                title="Delete"
+                className="btn btn-danger"
+              >
+                <Trash2 size={16} />
+                <span>Delete</span>
+              </button>
+            </>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
-function PrinterFront({ printer }) {
+function PrinterFront({ printer, printing }) {
   const running = useStore((state) => state.tcpStatuses[printer.id]?.running);
   const { waiting, heldBy, reason } = useStore((state) => state.printStatuses[printer.id] ?? PRINTING);
   const held = heldBy.length > 0;
@@ -83,9 +119,11 @@ function PrinterFront({ printer }) {
   return (
     <div className="printer">
       <div className="printer-display" role="status">
-        <span className={`led ${held ? 'led-held' : running ? 'led-on' : ''}`} />
+        <span className={`led ${held ? 'led-held' : printing ? 'led-printing' : running ? 'led-on' : ''}`} />
         <div className="min-w-0 flex-1 leading-snug">
-          <p className={held ? 'text-warn' : ''}>{held ? `Not printing: ${reason}` : running ? 'Ready' : 'Offline'}</p>
+          <p className={held ? 'text-warn' : ''}>
+            {held ? `Not printing: ${reason}` : printing ? 'Printing' : running ? 'Ready' : 'Offline'}
+          </p>
           <p className="text-xs text-muted">
             {held ? `${waiting} label${waiting === 1 ? '' : 's'} waiting` : describeLabelSize(printer)}
           </p>
@@ -109,7 +147,7 @@ function FirstSteps({ printer: { id, port } }) {
   const command = `nc -w 1 ${location.hostname} ${port} < label.zpl`;
 
   return (
-    <div className="mt-8 w-full max-w-[440px]">
+    <div className="mt-8 w-full max-w-[440px] animate-appear">
       <h2 className="text-xl tracking-tight">{running ? 'Waiting for a label' : 'This printer is off'}</h2>
       <p className="mb-4 mt-1 text-muted">
         {running

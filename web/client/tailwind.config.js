@@ -29,11 +29,23 @@ export default {
       },
       animation: {
         appear: 'appear 0.18s ease-out',
-        feed: 'feed 0.7s cubic-bezier(0.25, 0.8, 0.35, 1)',
+        fall: 'fall 1s linear forwards',
+        printing: 'printing 0.5s steps(2, jump-none) infinite alternate',
       },
       keyframes: {
         appear: { from: { opacity: '0', transform: 'translateY(6px)' } },
-        feed: { from: { transform: 'translateY(-100%)' } }, // a label leaves the printer
+        // Labels are torn off from left to right, in jerks, and then they fall
+        fall: {
+          '0%, 5%': { transform: 'none' },
+          '13%': { transform: 'rotate(-0.7deg)' },
+          '18%': { transform: 'rotate(-0.8deg)' },
+          '27%': { transform: 'rotate(-1.9deg)' },
+          '32%': { transform: 'rotate(-2deg)' },
+          '44%': { transform: 'rotate(-3.6deg)', animationTimingFunction: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+          '80%': { opacity: '1' },
+          '100%': { transform: 'translateY(105cqh) rotate(-9deg)', opacity: '0' },
+        },
+        printing: { to: { opacity: '0.25' } },
       },
     },
   },
