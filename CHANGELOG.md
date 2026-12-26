@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.4.0
 
 ### Added
 - A [GitHub Action](docs/github-action.md) checks the ZPL files of a project, shows mistakes at their line in a pull request, and gives its tests a printer.
