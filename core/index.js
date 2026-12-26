@@ -1,4 +1,5 @@
 const { VirtualPrinter } = require('./printer');
+const { readEnvironment } = require('./environment');
 const { describeFaults, errorStatus, isTruthy } = require('./faults');
 const { fields } = require('./fields');
 const { newPrinter, unescapeZpl } = require('./helpers');
@@ -13,6 +14,7 @@ module.exports = {
   fields,
   isTruthy,
   newPrinter,
+  readEnvironment,
   render,
   unescapeZpl,
 };

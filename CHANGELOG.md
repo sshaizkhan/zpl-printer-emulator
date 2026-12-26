@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Docker images for Intel and ARM are published with every release: `ghcr.io/sshaizkhan/zpl-printer-emulator`, and the same with `:headless`.
+- Docker: the variables of the headless image also set up the first printer of the web image, such as `WIDTH` and `DENSITY`.
+
+### Changed
+- Docker: the first printer of the web image is on after the first start. Set `IS_ON=false` for the old behaviour.
+
+### Fixed
+- Docker: the web image stops at once, not after ten seconds.
+
 ## 6.4.0
 
 ### Added

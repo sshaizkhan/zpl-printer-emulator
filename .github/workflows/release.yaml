@@ -5,7 +5,7 @@ name: Release
 #   Windows apps then update themselves to it.
 # - Unreleased entries in the changelog set the next version, in a commit on master. It is released
 #   by a run of its own.
-# The README shows a version once it is released.
+# The README shows a version once it is released, and the Docker images follow the release too.
 # A pull request that changes how the installers are made builds them too, but publishes nothing.
 on:
   push:
@@ -139,6 +139,38 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
+
+  docker:
+    name: Docker images for Intel and ARM
+    needs: [ version, release ]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to the registry
+        if: github.event_name != 'pull_request'
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - name: Build the images, and publish them unless this is a pull request
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY"
+          version=${TAG#v}
+          build() { # <mode> <tags...>
+            local options=(--build-arg "APP_MODE=$1" --label "org.opencontainers.image.version=$version")
+            for tag in "${@:2}"; do options+=(--tag "$image:$tag"); done
+            if [ "$GITHUB_EVENT_NAME" != pull_request ]; then options+=(--push); fi
+            docker buildx build --platform linux/amd64,linux/arm64 --provenance=false "${options[@]}" .
+          }
+          docker buildx create --use # the default builder makes images for one platform only
+          build desktop "$version-headless" "${version%.*}-headless" "${version%%.*}-headless" headless
+          build web "$version" "${version%.*}" "${version%%.*}" latest
+        env:
+          TAG: ${{ needs.version.outputs.tag || 'v0.0.0' }}
 
   badge:
     name: Show the version in the README

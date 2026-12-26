@@ -33,6 +33,9 @@ function check(image, options, script) {
     console.error(docker('logs', id));
     throw err;
   } finally {
+    const start = Date.now();
+    docker('stop', id);
+    assert.ok(Date.now() - start < 8000, 'It does not stop when Docker asks it to');
     docker('rm', '-f', id);
   }
 }
@@ -40,18 +43,18 @@ function check(image, options, script) {
 assert.equal(
   check(
     webImage,
-    [],
+    ['-e', 'WIDTH=2', '-e', 'HEIGHT=1'],
     `
   const api = 'http://127.0.0.1:4000';
   await until(() => fetch(api + '/api/config'));
   const page = await (await fetch(api)).text();
-  await fetch(api + '/api/print', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '${LABEL}' });
+  require('net').connect(9100, '127.0.0.1').end('${LABEL}');
   const labels = await (await fetch(api + '/api/labels/wait')).json();
   const licenses = await (await fetch(api + '/licenses/THIRD_PARTY.txt')).text();
-  console.log(page.includes('id="root"'), licenses.includes('SIL OPEN FONT LICENSE'), labels[0].fields[0].data, labels[0].image.slice(0, 22));
+  console.log(page.includes('id="root"'), licenses.includes('SIL OPEN FONT LICENSE'), labels[0].fields[0].data, labels[0].width, labels[0].height, labels[0].image.slice(0, 22));
 `
   ),
-  'true true Hello data:image/png;base64,'
+  'true true Hello 2 1 data:image/png;base64,'
 );
 console.log('The web image serves its page and prints');
 

@@ -1,33 +1,77 @@
 # Docker
 
-There are two modes. No image is published yet, so build them from this repository.
+The images run on Intel and ARM machines, need no internet access, and are published with every release:
 
-| Mode | What it runs |
+| Image | What it runs |
 |---|---|
-| `web` (default) | Web UI, HTTP API and any number of printers |
-| `desktop` | One headless printer that can save labels to disk |
+| `ghcr.io/sshaizkhan/zpl-printer-emulator` | Web UI, HTTP API and any number of printers |
+| `ghcr.io/sshaizkhan/zpl-printer-emulator:headless` | One printer without a UI or API, which can save labels to disk |
+
+Without a tag you get the latest version. Use a tag such as `6` or `6.5.0`, or `6-headless` and `6.5.0-headless`, to stay with one. An update can change how labels are rendered, so use a complete version if your tests compare images.
+
+## Web UI and API
 
 ```bash
-docker build --build-arg APP_MODE=web -t zpl-printer-web .
+docker run -d -p 4000:4000 -p 9100:9100 -v zpl-config:/app/config ghcr.io/sshaizkhan/zpl-printer-emulator
+```
+
+The UI and the [API](api.md) are at `http://localhost:4000`, and the first printer is on port 9100. Publish one more port for each printer you add. The volume keeps the settings.
+
+[Variables](#environment-variables) set up the first printer, for example for 50 x 30 mm labels at 300 dpi:
+
+```bash
+docker run -d -p 4000:4000 -p 9100:9100 -e WIDTH=50 -e HEIGHT=30 -e UNIT=3 -e DENSITY=12 ghcr.io/sshaizkhan/zpl-printer-emulator
+```
+
+They only count at the first start. Later, the settings in the volume do.
+
+## Headless
+
+This saves every label as a PNG file into `./labels`:
+
+```bash
+docker run -d -p 9100:9100 -e SAVE_LABELS=true -e FILETYPE=1 -v "$PWD/labels:/app/labels" ghcr.io/sshaizkhan/zpl-printer-emulator:headless
+```
+
+## In a Compose file
+
+Your application prints to `zpl-printer`, port 9100:
+
+```yaml
+services:
+  zpl-printer:
+    image: ghcr.io/sshaizkhan/zpl-printer-emulator:6
+    ports:
+      - 4000:4000
+```
+
+A service with `depends_on` can wait for it with `condition: service_healthy`.
+
+## In GitLab CI
+
+```yaml
+test:
+  image: node:24
+  services:
+    - name: ghcr.io/sshaizkhan/zpl-printer-emulator:6
+      alias: zpl-printer
+  script:
+    - npm test # prints to zpl-printer:9100, and reads labels from http://zpl-printer:4000
+```
+
+On GitHub, use the [action](github-action.md), which also checks ZPL files.
+
+## Build the images yourself
+
+```bash
+docker build -t zpl-printer-web .
 ```
 
 ```bash
 docker build --build-arg APP_MODE=desktop -t zpl-printer-headless .
 ```
 
-## Run without Compose
-
-```bash
-docker run -d -p 4000:4000 -p 9100:9100 -v zpl-config:/app/config zpl-printer-web
-```
-
-Publish one more port for each extra printer. To save every label from a headless printer into `./labels`:
-
-```bash
-docker run -d -p 9100:9100 -e SAVE_LABELS=true -v "$PWD/labels:/app/labels" zpl-printer-headless
-```
-
-## Run with Compose
+Compose builds and starts them too:
 
 ```bash
 docker compose --profile web up -d
@@ -47,29 +91,32 @@ WEB_PORT=5000 docker compose --profile web up -d
 
 ## Environment variables
 
-**Web:**
-- `PORT` - Web UI and API port (default: 4000)
-- `CONFIG_DIR` - Where printer settings are stored (default: `/app/config` in Docker, the server folder otherwise)
-- `LABELARY_URL` - Render with a Labelary server, such as `https://api.labelary.com`, instead of offline
-
-**Headless:**
-- `HOST` - Bind address (default: 0.0.0.0)
-- `PORT` - TCP port (default: 9100)
-- `IS_ON` - Enable server (default: true)
+**Both images**, for the first printer in the web UI:
+- `IS_ON` - Accept connections (default: true)
 - `KEEP_TCP_SOCKET` - Keep connections alive (default: true)
 - `SAVE_LABELS` - Save labels to disk (default: false)
 - `LABELS_PATH` - Path to save labels (default: /app/labels)
 - `FILETYPE` - Saved file type: 1 = PNG, 2 = PDF, 3 = raw ZPL (default: 3)
-- `DENSITY` - Print density (default: 8)
+- `DENSITY` - Dots per mm: 6, 8, 12 or 24 (default: 8)
 - `WIDTH` - Label width (default: 4)
 - `HEIGHT` - Label height (default: 6)
-- `UNIT` - Unit type (default: 1)
+- `UNIT` - Unit of the width and height: 1 = inches, 2 = cm, 3 = mm, 4 = pixels (default: 1)
 - `SIZE_FROM_ZPL` - Use the size in `^PW` and `^LL` instead, if the ZPL has one (default: false)
 - `MODEL`, `FIRMWARE`, `SERIAL_NUMBER` - What the printer says it is
-- `ZPL_PAPER_OUT`, `ZPL_HEAD_OPEN`, `ZPL_RIBBON_OUT`, `ZPL_PRINTER_PAUSED`, `ZPL_HEAD_TOO_HOT` - Set to `true` to report that fault in `~HS` and hold every label. `~PS` ends a pause; the other faults last until the container is restarted without them
-- `LABELARY_URL` - Render PNG and PDF files with a Labelary server, such as `https://api.labelary.com`, instead of offline
+- `ZPL_PAPER_OUT`, `ZPL_HEAD_OPEN`, `ZPL_RIBBON_OUT`, `ZPL_PRINTER_PAUSED`, `ZPL_HEAD_TOO_HOT` - Set to `true` to report that fault in `~HS` and hold every label
+- `LABELARY_URL` - Render with a Labelary server, such as `https://api.labelary.com`, instead of offline
+
+**Web:**
+- `PORT` - Web UI and API port (default: 4000)
+- `CONFIG_DIR` - Where the settings are stored (default: `/app/config`)
+
+**Headless:**
+- `PORT` - TCP port of the printer (default: 9100)
+- `HOST` - Bind address (default: 0.0.0.0)
+
+A headless printer keeps a fault until the container is restarted without it. Only a pause ends earlier, with `~PS`.
 
 ## Volumes
 
-- `zpl-config` - Web printer settings
-- `zpl-labels` - Saved labels. In web mode, also set the save folder to `/app/labels`.
+- `/app/config` - Settings of the printers in the web UI
+- `/app/labels` - Saved labels

@@ -35,31 +35,17 @@ It runs as a web app, as a desktop app for Windows, macOS and Linux, or headless
 ## Quick start
 
 ```bash
-git clone https://github.com/sshaizkhan/zpl-printer-emulator.git
+docker run -d -p 4000:4000 -p 9100:9100 ghcr.io/sshaizkhan/zpl-printer-emulator
 ```
 
-```bash
-docker build -t zpl-printer-web zpl-printer-emulator
-```
-
-```bash
-docker run -d -p 4000:4000 -p 9100:9100 zpl-printer-web
-```
-
-Open `http://localhost:4000` and switch the printer on with the power button, or with the API:
-
-```bash
-curl -X POST localhost:4000/api/tcp/start
-```
-
-Send a label. It appears in the browser:
+Open `http://localhost:4000` and send a label. It appears in the browser:
 
 ```bash
 echo '^XA^FO50,50^A0N,60,60^FDHello^FS^XZ' | nc -w 1 localhost 9100
 ```
 
 - **Desktop app:** the same interface in a window of its own, without the HTTP API. Download the installer for Windows, macOS or Linux from the [latest release](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest).
-- **Compose, headless mode and all options:** see [Docker](docs/docker.md).
+- **Other label sizes, Compose, GitLab CI and headless mode:** see [Docker](docs/docker.md).
 - **Without Docker:** see [Contributing](CONTRIBUTING.md).
 
 ## Supported ZPL II commands
