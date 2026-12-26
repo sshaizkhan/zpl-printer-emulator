@@ -120,7 +120,7 @@ Versions follow the changelog. Add each change that users notice to "Unreleased"
 | Only others | Patch, such as 6.0.1 |
 
 1. After every merge into `master`, the Release workflow opens or updates a pull request that sets the next version in all packages and in the changelog. GitHub does not run the checks on it. They run after the merge, before anything is released.
-2. Merge it when you want to release. The workflow runs all checks, builds every installer, creates the tag and a draft release with the entries of the changelog. If an installer fails, there is no tag and no draft: re-run the failed job.
-3. Check that the macOS workflow passed on the released commit before you publish the draft. It is separate because GitHub often has no free Mac.
+2. Check that the macOS workflow passed on `master`. A release does not wait for it, because GitHub often has no free Mac.
+3. Merge the pull request to release. The workflow runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. Windows apps then update themselves to it. If a check or an installer fails, nothing is published: re-run the failed job.
 
 The workflow can only open the pull request if "Allow GitHub Actions to create and approve pull requests" is on, in Settings, Actions, General. Otherwise it shows a link to open it yourself.
