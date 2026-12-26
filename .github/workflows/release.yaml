@@ -130,6 +130,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
+      - name: Give this version to the workflows that use the action, such as with @v6
+        if: github.event_name != 'pull_request'
+        run: |
+          major=${TAG%%.*}
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$major" --silent -f "sha=$GITHUB_SHA" -F force=true ||
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent -f "ref=refs/tags/$major" -f "sha=$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
 
   badge:
     name: Show the version in the README

@@ -1,0 +1,82 @@
+name: ZPL Printer Emulator
+description: Check ZPL files for mistakes, and give your tests a virtual Zebra printer that prints labels as images
+author: Shahwaz Khan
+branding:
+  icon: printer
+  color: purple
+
+inputs:
+  files:
+    description: ZPL files to check, one pattern per line, such as labels/**/*.zpl. Nothing is checked without it.
+    default: ''
+  fail-on:
+    description: 'What fails the step: "error", "warning" (errors too) or "never"'
+    default: error
+  width:
+    description: Width of the labels
+    default: '4'
+  height:
+    description: Height of the labels
+    default: '6'
+  unit:
+    description: 'Unit of the width and height: "in", "cm" or "mm"'
+    default: in
+  density:
+    description: 'Dots per mm: 6 (152 dpi), 8 (203 dpi), 12 (300 dpi) or 24 (600 dpi)'
+    default: '8'
+  start:
+    description: Start the printer for the steps after this one
+    default: 'true'
+  port:
+    description: TCP port of the printer
+    default: '9100'
+  api-port:
+    description: Port of the HTTP API and the web page
+    default: '4000'
+
+outputs:
+  errors:
+    description: Number of errors in the files
+    value: ${{ steps.run.outputs.errors }}
+  warnings:
+    description: Number of warnings in the files
+    value: ${{ steps.run.outputs.warnings }}
+  url:
+    description: Address of the HTTP API, such as http://127.0.0.1:4000
+    value: ${{ steps.run.outputs.url }}
+  labels:
+    description: Folder with the labels that the printer prints, as PNG files
+    value: ${{ steps.run.outputs.labels }}
+  pid:
+    description: Process ID of the emulator, to stop it before the end of the job
+    value: ${{ steps.run.outputs.pid }}
+  js-client:
+    description: Folder of the JavaScript client, to install it from
+    value: ${{ steps.run.outputs.js-client }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the emulator
+      shell: bash
+      run: |
+        for folder in core web/server; do
+          (cd "$ACTION_FOLDER/$folder" && npm ci --omit=dev --no-audit --no-fund --loglevel=error)
+        done
+      env:
+        ACTION_FOLDER: ${{ github.action_path }}
+    - name: Check the files and start the printer
+      id: run
+      shell: bash
+      run: node "$ACTION_FOLDER/action/index.js"
+      env:
+        ACTION_FOLDER: ${{ github.action_path }}
+        INPUT_FILES: ${{ inputs.files }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_WIDTH: ${{ inputs.width }}
+        INPUT_HEIGHT: ${{ inputs.height }}
+        INPUT_UNIT: ${{ inputs.unit }}
+        INPUT_DENSITY: ${{ inputs.density }}
+        INPUT_START: ${{ inputs.start }}
+        INPUT_PORT: ${{ inputs.port }}
+        INPUT_API_PORT: ${{ inputs.api-port }}

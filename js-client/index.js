@@ -100,7 +100,8 @@ class Label {
 
 /** One printer of a running emulator: the first one, unless printerId is given. */
 class ZplPrinter {
-  constructor(url = 'http://localhost:4000', { printerId } = {}) {
+  // Not localhost: Node.js 18 only tries its first address, which can be ::1
+  constructor(url = 'http://127.0.0.1:4000', { printerId } = {}) {
     this.url = url.replace(/\/+$/, '');
     this.printerId = printerId;
   }

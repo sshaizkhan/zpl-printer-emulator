@@ -1,0 +1,32 @@
+name: Labels
+
+on: [ push, pull_request ]
+
+permissions:
+  contents: read
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Check the ZPL and start a printer
+        id: printer
+        uses: sshaizkhan/zpl-printer-emulator@v6
+        with:
+          files: labels/*.zpl
+          fail-on: warning
+
+      - run: npm install --no-save "${{ steps.printer.outputs.js-client }}"
+      - run: npm test
+
+      - name: Keep the images of a failed comparison
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: labels
+          path: test/labels

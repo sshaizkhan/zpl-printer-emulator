@@ -135,6 +135,19 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 
 The [API reference](docs/api.md) lists every endpoint, setting and fault.
 
+### On GitHub
+
+The [GitHub Action](docs/github-action.md) shows mistakes in ZPL files at their line in a pull request, and gives your tests a printer:
+
+```yaml
+- uses: sshaizkhan/zpl-printer-emulator@v6
+  with:
+    files: labels/**/*.zpl
+- run: npm test # can print to localhost:9100
+```
+
+Two complete projects to copy from: a [webshop in Node.js](examples/node) that prints shipping labels, and [shelf labels in Python](examples/python).
+
 ## Design labels and simulate faults
 
 | Label designer with ZPL export | Simulated faults |

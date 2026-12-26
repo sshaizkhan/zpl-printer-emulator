@@ -90,7 +90,7 @@ export class ZplPrinterError extends Error {
 
 /** One printer of a running emulator: the first one, unless printerId is given. */
 export class ZplPrinter {
-  /** url is http://localhost:4000 by default */
+  /** url is http://127.0.0.1:4000 by default */
   constructor(url?: string, options?: { printerId?: string });
   /** Add a printer with its own port and labels, and start it. Call remove() when done. */
   static create(url?: string, settings?: Settings & { name?: string }): Promise<ZplPrinter>;

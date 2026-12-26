@@ -6,4 +6,7 @@
 **/*.log
 out
 docs
+action
+action.yml
+examples
 *.md

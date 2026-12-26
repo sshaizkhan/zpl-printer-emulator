@@ -1,0 +1,85 @@
+# GitHub Action
+
+Check the ZPL files of a project in every pull request, and give its tests a printer. It works on Linux, Windows and macOS runners, and sends no labels anywhere.
+
+```yaml
+- uses: actions/checkout@v7
+
+- id: printer
+  uses: sshaizkhan/zpl-printer-emulator@v6
+  with:
+    files: labels/**/*.zpl
+
+- run: npm test # can print to localhost:9100
+```
+
+## Check files
+
+Each problem is shown at its line in the pull request, and all of them on the page of the run:
+
+```text
+Error: labels/order.zpl, line 2, ^F0: There is no command ^F0, only ^FO with the letter O
+Warning: labels/order.zpl, line 5, ^GB: It does not fit on the label. Cut off: 88 dots at the right
+```
+
+[Check ZPL](api.md#check-zpl) lists what is checked. A template with placeholders of your own, such as `{{name}}`, can be checked too, but not whether the final text fits. Check that in a test.
+
+Each file is checked by itself. A label that recalls a format from another file (`^XF`) gets a warning.
+
+## Print from tests
+
+After this step a printer listens on port 9100, and its [HTTP API](api.md) on port 4000, until the job ends. Tests can wait for labels, read their texts and barcodes, compare them with reference images, and simulate faults.
+
+If an application cannot connect to `localhost`, use `127.0.0.1`. The printer has no IPv6 address, and Node.js 18, for example, may try only that.
+
+In JavaScript, use the [client](../js-client/README.md). The action has a copy of it:
+
+```yaml
+- run: npm install --no-save "${{ steps.printer.outputs.js-client }}"
+```
+
+Attach the printed labels to the run as images:
+
+```yaml
+- if: always()
+  uses: actions/upload-artifact@v7
+  with:
+    name: labels
+    path: ${{ steps.printer.outputs.labels }}
+```
+
+## Inputs
+
+| Input | Default | Meaning |
+|---|---|---|
+| `files` | | ZPL files to check, one pattern per line. `*`, `**`, `?` and `{a,b}` work. It fails when a pattern matches no file |
+| `fail-on` | `error` | What fails the step: `error`, `warning` (errors too) or `never` |
+| `width`, `height` | `4`, `6` | Size of the labels, for the check and the printer |
+| `unit` | `in` | Unit of the size: `in`, `cm` or `mm` |
+| `density` | `8` | Dots per mm: `6` (152 dpi), `8` (203 dpi), `12` (300 dpi) or `24` (600 dpi) |
+| `start` | `true` | `false` only checks the files |
+| `port` | `9100` | TCP port of the printer |
+| `api-port` | `4000` | Port of the HTTP API and the web page |
+
+For files with different label sizes, use the action once for each size, with `start: false` for all but one.
+
+## Outputs
+
+| Output | Meaning |
+|---|---|
+| `errors`, `warnings` | How many were found, if `files` is set |
+| `url` | Address of the HTTP API, such as `http://localhost:4000` |
+| `labels` | Folder in which each printed label is saved as a PNG file |
+| `js-client` | Folder of the JavaScript client |
+| `pid` | Process ID of the emulator, to stop it earlier |
+
+`v6` is always the latest version 6. An update can change how labels are rendered, so use a complete version such as `v6.4.0` if your tests compare images.
+
+## Example projects
+
+Both are small but complete applications. Copy one to start:
+
+| | |
+|---|---|
+| **[Webshop in Node.js](../examples/node)**<br>Prints a 4 x 6 inch shipping label for each parcel of an order, with an SSCC barcode and a QR code. Its tests cover long and foreign addresses, text that contains ZPL commands, and a printer without paper. | <img src="../examples/node/test/labels/shipping-label.png" width="220" alt="Shipping label with sender, recipient, weight, QR code and SSCC barcode"> |
+| **[Shelf labels in Python](../examples/python)**<br>Prints 50 x 30 mm price labels at 300 dpi from a price list, with layouts stored in the printer. Only uses Python's own modules, also for the tests. | <img src="../examples/python/test/labels/shelf-label.png" width="220" alt="Price label for an oat drink"><br><br><img src="../examples/python/test/labels/sale-label.png" width="220" alt="Sale label with the old and the new price"> |
