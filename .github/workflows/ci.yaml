@@ -170,9 +170,17 @@ jobs:
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node scripts/smoke-desktop.js
 
   docker:
-    name: Docker images
-    runs-on: ubuntu-latest
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Docker images
+            os: ubuntu-latest
+          - name: Docker images (ARM)
+            os: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
       - name: Build web image
