@@ -1,10 +1,12 @@
 name: Release
 
-# A version tag creates a draft release. A pull request that changes how the installers
-# are made builds them too, but publishes nothing.
+# After every merge into master:
+# - A version without a tag is released: all checks, the installers, the tag and a draft release.
+# - Unreleased entries in the changelog get a pull request that sets the next version.
+# A pull request that changes how the installers are made builds them too, but publishes nothing.
 on:
   push:
-    tags: [ v* ]
+    branches: [ master ]
   pull_request:
     paths:
       - .github/workflows/release.yaml
@@ -21,29 +23,35 @@ concurrency:
 
 jobs:
   version:
-    name: Check the version
+    name: Look for a new version
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      is-new: ${{ steps.version.outputs.is-new }}
     steps:
       - uses: actions/checkout@v7
-      - run: |
-          version=$(node -p "require('./package.json').version")
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but package.json has version $version"
-            exit 1
-          fi
+      - id: version
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          existing=$(git ls-remote --tags origin "refs/tags/$tag")
+          is_new=$([ -z "$existing" ] && echo true || echo false)
+          echo "$tag is new: $is_new"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "is-new=$is_new" >> "$GITHUB_OUTPUT"
 
   ci:
     name: CI
-    if: github.event_name == 'push'
+    needs: version
+    if: needs.version.outputs.is-new == 'true'
     uses: ./.github/workflows/ci.yaml
 
   build:
     name: Installers (${{ matrix.platform }} ${{ matrix.arch }})
     needs: [ version, ci ]
-    # Both are skipped on a pull request, where CI runs by itself
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    # On a pull request, CI runs by itself
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.ci.result == 'success') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -84,13 +92,14 @@ jobs:
 
   release:
     name: Draft release
-    needs: build
+    needs: [ version, build ]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
@@ -104,8 +113,51 @@ jobs:
           find artifacts -type f -exec mv --no-clobber {} files/ \;
           ls -l files
           test -z "$(find artifacts -type f)" # no two files with one name
-      - name: Create the draft
+      - name: Write the release notes
+        run: node scripts/version.mjs --notes | tee notes.md
+      - name: Create the tag and the draft
         if: github.event_name == 'push'
-        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          # The tag exists already if this job is run again
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent ||
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
+          gh release create "$TAG" files/* --draft --verify-tag --title "$TAG" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+
+  next-version:
+    name: Propose the next version
+    needs: [ version, release ]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.version.outputs.is-new == 'false' || needs.release.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set the version, and open or update the pull request
+        run: |
+          version=$(node scripts/version.mjs --bump)
+          if [ -z "$version" ]; then
+            echo "There is nothing to release"
+            exit
+          fi
+          title="Set the version to $version"
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          git checkout -b "$BRANCH"
+          git commit --all --message "$title"
+          git push --force origin "$BRANCH" # only this job writes to it
+
+          number=$(gh pr list --head "$BRANCH" --base master --json number --jq '.[].number')
+          body="Merging this releases version $version: the installers are built, and a draft release is created with the entries of the changelog."
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body "$body"
+          elif ! gh pr create --head "$BRANCH" --base master --title "$title" --body "$body"; then
+            echo "::warning::Open the pull request yourself: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/master...$BRANCH?expand=1 - or allow it in Settings, Actions, General: Allow GitHub Actions to create and approve pull requests"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: release/next
