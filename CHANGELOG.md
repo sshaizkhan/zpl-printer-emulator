@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- The emulator checks ZPL for mistakes: unknown commands, wrong parameters, a missing `^FS` or `^XZ`, data that does not suit a barcode, and fields that do not fit on the label. The web app shows them while you type, `POST /api/check` returns them, and so does `check()` of the JavaScript client.
+
 ## 6.2.0
 
 ### Added

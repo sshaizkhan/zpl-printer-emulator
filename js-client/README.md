@@ -55,6 +55,14 @@ Printed:
 - text "Order 42", code128 "42"
 ```
 
+## Check the ZPL
+
+`check(zpl)` finds mistakes that a printer ignores, such as fields that are cut off. This also works without printing:
+
+```js
+assert.deepEqual(await printer.check(createOrderLabel(42)), []);
+```
+
 ## Reference images
 
 `matchReference(file)` saves the label as `file` the first time, so look at the image before you commit it. Later runs fail if the label looks different, and save `*.actual.png` and `*.diff.png` next to the reference. Add both patterns to `.gitignore`.
@@ -82,6 +90,7 @@ If the emulator runs in Docker without host networking, publish the ports of the
 |---|---|
 | `ready({ timeout })` | Wait until the emulator answers |
 | `print(zpl)` | Send ZPL over HTTP and return the printer's reply, for example to `~HS` |
+| `check(zpl)` | List the [mistakes](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/api.md#check-zpl) in ZPL without printing it |
 | `clear()` | Remove the printed labels |
 | `labels({ text, barcode })` | List the printed labels, oldest first |
 | `waitForLabel({ text, barcode, timeout })` | Wait for a label and return it |

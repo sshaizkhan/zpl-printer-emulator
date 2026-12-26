@@ -191,3 +191,10 @@ test('an emulator that is not there is reported by its address', async () => {
 test('the package can be imported as an ES module', async () => {
   assert.equal((await import('../index.js')).ZplPrinter, ZplPrinter);
 });
+
+test('ZPL can be checked without printing it', async () => {
+  assert.deepEqual(await printer.check(order(1)), []);
+  const [problem] = await printer.check('^XA^FO900,20^FDx^FS^XZ');
+  assert.deepEqual([problem.severity, problem.command, problem.line], ['warning', '^FD', 1]);
+  assert.deepEqual(await printer.labels(), []);
+});

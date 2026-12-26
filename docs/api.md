@@ -16,6 +16,7 @@ The web application serves its API on the same port as its UI (4000 by default).
 | POST | `/api/printers/:printerId/tcp/start` | Start TCP server for printer |
 | POST | `/api/printers/:printerId/tcp/stop` | Stop TCP server for printer |
 | POST | `/api/printers/:printerId/print` | Print ZPL sent as `text/plain` |
+| POST | `/api/printers/:printerId/check` | [Check](#check-zpl) ZPL sent as `text/plain` without printing it |
 | GET | `/api/printers/:printerId/status` | See whether faults hold labels |
 | GET | `/api/printers/:printerId/labels` | Get labels for a printer, or only those that [match](#labels) |
 | GET | `/api/printers/:printerId/labels/wait` | [Wait](#wait-for-labels) until labels are printed |
@@ -24,9 +25,48 @@ The web application serves its API on the same port as its UI (4000 by default).
 | DELETE | `/api/printers/:printerId/labels` | Clear all labels for a printer |
 | DELETE | `/api/printers/:printerId/labels/:labelId` | Remove one label |
 
-The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/status` and `/api/labels`, including everything below `labels`.
+The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/status` and `/api/labels`, including everything below `labels`.
 
 Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port.
+
+## Check ZPL
+
+`check` finds mistakes that a printer would silently ignore, or print as something else. It prints nothing.
+
+```bash
+curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @label.zpl
+```
+
+```json
+{
+  "problems": [
+    {
+      "severity": "warning",
+      "message": "It does not fit on the label. Cut off: 115 dots at the right",
+      "command": "^FD",
+      "line": 3,
+      "column": 1,
+      "start": 31,
+      "end": 64
+    }
+  ]
+}
+```
+
+`problems` follows the order of the ZPL, has at most 100 entries, and is empty when nothing was found.
+
+- `severity` is `error` when something is not printed or not a command, `warning` when it probably prints something else than meant, and `info` for what is good to know.
+- `command` is the command it is about, or `null` for text that belongs to none.
+- `line` and `column` start at 1. `start` and `end` are offsets in the ZPL.
+
+It checks:
+
+- **Commands:** whether they exist, whether their parameters have values that [Zebra's guide](https://docs.zebra.com/us/en/printers/software/zpl-pg.html) allows, and text that belongs to no command.
+- **Structure:** a missing `^XA`, `^XZ` or `^FS`, fields without data, and formats or graphics that are not stored.
+- **Data:** whether it suits the barcode, wrong check digits, the size of `^GF` and `~DG` images, and other characters than ASCII without `^CI28`.
+- **Layout:** fields that start outside the label or are cut off, for the paper that is set for the printer. Labels of more than 16 million dots are only checked for where fields start.
+
+The parameters of commands that set up the printer, such as `^MM` or `^PR`, are not checked.
 
 ## Labels
 

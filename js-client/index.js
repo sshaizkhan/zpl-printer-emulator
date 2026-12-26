@@ -140,6 +140,11 @@ class ZplPrinter {
     return (await this._request('POST', '/print', zpl, 'text/plain')).response;
   }
 
+  /** Find mistakes in ZPL without printing it, in the order of the ZPL. */
+  async check(zpl) {
+    return (await this._request('POST', '/check', zpl, 'text/plain')).problems;
+  }
+
   /** Remove the printed labels. Labels held by a fault stay. */
   async clear() {
     await this._request('DELETE', '/labels');

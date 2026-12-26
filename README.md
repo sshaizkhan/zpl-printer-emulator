@@ -19,6 +19,7 @@
 - **It talks back.** Status, configuration, serial number and odometer come from the same settings, so the replies agree with each other.
 - **It breaks.** Simulate paper out, head open, ribbon out, a pause and more. Labels wait in the queue and print once the fault is cleared.
 - **It prints only labels.** Settings, unknown commands and stray text print nothing.
+- **It finds mistakes.** Unknown commands, wrong parameters and fields that are cut off are listed while you type.
 - **It works offline.** Labels are rendered on your machine and never leave it.
 - **It scales.** Run several printers at once, each with its own port, label size and density.
 
@@ -118,6 +119,12 @@ Any other language can use the HTTP API. Wait for a label with an expected barco
 
 ```bash
 curl -s --fail-with-body 'localhost:4000/api/labels/wait?barcode=00000042'
+```
+
+Find mistakes in ZPL before a printer does, such as unknown commands or fields that are cut off. The web app also shows them while you type:
+
+```bash
+curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @label.zpl
 ```
 
 Simulate a fault, and check how your application reacts:

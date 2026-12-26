@@ -35,6 +35,12 @@ class Storage {
     this.files = new Map(); // 'R:LOGO.GRF' -> { drive, name, extension, size, zpl }
   }
 
+  clone() {
+    const copy = new Storage();
+    copy.files = new Map(this.files);
+    return copy;
+  }
+
   /** The files on a drive. name and extension may contain * and ?. */
   list(drive, name = '*', extension = '*') {
     return [FONT, ...this.files.values()].filter(
