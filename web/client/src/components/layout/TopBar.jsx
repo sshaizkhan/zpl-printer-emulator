@@ -1,4 +1,4 @@
-import { AlertTriangle, PenTool, SendHorizontal, Settings, Tag } from 'lucide-react';
+import { AlertTriangle, BookOpen, PenTool, SendHorizontal, Settings, Tag } from 'lucide-react';
 import * as api from '../../api';
 import { countFaults } from '../../flags';
 import { useActivePrinter, useStore } from '../../store';
@@ -6,6 +6,7 @@ import { useActivePrinter, useStore } from '../../store';
 const TABS = [
   { id: 'labels', label: 'Labels', icon: Tag },
   { id: 'designer', label: 'Designer', icon: PenTool },
+  { id: 'examples', label: 'Examples', icon: BookOpen },
 ];
 
 export default function TopBar() {

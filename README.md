@@ -65,24 +65,24 @@ echo '^XA^FO50,50^A0N,60,60^FDHello^FS^XZ' | nc -w 1 localhost 9100
 
 ### Printer commands
 
-The emulator answers or carries out these commands, and prints nothing for them.
+The emulator answers or carries out these commands, and prints nothing for them. Each one links to a video. In the web app, you can try the same examples yourself under **Examples**.
 
 | Command | Name | What the emulator does |
 |---------|------|-------------|
-| `~HS` | Host Status | Returns printer status (3-string response with STX/ETX framing) |
-| `~HQES` | Host Query Error Status | Returns error/warning bitmask flags; set them in the Faults panel |
-| `~HI` | Host Identification | Returns model, firmware, dots per mm and memory |
-| `~HM` | Host RAM Status | Returns installed, maximum and available memory |
-| `~HQ` | Host Query | Returns a report: `~HQSN` serial number, `~HQHA` hardware address, `~HQOD` odometer, `~HQPP` Plug and Play, `~HQMA`, `~HQMI`, `~HQPH`, `~HQJT`, `~HQUI` |
-| `^HH` | Configuration Return | Returns the printer's configuration |
-| `^HW` | Directory List | Returns the files on a drive, such as `^XA^HWE:*.*^XZ` |
-| `! U1 getvar` | Get a setting | Returns the value in quotes, or `"?"` if the [setting](docs/api.md#set-get-do-settings) is not supported |
-| `! U1 setvar`, `! U1 do` | Change a setting, run an action | Kept until the printer is restarted |
-| `~WC` | Configuration Label | Returns a fixed sample configuration |
-| `~WD` | Directory Listing | Returns a fixed sample file listing |
-| `~JA` | Cancel All | Discards the labels that are waiting |
-| `~PP` | Programmable Pause | Pauses the printer. Labels wait until `~PS` |
-| `~PS` | Print Start | Resumes printing after pause |
+| [`~HS`](docs/examples.md#host-status) | Host Status | Returns printer status (3-string response with STX/ETX framing) |
+| [`~HQES`](docs/examples.md#error-status) | Host Query Error Status | Returns error/warning bitmask flags; set them in the Faults panel |
+| [`~HI`](docs/examples.md#host-identification) | Host Identification | Returns model, firmware, dots per mm and memory |
+| [`~HM`](docs/examples.md#memory-status) | Host RAM Status | Returns installed, maximum and available memory |
+| [`~HQ`](docs/examples.md#host-query) | Host Query | Returns a report: `~HQSN` serial number, `~HQHA` hardware address, `~HQOD` odometer, `~HQPP` Plug and Play, `~HQMA`, `~HQMI`, `~HQPH`, `~HQJT`, `~HQUI` |
+| [`^HH`](docs/examples.md#configuration) | Configuration Return | Returns the printer's configuration |
+| [`^HW`](docs/examples.md#directory-list) | Directory List | Returns the files on a drive, such as `^XA^HWE:*.*^XZ` |
+| [`! U1 getvar`](docs/examples.md#get-setting) | Get a setting | Returns the value in quotes, or `"?"` if the [setting](docs/api.md#set-get-do-settings) is not supported |
+| [`! U1 setvar`, `! U1 do`](docs/examples.md#set-setting) | Change a setting, run an action | Kept until the printer is restarted |
+| [`~WC`](docs/examples.md#configuration-label) | Configuration Label | Returns a fixed sample configuration |
+| [`~WD`](docs/examples.md#directory-label) | Directory Listing | Returns a fixed sample file listing |
+| [`~JA`](docs/examples.md#cancel-all) | Cancel All | Discards the labels that are waiting |
+| [`~PP`](docs/examples.md#pause) | Programmable Pause | Pauses the printer. Labels wait until `~PS` |
+| [`~PS`](docs/examples.md#print-start) | Print Start | Resumes printing after pause |
 
 ### Label commands
 

@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react';
 import { LayoutGrid, Trash2 } from 'lucide-react';
 import { clearLabels } from '../../api';
-import { attempt, useActivePrinter, useStore } from '../../store';
+import { attempt, NO_LABELS, useActivePrinter, useStore } from '../../store';
 import LabelStage from './LabelStage';
-
-const NO_LABELS = [];
 
 /** The printer with the labels that hang out of it, and all printed labels beside it, or on their own. */
 export default function LabelsTab() {

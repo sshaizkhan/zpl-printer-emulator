@@ -12,8 +12,9 @@ const PRINTING = { waiting: 0, heldBy: [], reason: '' };
 /**
  * The virtual printer with the strip of labels that hang out of it, or one label on its own.
  * onOpen gets the ID of the label to show on its own, or null for the printer.
+ * empty is shown while no label hangs out of the printer.
  */
-export default function LabelStage({ hanging, opened, onOpen }) {
+export default function LabelStage({ hanging, opened, onOpen, empty }) {
   const printer = useActivePrinter();
   const editZpl = useStore((state) => state.editZpl);
   const tearOff = useStore((state) => state.tearOff);
@@ -45,7 +46,7 @@ export default function LabelStage({ hanging, opened, onOpen }) {
           <div className="flex min-h-full flex-col items-center overflow-clip px-4 pb-10 pt-6">
             <PrinterFront printer={printer} printing={feeding > 0} />
             <LabelStrip labels={hanging} onOpen={({ id }) => onOpen(id)} onFeeding={setFeeding} />
-            {!label && <FirstSteps printer={printer} />}
+            {!label && (empty ?? <FirstSteps printer={printer} />)}
           </div>
         )}
       </div>

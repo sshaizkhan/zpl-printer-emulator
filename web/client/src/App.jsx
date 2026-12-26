@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import DesignerTab from './components/designer/DesignerTab';
+import ExamplesTab from './components/examples/ExamplesTab';
 import Sidebar from './components/layout/Sidebar';
 import TopBar from './components/layout/TopBar';
 import FaultsPanel from './components/panels/FaultsPanel';
@@ -11,11 +12,12 @@ import Notifications from './components/ui/Notifications';
 import { useServerState } from './socket';
 import { useActivePrinter, useStore } from './store';
 
+const TABS = { labels: LabelsTab, designer: DesignerTab, examples: ExamplesTab };
 const PANELS = { send: SendPanel, faults: FaultsPanel, settings: SettingsPanel };
 
 export default function App() {
   useServerState();
-  const activeTab = useStore((state) => state.activeTab);
+  const Tab = TABS[useStore((state) => state.activeTab)];
   const darkMode = useStore((state) => state.darkMode);
   const Panel = PANELS[useStore((state) => state.openPanel)];
   const printer = useActivePrinter();
@@ -32,7 +34,7 @@ export default function App() {
         <TopBar />
         <div className="relative flex min-h-0 flex-1">
           <main className="min-w-0 flex-1">
-            {activeTab === 'labels' ? <LabelsTab key={printer.id} /> : <DesignerTab />}
+            <Tab key={Tab === DesignerTab ? 'designer' : printer.id} />
           </main>
           {Panel && <Panel key={printer.id} />}
         </div>
