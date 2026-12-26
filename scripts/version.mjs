@@ -37,6 +37,13 @@ export function setVersion(json, from, to, count = 1) {
   return changed;
 }
 
+/** Set the version of the badge in the README. Its address changes, so nobody gets an old image from a cache. */
+export function setBadge(readme, version) {
+  const badge = /(img\.shields\.io\/badge\/release-v)[\d.]+(?=-)/;
+  if (!badge.test(readme)) throw new Error('The README has no release badge');
+  return readme.replace(badge, `$1${version}`);
+}
+
 function bump() {
   const { version } = JSON.parse(read('package.json'));
   const changelog = read(CHANGELOG);
@@ -50,6 +57,7 @@ function bump() {
     const file = `${folder}package-lock.json`;
     write(file, setVersion(read(file), version, next, 2));
   }
+  write('README.md', setBadge(read('README.md'), next));
   write(CHANGELOG, changelog.replace(/^## Unreleased$/m, `## ${next}`));
   console.log(next);
 }
