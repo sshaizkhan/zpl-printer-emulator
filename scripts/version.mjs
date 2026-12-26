@@ -1,6 +1,7 @@
 // Usage:
 //   node scripts/version.mjs --bump   sets the next version, if CHANGELOG.md has unreleased entries, and prints it
 //   node scripts/version.mjs --notes  prints the changelog of the current version, for its release
+//   node scripts/version.mjs --badge  shows the current version in the README, once it is released
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -57,7 +58,6 @@ function bump() {
     const file = `${folder}package-lock.json`;
     write(file, setVersion(read(file), version, next, 2));
   }
-  write('README.md', setBadge(read('README.md'), next));
   write(CHANGELOG, changelog.replace(/^## Unreleased$/m, `## ${next}`));
   console.log(next);
 }
@@ -70,8 +70,14 @@ function printNotes() {
   console.log(notes.replace(/\]\((?!https?:)/g, `](${REPOSITORY}/blob/v${version}/`));
 }
 
+function updateBadge() {
+  const { version } = JSON.parse(read('package.json'));
+  write('README.md', setBadge(read('README.md'), version));
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv[2] === '--bump') bump();
   else if (process.argv[2] === '--notes') printNotes();
-  else throw new Error('Use --bump or --notes');
+  else if (process.argv[2] === '--badge') updateBadge();
+  else throw new Error('Use --bump, --notes or --badge');
 }
