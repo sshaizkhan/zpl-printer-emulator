@@ -1,23 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { EXAMPLES, GROUPS } from '../../examples';
 import { useStore } from '../../store';
 import Example from './Example';
 
-const matches = (search, { command, name, summary }) =>
+const matches = (search, title, { command, name, summary }) =>
   search
     .toLowerCase()
     .split(/\s+/)
-    .every((word) => `${command} ${name} ${summary}`.toLowerCase().includes(word));
+    .every((word) => `${title} ${command} ${name} ${summary}`.toLowerCase().includes(word));
 
 /** Shows what each command does, on the virtual printer. */
 export default function ExamplesTab() {
   const exampleId = useStore((state) => state.exampleId);
   const selectExample = useStore((state) => state.selectExample);
   const [search, setSearch] = useState('');
+  const listRef = useRef(null);
+  useEffect(() => {
+    listRef.current.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [exampleId]);
   const groups = GROUPS.map((group) => ({
     ...group,
-    examples: group.examples.filter((example) => matches(search, example)),
+    examples: group.examples.filter((example) => matches(search, group.title, example)),
   })).filter(({ examples }) => examples.length > 0);
 
   return (
@@ -35,7 +39,7 @@ export default function ExamplesTab() {
               className="field pl-9"
             />
           </label>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
             {groups.map(({ title, examples }) => (
               <section key={title}>
                 <h3 className="px-2 pb-1 pt-2 text-xs font-medium text-muted">{title}</h3>

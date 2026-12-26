@@ -4,6 +4,7 @@ import { print } from '../../api';
 import { copyText } from '../../clipboard';
 import { attempt, NO_LABELS, useActivePrinter, useStore } from '../../store';
 import LabelStage from '../printer/LabelStage';
+import PlayedZpl from './PlayedZpl';
 import Reply from './Reply';
 import RichText from './RichText';
 import useWatch from './useWatch';
@@ -21,6 +22,7 @@ export default function Example({ example }) {
   const tornAt = useStore((state) => state.tornAt[printer.id] ?? '');
   const [openedId, setOpenedId] = useState(null);
   const [zpl, setZpl] = useState(example.zpl);
+  const [mark, setMark] = useState(null); // the part of the ZPL that a step is about
   const [reply, setReply] = useState(null); // null: nothing was sent yet
   const [sending, setSending] = useState(false);
   const hanging = labels.filter(({ id, timestamp }) => !earlier.has(id) && timestamp > tornAt);
@@ -33,7 +35,13 @@ export default function Example({ example }) {
       setSending(false);
     }
   };
-  const watch = useWatch(example, { onType: setZpl, onSend: send });
+  const watch = useWatch(example, {
+    onType: (text, part) => {
+      setZpl(text);
+      setMark(part);
+    },
+    onSend: send,
+  });
   const playing = watch.step !== null;
   const step = example.steps[watch.step];
 
@@ -42,7 +50,7 @@ export default function Example({ example }) {
   const printerRef = useRef(null);
   useEffect(() => {
     if (!step) return;
-    const prints = step.set || step.send?.includes('^FD') || step.send?.startsWith('~P');
+    const prints = example.printsLabels || step.set || step.send?.includes('^FD') || step.send?.startsWith('~P');
     (prints ? printerRef : textRef).current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [step]);
 
@@ -53,6 +61,7 @@ export default function Example({ example }) {
     setOpenedId(null);
     setReply(null);
     setZpl('');
+    setMark(null);
     watch.play();
   };
   const run = () => !sending && !playing && zpl.trim() && attempt(() => send(zpl), 'Not sent');
@@ -62,6 +71,8 @@ export default function Example({ example }) {
   useEffect(() => {
     partsRef.current.querySelector('[data-pointed]')?.scrollIntoView({ block: 'nearest' });
   }, [step]);
+
+  const editorHeight = example.printsLabels ? 'h-44' : 'h-24';
 
   return (
     <article aria-label={example.name} className="example">
@@ -137,24 +148,32 @@ export default function Example({ example }) {
                 Run
               </button>
             </div>
-            <textarea
-              aria-label="ZPL of the example"
-              value={zpl}
-              readOnly={playing}
-              onChange={(event) => setZpl(event.target.value)}
-              onKeyDown={(event) => event.key === 'Enter' && (event.ctrlKey || event.metaKey) && run()}
-              spellCheck={false}
-              className="field h-24"
-            />
+            {playing ? (
+              <PlayedZpl zpl={zpl} mark={mark} className={editorHeight} />
+            ) : (
+              <textarea
+                aria-label="ZPL of the example"
+                value={zpl}
+                onChange={(event) => setZpl(event.target.value)}
+                onKeyDown={(event) => event.key === 'Enter' && (event.ctrlKey || event.metaKey) && run()}
+                spellCheck={false}
+                className={`field ${editorHeight}`}
+              />
+            )}
           </section>
 
-          <section>
-            <h3 className="mb-2 font-medium">Reply</h3>
-            <Reply text={reply} marks={(step?.point ?? []).map((key) => example.parts[key].at)} />
-          </section>
+          {!example.printsLabels && (
+            <section>
+              <h3 className="mb-2 font-medium">Reply</h3>
+              <Reply text={reply} marks={(step?.point ?? []).map((key) => example.parts[key].at)} />
+            </section>
+          )}
 
           <section>
-            <h3 className="mb-1 font-medium">What it means</h3>
+            <h3 className="mb-1 flex items-baseline gap-3 font-medium">
+              What it means
+              {example.format && <code className="min-w-0 break-all font-normal text-accent">{example.format}</code>}
+            </h3>
             <dl ref={partsRef}>
               {Object.entries(example.parts).map(([key, { name, text }]) => (
                 <div

@@ -34,7 +34,7 @@ cd js-client && npm test
 
 ## Examples
 
-The examples of the web app are in `web/client/src/examples`. This writes `docs/examples.md` from them:
+The examples of the web app are in `web/client/src/examples`. This writes `docs/examples.md` and `docs/examples/` from them:
 
 ```bash
 node scripts/examples.mjs

@@ -69,35 +69,35 @@ The emulator answers or carries out these commands, and prints nothing for them.
 
 | Command | Name | What the emulator does |
 |---------|------|-------------|
-| [`~HS`](docs/examples.md#host-status) | Host Status | Returns printer status (3-string response with STX/ETX framing) |
-| [`~HQES`](docs/examples.md#error-status) | Host Query Error Status | Returns error/warning bitmask flags; set them in the Faults panel |
-| [`~HI`](docs/examples.md#host-identification) | Host Identification | Returns model, firmware, dots per mm and memory |
-| [`~HM`](docs/examples.md#memory-status) | Host RAM Status | Returns installed, maximum and available memory |
-| [`~HQ`](docs/examples.md#host-query) | Host Query | Returns a report: `~HQSN` serial number, `~HQHA` hardware address, `~HQOD` odometer, `~HQPP` Plug and Play, `~HQMA`, `~HQMI`, `~HQPH`, `~HQJT`, `~HQUI` |
-| [`^HH`](docs/examples.md#configuration) | Configuration Return | Returns the printer's configuration |
-| [`^HW`](docs/examples.md#directory-list) | Directory List | Returns the files on a drive, such as `^XA^HWE:*.*^XZ` |
-| [`! U1 getvar`](docs/examples.md#get-setting) | Get a setting | Returns the value in quotes, or `"?"` if the [setting](docs/api.md#set-get-do-settings) is not supported |
-| [`! U1 setvar`, `! U1 do`](docs/examples.md#set-setting) | Change a setting, run an action | Kept until the printer is restarted |
-| [`~WC`](docs/examples.md#configuration-label) | Configuration Label | Returns a fixed sample configuration |
-| [`~WD`](docs/examples.md#directory-label) | Directory Listing | Returns a fixed sample file listing |
-| [`~JA`](docs/examples.md#cancel-all) | Cancel All | Discards the labels that are waiting |
-| [`~PP`](docs/examples.md#pause) | Programmable Pause | Pauses the printer. Labels wait until `~PS` |
-| [`~PS`](docs/examples.md#print-start) | Print Start | Resumes printing after pause |
+| [`~HS`](docs/examples/printer-commands.md#host-status) | Host Status | Returns printer status (3-string response with STX/ETX framing) |
+| [`~HQES`](docs/examples/printer-commands.md#error-status) | Host Query Error Status | Returns error/warning bitmask flags; set them in the Faults panel |
+| [`~HI`](docs/examples/printer-commands.md#host-identification) | Host Identification | Returns model, firmware, dots per mm and memory |
+| [`~HM`](docs/examples/printer-commands.md#memory-status) | Host RAM Status | Returns installed, maximum and available memory |
+| [`~HQ`](docs/examples/printer-commands.md#host-query) | Host Query | Returns a report: `~HQSN` serial number, `~HQHA` hardware address, `~HQOD` odometer, `~HQPP` Plug and Play, `~HQMA`, `~HQMI`, `~HQPH`, `~HQJT`, `~HQUI` |
+| [`^HH`](docs/examples/printer-commands.md#configuration) | Configuration Return | Returns the printer's configuration |
+| [`^HW`](docs/examples/printer-commands.md#directory-list) | Directory List | Returns the files on a drive, such as `^XA^HWE:*.*^XZ` |
+| [`! U1 getvar`](docs/examples/printer-commands.md#get-setting) | Get a setting | Returns the value in quotes, or `"?"` if the [setting](docs/api.md#set-get-do-settings) is not supported |
+| [`! U1 setvar`, `! U1 do`](docs/examples/printer-commands.md#set-setting) | Change a setting, run an action | Kept until the printer is restarted |
+| [`~WC`](docs/examples/printer-commands.md#configuration-label) | Configuration Label | Returns a fixed sample configuration |
+| [`~WD`](docs/examples/printer-commands.md#directory-label) | Directory Listing | Returns a fixed sample file listing |
+| [`~JA`](docs/examples/printer-commands.md#cancel-all) | Cancel All | Discards the labels that are waiting |
+| [`~PP`](docs/examples/printer-commands.md#pause) | Programmable Pause | Pauses the printer. Labels wait until `~PS` |
+| [`~PS`](docs/examples/printer-commands.md#print-start) | Print Start | Resumes printing after pause |
 
 ### Label commands
 
-A label is everything from `^XA` to `^XZ`, if it has something to print. These commands are drawn:
+A label is everything from `^XA` to `^XZ`, if it has something to print. These commands are drawn. Each one links to a [video](docs/examples.md):
 
 | Group | Commands |
 |---|---|
-| Text | `^A` `^A@` `^CF` `^CW` `^FB` `^TB` `^FP` |
-| Fields | `^FO` `^FT` `^FD` `^FV` `^FS` `^FH` `^FR` `^FW` `^FC` `^SN` `^FX` |
-| 1D barcodes | `^B1` Code 11, `^B2` Interleaved 2 of 5, `^B3` Code 39, `^B8` EAN-8, `^B9` UPC-E, `^BA` Code 93, `^BC` Code 128, `^BE` EAN-13, `^BI` Industrial 2 of 5, `^BJ` Standard 2 of 5, `^BK` Codabar, `^BL` LOGMARS, `^BM` MSI, `^BP` Plessey, `^BS` UPC/EAN extension, `^BU` UPC-A |
-| 2D and stacked barcodes | `^B0` `^BO` Aztec, `^B4` Code 49, `^B7` PDF417, `^BB` Codablock, `^BD` MaxiCode, `^BF` MicroPDF417, `^BQ` QR Code, `^BR` GS1 DataBar, `^BT` TLC39, `^BX` Data Matrix |
-| Postal barcodes | `^B5` Planet, `^BZ` POSTNET, Planet and USPS Intelligent Mail |
-| Graphics | `^GB` box, `^GC` circle, `^GD` diagonal line, `^GE` ellipse, `^GF` image, `^GS` symbol |
-| Stored graphics | `~DG` `~DY` `^XG` `^IM` `^IL`, when they are sent right before their label |
-| Layout | `^BY` `^LH` `^LS` `^LT` `^LR` `^MU` `^PM` `^PO` `^PW` |
+| Text | [`^A`](docs/examples/text.md#font) [`^A@`](docs/examples/text.md#font-file) [`^CF`](docs/examples/text.md#default-font) [`^CW`](docs/examples/text.md#font-letter) [`^FB`](docs/examples/text.md#field-block) [`^TB`](docs/examples/text.md#text-block) [`^FP`](docs/examples/text.md#text-direction) |
+| Fields | [`^FO`](docs/examples/fields.md#field-origin) [`^FT`](docs/examples/fields.md#field-typeset) [`^FD`](docs/examples/fields.md#field-data) [`^FV`](docs/examples/fields.md#field-variable) [`^FS`](docs/examples/fields.md#field-separator) [`^FH`](docs/examples/fields.md#field-hex) [`^FR`](docs/examples/fields.md#field-reverse) [`^FW`](docs/examples/fields.md#field-orientation) [`^FC`](docs/examples/fields.md#field-clock) [`^SN`](docs/examples/fields.md#serial-number) [`^FX`](docs/examples/fields.md#comment) |
+| 1D barcodes | [`^B1`](docs/examples/barcodes-1d.md#code-11) Code 11, [`^B2`](docs/examples/barcodes-1d.md#interleaved-2-of-5) Interleaved 2 of 5, [`^B3`](docs/examples/barcodes-1d.md#code-39) Code 39, [`^B8`](docs/examples/barcodes-1d.md#ean-8) EAN-8, [`^B9`](docs/examples/barcodes-1d.md#upc-e) UPC-E, [`^BA`](docs/examples/barcodes-1d.md#code-93) Code 93, [`^BC`](docs/examples/barcodes-1d.md#code-128) Code 128, [`^BE`](docs/examples/barcodes-1d.md#ean-13) EAN-13, [`^BI`](docs/examples/barcodes-1d.md#industrial-2-of-5) Industrial 2 of 5, [`^BJ`](docs/examples/barcodes-1d.md#standard-2-of-5) Standard 2 of 5, [`^BK`](docs/examples/barcodes-1d.md#codabar) Codabar, [`^BL`](docs/examples/barcodes-1d.md#logmars) LOGMARS, [`^BM`](docs/examples/barcodes-1d.md#msi) MSI, [`^BP`](docs/examples/barcodes-1d.md#plessey) Plessey, [`^BS`](docs/examples/barcodes-1d.md#upc-extension) UPC/EAN extension, [`^BU`](docs/examples/barcodes-1d.md#upc-a) UPC-A |
+| 2D and stacked barcodes | [`^B0`](docs/examples/barcodes-2d.md#aztec) [`^BO`](docs/examples/barcodes-2d.md#aztec) Aztec, [`^B4`](docs/examples/barcodes-2d.md#code-49) Code 49, [`^B7`](docs/examples/barcodes-2d.md#pdf417) PDF417, [`^BB`](docs/examples/barcodes-2d.md#codablock) Codablock, [`^BD`](docs/examples/barcodes-2d.md#maxicode) MaxiCode, [`^BF`](docs/examples/barcodes-2d.md#micro-pdf417) MicroPDF417, [`^BQ`](docs/examples/barcodes-2d.md#qr-code) QR Code, [`^BR`](docs/examples/barcodes-2d.md#gs1-databar) GS1 DataBar, [`^BT`](docs/examples/barcodes-2d.md#tlc39) TLC39, [`^BX`](docs/examples/barcodes-2d.md#data-matrix) Data Matrix |
+| Postal barcodes | [`^B5`](docs/examples/barcodes-postal.md#planet) Planet, [`^BZ`](docs/examples/barcodes-postal.md#postal) POSTNET, Planet and USPS Intelligent Mail |
+| Graphics | [`^GB`](docs/examples/graphics.md#box) box, [`^GC`](docs/examples/graphics.md#circle) circle, [`^GD`](docs/examples/graphics.md#diagonal) diagonal line, [`^GE`](docs/examples/graphics.md#ellipse) ellipse, [`^GF`](docs/examples/graphics.md#image) image, [`^GS`](docs/examples/graphics.md#symbol) symbol |
+| Stored graphics | [`~DG`](docs/examples/stored-graphics.md#store-graphic) [`~DY`](docs/examples/stored-graphics.md#store-object) [`^XG`](docs/examples/stored-graphics.md#recall-graphic) [`^IM`](docs/examples/stored-graphics.md#move-image) [`^IL`](docs/examples/stored-graphics.md#load-image), when they are sent right before their label |
+| Layout | [`^BY`](docs/examples/layout.md#barcode-defaults) [`^LH`](docs/examples/layout.md#label-home) [`^LS`](docs/examples/layout.md#label-shift) [`^LT`](docs/examples/layout.md#label-top) [`^LR`](docs/examples/layout.md#label-reverse) [`^MU`](docs/examples/layout.md#units) [`^PM`](docs/examples/layout.md#mirror) [`^PO`](docs/examples/layout.md#print-orientation) [`^PW`](docs/examples/layout.md#print-width) |
 
 ### Everything else
 
@@ -135,7 +135,7 @@ The [API reference](docs/api.md) lists every endpoint, setting and fault.
 
 ## Limitations
 
-- **Rendering is close to a real printer, not identical.** Text uses substitute fonts, and MSI barcodes ignore the bar ratio set with `^BY`. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
+- **Rendering is close to a real printer, not identical.** Text uses substitute fonts, MSI barcodes ignore the bar ratio set with `^BY`, and the stacked kinds of GS1 DataBar are too flat. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web API has no login.** Keep it on a trusted network.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
