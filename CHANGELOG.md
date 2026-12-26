@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- A new label designer. It works on the ZPL itself: what you change on the canvas changes only its own commands, and what you type in the ZPL appears on the canvas. Every element looks as the printer draws it.
+  - Texts, text boxes, 13 kinds of barcodes, boxes, lines, circles and images, which are turned into dots.
+  - Rulers, snapping, aligning, several elements at once, undo, and the usual keyboard shortcuts.
+  - Variables such as `{{name}}`, with values to try them.
+  - Any ZPL file can be opened, and a printed label with its **Design** button.
+
+### Changed
+- The new designer takes the place of the old one. It saves designs as ZPL files, and cannot open the JSON templates of the old one. Export those as ZPL before you update.
+
+### Fixed
+- Labels with large images were drawn slowly. One with a photo of 92 x 50 mm took 2 seconds, and now takes 0.1 seconds.
+
 ## 6.8.0
 
 ### Added

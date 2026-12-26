@@ -14,7 +14,6 @@ module.exports = [
     },
   },
   { files: ['**/*.js'], ignores: ['web/client/**'], languageOptions: { sourceType: 'commonjs' } },
-  { files: ['core/designer/**'], languageOptions: { globals: { structuredClone: 'readonly' } } },
   {
     files: ['web/client/**/*.{js,jsx}'],
     plugins: { react, 'react-hooks': reactHooks },

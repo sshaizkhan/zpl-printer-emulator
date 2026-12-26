@@ -118,6 +118,11 @@ class HostedPrinter extends EventEmitter {
     return this.virtual.check(zpl.replace(/\\[ntrb]/g, '\r\r')); // see unescapeZpl(), but of the same length
   }
 
+  /** Draw fields without printing them, see VirtualPrinter. */
+  draw(zpls, size) {
+    return this.virtual.draw(zpls, size);
+  }
+
   /** text: part of a text on the label. barcode: the exact data of a barcode on it. */
   findLabels({ text, barcode }) {
     return this.labels.filter(
