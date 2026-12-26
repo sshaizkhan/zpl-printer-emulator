@@ -11,7 +11,7 @@ const prefersStill = () => matchMedia('(prefers-reduced-motion: reduce)').matche
  * onFeeding gets the number of labels that are not all the way out yet.
  */
 export default function LabelStrip({ labels, onOpen, onFeeding }) {
-  const { stripRef, falling, onFallen } = useFeed(labels, onFeeding);
+  const { stripRef, falling, onFallen, lastTorn } = useFeed(labels, onFeeding);
 
   return (
     <div className="strip-window">
@@ -24,14 +24,20 @@ export default function LabelStrip({ labels, onOpen, onFeeding }) {
             title="Open this label"
             className="strip-part group"
           >
-            <Paper label={label} className="group-hover:opacity-90" />
+            <Paper label={label} className="group-hover:brightness-95" />
           </button>
         ))}
+        {/* The end of the roll stays in the slot */}
+        {labels.length === 0 && lastTorn && (
+          <div aria-hidden="true" className="h-0 overflow-hidden">
+            <Paper label={lastTorn} />
+          </div>
+        )}
       </div>
 
       {falling.map(({ id, labels: torn, top }) => (
         <div key={id} aria-hidden="true" className="absolute inset-x-0 flex justify-center" style={{ top }}>
-          <div className="strip animate-fall" onAnimationEnd={() => onFallen(id)}>
+          <div className="strip strip-torn origin-top-right animate-fall" onAnimationEnd={() => onFallen(id)}>
             {torn.map((label) => (
               <div key={label.id} className="strip-part">
                 <Paper label={label} />
@@ -61,6 +67,7 @@ export function Paper({ label, className = '' }) {
 function useFeed(labels, onFeeding) {
   const stripRef = useRef(null);
   const [falling, setFalling] = useState([]);
+  const [lastTorn, setLastTorn] = useState(null);
   const feed = useRef({
     parts: null, // the strip as last drawn: label ID -> { label, top, height }
     inside: 0, // pixels of the strip that are still in the printer
@@ -123,6 +130,7 @@ function useFeed(labels, onFeeding) {
             top: torn[0].top - insideBefore,
           };
           setFalling((current) => [...current, fall]);
+          setLastTorn(torn[0].label);
         }
         closeGap(stripRef.current, before, feed.parts, insideBefore - feed.inside);
       }
@@ -166,7 +174,7 @@ function useFeed(labels, onFeeding) {
   }, []);
 
   const onFallen = (id) => setFalling((current) => current.filter((fall) => fall.id !== id));
-  return { stripRef, falling, onFallen };
+  return { stripRef, falling, onFallen, lastTorn };
 }
 
 function measure(strip, labels) {

@@ -126,8 +126,8 @@
   }
   /* --ratio and --inches come from the label. Below a whole label, the top of the next one stays visible. */
   .paper {
-    @apply block rounded-[3px] bg-white;
-    --fit-height: max(300px, calc(100cqh - 236px));
+    @apply block bg-white;
+    --fit-height: max(300px, calc(100cqh - 226px));
     width: min(392px, 100cqw - 72px, var(--fit-height) * var(--ratio), var(--inches) * 203px);
     aspect-ratio: var(--ratio);
   }
@@ -136,18 +136,36 @@
     @apply relative z-[1] flex w-full flex-none justify-center;
     clip-path: inset(0 -100vw -1000vh);
   }
-  /* The backing paper that carries the labels, perforated between them */
+  /* One roll of paper, perforated between the labels. It was torn off before, so it ends in teeth. */
   .strip {
     @apply relative flex flex-col;
     box-shadow: 0 10px 26px rgb(0 0 0 / 0.18);
+    --teeth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 7' preserveAspectRatio='none'%3E%3Cpath d='M0 0 6 6.5 12 0' fill='%23fff' stroke='%23a9afb9' stroke-width='.8'/%3E%3C/svg%3E");
+    --torn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 7' preserveAspectRatio='none'%3E%3Cpath d='M0 0 6 6.5 12 0V7H0z'/%3E%3C/svg%3E");
+    --torn-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 7' preserveAspectRatio='none'%3E%3Cpath d='M0 0 6 6.5 12 0' fill='none' stroke='%23a9afb9' stroke-width='.8'/%3E%3C/svg%3E");
+  }
+  .strip::after {
+    @apply absolute inset-x-0 top-full h-[9px];
+    content: '';
+    background: var(--teeth) 0 0 / 16px 9px round;
   }
   .strip-part {
-    @apply flex justify-center bg-[#dfe2e7] px-2 py-1.5;
+    @apply flex justify-center bg-white;
   }
   .strip-part + .strip-part {
     @apply border-t border-dashed border-[#9aa1ab];
   }
-
+  /* The upper edge of a torn off strip. The teeth that are missing here stay on the roll. */
+  .strip-torn::before {
+    @apply absolute inset-x-0 top-0 z-[1] h-[9px];
+    content: '';
+    background: var(--torn-edge) 0 0 / 16px 9px round;
+  }
+  .strip-torn > :first-child {
+    mask:
+      var(--torn) 0 0 / 16px 9px round no-repeat,
+      linear-gradient(#000 0 0) 0 9px no-repeat;
+  }
   /* The buttons for a label lose their text where there is no room for it */
   .label-actions {
     container-type: inline-size;

@@ -50,54 +50,57 @@ export default function LabelStage({ hanging, opened, onOpen }) {
         )}
       </div>
 
-      {label && (
-        <div className="label-actions flex-none border-t border-line bg-surface">
-          <div className="flex items-center gap-1 px-4 py-1.5">
-            {alone ? (
-              <button onClick={backToPrinter} title="Back to the printer" className="btn">
-                <ArrowLeft size={16} />
-                <span>Printer</span>
-              </button>
-            ) : (
-              <button
-                onClick={() => tearOff(finished[0])}
-                disabled={finished.length === 0}
-                title="Tear off the labels"
-                className="btn"
-              >
-                <Scissors size={16} />
-                <span>Tear off{finished.length > 1 ? ` ${finished.length} labels` : ''}</span>
-              </button>
-            )}
-            <time className="mx-auto truncate px-1 text-muted">{new Date(label.timestamp).toLocaleString()}</time>
-            <button onClick={() => editZpl(label.zpl)} title="Edit ZPL" className="btn">
-              <Code size={16} />
-              <span>Edit ZPL</span>
+      {/* Also without a label, so that the stage keeps its size and the paper does not jump */}
+      <div className="label-actions flex-none border-t border-line bg-surface">
+        <div className="flex items-center gap-1 px-4 py-1.5">
+          {alone ? (
+            <button onClick={backToPrinter} title="Back to the printer" className="btn">
+              <ArrowLeft size={16} />
+              <span>Printer</span>
             </button>
+          ) : (
             <button
-              onClick={() => setActualSize(!actualSize)}
-              aria-pressed={actualSize}
-              title="Actual size"
+              onClick={() => tearOff(finished[0])}
+              disabled={finished.length === 0}
+              title="Tear off the labels"
               className="btn"
             >
-              {actualSize ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
-              <span>Actual size</span>
+              <Scissors size={16} />
+              <span>Tear off{finished.length > 1 ? ` ${finished.length} labels` : ''}</span>
             </button>
-            <a href={label.image} download={`label-${label.id}.png`} title="Download" className="btn">
-              <Download size={16} />
-              <span>Download</span>
-            </a>
-            <button
-              onClick={() => attempt(() => removeLabel(label), 'Label not removed')}
-              title="Delete"
-              className="btn btn-danger"
-            >
-              <Trash2 size={16} />
-              <span>Delete</span>
-            </button>
-          </div>
+          )}
+          {label && (
+            <>
+              <time className="mx-auto truncate px-1 text-muted">{new Date(label.timestamp).toLocaleString()}</time>
+              <button onClick={() => editZpl(label.zpl)} title="Edit ZPL" className="btn">
+                <Code size={16} />
+                <span>Edit ZPL</span>
+              </button>
+              <button
+                onClick={() => setActualSize(!actualSize)}
+                aria-pressed={actualSize}
+                title="Actual size"
+                className="btn"
+              >
+                {actualSize ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+                <span>Actual size</span>
+              </button>
+              <a href={label.image} download={`label-${label.id}.png`} title="Download" className="btn">
+                <Download size={16} />
+                <span>Download</span>
+              </a>
+              <button
+                onClick={() => attempt(() => removeLabel(label), 'Label not removed')}
+                title="Delete"
+                className="btn btn-danger"
+              >
+                <Trash2 size={16} />
+                <span>Delete</span>
+              </button>
+            </>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
