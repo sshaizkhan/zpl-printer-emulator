@@ -114,6 +114,21 @@ curl -X POST localhost:4000/api/print -H 'Content-Type: text/plain' -d '^XA^IDR:
 
 A label that recalls something that is not stored is printed without it, and the reason is in `renderErrors`.
 
+## Label size
+
+By default, labels have the size in the settings, like the paper in a printer:
+
+- `^PW` limits the width that is printed. The paper stays as wide as it is.
+- `^LL` sets the length only on continuous paper, after `^MNN`, or as `^LL400,Y`. When another length than that of the paper does not count, a notification says so.
+
+With `sizeFromZpl`, a label is as wide as its `^PW` and as long as its `^LL`. What is missing comes from the settings:
+
+```bash
+curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"sizeFromZpl":true}'
+```
+
+All three commands stay for later labels, until other ZPL changes them, the size or density in the settings changes, or the emulator is restarted. `^LL` must come before the first `^FS`, or it counts from the next label. A label is at most 15 inches wide and 39 inches long.
+
 ## Copies
 
 `^PQ` prints up to 1000 copies, and each is a label of its own. When it asks for pauses, the printer pauses until `~PS` or until `zplPrinterPaused` is set to `false`. `waiting` counts the copies that are left.
@@ -131,6 +146,7 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 | `name`, `host`, `port` | Printer name and TCP address |
 | `density` | Dots per mm: 6, 8, 12 or 24 |
 | `width`, `height`, `unit` | Label size. Units: 1 = inches, 2 = cm, 3 = mm, 4 = pixels |
+| `sizeFromZpl` | `true` uses the size in the ZPL instead, see [Label size](#label-size) |
 | `keepTcpSocket` | Keep the connection open after a label |
 | `model`, `firmware`, `serialNumber` | What the printer says it is. Without a serial number, one is made from the port |
 | `saveLabels`, `path`, `filetype` | Save labels to disk. File types: 1 = PNG, 2 = PDF, 3 = raw ZPL |
@@ -152,8 +168,8 @@ A command must end with a space or a new line, or a printer does not answer it:
 printf '! U1 getvar "device.languages"\r\n' | nc -w 1 localhost 9100
 ```
 
-- **Can be changed:** `device.friendly_name`, `device.languages` (ZPL only), `device.location`, `ezpl.media_type`, `ezpl.print_method`, `media.printmode`, `media.speed`, `print.tone`. They change replies, not how labels look.
-- **Read only:** `appl.name`, `device.host_identification`, `device.host_status`, `device.unique_id`, `ezpl.print_width`, `head.latch`, `head.resolution.in_dpi`, `memory.flash_free`, `memory.ram_free`, `memory.ram_size`, `odometer.total_label_count`, `odometer.total_print_length`
+- **Can be changed:** `device.friendly_name`, `device.languages` (ZPL only), `device.location`, `ezpl.media_type`, `ezpl.print_method`, `media.printmode`, `media.speed`, `print.tone`. `ezpl.media_type` decides whether `^LL` counts. The others change replies, not how labels look.
+- **Read only:** `appl.name`, `device.host_identification`, `device.host_status`, `device.unique_id`, `ezpl.print_width`, `head.latch`, `head.resolution.in_dpi`, `memory.flash_free`, `memory.ram_free`, `memory.ram_size`, `odometer.total_label_count`, `odometer.total_print_length`, `zpl.label_length`
 - **Actions:** `device.pause`, `device.unpause`, `file.dir`
 
 Changed settings and the odometer start again when the emulator is restarted.

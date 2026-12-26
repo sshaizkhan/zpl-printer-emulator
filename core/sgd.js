@@ -3,7 +3,7 @@
  * Values that are set are kept until the printer is restarted.
  */
 const { isTruthy } = require('./faults');
-const { RAM_KB, FLASH_BYTES_FREE, identity, labelDots, hostIdentification, directory } = require('./replies');
+const { RAM_KB, FLASH_BYTES_FREE, identity, hostIdentification, directory } = require('./replies');
 const { dpi } = require('./render');
 
 const PRINT_MODES = {
@@ -46,7 +46,7 @@ const READABLE = {
   'device.host_identification': ({ configs }) => hostIdentification(configs),
   'device.host_status': ({ hostStatus }) => hostStatus().join('\r\n'),
   'device.unique_id': ({ configs }) => identity(configs).serial,
-  'ezpl.print_width': ({ configs }) => labelDots(configs).width,
+  'ezpl.print_width': ({ dots }) => dots.width,
   'head.latch': ({ configs }) => (isTruthy(configs.zplHeadOpen) ? 'open' : 'ok'),
   'head.resolution.in_dpi': ({ configs }) => dpi(configs.density),
   'memory.flash_free': () => FLASH_BYTES_FREE,
@@ -55,6 +55,7 @@ const READABLE = {
   'odometer.total_label_count': ({ odometer }) => odometer.labels,
   'odometer.total_print_length': ({ odometer: { inches } }) =>
     `${Math.round(inches)} INCHES, ${Math.round(inches * 2.54)} CENTIMETERS`,
+  'zpl.label_length': ({ dots }) => dots.height,
 };
 
 class SgdSettings {

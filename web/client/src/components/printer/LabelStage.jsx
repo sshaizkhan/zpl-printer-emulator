@@ -3,6 +3,7 @@ import { ArrowLeft, Code, Copy, Download, Scissors, Trash2, ZoomIn, ZoomOut } fr
 import { describeLabelSize } from '@core/designer/template.mjs';
 import { configurePrinter, print, removeLabel, startPrinter } from '../../api';
 import { copyText } from '../../clipboard';
+import { isTruthy } from '../../flags';
 import { SHIPPING_LABEL } from '../../samples';
 import { attempt, useActivePrinter, useStore } from '../../store';
 import LabelStrip, { Paper } from './LabelStrip';
@@ -106,6 +107,11 @@ export default function LabelStage({ hanging, opened, onOpen, empty }) {
   );
 }
 
+function describePaper(printer) {
+  const size = describeLabelSize(printer);
+  return isTruthy(printer.sizeFromZpl) ? `Size from the ZPL, or ${size}` : size;
+}
+
 function PrinterFront({ printer, printing }) {
   const running = useStore((state) => state.tcpStatuses[printer.id]?.running);
   const { waiting, heldBy, reason } = useStore((state) => state.printStatuses[printer.id] ?? PRINTING);
@@ -126,7 +132,7 @@ function PrinterFront({ printer, printing }) {
             {held ? `Not printing: ${reason}` : printing ? 'Printing' : running ? 'Ready' : 'Offline'}
           </p>
           <p className="text-xs text-muted">
-            {held ? `${waiting} label${waiting === 1 ? '' : 's'} waiting` : describeLabelSize(printer)}
+            {held ? `${waiting} label${waiting === 1 ? '' : 's'} waiting` : describePaper(printer)}
           </p>
         </div>
         {held && (

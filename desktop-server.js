@@ -13,6 +13,7 @@ const VARIABLES = {
   WIDTH: 'width',
   HEIGHT: 'height',
   UNIT: 'unit',
+  SIZE_FROM_ZPL: 'sizeFromZpl',
   HOST: 'host',
   PORT: 'port',
   KEEP_TCP_SOCKET: 'keepTcpSocket',

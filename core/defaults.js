@@ -5,6 +5,7 @@ module.exports = Object.freeze({
   width: '4',
   height: '6',
   unit: '1', // 1 = inches, 2 = cm, 3 = mm, 4 = pixels
+  sizeFromZpl: false, // ^PW and ^LL replace width and height
   host: '0.0.0.0',
   port: '9100',
   keepTcpSocket: true,

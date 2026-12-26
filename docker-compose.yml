@@ -34,6 +34,7 @@ services:
       WIDTH: ${WIDTH:-4}
       HEIGHT: ${HEIGHT:-6}
       UNIT: ${UNIT:-1}
+      SIZE_FROM_ZPL: ${SIZE_FROM_ZPL:-false}
     restart: unless-stopped
 
 volumes:

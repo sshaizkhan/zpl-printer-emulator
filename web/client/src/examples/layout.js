@@ -229,4 +229,70 @@ export default [
       },
     ],
   },
+  {
+    id: 'label-length',
+    command: '^LL',
+    name: 'Label length',
+    format: '^LLy,x',
+    summary: 'Sets how long a label is on continuous paper.',
+    when: 'Continuous paper has no gaps, so only `^LL` tells the printer where a label ends.',
+    parts: {
+      y: { name: 'y', text: 'Length in dots. 1 inch at 8 dots per mm is 203. Put it before the first `^FS`.' },
+      x: { name: 'x', text: '`Y` also sets the length on paper with separate labels, `N` does not.' },
+      kind: { name: '^MN', text: '`^MNN` is continuous paper, `^MNY` paper with separate labels.' },
+    },
+    steps: [
+      {
+        say: '`^MNN` is continuous paper, and `^LL203` makes this label 1 inch long.',
+        send: label('^MNN^LL203', '^FO50,60^A0N,80^FDShort^FS'),
+        point: ['kind', 'y'],
+      },
+      {
+        say: 'With 508 dots, the next one is 2.5 inches long.',
+        send: label('^MNN^LL508', '^FO50,60^A0N,80^FDLong^FS'),
+        point: ['y'],
+      },
+      { say: 'The length stays, until another `^LL` changes it.', send: label('^FO50,60^A0N,80^FDStill long^FS') },
+      {
+        say: 'Separate labels have a fixed length, so here `^LL203` does not count.',
+        send: label('^MNY^LL203', '^FO50,60^A0N,80^FDOne label^FS'),
+        point: ['kind'],
+      },
+    ],
+  },
+  {
+    id: 'media-tracking',
+    command: '^MN',
+    name: 'Media tracking',
+    format: '^MNa',
+    summary: 'Tells the printer which kind of paper is loaded.',
+    when: 'Use it with `^LL`. If it does not match the paper, a real printer feeds too much or reports paper out.',
+    parts: {
+      n: { name: 'N', text: 'Continuous paper. `^LL` sets the length of each label.' },
+      y: { name: 'Y or W', text: 'Separate labels with gaps between them.' },
+      m: { name: 'M', text: 'Separate labels with black marks on the back.' },
+    },
+    steps: [
+      {
+        say: 'Continuous paper: the label is as long as `^LL` says.',
+        send: label('^MNN^LL250', '^FO50,60^A0N,80^FDReceipt^FS'),
+        point: ['n'],
+      },
+      {
+        say: 'Labels with gaps: the printer feeds to the next gap.',
+        send: label('^MNY', '^FO50,60^A0N,80^FDLabel^FS'),
+        point: ['y'],
+      },
+      {
+        say: 'With black marks, it feeds to the next mark.',
+        send: label('^MNM', '^FO50,60^A0N,80^FDTag^FS'),
+        point: ['m'],
+      },
+      {
+        say: 'Set it back to the paper that you use.',
+        send: label('^MNY', '^FO50,60^A0N,80^FDLabel^FS'),
+        point: ['y'],
+      },
+    ],
+  },
 ];

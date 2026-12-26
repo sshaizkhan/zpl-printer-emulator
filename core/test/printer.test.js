@@ -108,7 +108,7 @@ test('ZPL that prints nothing is reported, and the next label still prints', asy
 
 test('only ^XA...^XZ with something to print becomes a label', async () => {
   const setup = '^XA~TA000~JSN^LT0^MNW^MTT^PON^LH0,0^PR4,4^JUS^LRN^CI0^XZ';
-  for (const zpl of ['~JR', '^XA^XZ', '^XA^PH^XZ', setup, 'no ZPL', '^XZ', '^PW812']) {
+  for (const zpl of ['~JR', '^XA^XZ', '^XA^PH^XZ', setup, '^XA^LLx^PW^MNX^XZ', 'no ZPL', '^XZ', '^PW812']) {
     const printer = createPrinter({ zplPaperOut: true, saveLabels: true, path: folder, filetype: '3' });
     await printer.receive(zpl);
     assert.deepEqual(printer.names(), ['command'], zpl);
@@ -596,5 +596,114 @@ test('the texts and barcodes of a label are listed', () => {
     ['ean13', '123'],
     ['text', 'no end'],
     ['text', 'next'],
+  ]);
+});
+
+// The size of each label in dots, and what the printer tells
+async function printSizes(settings, zpl) {
+  const printer = createPrinter(settings);
+  await printer.receive(zpl);
+  const labels = printer.log.filter(([event]) => event === 'label').map(([, label]) => label);
+  return { labels, sizes: labels.map(({ image }) => pngSize(image)), messages: messages(printer), printer };
+}
+const sized = (commands) => LABEL.replace('^XA', `^XA${commands}`);
+
+test('^LL sets the length on continuous paper, until another one does', async () => {
+  const { sizes, messages: told } = await printSizes(
+    {},
+    `${sized('^MNN^LL400')}${LABEL}${sized('^LL601')}${sized('^MNY')}`
+  );
+  assert.deepEqual(sizes, [
+    [812, 400],
+    [812, 400],
+    [812, 601],
+    [812, 1218],
+  ]);
+  assert.deepEqual(told, []);
+});
+
+test('on paper with separate labels, ^LL only counts with Y, and a wrong length is told once', async () => {
+  const { sizes, messages: told } = await printSizes(
+    {},
+    `${sized('^LL1200')}${sized('^LL400').repeat(2)}${sized('^LL400,Y')}${LABEL}`
+  );
+  assert.deepEqual(
+    sizes.map(([, height]) => height),
+    [1218, 1218, 1218, 400, 400]
+  );
+  assert.deepEqual(told, [
+    'Not used: the paper has labels of 1218 dots. It counts on continuous paper (^MNN), or as ^LL400,Y',
+  ]);
+});
+
+test('other paper in the settings undoes the size and the kind of paper that ZPL has set', async () => {
+  const { printer } = await printSizes({}, sized('^MNN^LL400^PW400'));
+  printer.configs.height = '2';
+  printer.log.length = 0;
+  await printer.receive(sized('^LL300'));
+  assert.deepEqual(printer.names(), ['command', 'label']); // ^LL does not count
+  assert.deepEqual(pngSize(printer.log[1][1].image), [812, 406]);
+  assert.equal(await ask(printer, '! U1 getvar "ezpl.media_type"\r\n'), '"gap/notch"');
+  assert.equal(await ask(printer, '! U1 getvar "ezpl.print_width"\r\n'), '"812"');
+});
+
+test('^LL after the first ^FS counts from the next label', async () => {
+  const late = LABEL.replace('^XZ', '^LL300^XZ');
+  const { sizes, messages: told } = await printSizes({}, `${sized('^MNN')}${late.repeat(2)}`);
+  assert.deepEqual(
+    sizes.map(([, height]) => height),
+    [1218, 1218, 300]
+  );
+  assert.deepEqual(told, ['It counts from the next label, because it comes after the first ^FS']);
+});
+
+test('^PW cuts off what does not fit, also on the labels after it', async () => {
+  const { labels, sizes, printer } = await printSizes({}, `${sized('^PW400')}${LABEL}`);
+  assert.deepEqual(sizes, [
+    [812, 1218],
+    [812, 1218],
+  ]);
+  const [first, second] = labels;
+  assert.deepEqual(second.image, first.image);
+  assert.equal(second.zpl, LABEL);
+  assert.equal(await ask(printer, '! U1 getvar "ezpl.print_width"\r\n'), '"400"');
+});
+
+test('labels can have the size that is in their ZPL', async () => {
+  const zpl = `${sized('^PW609^LL406')}${LABEL}${sized('^MUI^PW2^LL1.5')}`;
+  const { labels, sizes, printer } = await printSizes({ sizeFromZpl: true }, zpl);
+  assert.deepEqual(sizes, [
+    [609, 406],
+    [609, 406],
+    [406, 305],
+  ]);
+  assert.deepEqual([labels[0].width, labels[0].height], [3, 2]);
+  assert.match(await ask(printer, '~HS'), /^\x02030,0,0,0305,/);
+  assert.equal(await ask(printer, '! U1 getvar "zpl.label_length"\r\n'), '"305"');
+  assert.match(await ask(printer, '^XA^HH^XZ'), /406 +PRINT WIDTH\r\n +305 +LABEL LENGTH[^]*812 8\/MM FULL/);
+
+  Object.assign(printer.configs, { width: '2', height: '1' }); // other paper
+  printer.log.length = 0;
+  await printer.receive(LABEL);
+  assert.deepEqual(pngSize(printer.log[0][1].image), [406, 203]);
+});
+
+test('a size is exact at every density, and not larger than a printer allows', async () => {
+  const last = async (density, commands) => {
+    const { sizes } = await printSizes({ density, sizeFromZpl: true }, sized(commands));
+    return sizes[0];
+  };
+  assert.deepEqual(await last('6', '^PW301^LL199'), [301, 199]);
+  assert.deepEqual(await last('12', '^PW607^LL301'), [607, 301]);
+  assert.deepEqual(await last('24', '^PW603^LL1201'), [603, 1201]);
+  assert.deepEqual(await last('8', '^PW99999^LL32000'), [3045, 7917]);
+});
+
+test('a format that only changes the size tells what it does', async () => {
+  const { messages: told } = await printSizes({}, '^XA^MNN^PW600^LL400^XZ');
+  assert.deepEqual(told, [
+    'The paper is now continuous',
+    'The print width is now 600 dots',
+    'The label length is now 400 dots',
   ]);
 });

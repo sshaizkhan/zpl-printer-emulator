@@ -4,7 +4,7 @@
  */
 const defaults = require('./defaults');
 const { isTruthy } = require('./faults');
-const { labelSize, dpi } = require('./render');
+const { paperDots } = require('./media');
 
 const RAM_KB = { total: 8192, free: 6144 };
 const FLASH_BYTES_FREE = 65536000;
@@ -32,14 +32,8 @@ function identity({ model, firmware, serialNumber, port }) {
   };
 }
 
-function labelDots(configs) {
-  const { width, height } = labelSize(configs);
-  const dots = (inches) => Math.floor(inches * dpi(configs.density));
-  return { width: dots(width), height: dots(height) };
-}
-
 // The three lines of ~HS, without framing. get reads an SGD setting.
-function hostStatus(configs, get, { waiting, copiesLeft, graphics }) {
+function hostStatus(configs, get, { labelLength, waiting, copiesLeft, graphics }) {
   const flag = (key) => (isTruthy(configs[key]) ? '1' : '0');
   const digits = (value, length) => String(Math.min(value, 10 ** length - 1)).padStart(length, '0');
   const thermalTransfer = get('ezpl.print_method') === 'thermal trans' ? 1 : 0;
@@ -49,7 +43,7 @@ function hostStatus(configs, get, { waiting, copiesLeft, graphics }) {
       '030', // communication settings
       flag('zplPaperOut'),
       flag('zplPrinterPaused'),
-      digits(labelDots(configs).height, 4), // label length
+      digits(labelLength, 4), // label length
       digits(waiting, 3), // formats in the receive buffer
       '0', // buffer full
       '0', // communication diagnostics mode
@@ -124,10 +118,10 @@ function hostQuery(type, configs, { labels, inches }) {
   return reports[type] ? frame(reports[type]) : null;
 }
 
-// ^HH: value on the left, name on the right. get reads an SGD setting.
-function configuration(configs, get) {
+// ^HH: value on the left, name on the right. get reads an SGD setting,
+// width and height are the size of a label in dots.
+function configuration(configs, get, { width, height }) {
   const { firmware, serial, mac } = identity(configs);
-  const { width, height } = labelDots(configs);
   const lines = [
     [`+${get('print.tone')}`, 'DARKNESS'],
     [`${get('media.speed')} IPS`, 'PRINT SPEED'],
@@ -148,7 +142,7 @@ function configuration(configs, get) {
     ['DEFAULT', 'BACKFEED'],
     ['+000', 'LABEL TOP'],
     ['+0000', 'LEFT POSITION'],
-    [`${width} ${configs.density}/MM FULL`, 'RESOLUTION'],
+    [`${paperDots(configs).width} ${configs.density}/MM FULL`, 'RESOLUTION'],
     [`${firmware} <-`, 'FIRMWARE'],
     [`${RAM_KB.total}k`.padEnd(17, '.') + 'R: ', 'RAM'],
     [`${FLASH_BYTES_FREE / 1024}k`.padEnd(17, '.') + 'E: ', 'ONBOARD FLASH'],
@@ -182,7 +176,6 @@ module.exports = {
   SAMPLE_CONFIGURATION,
   SAMPLE_DIRECTORY,
   identity,
-  labelDots,
   frame,
   hostStatus,
   hostIdentification,
