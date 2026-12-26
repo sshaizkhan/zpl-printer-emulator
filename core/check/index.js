@@ -1,5 +1,6 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
 const { decodeHex } = require('../fields');
+const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
 const { COMMANDS, NUMBER, PARAMETERS, isKnown } = require('./commands');
 const { checkLayout } = require('./layout');
@@ -15,7 +16,6 @@ const USUAL = { CC: '^', CT: '~', CD: ',' };
 const CHANGES = { CC: 'the prefix ^', CT: 'the prefix ~', CD: 'the comma between parameters' };
 const NOT_EMULATED = {
   SF: 'The emulator does not count up with ^SF',
-  IS: 'The emulator does not store labels as an image',
 };
 
 const quote = (value) => `"${value.length > 20 ? `${value.slice(0, 20)}...` : value}"`;
@@ -173,7 +173,7 @@ function checkField({ tokens, hasContent, closed }, state, report) {
 
 // What the printer does with a complete label: tokens are its commands from ^XA to ^XZ
 async function checkLabel(tokens, sent, { storage, media, configs }, report) {
-  const { zpl, errors } = storage.process(sent);
+  const { zpl, graphics, images, errors } = storage.process(sent);
   const recalls = tokens.filter(({ code }) => RECALLS.test(code ?? ''));
   for (const error of errors) {
     const named = recalls.find(({ parameters }) => {
@@ -188,9 +188,17 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
     const token = tokens.findLast(({ code }) => command.startsWith(`^${code}`));
     report.add('warning', token ?? tokens[0], message);
   }
+  for (const path of images) {
+    // Its name and size are enough to check the labels that recall it
+    const { error } = storage.addImage(path, media.dotsFor(paper), async () => '');
+    if (error) report.add('error', tokens.find(({ code }) => code === 'IS') ?? tokens[0], error);
+  }
   if (!zpl || errors.length || !tokens.some(({ code }) => PRINTS.test(code ?? ''))) return;
 
-  const { problems, fieldCount } = await checkLayout(zpl, { density: configs.density, ...media.dotsFor(paper) });
+  const { problems, fieldCount } = await checkLayout(await withGraphics(zpl, graphics), {
+    density: configs.density,
+    ...media.dotsFor(paper),
+  });
   // Fields that a stored format or ^FN fills in cannot be found in what was sent
   const fields = groupFields(tokens);
   for (const { index, severity, message } of problems) {

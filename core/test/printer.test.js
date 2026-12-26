@@ -5,6 +5,7 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { PNG } = require('pngjs');
 const { VirtualPrinter, defaults, fields, render } = require('..');
 
 const LABEL = '^XA^FO50,50^A0N,50,50^FDHello^FS^XZ';
@@ -224,6 +225,71 @@ test('stored graphics are kept until they are deleted', async () => {
     'There is no such file',
     'This ZPL prints nothing', // the label without its graphic
   ]);
+});
+
+// The black dots of an image, as "x,y"
+function blackDots(image) {
+  const { width, data } = PNG.sync.read(image);
+  const dots = [];
+  for (let i = 0; i < data.length / 4; i++) if (data[i * 4] < 128) dots.push(`${i % width},${Math.floor(i / width)}`);
+  return dots;
+}
+
+test('^IS stores a label as an image, which other labels recall', async () => {
+  const printer = createPrinter({ width: '2', height: '1', density: '8' });
+  const images = () => printer.log.filter(([event]) => event === 'label').map(([, { image }]) => blackDots(image));
+  const form = '^FO10,10^GB99,50,3^FS^FO20,20^A0N,30^FDForm^FS';
+  await printer.receive(`^XA${form}^ISR:FORM.GRF,Y^XZ^XA^ILR:FORM.GRF^FS^XZ`); // recalled in the same job
+  const [original, recalled] = images();
+  assert.ok(original.length > 500);
+  assert.deepEqual(recalled, original);
+
+  // N does not print. ^XG recalls it too, also as PNG, and a stored image can be part of another.
+  await printer.receive('^XA^FO0,0^ILR:FORM.GRF^FS^FO0,99^GB9,9,9^FS^PQ5^ISE:FORM.PNG,N^FS^XZ');
+  assert.equal(images().length, 2);
+  await printer.receive('^XA^FO100,0^XGE:FORM.PNG,1,1^FS^XZ');
+  assert.equal(images().at(-1).length, original.length + 81);
+  assert.ok(images().at(-1).includes('100,99'));
+
+  let reply;
+  await printer.receive('^XA^HWE:*.PNG^XZ', (response) => (reply = response.toString()));
+  assert.match(reply, /E:FORM +\.PNG +10353 /); // 203 rows of 51 bytes
+  printer.log = [];
+  await printer.receive('^XA^IDE:FORM.PNG^FS^XZ^XA^ILE:FORM.PNG^FS^FDx^FS^XZ');
+  assert.deepEqual(messages(printer), ['Deleted E:FORM.PNG', 'The graphic E:FORM.PNG is not stored']);
+});
+
+test('an image is replaced, also while a fault holds the labels', async () => {
+  const printer = createPrinter({ width: '2', height: '1', density: '8', zplPaperOut: true });
+  const store = (x) => `^XA^FO${x},0^GB9,9,9^FS^ISR:A.GRF,N^FS^XZ`;
+  await printer.receive(`${store(0)}^XA^ILR:A.GRF^FS^XZ${store(50)}^XA^ILR:A.GRF^FS^XZ`);
+  printer.configs.zplPaperOut = false;
+  printer.update();
+  await printer.printing;
+  const first = printer.log.filter(([event]) => event === 'label').map(([, { image }]) => blackDots(image)[0]);
+  assert.deepEqual(first, ['0,0', '50,0']);
+});
+
+test('an image is as wide as ^PW, and is not turned twice', async () => {
+  const printer = createPrinter({ width: '2', height: '1', density: '8' });
+  const setup = '^XA^PW200^POI^LT5';
+  await printer.receive(`${setup}^FO0,0^GB300,9,9^FS^ISR:A.GRF,Y^FS^XZ${setup}^ILR:A.GRF^FS^XZ`);
+  const [original, recalled] = printer.log.filter(([event]) => event === 'label').map(([, { image }]) => image);
+  assert.equal(blackDots(original).length, 200 * 9);
+  assert.deepEqual(blackDots(recalled), blackDots(original));
+});
+
+test('an image that cannot be stored is reported', async () => {
+  let fail = false;
+  const renderOrFail = (...args) => (fail ? Promise.reject(new Error('Failed')) : render(...args));
+  const printer = createPrinter({}, { render: renderOrFail });
+  await printer.receive('~DGR:A.GRF,6250000,1,FF');
+  await printer.receive('^XA^FDx^FS^ISR:B.GRF,N^XZ');
+  assert.equal(messages(printer).at(-1), 'R:B.GRF is not stored: drive R: is full');
+  fail = true;
+  await printer.receive('^XA^FDx^FS^ISE:B.GRF,N^XZ');
+  assert.equal(messages(printer).at(-1), 'Failed');
+  assert.equal(printer.storage.list('E', 'B').length, 0);
 });
 
 test('a full drive refuses files', async () => {

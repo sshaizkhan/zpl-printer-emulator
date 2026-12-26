@@ -6,9 +6,10 @@ const { check } = require('./check');
 const { ZplCommands } = require('./commands');
 const { MAX_COPIES, advanceSerials, printQuantity } = require('./copies');
 const { heldBy, isTruthy } = require('./faults');
-const { isLabel, splitFormats } = require('./formats');
+const { splitFormats } = require('./formats');
+const { imageSource, toGraphic } = require('./images');
 const { labelSize, render: renderHere } = require('./render');
-const { Storage } = require('./storage');
+const { Storage, withGraphics } = require('./storage');
 
 const IDLE_MS = 100; // silence that marks the end of a job
 const UNFINISHED_MS = 3000; // the same, while a label has not reached its ^XZ
@@ -220,31 +221,51 @@ class VirtualPrinter extends EventEmitter {
 
   // Returns a promise per label, which resolves once it is printed, held or cancelled
   _addLabels(data) {
-    const labels = [];
+    const labels = []; // and images
     for (const { zpl: sent, error } of splitFormats(data)) {
       if (error) {
         this.emit('render-error', new Error(error));
         continue;
       }
-      const { zpl, messages, errors } = this.storage.process(sent);
+      const { zpl, graphics, prints, images, messages, errors } = this.storage.process(sent);
       for (const message of errors) this.emit('render-error', new Error(message));
       for (const message of messages) this.emit('command', message);
       const { media, changes, warnings } = this.commands.media.read(zpl ?? '');
-      if (zpl && isLabel(zpl)) {
+      const complete = withGraphics(zpl, graphics);
+      for (const image of images) labels.push(this._storeImage(image, complete, media));
+      if (prints) {
         for (const warning of warnings) this.emit('command', warning);
         const { requested, ...quantity } = printQuantity(zpl);
         if (requested > MAX_COPIES) {
           const message = `Only ${MAX_COPIES} of ${requested} copies are printed`;
           this.emit('command', { command: '^PQ', message });
         }
-        labels.push(new Promise((settle) => this.waiting.push({ zpl, media, ...quantity, printed: 0, settle })));
+        labels.push(
+          new Promise((settle) => this.waiting.push({ zpl: complete, media, ...quantity, printed: 0, settle }))
+        );
       } else if (changes.length) {
         for (const change of changes) this.emit('command', change);
-      } else if (zpl && !messages.length && !errors.length) {
+      } else if (zpl && !messages.length && !errors.length && !images.length) {
         this.emit('command', { command: shorten(zpl.trim()), message: 'Ignored, it prints nothing' });
       }
     }
     return labels;
+  }
+
+  // ^IS. zpl is a promise of the label. Resolves once the image is rendered, also while a fault holds labels.
+  async _storeImage(path, zpl, forMedia) {
+    const { media } = this.commands;
+    const settings = media.imageSettingsFor(forMedia);
+    const { error, key, ready } = this.storage.addImage(path, media.dotsFor(forMedia), async (name) => {
+      const image = await this.render(imageSource(await zpl), settings, {
+        format: 'png',
+        labelaryUrl: this.labelaryUrl,
+      });
+      return `~DG${name},${toGraphic(image)}`;
+    });
+    if (!error) this.emit('command', { command: '^IS', message: `Stored as ${key}` });
+    const problem = error ? new Error(error) : await ready;
+    if (problem && !this.removed) this.emit('render-error', problem);
   }
 
   _cancelWaiting() {
@@ -256,7 +277,7 @@ class VirtualPrinter extends EventEmitter {
     await null; // let update() store the promise first
     while (this.waiting.length && !heldBy(this.configs).length) {
       const job = this.waiting[0];
-      const zpl = advanceSerials(job.zpl, Math.floor(job.printed / job.perSerial));
+      const zpl = advanceSerials(await job.zpl, Math.floor(job.printed / job.perSerial));
       await this._printLabel(zpl, job).catch((err) => console.error('Print error:', err));
       this.odometer.labels++;
       this.odometer.inches += labelSize(this.commands.media.settingsFor(job.media)).height;

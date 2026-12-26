@@ -134,6 +134,12 @@ class Media {
     return { ...configs, ...size, unit: '1' };
   }
 
+  /** The same for an image, which is only as wide as what is printed. */
+  imageSettingsFor(media) {
+    const { width } = this.dotsFor(media);
+    return { ...this.settingsFor(media), width: toInches(width, this.configs.density) };
+  }
+
   /** The label with a print width that was set by an earlier one. */
   addPrintWidth(zpl, { printWidth }) {
     if (!printWidth || /\^PW/i.test(zpl)) return zpl;

@@ -3,6 +3,13 @@ import { HEART_GRAPHIC, HEART_ROWS, label } from './label.js';
 const withHeart = (...lines) => `${HEART_GRAPHIC}\n${label(...lines)}`;
 const heart = (size) => label('^FO50,50', `^XGR:HEART.GRF,${size},${size}^FS`);
 
+const FORM = label(
+  '^FO30,30^GB700,220,4^FS',
+  '^FO30,30^GB700,70,70^FS',
+  '^FO60,45^A0N,50^FR^FDShip to^FS',
+  '^ISR:FORM.GRF,N^FS'
+);
+
 const SMALL_HEART = '~DYR:HEART,A,G,8,1,66FFFFFF7E3C1800';
 
 const COLOUR = { name: 'c', text: '`B` black or `W` white.' };
@@ -287,6 +294,35 @@ export const storedGraphics = [
       {
         say: 'Change only the text for the next label.',
         send: label('^ILR:HEART.GRF^FS', '^FO100,10^A0N,60^FDGet well soon^FS'),
+      },
+    ],
+  },
+  {
+    id: 'save-image',
+    command: '^IS',
+    name: 'Image save',
+    format: '^ISd:f.x,p',
+    summary: 'Stores the label as an image, for `^IL` to load.',
+    when: 'Draw a form with many fields once, and print only the changing fields over it.',
+    parts: {
+      file: { name: 'd:f.x', text: 'Drive, name and type of the image: GRF or PNG.' },
+      p: { name: 'p', text: '`Y` also prints the label, `N` only stores it.' },
+    },
+    steps: [
+      {
+        say: 'Store a form. With `N`, it is not printed.',
+        send: FORM,
+        labels: 0,
+        point: ['file', 'p'],
+      },
+      {
+        say: '`^IL` loads it, and the label adds its own text.',
+        send: label('^ILR:FORM.GRF^FS', '^FO60,130^A0N,70^FDMilan^FS'),
+        point: ['file'],
+      },
+      {
+        say: 'Change only the text for the next label.',
+        send: label('^ILR:FORM.GRF^FS', '^FO60,130^A0N,70^FDOslo^FS'),
       },
     ],
   },

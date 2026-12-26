@@ -163,6 +163,7 @@ const PARAMETERS = {
   ],
   GE: [dots('width', 3, 4095), dots('height', 3, 4095), dots('thickness', 1, 4095), COLOR],
   GS: [ORIENTATION, dots('height', 0), dots('width', 0)],
+  IS: [anything, yesNo('setting to print the label')],
   LH: [dots('x position', 0), dots('y position', 0)],
   LL: [dots('length'), yesNo('setting for all kinds of paper')],
   LR: [yesNo('setting')],

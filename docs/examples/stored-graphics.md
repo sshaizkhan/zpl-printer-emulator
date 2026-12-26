@@ -8,6 +8,7 @@
 - [`^XG` Recall graphic](#recall-graphic)
 - [`^IM` Image move](#move-image)
 - [`^IL` Image load](#load-image)
+- [`^IS` Image save](#save-image)
 
 <a id="store-graphic"></a>
 
@@ -163,3 +164,28 @@ Format: `^ILd:f.x`
 |---|---|
 | d:f.x | Drive, name and type of the image. |
 | Position | Always the upper left corner of the label. It has no `^FO`. |
+
+<a id="save-image"></a>
+
+## `^IS` Image save
+
+Stores the label as an image, for `^IL` to load.
+Draw a form with many fields once, and print only the changing fields over it.
+
+![Video: Store a form. With N, it is not printed. ^IL loads it, and the label adds its own text. Change only the text for the next label.](../images/examples/save-image.webp)
+
+```zpl
+^XA
+^FO30,30^GB700,220,4^FS
+^FO30,30^GB700,70,70^FS
+^FO60,45^A0N,50^FR^FDShip to^FS
+^ISR:FORM.GRF,N^FS
+^XZ
+```
+
+Format: `^ISd:f.x,p`
+
+| Part | Meaning |
+|---|---|
+| d:f.x | Drive, name and type of the image: GRF or PNG. |
+| p | `Y` also prints the label, `N` only stores it. |

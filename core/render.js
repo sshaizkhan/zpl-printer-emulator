@@ -57,6 +57,7 @@ function forLabelize(zpl) {
       const text = data.replace(/[\r\n]/g, '');
       return start + BARCODE_DATA[type](text, parameters.trim().split(','));
     })
+    .replace(/\^IS[^^~]*/gi, '') // it prints no label with it
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }
 
