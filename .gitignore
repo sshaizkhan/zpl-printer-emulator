@@ -2,6 +2,9 @@ node_modules/
 dist/
 out/
 *.log
+__pycache__/
+*.actual.png
+*.diff.png
 .DS_Store
 .idea/
 .vscode/

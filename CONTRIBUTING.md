@@ -32,6 +32,12 @@ The JavaScript client is tested against the server, so run this after the two ab
 cd js-client && npm test
 ```
 
+The GitHub Action needs the two above as well:
+
+```bash
+node --test action/test/action.test.js
+```
+
 ## Examples
 
 The examples of the web app are in `web/client/src/examples`. This writes `docs/examples.md` and `docs/examples/` from them:
@@ -93,6 +99,8 @@ yarn package && node scripts/smoke-desktop.js
 | `desktop/` | Desktop app in Electron, which shows the web UI |
 | `desktop-server.js` | Headless mode |
 | `js-client/` | JavaScript client for automated tests |
+| `action.yml`, `action/` | The GitHub Action |
+| `examples/` | Example projects. CI runs their tests with the action |
 
 The web UI takes the faults and the designer from `core/`. Add a fault or a designer property there.
 
@@ -124,7 +132,7 @@ Versions follow the changelog. Add each change that users notice to "Unreleased"
 | Under "Added" | Minor, such as 6.1.0 |
 | Only others | Patch, such as 6.0.1 |
 
-Everything else happens by itself. After a merge into `master` with such entries, the Release workflow sets the next version in all packages and the changelog, in a commit on `master`. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. Only then does the badge of the README show the new version, in a commit of its own. Windows apps update themselves to it.
+Everything else happens by itself. After a merge into `master` with such entries, the Release workflow sets the next version in all packages and the changelog, in a commit on `master`. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. The tag of the major version, such as `v6`, moves with it, because workflows use the action with it. Only then does the badge of the README show the new version, in a commit of its own. Windows apps update themselves to it.
 
 - A merge without entries releases nothing. To release several changes together, add their entries with the last one.
 - If a check or an installer fails, nothing is published: re-run the failed job.

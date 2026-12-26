@@ -82,6 +82,56 @@ jobs:
         working-directory: web/server
       - run: npm test
         working-directory: js-client
+      - run: node --test action/test/action.test.js
+
+  action:
+    name: GitHub Action and examples (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: Windows
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The same steps as in examples/node/.github/workflows/labels.yaml
+      - uses: ./
+        id: printer
+        with:
+          files: examples/node/labels/*.zpl
+          fail-on: warning
+      - run: npm install --no-save "${{ steps.printer.outputs.js-client }}"
+        working-directory: examples/node
+      - run: npm test
+        working-directory: examples/node
+      # The same steps as in examples/python/.github/workflows/labels.yaml
+      - uses: ./
+        with:
+          files: examples/python/labels/*.zpl
+          fail-on: warning
+          width: 50
+          height: 30
+          unit: mm
+          density: 12
+          start: false
+      - run: python -m unittest discover -s test
+        working-directory: examples/python
+      - name: Print to the port of the action, and find the label in its folder
+        shell: bash
+        run: |
+          python examples/python/shelf_labels.py examples/python/products.csv
+          curl -sS --fail-with-body "$URL/api/labels/wait?count=3" -o labels.json
+          test "$(find "$LABELS" -name '*.png' | wc -l)" -eq 3
+        env:
+          URL: ${{ steps.printer.outputs.url }}
+          LABELS: ${{ steps.printer.outputs.labels }}
 
   platform:
     name: Tests and desktop app (${{ matrix.name }})

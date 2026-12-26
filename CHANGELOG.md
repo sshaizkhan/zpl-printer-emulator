@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- A [GitHub Action](docs/github-action.md) checks the ZPL files of a project, shows mistakes at their line in a pull request, and gives its tests a printer.
+- Two example projects with tests: a [webshop in Node.js](examples/node) that prints shipping labels, and [shelf labels in Python](examples/python).
+
 ## 6.3.0
 
 ### Added

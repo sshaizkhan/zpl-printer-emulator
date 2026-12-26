@@ -1,0 +1,36 @@
+name: Labels
+
+on: [ push, pull_request ]
+
+permissions:
+  contents: read
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the ZPL and start a printer
+        id: printer
+        uses: sshaizkhan/zpl-printer-emulator@v6
+        with:
+          files: labels/*.zpl
+          fail-on: warning
+          width: 50
+          height: 30
+          unit: mm
+          density: 12
+
+      - run: python -m unittest discover -s test
+
+      - name: Print the whole price list
+        run: python shelf_labels.py products.csv
+      - name: Attach the labels to the run
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: labels
+          path: |
+            ${{ steps.printer.outputs.labels }}
+            test/labels
