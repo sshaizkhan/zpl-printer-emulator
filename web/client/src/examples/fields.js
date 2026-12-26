@@ -303,6 +303,41 @@ export default [
     ],
   },
   {
+    id: 'serial-mask',
+    command: '^SF',
+    name: 'Serialization field',
+    format: '^SFa,b',
+    summary: 'Counts up the text of `^FD` from copy to copy, also in letters.',
+    when: 'Use it instead of `^SN` when letters count too, or when only some of the characters may change.',
+    parts: {
+      a: {
+        name: 'a',
+        text: 'One letter for each of the last characters. `D` counts from 0 to 9, `H` to F, `O` to 7, `A` from A to Z, `N` from 0 to Z. Small letters count through small letters. `%` stays.',
+      },
+      b: { name: 'b', text: 'How much to add, in the same characters. For `A`, B adds 1. Without it, 1 is added.' },
+    },
+    steps: [
+      {
+        say: 'The last four digits count, and `^PQ2` prints two labels. After 9999, the letters go on.',
+        send: label('^FO50,60^A0N,100', '^FDBL9999^SFAAdddd,1^FS', '^PQ2'),
+        labels: 2,
+        point: ['a', 'b'],
+      },
+      {
+        say: '`%` keeps the hyphen. Both numbers count.',
+        send: label('^FO50,60^A0N,100', '^FDBL00-0^SFAAdd%d,1%1^FS', '^PQ2'),
+        labels: 2,
+        point: ['a'],
+      },
+      {
+        say: 'F is the fifth letter after A, so it adds 5.',
+        send: label('^FO50,60^A0N,100', '^FD12A^SFnnA,F^FS', '^PQ3'),
+        labels: 3,
+        point: ['b'],
+      },
+    ],
+  },
+  {
     id: 'comment',
     command: '^FX',
     name: 'Comment',

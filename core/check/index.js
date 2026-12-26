@@ -1,4 +1,5 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
+const { serialCharacters } = require('../copies');
 const { decodeHex } = require('../fields');
 const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
@@ -14,9 +15,6 @@ const WITHOUT_PARAMETERS = /^(?:XA|XZ|FS|FR)$/;
 const SGD = /! ?U1?\s[^\r\n]*/g; // Set-Get-Do commands
 const USUAL = { CC: '^', CT: '~', CD: ',' };
 const CHANGES = { CC: 'the prefix ^', CT: 'the prefix ~', CD: 'the comma between parameters' };
-const NOT_EMULATED = {
-  SF: 'The emulator does not count up with ^SF',
-};
 
 const quote = (value) => `"${value.length > 20 ? `${value.slice(0, 20)}...` : value}"`;
 
@@ -90,6 +88,20 @@ function checkParameters(token, { unit, fonts }, report) {
   });
   if (values.slice(specs.length).some(Boolean)) {
     report.add('warning', token, `It has ${specs.length} parameters, the others are ignored`);
+  }
+}
+
+// ^SF: both end with the last character of the data
+function checkIncrement(token, report) {
+  const [mask, increment = ''] = token.parameters.split(',').map((value) => value.trim());
+  for (let i = 1; i <= Math.min(mask.length, increment.length); i++) {
+    const [letter, step] = [mask.at(-i), increment.at(-i)];
+    const counted = serialCharacters(letter);
+    if (!counted || counted.includes(step)) continue;
+    const [first, last] = [counted[0], counted.at(-1)];
+    const message = `${quote(step)} in the increment adds nothing: ${letter} in the mask counts from ${first} to ${last}`;
+    report.add('warning', token, message);
+    return;
   }
 }
 
@@ -258,11 +270,11 @@ async function check(zpl, printer) {
       return report.sorted;
     }
     if (WITHOUT_PARAMETERS.test(code)) checkStrayText(token, name.length, report);
-    if (NOT_EMULATED[code]) report.add('info', token, NOT_EMULATED[code]);
     // ^MU and ^CW count for the commands after them
     if (code === 'MU' || code === 'CW') readSettings(token, state);
     checkParameters(token, state, report);
     if (code === 'GF' || code === 'DG') checkImage(token, report);
+    if (code === 'SF') checkIncrement(token, report);
 
     if (code === 'XA') {
       if (label) report.add('warning', token, '^XZ is missing before this ^XA');

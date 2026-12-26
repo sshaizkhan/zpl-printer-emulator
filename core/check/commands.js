@@ -181,6 +181,14 @@ const PARAMETERS = {
     yesNo('setting to cut after an error'),
   ],
   PW: [dots('width', 2)],
+  SF: [
+    {
+      name: 'mask',
+      expected: 'made of the letters D, H, O, A and N, and % for what stays',
+      accepts: (value) => /^[DHOAN%]+$/i.test(value),
+    },
+    anything,
+  ],
   SN: [anything, number('increment', -999999999999, 999999999999), yesNo('setting for leading zeros')],
   TB: [ORIENTATION, dots('width'), dots('height')],
   XG: [anything, number('magnification', 1, 10), number('magnification', 1, 10)],

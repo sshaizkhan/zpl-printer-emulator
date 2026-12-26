@@ -350,6 +350,67 @@ test('^PQ prints copies with serial numbers', async () => {
   assert.equal((await serials('5000')).length, 1000);
 });
 
+// The data of each copy of a field
+async function serials(field, copies = 4) {
+  const printer = createPrinter({}, { display: true, render: async () => Buffer.alloc(1) });
+  await printer.receive(`^XA^FO9,9${field}^FS^PQ${copies}^XZ`);
+  const labels = printer.log.filter(([event]) => event === 'label');
+  return labels.map(([, { zpl }]) => fields(zpl)[0].data).join(' ');
+}
+
+test('^SF counts through the characters of its mask', async () => {
+  for (const [field, expected] of Object.entries({
+    // From Zebra's programming guide
+    '^FD12A^SFnnA,F': '12A 12F 12K 12P',
+    '^FDBL0098^SFAAdddd,1': 'BL0098 BL0099 BL0100 BL0101',
+    '^FDBL9999^SFAAdddd,1': 'BL9999 BM0000 BM0001 BM0002',
+    '^FDBL00-8^SFAAdd%d,1%1': 'BL00-8 BL01-9 BL03-0 BL04-1',
+    '^FDzzZ^SFnnN,I': 'zzZ 00H 00Z 01H',
+    '^FDzzZ^SFnnN,i': 'zzZ zzZ zzZ zzZ', // the mask counts through capital letters
+    // As printed by Labelary
+    '^FD08^SFdd': '08 09 10 11',
+    '^FDAZ^SFAA': 'AZ BA BB BC',
+    '^FDfe^SFhh,1': 'fe ff 00 01',
+    '^FD06^SFOO,1': '06 07 10 11',
+    '^FD05^SFdd,99': '05 04 03 02',
+    '^FD98^SFdddddd,1': '98 99 00 01',
+    '^FD108^SFddd,11111': '108 219 330 441',
+    '^FD123^SF%d%,1%': '123 133 143 153',
+    '^FD1X9^SFddd,1': '1X9 2X0 2X1 2X2',
+    '^FD05^SF,1': '05 05 05 05',
+    '^FD_31^SFdd,1': '_31 _32 _33 _34',
+    '^SFdd,1^FV08': '08 09 10 11',
+    '^FH^FD0_38^SFdd,1': '08 09 10 11',
+    '^FH$^FD8$C3$A9^SFd%,1%': '8é 9é 0é 1é',
+    '^FH^FD_5E8^SFdd,1': '^8 ^9 ^0 ^1',
+  })) {
+    assert.equal(await serials(field), expected, field);
+  }
+});
+
+test('^SF counts per serial number of ^PQ, only in its own field', async () => {
+  const printer = createPrinter();
+  await printer.receive('^XA^FO9,9^FD08^SFdd,1^FS^FO9,90^FD08^FS^SN08^FS^PQ4,0,2^XZ');
+  const data = printer.log.map(([, { zpl }]) => fields(zpl).map((field) => field.data));
+  assert.deepEqual(data, [
+    ['08', '08', '08'],
+    ['08', '08', '08'],
+    ['09', '08', '09'],
+    ['09', '08', '09'],
+  ]);
+});
+
+test('^SF in a stored format counts with the data of the label', async () => {
+  const printer = createPrinter();
+  await printer.receive('^XA^DFR:T.ZPL^FS^FO9,9^FN1^SFdd,5^FS^XZ^XA^XFR:T.ZPL^FS^FN1^FD07^FS^PQ2^XZ');
+  const labels = printer.log.filter(([event]) => event === 'label');
+  assert.deepEqual(
+    labels.map(([, { zpl }]) => fields(zpl)[0].data),
+    ['07', '12']
+  );
+  assert.ok(!labels[0][1].image.equals(labels[1][1].image));
+});
+
 test('copies pause the printer, wait and can be cancelled', async () => {
   const printer = createPrinter();
   const hostStatus = async () => {

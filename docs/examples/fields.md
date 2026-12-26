@@ -13,6 +13,7 @@
 - [`^FW` Field orientation](#field-orientation)
 - [`^FC` Field clock](#field-clock)
 - [`^SN` Serialization data](#serial-number)
+- [`^SF` Serialization field](#serial-mask)
 - [`^FX` Comment](#comment)
 
 <a id="field-origin"></a>
@@ -254,6 +255,30 @@ Format: `^SNv,n,z`
 | v | The first value. Letters before the number stay. |
 | n | How much to add for each label. Negative counts down. |
 | z | `Y` prints leading zeros, `N` does not. |
+
+<a id="serial-mask"></a>
+
+## `^SF` Serialization field
+
+Counts up the text of `^FD` from copy to copy, also in letters.
+Use it instead of `^SN` when letters count too, or when only some of the characters may change.
+
+![Video: The last four digits count, and ^PQ2 prints two labels. After 9999, the letters go on. % keeps the hyphen. Both numbers count. F is the fifth letter after A, so it adds 5.](../images/examples/serial-mask.webp)
+
+```zpl
+^XA
+^FO50,60^A0N,100
+^FDBL9999^SFAAdddd,1^FS
+^PQ2
+^XZ
+```
+
+Format: `^SFa,b`
+
+| Part | Meaning |
+|---|---|
+| a | One letter for each of the last characters. `D` counts from 0 to 9, `H` to F, `O` to 7, `A` from A to Z, `N` from 0 to Z. Small letters count through small letters. `%` stays. |
+| b | How much to add, in the same characters. For `A`, B adds 1. Without it, 1 is added. |
 
 <a id="comment"></a>
 

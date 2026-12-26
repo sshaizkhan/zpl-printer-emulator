@@ -73,6 +73,13 @@ test('parameters are compared with what a printer accepts', async () => {
   await assertFound(inLabel('^CWJ,E:A.TTF^FO9,9^AJN,30^FDx^FS'));
   await assertFound(inLabel('^FO9,9,0,5^FDx^FS'), /It has 3 parameters/);
   await assertFound(inLabel('^FO9,9^FDx^FS^ISR:F.GRF,X^FS'), /^warning \^IS .*must be Y or N, not "X"/);
+  await assertFound(inLabel('^FO9,9^FDBL00-0^SFAAdd%d,1%1^FS^FO9,50^FD12A^SFnnA,F^FS^FO9,90^FD1^SFd^FS'));
+  await assertFound(inLabel('^FO9,9^FDx1^SFxd,1^FS'), /mask must be made of the letters .*, not "xd"/);
+  await assertFound(
+    inLabel('^FO9,9^FD05^SFdd,-1^FS'),
+    /^warning \^SF "-" in the increment adds nothing: .* from 0 to 9$/
+  );
+  await assertFound(inLabel('^FO9,9^FDAA^SFAA,b^FS'), /^warning \^SF "b" .* from A to Z$/);
   await assertFound(inLabel('^MUM^FOx,9^GB9,9,0.1^FS'), /x position must be a number, not "x"/);
 });
 

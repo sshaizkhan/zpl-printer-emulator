@@ -128,7 +128,7 @@ export default [
     parts: {
       q: { name: 'q', text: 'Number of labels.' },
       p: { name: 'p', text: 'Pause after this many labels. 0 is never.' },
-      r: { name: 'r', text: 'Labels with the same serial number, if there is an `^SN`.' },
+      r: { name: 'r', text: 'Labels with the same serial number, if there is an `^SN` or `^SF`.' },
       o: { name: 'o', text: '`Y` does not pause. A printer with a cutter then only cuts.' },
       resume: { name: '~PS', text: 'Ends the pause.' },
     },
