@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- A [Python client](python-client/README.md) for automated tests, like the one for JavaScript. The GitHub Action has its folder in the output `python-client`.
+
 ## 6.6.1
 
 ### Fixed

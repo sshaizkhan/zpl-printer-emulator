@@ -1,6 +1,6 @@
 """Prints the price labels of a supermarket shelf from a price list.
 
-    python shelf_labels.py products.csv --host localhost --port 9100
+Usage: python shelf_labels.py products.csv --host localhost --port 9100
 """
 
 import argparse

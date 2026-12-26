@@ -3,6 +3,8 @@ dist/
 out/
 *.log
 __pycache__/
+.mypy_cache/
+.ruff_cache/
 *.actual.png
 *.diff.png
 .DS_Store

@@ -100,7 +100,7 @@ async function startPrinter({ paper, port, apiPort }) {
 
 async function run() {
   const inputs = readInputs();
-  setOutputs({ 'js-client': path.join(ROOT, 'js-client') });
+  setOutputs({ 'js-client': path.join(ROOT, 'js-client'), 'python-client': path.join(ROOT, 'python-client') });
   if (inputs.start) setOutputs(await startPrinter(inputs));
   if (!inputs.files.length) return;
 

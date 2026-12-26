@@ -42,6 +42,8 @@ const change = (printer, configs) => {
 
 test('a delay holds back replies and labels, and keeps their order between connections', async (t) => {
   const printer = await startPrinter(t, { tcpDelay: '600' }); // text, as from an environment variable
+  await printer.receive(label('first')); // loads the renderer, which can take longer than the delay
+  printer.printed = [];
   const handled = [];
   printer.on('command', ({ command }) => handled.push(command));
   const [one, two] = [await connect(printer), await connect(printer)];

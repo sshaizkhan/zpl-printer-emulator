@@ -22,6 +22,9 @@ test('only the version of the package itself changes', () => {
   const lock = '"version": "6.0.0" "version": "6.0.0" "version": "6.0.0"';
   assert.equal(setVersion(lock, '6.0.0', '6.0.1', 2), '"version": "6.0.1" "version": "6.0.1" "version": "6.0.0"');
   assert.throws(() => setVersion(lock, '5.0.0', '6.0.1'));
+
+  const project = (version) => `[project]\nname = "x"\nversion = "${version}"\npython-version = "6.0.0"\n`;
+  assert.equal(setVersion(project('6.0.0'), '6.0.0', '6.0.1'), project('6.0.1'));
 });
 
 test('the badge in the README gets the new version', () => {

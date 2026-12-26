@@ -103,6 +103,14 @@ const label = await printer.waitForLabel({ barcode: '00000042' });
 await label.matchReference('test/labels/order.png');
 ```
 
+The [Python client](python-client/README.md) does the same:
+
+```python
+print_order(42)
+label = printer.wait_for_label(barcode="00000042")
+label.match_reference("test/labels/order.png")
+```
+
 Any other language can use the HTTP API. Wait for a label with an expected barcode:
 
 ```bash

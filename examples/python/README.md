@@ -1,6 +1,6 @@
 # Shelf labels in Python
 
-Prints price labels for a supermarket shelf from a price list. It only needs Python 3.9 or later.
+Prints price labels for a supermarket shelf from a price list. It only needs Python 3.9 or later, and its tests the [Python client](../../python-client/README.md) of the emulator.
 
 <img src="test/labels/shelf-label.png" width="300" alt="Price label for an oat drink"> <img src="test/labels/sale-label.png" width="300" alt="Sale label with the old and the new price">
 
@@ -10,7 +10,6 @@ Prints price labels for a supermarket shelf from a price list. It only needs Pyt
 | [`products.csv`](products.csv) | The price list |
 | [`shelf_labels.py`](shelf_labels.py) | Checks the barcodes, and fills in a layout for each product with `^XF` and `^FN` |
 | [`test/test_shelf_labels.py`](test/test_shelf_labels.py) | Tests with a virtual printer |
-| [`test/emulator.py`](test/emulator.py) | The calls of the HTTP API that the tests need |
 | [`.github/workflows/labels.yaml`](.github/workflows/labels.yaml) | Checks the layouts, runs the tests and attaches the labels on GitHub |
 
 ## Try it
@@ -22,6 +21,12 @@ python shelf_labels.py products.csv
 ```
 
 ## Run the tests
+
+Install the client once. If you copy this folder, use the path of your copy of the emulator's `python-client`:
+
+```bash
+pip install ../../python-client
+```
 
 The emulator must be running. The tests add a printer of their own:
 

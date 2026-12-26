@@ -2,10 +2,8 @@
 
 Test what your application prints on Zebra printers. This is the JavaScript client for [ZPL Printer Emulator](https://github.com/sshaizkhan/zpl-printer-emulator), which has to be running. It needs Node.js 18 or later and has no dependencies.
 
-It is not on npm yet. Install it from a copy of the repository:
-
 ```bash
-npm install --save-dev /path/to/zpl-printer-emulator/js-client
+npm install --save-dev zpl-printer-client
 ```
 
 ## Example

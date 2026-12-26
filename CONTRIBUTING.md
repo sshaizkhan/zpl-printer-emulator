@@ -32,7 +32,13 @@ The JavaScript client is tested against the server, so run this after the two ab
 cd js-client && npm test
 ```
 
-The GitHub Action needs the two above as well:
+So is the Python client:
+
+```bash
+python -m unittest discover -s python-client/test
+```
+
+The GitHub Action needs the first two above as well:
 
 ```bash
 node --test action/test/action.test.js
@@ -57,6 +63,10 @@ node scripts/smoke-demo.js
 ```
 
 After a merge into `master`, the Online demo workflow publishes it. This needs "GitHub Actions" as the source in the repository's settings under Pages; without it, the workflow only builds the demo.
+
+## Publishing the clients
+
+Every release publishes `js-client` on npm and `python-client` on PyPI, with the version of the emulator. No token is needed: both sites trust the workflow `release.yaml` of this repository, which has to be set there once under "Trusted publisher". The repository variables `PUBLISH_NPM` and `PUBLISH_PYPI` turn it on with the value `true`.
 
 ## Examples
 
@@ -119,7 +129,7 @@ yarn package && node scripts/smoke-desktop.js
 | `web/client/src/demo/` | What the online demo has in place of the server |
 | `desktop/` | Desktop app in Electron, which shows the web UI |
 | `desktop-server.js` | Headless mode |
-| `js-client/` | JavaScript client for automated tests |
+| `js-client/`, `python-client/` | JavaScript and Python client for automated tests |
 | `action.yml`, `action/` | The GitHub Action |
 | `examples/` | Example projects. CI runs their tests with the action |
 
