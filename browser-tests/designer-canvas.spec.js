@@ -316,7 +316,7 @@ test('turns and zooms the view, and shows the dot under the pointer', async ({ d
       corner.includes('left') ? x + 1 : x + width - 1,
       corner.includes('top') ? y + 1 : y + height - 1
     );
-    await expect(page.getByLabel('Pointer')).toContainText('dot 0, 0');
+    await expect(page.getByLabel('Pointer')).toContainText(/dot [01], [01]$/); // Firefox rounds
   }
   await button(page, 'Turn the view').click();
   await designer.select(0);

@@ -384,11 +384,11 @@ test('keeps labels without a table that is too large, and starts anew from damag
   await expect(designer.elements).toHaveCount(13);
 });
 
-test('takes over the label of version 6.9 and older', async ({ page }) => {
-  await page.evaluate((zpl) => {
+test('takes over the label of version 6.9 and older', async ({ context, open }) => {
+  await context.addInitScript((zpl) => {
     localStorage.setItem('design', JSON.stringify({ name: 'Old one', zpl, values: { name: 'Ann' } }));
   }, label(VARIABLE));
-  await page.reload();
+  const page = await open();
   await view(page, 'Designer').click();
   const designer = new Designer(page);
   await expect(designer.variables.getByLabel('name')).toHaveValue('Ann');
