@@ -11,6 +11,8 @@ import { BASE, layout, ORIGIN } from './layout.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUTPUT = path.join(ROOT, 'web/client/demo/dist');
+// Proves to Google Search Console who owns the website. It has to stay there.
+const GOOGLE_FILE = 'googled92952b702d75042.html';
 const FONTS = path.join(ROOT, 'web/client/node_modules/@fontsource-variable');
 
 function write(file, content) {
@@ -43,6 +45,7 @@ write(
   'sitemap.xml',
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${addresses.join('\n')}\n</urlset>\n`
 );
+write(GOOGLE_FILE, `google-site-verification: ${GOOGLE_FILE}`);
 cpSync(path.join(ROOT, 'site/site.css'), path.join(OUTPUT, 'site.css'));
 cpSync(path.join(ROOT, 'docs/images/banner.png'), path.join(OUTPUT, 'banner.png'));
 for (const font of ['geist', 'geist-mono'])
