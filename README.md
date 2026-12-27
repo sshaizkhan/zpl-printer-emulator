@@ -144,6 +144,10 @@ The [GitHub Action](docs/github-action.md) shows mistakes in ZPL files at their 
 
 Complete projects to copy from: [shipping labels in Node.js](examples/node), [shelf labels in Python](examples/python), [pallet labels in Java](examples/java), [laboratory labels in C#](examples/csharp) and [food labels in PHP](examples/php).
 
+### Guides
+
+[GitHub Actions](https://sshaizkhan.github.io/zpl-printer-emulator/guides/test-zpl-in-github-actions/) · [Simulate paper out](https://sshaizkhan.github.io/zpl-printer-emulator/guides/simulate-paper-out/) · [Test without a printer](https://sshaizkhan.github.io/zpl-printer-emulator/guides/virtual-zebra-printer/) · [The reply to `~HS`](https://sshaizkhan.github.io/zpl-printer-emulator/guides/host-status-reply/) · [Convert ZPL to PNG](https://sshaizkhan.github.io/zpl-printer-emulator/guides/zpl-to-png/) · [Automated tests](https://sshaizkhan.github.io/zpl-printer-emulator/guides/automated-label-tests/)
+
 ## Design labels and simulate faults
 
 The designer opens any ZPL file, and changes only the commands of what you move or edit. Texts can have variables such as `{{name}}` for your application to fill in, and a CSV file with values shows whether every row fits. It also makes stored formats (`^DF`) with numbered fields (`^FN`), and shows what to send to print them.
@@ -156,7 +160,7 @@ The ZPL beside it completes commands, explains their parameters and underlines m
 
 ## Limitations
 
-- **Rendering is close to a real printer, not identical.** Text uses substitute fonts unless you store your own. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
+- **Rendering is close to a real printer, not identical.** Text uses substitute fonts unless you store your own. The [accuracy page](https://sshaizkhan.github.io/zpl-printer-emulator/accuracy/) shows every label command beside the same label from Labelary. To compare your own labels with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web app and its API have no login by default.** Set a [password](docs/api.md#password) to share them on a network. Printing to the TCP port never needs one, as on a real printer.
 - **Printed labels are kept in memory**, so the web app starts empty after a restart. To keep them, save them as files.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.

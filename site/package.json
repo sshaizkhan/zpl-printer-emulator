@@ -1,0 +1,15 @@
+{
+  "name": "zpl-printer-site",
+  "license": "ISC",
+  "private": true,
+  "description": "ZPL Printer Emulator - guides and the accuracy page on GitHub Pages",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "references": "node accuracy/references.mjs"
+  },
+  "devDependencies": {
+    "marked": "^18.0.0"
+  }
+}
