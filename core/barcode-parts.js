@@ -1,0 +1,263 @@
+/**
+ * Draws barcodes like a printer where Labelize does not: the text below or above some of them, the long bars of
+ * UPC-A, and the distances between the bars of POSTNET, PLANET and Plessey.
+ */
+const { fields } = require('./fields');
+const { columnsOf, combine, readInk, readRows, trim } = require('./raster');
+
+const MARGIN = 160; // dots, room for what is above and beside the bars
+const TEXT_ROOM = 80; // dots, more than the text of a barcode is high
+const DIGITS = '0123456789';
+
+// The parameters of the barcodes that are drawn here: whether they have a text, and whether it is above the bars
+const TEXT_PARAMETERS = {
+  1: [3, 4], // Code 11
+  5: [2, 3], // PLANET
+  A: [2, 3], // Code 93
+  K: [3, 4], // Codabar
+  P: [3, 4], // Plessey
+  S: [2, 3], // UPC/EAN extension
+  U: [2, 3], // UPC-A
+  Z: [2, 3], // postal
+};
+const HAS_TEXT = { 1: 'Y', A: 'Y', K: 'Y', P: 'Y', S: 'Y', U: 'Y' }; // without the parameter
+const IS_ABOVE = { S: 'Y' };
+
+const isYes = (value) => /^Y/.test(value);
+
+/** The sum of all values, each multiplied by its place from the right: 1, 2, 3 ... highest, 1, 2 ... */
+const weigh = (values, highest, modulo) =>
+  values.reduceRight((sum, value, i) => sum + value * (((values.length - 1 - i) % highest) + 1), 0) % modulo;
+
+function withCheckDigits(text, characters, ...highest) {
+  const values = [...text].map((character) => characters.indexOf(character));
+  if (values.includes(-1)) return text;
+  for (const weight of highest) values.push(weigh(values, weight, characters.length));
+  return values.map((value) => characters[value]).join('');
+}
+
+const CODE_93 = `${DIGITS}ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%&'()`;
+const CODE_11 = `${DIGITS}-`;
+
+/** The text of a barcode: { text, mark }. mark is the sign at the start and at the end of it. */
+function textOf(type, values, data) {
+  if (type === 'A') return { text: isYes(values[4]) ? withCheckDigits(data, CODE_93, 20, 15) : data, mark: 'box' };
+  if (type === '1')
+    return { text: withCheckDigits(data, CODE_11, ...(isYes(values[1]) ? [10] : [10, 9])), mark: 'triangle' };
+  if (type === 'K') {
+    const [start, stop] = [values[5], values[6]].map((letter) => (/^[A-D]$/.test(letter) ? letter : 'A'));
+    return { text: start + data + stop };
+  }
+  return { text: data };
+}
+
+/** The sign for the start or the end of a barcode, below a text with letters of this height */
+function drawMark(mark, letterHeight) {
+  const border = Math.max(Math.floor(letterHeight / 10), 1);
+  const isBox = mark === 'box';
+  const height = Math.round(letterHeight * (isBox ? 0.75 : 0.5));
+  const width = Math.round(letterHeight * (isBox ? 0.4 : 0.5));
+  return Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (_, x) => {
+      if (y >= height - border || (isBox && y < border)) return true;
+      const toEdge = Math.min(x, width - 1 - x);
+      if (isBox) return toEdge < border;
+      const slope = Math.round(((height - 1 - y) * (width - 1)) / 2 / (height - 1));
+      return toEdge >= slope && toEdge < slope + border;
+    })
+  );
+}
+
+/**
+ * Moves the bars. place(bars) gets where they are, [{ start, width }], and returns where they should be, in the same
+ * form.
+ */
+function moveBars(rows, place) {
+  const bars = columnsOf(rows);
+  const places = place(bars);
+  const { start, width } = places.at(-1);
+  return rows.map((row) => {
+    const moved = Array(start + width).fill(false);
+    places.forEach((bar, i) => moved.fill(row[bars[i].start], bar.start, bar.start + bar.width));
+    return moved;
+  });
+}
+
+const narrowest = (bars) => Math.min(...bars.map(({ width }) => width));
+
+/** The bars of Plessey are drawn as if the ratio of ^BY was 3, and its fifth last bar is one module too narrow. */
+function placePlessey(bars, ratio) {
+  const module = narrowest(bars);
+  const wide = Math.floor(module * ratio);
+  const size = (dots) => (dots > 2 * module ? wide : module);
+  let start = 0;
+  return bars.map((bar, i) => {
+    const width = size(bar.width) + (i === bars.length - 5 ? module : 0);
+    const place = { start, width };
+    const next = bars[i + 1];
+    if (next) start += width + size(next.start - bar.start - bar.width);
+    return place;
+  });
+}
+
+/** The number below an Intelligent Mail barcode in its groups, as in 01 234 567094 987654321 01234 */
+function formatIntelligentMail(data) {
+  const digits = data.replace(/\D/g, '');
+  const mailer = digits[5] === '9' ? 9 : 6;
+  let start = 0;
+  return [2, 3, mailer, 15 - mailer, 5, 4, 2]
+    .map((length) => digits.slice(start, (start += length)))
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * Returns a barcode of a type that Labelize draws in another way, or null for all others:
+ * { length, thickness, picture }. length and thickness are the size of its bars in dots, which the position is about,
+ * and picture is { rows, left, top } from the top left corner of the bars, all when it is not turned.
+ *
+ * - field is its ZPL, and values are the parameters of the barcode
+ * - ratio is that of the wide to the narrow bars in ^BY
+ * - draw(field, height) returns the image of a field on paper of this height
+ */
+function drawBarcode({ type, values, field, ratio, draw }) {
+  const places = TEXT_PARAMETERS[type];
+  if (!places) return null;
+  const hasText = isYes(values[places[0]] ?? HAS_TEXT[type]);
+  const isAbove = isYes(values[places[1]] ?? IS_ABOVE[type]);
+  const isMail = type === 'Z' && values[4] === '3';
+  const isPostal = type === 'Z' || type === '5';
+  if (!hasText && !isPostal && type !== 'P' && type !== 'U') return null;
+
+  // Upright, and with the text or without it
+  const drawWith = (shows, position = '0,0', before = '') => {
+    const upright = Array.from({ length: Math.max(values.length, places[0] + 1) }, (_, i) => values[i] ?? '');
+    upright[0] = 'N';
+    upright[places[0]] = shows;
+    return draw(`^FO${position}${field.replace(/\^B([^Y])[^^~]*/i, `${before}^B$1${upright}`)}`);
+  };
+  const image = drawWith('N');
+  let bars = readInk(image)?.rows;
+  if (!bars) return null;
+  const module = narrowest(columnsOf(bars));
+
+  if (type === 'U') return drawUpcA();
+  if (type === 'P') bars = moveBars(bars, (found) => placePlessey(found, ratio));
+  if (isPostal && module % 2) {
+    // From a small one, because this one can be wider than the paper
+    bars = moveBars(readInk(drawWith('N', '0,0', '^BY2')).rows, (found) =>
+      found.map((_, i) => ({ start: i * Math.floor(module * 2.5), width: module }))
+    );
+  } else if (isPostal && !hasText) return null;
+  const [length, thickness] = [bars[0].length, bars.length];
+
+  const [found] = fields(`^XA${field}^XZ`);
+  const pictures = [{ rows: bars, left: 0, top: 0 }];
+  const text = hasText && found?.data;
+  if (text) {
+    if (isMail) pictures.push(drawMailText(formatIntelligentMail(text)));
+    else if (type === 'S' && isAbove) pictures.push(...drawExtensionText(text));
+    else pictures.push(...drawText(textOf(type, values, text)));
+  }
+  return { length, thickness, picture: combine(pictures.filter(Boolean)) };
+
+  // The text below a Code 128 has the same letters and the same distance to the bars
+  function drawText({ text, mark }) {
+    // Zeros beside the places of the marks tell where these are
+    const shown = mark ? `0 ${text} 0` : text;
+    const data = [...shown].map((letter) => (/[\w |.-]/.test(letter) ? letter : toHex(letter))).join('');
+    const height = 10;
+    const code = `^FO0,${isAbove ? TEXT_ROOM : 0}^BY${module}^BCN,${height},Y,${isAbove ? 'Y' : 'N'},N^FH_^FD${data}`;
+    const drawn = draw(code, TEXT_ROOM + height);
+    const from = isAbove ? TEXT_ROOM : 0;
+    const width = columnsOf(readRows(drawn, 0, from, drawn.width, from + height)).at(-1);
+    const written = isAbove ? readInk(drawn, 0, 0, drawn.width, from) : readInk(drawn, 0, height);
+    if (!written || !width) return [];
+    const left = written.left + Math.round((length - width.start - width.width) / 2);
+    const top = isAbove ? written.top - TEXT_ROOM : thickness + written.top;
+    if (!mark) return [{ rows: written.rows, left, top }];
+
+    const columns = columnsOf(written.rows);
+    const ends = [columns[0], columns.at(-1)];
+    const [first, last] = ends.map((line) => line.start + line.width / 2);
+    const pitch = (last - first) / (text.length + 3);
+    const ink = trim(written.rows.map((row) => row.slice(columns[0].width, ends[1].start)));
+    if (!ink) return [];
+    const sign = drawMark(mark, ink.rows.length);
+    return [
+      { rows: ink.rows, left: left + columns[0].width + ink.left, top: top + ink.top },
+      ...[first + pitch, last - pitch].map((middle) => ({
+        rows: sign,
+        left: left + Math.round(middle - sign[0].length / 2),
+        top: top + ink.top + ink.rows.length - sign.length,
+      })),
+    ];
+  }
+
+  // In a small font, which starts at the first bar
+  function drawMailText(text) {
+    const high = 11;
+    const written = readInk(draw(`^FO0,20^A0N,${high},${Math.max(Math.round(8.2 * module), 10)}^FD${text}`, 60));
+    return written && { rows: written.rows, left: 1, top: isAbove ? -10 - written.rows.length : thickness + 5 };
+  }
+
+  // Closer to the bars than other texts
+  function drawExtensionText(text) {
+    if (module > 2) return [drawExtensionDigits(text)];
+    return drawText({ text }).map((picture) => ({ ...picture, top: picture.top + 8 }));
+  }
+
+  // They have the font of EAN-13, closer together
+  function drawExtensionDigits(text) {
+    const drawDigits = (digits) => {
+      const code = `^FO${MARGIN},0^BY${module}^BEN,10,Y,N^FD0${digits}00000`;
+      const drawn = draw(code, TEXT_ROOM + 10);
+      // Between the long bars at the start and in the middle
+      return readInk(drawn, MARGIN + 3 * module + 1, 11, MARGIN + 46 * module - 1) ?? { rows: [[false]], left: 0 };
+    };
+    const slots = drawDigits('888888');
+    const cells = columnsOf(slots.rows);
+    const digits = drawDigits(text.padEnd(6, '0').slice(0, 6));
+    if (cells.length !== 6) return null;
+    const { width } = cells[0];
+    const step = { 13: 19.8, 28: 40 }[width] ?? width * 1.45;
+    const start = length / 2 - (text.length * step) / 2 + 1;
+    const bottom = width > 13 ? -5 : -3;
+    const shift = slots.left - digits.left;
+    return combine(
+      [...text].map((_, i) => ({
+        // One dot more on each side, because an 8 is not the widest digit
+        rows: digits.rows.map((row) =>
+          Array.from({ length: width + 2 }, (_, x) => row[cells[i].start - 1 + x + shift] ?? false)
+        ),
+        left: Math.round(start + i * step) - 1,
+        top: bottom - digits.rows.length,
+      }))
+    );
+  }
+
+  // The bars of its first and last digit are as long as those at the edges
+  function drawUpcA() {
+    const short = bars.findIndex((row) => row.some((isBlack, x) => isBlack !== bars[0][x]));
+    if (short < 0) return null;
+    const drawn = hasText ? drawWith('Y', `${MARGIN},${MARGIN}`) : null;
+    const long = bars.slice(short).map((row) => {
+      const edge = 10 * module;
+      return row.map((isBlack, x) => isBlack || ((x < edge || x >= row.length - edge) && bars[0][x]));
+    });
+    const pictures = [
+      { rows: bars, left: 0, top: 0 },
+      { rows: long, left: 0, top: short },
+    ];
+    if (drawn) {
+      const all = readInk(drawn);
+      pictures.push({ rows: all.rows, left: all.left - MARGIN, top: all.top - MARGIN });
+    }
+    return { length: bars[0].length, thickness: short, picture: combine(pictures) };
+  }
+}
+
+const toHex = (letter) =>
+  letter === '>' ? '>0' : [...Buffer.from(letter)].map((byte) => `_${byte.toString(16).padStart(2, '0')}`).join('');
+
+module.exports = { drawBarcode };

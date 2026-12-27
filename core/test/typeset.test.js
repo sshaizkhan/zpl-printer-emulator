@@ -127,8 +127,8 @@ test('a text that is justified to the right ends at x', async () => {
 });
 
 // The first and last dots of what is drawn: left, top, right, bottom
-async function inkOf(zpl) {
-  const { width, height, data } = PNG.sync.read(await draw(zpl));
+async function inkOf(zpl, paper = settings) {
+  const { width, height, data } = PNG.sync.read(await render(`^XA${zpl}^XZ`, paper));
   const ink = [width, height, -1, -1];
   for (let i = 0; i < width * height; i++) {
     if (data[i * 4] >= 128) continue;
@@ -138,8 +138,8 @@ async function inkOf(zpl) {
   return ink;
 }
 
-async function assertInk(zpl, expected, tolerance = 3) {
-  const ink = await inkOf(zpl);
+async function assertInk(zpl, expected, tolerance = 3, paper) {
+  const ink = await inkOf(zpl, paper);
   const isClose = expected.every((value, i) => value === null || Math.abs(value - ink[i]) <= tolerance);
   assert.ok(isClose, `${zpl} is at ${ink} instead of ${expected}`);
 }
@@ -199,6 +199,22 @@ test('an upside down text block starts with its first line at the bottom', async
   await assertInk('^FO100,100^A0I,40^FB150,3^FDgpq^FS', [192, 183, 247, 212]);
   await assertSame('^FWI^CF0,40^FO100,100^FB150,4^FDTest^FS', '^FO100,100^A0I,40^FB150,4^FDTest^FS');
   await assertSame('^FO100,100^A0I,40^FB150,4^FD ^FS^FO9,9^GB9,9^FS', '^FO9,9^GB9,9^FS');
+});
+
+test('centred lines are half a space to the left', async () => {
+  const block = (turn, text = 'Hi') => `^A0${turn},60^FB600,2,0,C^FD${text}^FS`;
+  const wide = { ...defaults, width: '4', height: '4' };
+  // As measured with Labelary
+  await assertInk(`^FO30,30${block('N')}`, [299, null, 343, null], 3, wide);
+  await assertInk(`^FT30,300${block('N')}`, [299, null, 343, null], 3, wide);
+  await assertInk(`^FO30,30${block('R')}`, [null, 299, null, 343], 3, wide);
+  await assertInk(`^FO30,30${block('I')}`, [316, null, 360, null], 3, wide);
+  await assertInk(`^FO30,30${block('B')}`, [null, 316, null, 360], 3, wide);
+  await assertInk('^FO30,30^ADN,36,20^FB600,2,0,C^FDHi^FS', [295, null, 336, null], 3, wide);
+  await assertInk(`^FO30,30${block('N', 'One\\&')}`, [287, null, 373, null], 3, wide); // but not before \\&
+  await assertInk(`^FO30,30${block('N', 'One\\&Two')}`, [273, 29, 373, 135], 3, wide); // the last line does not end with it
+  await assertInk(`^FO0,30${block('N')}`, [269, null, 313, null], 3, wide); // also at the edge of the label
+  await assertInk(`^FO700,30,1${block('N')}`, [369, null, 413, null], 3, wide);
 });
 
 test('a text from right to left that is justified to the right goes on from its position', async () => {

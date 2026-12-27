@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The text of Code 11, Code 93 and Codabar shows the start and stop characters, and the check digits of Code 11.
+- The bars of the first and the last digit of UPC-A are as long as those at the edges.
+- The bars of POSTNET, PLANET and Intelligent Mail (`^BZ`, `^B5`) have the right distance when the module width of `^BY` is odd. The number of an Intelligent Mail barcode is small and in groups.
+- Plessey (`^BP`) uses the bar ratio of `^BY` and has the right stop pattern.
+- The digits above a UPC/EAN extension (`^BS`) are close to the bars.
+- Centred lines of `^FB` are half a space further to the left, except before `\&`.
+- Bitmap fonts grow up to 10 times their size, font `B` has the right width, and font `D` is no longer bold.
+- Symbols (`^GS`) are round instead of a fifth too high.
+
+### Changed
+- If your tests compare labels with reference images, labels with these commands look different. Look at the differences and save the images again.
+
 ## 6.12.0
 
 ### Added
