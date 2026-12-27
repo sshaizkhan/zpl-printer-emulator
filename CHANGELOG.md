@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- A `T` at the start of a line was drawn as gray and black stripes when font `0` was 40 dots wide, as in `^A0N,40`.
+
 ## 6.10.1
 
 ### Fixed

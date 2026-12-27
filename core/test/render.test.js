@@ -1,0 +1,108 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { PNG } = require('pngjs');
+const { VirtualPrinter, defaults, render } = require('..');
+
+const settings = { ...defaults, width: '2', height: '2' };
+const draw = (zpl) => render(`^XA${zpl}^XZ`, settings);
+
+// The edges of what is printed: [left, top, right, bottom], and whether a part of it is evenly gray.
+// Letters only have gray dots at their edges, so an area of 4 x 3 of the same gray is a mistake.
+function inspect(png) {
+  const { width, height, data } = PNG.sync.read(png);
+  const dot = (x, y) => data[(y * width + x) * 4];
+  const box = [width, height, -1, -1];
+  let striped = false;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const shade = dot(x, y);
+      if (shade === 255) continue;
+      box[0] = Math.min(box[0], x);
+      box[1] = Math.min(box[1], y);
+      box[2] = Math.max(box[2], x);
+      box[3] = Math.max(box[3], y);
+      if (shade === 0 || x + 4 > width || y + 3 > height) continue;
+      striped ||= [0, 1, 2].every((down) => [0, 1, 2, 3].every((right) => dot(x + right, y + down) === shade));
+    }
+  }
+  return { box, striped };
+}
+
+async function assertText(zpl, expected) {
+  const { box, striped } = inspect(await draw(zpl));
+  assert.ok(!striped, `${zpl} has stripes`);
+  const isClose = box.every((edge, i) => Math.abs(edge - expected[i]) <= 1);
+  assert.ok(isClose, `${zpl} is drawn at ${box} instead of ${expected}`);
+}
+
+test('a T of font 0 that is 40 dots wide has no stripes, and stays where it is', async () => {
+  const upright = [51, 50, 116, 80];
+  for (const [font, box] of Object.entries({
+    '^A0N,40': upright,
+    '^A0N,40,40': upright,
+    '^A0N,,40': upright,
+    '^a0n,40': upright,
+    '^A0,40': upright,
+    '^CF0,40': upright,
+    '^CF0,40^A0N,40': upright,
+    '^CF0,60^A0N,40': upright,
+    '^A0R,40': [61, 51, 91, 116],
+    '^FWR^A0,40': [61, 51, 91, 116],
+    '^FWR^CF0,40': [61, 51, 91, 116],
+    '^A0I,40': [51, 61, 116, 91],
+    '^A0B,40': [49, 51, 79, 116],
+    '^A0N,20,40': [51, 50, 116, 65],
+    '^A0N,31,40': [51, 50, 116, 73],
+    '^A0N,33,40': [51, 50, 116, 75],
+  })) {
+    await assertText(`${font}^FO50,50^FDTest^FS`, box);
+  }
+  await assertText('^FT50,80^A0N,40^FDTest^FS', [51, 49, 116, 79]);
+  await assertText('^MUM^FO6.25,6.25^A0N,5^FDTest^FS', upright);
+  await assertText('^FO50,50^A0N,40^FH^FD_54est^FS', upright);
+  await assertText('^FO50,50^A0N,40^FD\r\nTest', upright);
+  await assertText('^FO50,50^A0N,40^SNTest,1,Y^FS', upright);
+});
+
+test('no height gives a T with stripes', async () => {
+  for (let height = 1; height <= 200; height++) {
+    const { box, striped } = inspect(await draw(`^FO50,50^A0N,${height},40^FDT^FS`));
+    assert.ok(!striped, `^A0N,${height},40 has stripes`);
+    // The H has the same height, and was always right. The nearest height without stripes can be 3 dots away.
+    const { box: h } = inspect(await draw(`^FO50,50^A0N,${height},40^FDH^FS`));
+    assert.ok(Math.abs(box[3] - h[3]) <= 3, `^A0N,${height},40 ends at ${box[3]} instead of ${h[3]}`);
+  }
+});
+
+test('a T at the start of any line has no stripes, and the lines stay where they are', async () => {
+  const font = '^FO50,50^A0N,40';
+  await assertText(`${font}^FB300,3^FDTe\\&Te\\&Te^FS`, [51, 50, 87, 160]);
+  await assertText(`${font}^FB300,3,10,C^FDTe\\&Te\\&Te^FS`, [181, 50, 217, 180]);
+  await assertText(`^MUM^FO6.25,6.25^A0N,5^FB37.5,3^FDTe\\&Te\\&Te^FS`, [51, 50, 87, 160]);
+  await assertText(`${font}^FB90,2^FDaaaa Test^FS`, [51, 56, 122, 120]);
+  await assertText(`${font}^FPV^FDaT^FS`, [51, 56, 69, 120]);
+  assert.equal(inspect(await draw(`${font}^TBN,90,90^FDaaaa Test^FS`)).striped, false);
+});
+
+test('the height of other texts does not change', async () => {
+  for (const [field, box] of Object.entries({
+    '^A0N,40^FDHTest': [52, 50, 140, 80],
+    '^A0N,40^FD Test': [62, 50, 128, 80],
+    '^A0N,41^FDTest': [51, 50, 118, 81],
+  })) {
+    assert.deepEqual(inspect(await draw(`^FO50,50${field}^FS`)).box, box, field);
+  }
+  // The font of one field is not that of the next, and ^A only counts until ^FS
+  const second = '^FO50,150^A0N,60^FDTest^FS';
+  const image = inspect(await draw(`^FO50,50^A0N,40^FDTest^FS${second}`));
+  assert.equal(image.box[3], inspect(await draw(second)).box[3]);
+});
+
+test('a T from a stored format has no stripes, and the ZPL of the label stays as it was', async () => {
+  const printer = new VirtualPrinter({ ...settings });
+  const labels = [];
+  printer.on('label', (label) => labels.push(label));
+  await printer.receive('^XA^DFR:T.ZPL^FS^FO50,50^A0N,40^FN1^FS^XZ^XA^XFR:T.ZPL^FS^FN1^FDTest^FS^XZ');
+  assert.equal(inspect(labels[0].image).striped, false);
+  assert.match(labels[0].zpl, /\^A0N,40/);
+});
