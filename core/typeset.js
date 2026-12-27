@@ -1,9 +1,11 @@
 /**
  * Places fields like a printer where Labelize does not: graphics and EAN barcodes at ^FT, symbols, upside down
- * text blocks, fields that are justified to the right, and the stacked kinds of GS1 DataBar, which become an
- * image with rows of the right height.
+ * text blocks, lines that are centred, and fields that are justified to the right. Symbols and some barcodes become
+ * an image, because Labelize draws them in another way.
  */
-const { drawStacked, toGraphicField } = require('./databar');
+const { drawBarcode } = require('./barcode-parts');
+const { drawStacked } = require('./databar');
+const { toGraphicField, trim, turnRows } = require('./raster');
 
 const SMALLEST = { GB: 1, GC: 3, GD: 3, GE: 3 }; // dots
 const SETUP = '\\^(MU|LH|FW|BY|CF|CI|CW|FE|PA)([^^~]*)';
@@ -33,6 +35,7 @@ const QR_MARGIN = 3; // modules that a printer leaves free at the right side of 
 // How far the long bars of these barcodes go below the others, in dots. ^FT is the bottom of the others.
 const LONG_BARS = { 8: 12, 9: 13, E: 12, U: 12 };
 const SYMBOL = [26, 24]; // dots that a symbol of ^GS takes, which only grows by whole factors
+const SYMBOL_HEIGHT = 5 / 6; // of what Labelize draws
 const DEFAULT_MODULE = [
   [24, 6],
   [12, 3],
@@ -59,6 +62,21 @@ function inkOf({ width, height, data }) {
   return ink;
 }
 
+// The rows of a symbol, which Labelize draws too high
+function readSymbol({ width, height, data }) {
+  const rows = [];
+  for (let y = 0; y < Math.floor(height * SYMBOL_HEIGHT); y++) {
+    const [start, end] = [y / SYMBOL_HEIGHT, (y + 1) / SYMBOL_HEIGHT];
+    const row = Array(width).fill(0);
+    for (let from = Math.floor(start); from < Math.min(end, height); from++) {
+      const share = Math.min(end, from + 1) - Math.max(start, from);
+      for (let x = 0; x < width; x++) row[x] += share * data[(from * width + x) * 4];
+    }
+    rows.push(row.map((gray) => gray * SYMBOL_HEIGHT < 128));
+  }
+  return rows;
+}
+
 // The width of an image in dots. files is the ZPL that stores the graphics which ^XG and ^IM recall.
 function widthOfImage(kind, values, files) {
   if (kind === 'GF') return values[3] * 8;
@@ -82,6 +100,7 @@ function placeFields(zpl, dpmm, draw) {
   let turn = 'N'; // of ^FW
   let justification = '0'; // of ^FW
   let fontHeight = 9; // of ^CF, and at first of font A
+  let ratio = 3; // of the bars, of ^BY
   let setup = ''; // commands that change the size of the fields after them
   let restore = ''; // the ^LH to go back to after a field
   const toDots = (value) => Math.round(parseFloat(value) * unit) || 0;
@@ -94,12 +113,14 @@ function placeFields(zpl, dpmm, draw) {
     if (name === 'LH') home = [toDots(values[0]), toDots(values[1])];
     if (name === 'FW') [turn, justification] = [values[0] ?? turn, values[1] ?? justification];
     if (name === 'CF') fontHeight = toDots(values[1]) || fontHeight || toDots(values[2]);
+    if (name === 'BY') ratio = parseFloat(values[1]) || ratio;
     if (name !== 'LH' && name !== 'FW') setup += `^${name}${parameters}`;
   }
 
   // Each of these returns { length, thickness, turn } in dots, along and across the direction of reading.
   // isDrawn tells that ^FO is the top left corner of it, also when the ZPL says ^FT. shift is how far Labelize has
-  // to move it to the right and down. Without a length, only the shift counts.
+  // to move it to the right and down. Without a length, only the shift counts. picture replaces the field: it is
+  // { rows, left, top }, from the top left corner of what length and thickness are about, all when it is not turned.
   function measureGraphic(kind, size) {
     const [width = 0, second = 0, border = 0] = size.map((value) => toDots(value));
     const smallest = Math.max(SMALLEST[kind], kind === 'GB' ? border : 0);
@@ -111,14 +132,10 @@ function placeFields(zpl, dpmm, draw) {
     const size = [toDots(wide) || toDots(high), toDots(high) || toDots(wide)];
     if (!size[0]) return null; // it is as large as the last text, which only Labelize knows
     const [length, thickness] = size.map((dots, i) => Math.max(Math.round(dots / 24), 1) * SYMBOL[i]);
-    const [width, height] = /[RB]/.test(direction) ? [thickness, length] : [length, thickness];
-    // It is in the corner where reading starts. Labelize leaves some space there.
-    const space = 20;
-    const ink = inkOf(drawField(`^FW${direction}^FO${inUnit([space, space])}${field}`, 2 * (width + height)));
-    if (!ink.width) return null;
-    const left = /[RI]/.test(direction) ? width - (ink.width - space) : space - ink.left;
-    const top = /[IB]/.test(direction) ? height - (ink.height - space) : space - ink.top;
-    return { length, thickness, turn: direction, isDrawn: true, shift: [left, top] };
+    const drawn = trim(readSymbol(drawField(`^FO0,0${field.replace(/\^GS\s*[NRIB]?/i, '^GSN')}`, 3 * thickness)));
+    return (
+      drawn && { length, thickness, turn: direction, isDrawn: true, picture: { rows: drawn.rows, left: 0, top: 0 } }
+    );
   }
 
   function measureStacked(field, values) {
@@ -127,10 +144,11 @@ function placeFields(zpl, dpmm, draw) {
       drawField(`^FO0,0${field.replace(BARCODE, `^BRN,${[variant, 1, 1, '', values[5] ?? '']}`)}`)
     );
     if (!bitmap) return null;
-    const others = field.replace(/\^(?:BR|FH)[^^~]*|\^F[DV][^^]*/gi, '');
-    const image = others + toGraphicField(bitmap, direction);
-    return { length: bitmap[0].length, thickness: bitmap.length, turn: direction, isDrawn: true, field: image };
+    const picture = { rows: bitmap, left: 0, top: 0 };
+    return { length: bitmap[0].length, thickness: bitmap.length, turn: direction, isDrawn: true, picture };
   }
+
+  const ratioOf = (field) => parseFloat(find(field, 'BY')?.[1]) || ratio;
 
   // The shift of a barcode with long bars at ^FT
   function shiftLongBars(type, direction) {
@@ -141,6 +159,8 @@ function placeFields(zpl, dpmm, draw) {
   function measureBarcode(origin, field, type, values, isRight) {
     const isTurned = type !== 'D' && type !== 'Q';
     const direction = isTurned ? (values[0] ?? (type === 'R' ? 'R' : turn)) : 'N';
+    const barcode = drawBarcode({ type, values, field, ratio: ratioOf(field), draw: drawField });
+    if (barcode) return { ...barcode, turn: direction, isDrawn: true };
     const shift = origin === 'FT' ? shiftLongBars(type, direction) : [0, 0];
     if (!isRight) return shift.some(Boolean) ? { turn: direction, shift } : null;
     const upright = [...values];
@@ -180,6 +200,35 @@ function placeFields(zpl, dpmm, draw) {
     return /[RB]/.test(direction) ? [0, along] : [along, 0];
   }
 
+  /**
+   * Printers count the space or the end after a line, so lines that are centred are half a space to the left. Only a
+   * line that ends with \\& is in the middle.
+   */
+  function shiftCentred(field, direction) {
+    const font = [...field.matchAll(/\^(?:A[A-Z\d@]|FP)[^^~]*/gi)].join('').replace(/(\^A[A-Z\d@])\s*[RIB]/gi, '$1N');
+    const [apart, close] = ['| |', '||'].map((text) => inkOf(drawField(`^FO0,0${font}^FD${text}`, 400)).width);
+    const half = Math.round((apart - close) / 2);
+    return { N: [-half, 0], R: [0, -half], I: [half, 0], B: [0, half] }[direction] ?? [0, 0];
+  }
+
+  /**
+   * The lines that end with \\& and what comes after them, as two blocks: [lines, rest]. The rest has empty lines above
+   * it, so that it stays where it is. Returns null if there is nothing before or after \\&.
+   */
+  function splitLastLine(field, upright) {
+    const [, before, lines, rest] = /^([^]*\^F[DV])([^^]*\\&)([^^]*\S[^^]*)$/i.exec(field) ?? [];
+    if (!rest) return null;
+    const heightOf = (data) =>
+      inkOf(drawField(`^FO0,0${upright.replace(/(\^F[DV])[^^]*$/i, (_, code) => code + data)}`)).height;
+    const height = heightOf(lines + rest);
+    const least = lines.split('\\&').length - 1;
+    for (let above = least; above < least + 10; above++) {
+      const ending = '\\&'.repeat(above) + rest;
+      if (heightOf(ending) === height) return [before + lines, before + ending];
+    }
+    return null;
+  }
+
   function measureText(origin, field, isRight) {
     const [, name, parameters = ''] = [...field.matchAll(/\^A([A-Z\d@])([^^~]*)/gi)].at(-1) ?? [];
     const [direction = turn, high, wide] = split(parameters);
@@ -189,10 +238,24 @@ function placeFields(zpl, dpmm, draw) {
     const block = find(field, 'FB');
     if (toDots(block?.[0])) {
       const isUpsideDown = text.turn === 'I' && !/^[VR]/.test(flow);
-      if (!isUpsideDown && (!isRight || (origin === 'FO' && !/[RB]/.test(text.turn)))) return null;
+      const isPlaced = isRight && (origin === 'FT' || /[RB]/.test(text.turn) || isUpsideDown);
+      const isCentred = block[3] === 'C' && !flow && !field.includes('\\&');
+      const parts = block[3] === 'C' && !flow && !isRight && !isUpsideDown && splitLastLine(field, upright);
+      if (parts) return { turn: text.turn, shift: shiftCentred(field, text.turn), parts, isCentred: true };
+      if (!isUpsideDown && !isPlaced && !isCentred) return null;
       const lines = Math.max(parseInt(block[1], 10) || 1, 1);
       const size = { ...text, length: toDots(block[0]), thickness: lines * (text.thickness + toDots(block[2])) };
-      return isUpsideDown ? { ...size, shift: shiftBlock(origin, field, upright, size) } : size;
+      const shifts = [
+        isUpsideDown ? shiftBlock(origin, field, upright, size) : [0, 0],
+        isCentred ? shiftCentred(field, text.turn) : [0, 0],
+      ];
+      const shift = [0, 1].map((i) => shifts[0][i] + shifts[1][i]);
+      return {
+        ...(isUpsideDown || isPlaced ? size : { turn: text.turn }),
+        shift,
+        isCentred,
+        keeps: isRight && !isPlaced,
+      };
     }
     if (!isRight) return null;
     if (flow?.[0] === 'R') {
@@ -232,6 +295,30 @@ function placeFields(zpl, dpmm, draw) {
     return type ? measureBarcode(origin, field, type, split(parameters), isRight) : measureText(origin, field, isRight);
   }
 
+  // A centred block that is narrower on both sides, if that does not change its lines
+  function narrowBlock(field, missing) {
+    const narrow = field.replace(/(\^FB)([^,^~]*)/i, (_, command, width) => {
+      return command + (toDots(width) - 2 * missing) / unit;
+    });
+    const [before, after] = [field, narrow].map((block) => inkOf(drawField(`^FO0,0${block}`)));
+    return before.width - before.left === after.width - after.left && before.height === after.height ? narrow : field;
+  }
+
+  // The picture of a field as ^GF. The corner is that of what the picture is measured from, when it is turned.
+  function placePicture(corner, field, { rows, left, top }, { width, height, turn: direction }) {
+    const [length, thickness] = /[RB]/.test(direction) ? [height, width] : [width, height];
+    const right = length - left - rows[0].length;
+    const bottom = thickness - top - rows.length;
+    const offset = { R: [bottom, left], I: [right, bottom], B: [top, right] }[direction] ?? [left, top];
+    const [x, y] = corner.map((value, i) => value + offset[i]);
+    const visible = turnRows(rows, direction)
+      .slice(Math.max(-y, 0))
+      .map((row) => row.slice(Math.max(-x, 0)));
+    const others = field.replace(/\^(?:B[^Y]|FH|GS|SN)[^^~]*|\^F[DV][^^]*/gi, '');
+    const graphic = visible[0]?.length ? toGraphicField(visible) : '';
+    return `^LH0,0^FO${inUnit([Math.max(x, 0), Math.max(y, 0)])},0${others}${graphic}`;
+  }
+
   // The field at the place where a printer puts it, or null if Labelize does that
   function place(name, [x, y, aligned = justification], field) {
     // Without a position, ^FT continues after the last field, and only Labelize knows where that is
@@ -240,11 +327,12 @@ function placeFields(zpl, dpmm, draw) {
     const size = measure(name, field, isRight);
     if (!size) return null;
 
-    const { length = 0, thickness = 0, turn: direction, isDrawn, shift = [0, 0] } = size;
+    const { length = 0, thickness = 0, turn: direction, isDrawn, shift = [0, 0], picture } = size;
     const isUpright = !/[RB]/.test(direction);
     const [width, height] = isUpright ? [length, thickness] : [thickness, length];
     let left = home[0] + toDots(x);
     let top = home[1] + toDots(y);
+    if (size.keeps) return `^LH0,0^${name}${inUnit([left + shift[0], top])},1${field}`; // Labelize justifies it
     if (isRight && name === 'FO') left -= width;
     if (isRight && name === 'FT') {
       const back = /[IB]/.test(direction) ? -length : length;
@@ -256,9 +344,19 @@ function placeFields(zpl, dpmm, draw) {
       if (/[NB]/.test(direction)) top -= height;
     }
     // A printer moves what would start outside the label to its edge
-    const corner = [left, top].map((start, i) => Math.max(Math.max(start, 0) + shift[i], 0));
+    // but not a picture whose text goes to the left or upwards, which is cut off
+    const isCut = [picture && direction === 'I', picture && direction === 'B'];
+    const start = [left, top].map((value, i) => (isCut[i] ? value : Math.max(value, 0)) + shift[i]);
+    const corner = start.map((value) => Math.max(value, 0));
     // From the corner of the label, because Labelize ignores the minus sign of ^FO
-    return `^LH0,0^${isDrawn ? 'FO' : name}${inUnit(corner)},0${size.field ?? field}`;
+    if (picture) return placePicture(start, field, picture, { width, height, turn: direction });
+    if (size.parts) {
+      const [lines, rest] = size.parts;
+      const old = [left, top].map((value) => Math.max(value, 0));
+      return `^LH0,0^${name}${inUnit(old)},0${lines}^FS^${name}${inUnit(corner)},0${rest}`;
+    }
+    const missing = size.isCentred && Math.max(-start[isUpright ? 0 : 1], 0);
+    return `^LH0,0^${isDrawn ? 'FO' : name}${inUnit(corner)},0${missing ? narrowBlock(field, missing) : field}`;
   }
 
   return zpl.replace(new RegExp(`${FIELD}|${SETUP}|\\^FS`, 'gi'), (command, origin, position, field, code, rest) => {

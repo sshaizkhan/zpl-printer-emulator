@@ -54,6 +54,6 @@ test('a difference needs an explanation, and an explanation a difference', () =>
   const judge = (id, image) => judgeCommand({ id, labels: [{ name: 'x', image }] }, () => same);
   assert.equal(judge('box', same).result, 'same');
   assert.throws(() => judge('box', moved), /box looks different from Labelary now/);
-  assert.equal(judge('codabar', moved).note, NOTES.codabar);
-  assert.throws(() => judge('codabar', same), /Remove its note/);
+  assert.equal(judge('units', moved).note, NOTES.units);
+  assert.throws(() => judge('units', same), /Remove its note/);
 });

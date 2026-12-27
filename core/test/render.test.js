@@ -96,7 +96,7 @@ test('other letters of font 0 have no stripes', async () => {
 test('a T at the start of any line has no stripes, and the lines stay where they are', async () => {
   const font = '^FO50,50^A0N,40';
   await assertText(`${font}^FB300,3^FDTe\\&Te\\&Te^FS`, [51, 50, 87, 160]);
-  await assertText(`${font}^FB300,3,10,C^FDTe\\&Te\\&Te^FS`, [181, 50, 217, 180]);
+  await assertText(`${font}^FB300,3,10,C^FDTe\\&Te\\&Te^FS`, [175, 50, 217, 181]);
   await assertText(`^MUM^FO6.25,6.25^A0N,5^FB37.5,3^FDTe\\&Te\\&Te^FS`, [51, 50, 87, 160]);
   await assertText(`${font}^FB90,2^FDaaaa Test^FS`, [51, 56, 122, 120]);
   await assertText(`${font}^FPV^FDaT^FS`, [51, 56, 69, 120]);
