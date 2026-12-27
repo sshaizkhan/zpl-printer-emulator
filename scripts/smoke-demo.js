@@ -80,7 +80,9 @@ async function check(browser, origin) {
   await editor.fill('^XA^FO790,50^A0N,60,60^FDCut off^FS^XY^XZ');
   await page.getByRole('region', { name: 'Problems' }).getByText('^XY').waitFor();
   await page.getByRole('region', { name: 'Problems' }).getByText('cut off').waitFor(); // found by drawing it
-  console.log('Finds mistakes');
+  await editor.fill('^XA^FO50,50^BY2^BCN,80,N^FDPACK-42^FS^FO110,40^GB20,100,20^FS^XZ');
+  await page.getByRole('region', { name: 'Problems' }).getByText('A scanner cannot read it').waitFor();
+  console.log('Finds mistakes and reads barcodes');
 
   await page.getByRole('button', { name: 'Add printer' }).click();
   await page.getByRole('heading', { name: 'Printer 2' }).waitFor();
