@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { compare } from '../accuracy/compare.mjs';
 import { NOTES } from '../accuracy/notes.mjs';
 import { judgeCommand } from '../accuracy/page.mjs';
+import { variantsOf } from '../accuracy/variants.mjs';
+import { GROUPS } from '../../web/client/src/examples/index.js';
 
 const { PNG } = createRequire(new URL('../../core/index.js', import.meta.url))('pngjs');
 
@@ -56,4 +58,13 @@ test('a difference needs an explanation, and an explanation a difference', () =>
   assert.throws(() => judge('box', moved), /box looks different from Labelary now/);
   assert.equal(judge('units', moved).note, NOTES.units);
   assert.throws(() => judge('units', same), /Remove its note/);
+});
+
+test('every barcode is compared in more sizes and directions', () => {
+  const barcodes = GROUPS.filter(({ id }) => id.startsWith('barcodes')).flatMap(({ examples }) => examples);
+  const without = barcodes.filter(({ id }) => !variantsOf(id).length).map(({ id }) => id);
+  // MaxiCode has one size and direction, and Labelary does not draw the others
+  assert.deepEqual(without, ['maxicode', 'codablock', 'code-49', 'tlc39']);
+  assert.deepEqual(variantsOf('box'), []);
+  assert.match(variantsOf('ean-13')[2].zpl, /\^FT60,400\^BY2\^BER,50\^FD/);
 });

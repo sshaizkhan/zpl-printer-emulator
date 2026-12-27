@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The check finds a PDF417 (`^B7`) that is not printed because its data does not fit in its rows and columns. The label was printed without it, and without a message.
+- `^BQ` that is justified to the right leaves as much room at its right side as in Labelary, which depends on its size.
+- `^B9` and `^BL` that are turned and justified to the right are no longer 13 dots or more too far to the left. The same goes for `^BE` and `^B8` with a module width of 3 or more.
+
 ## 6.12.2
 
 ### Fixed

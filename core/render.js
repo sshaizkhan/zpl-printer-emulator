@@ -8,6 +8,7 @@ const { readLabelize } = require('./labelize');
 const { placeFields } = require('./typeset');
 
 const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
+const PRINTS_NOTHING = 'This ZPL prints nothing'; // the message of an error
 const MAX_LABELARY_WIDTH = 15; // inches
 
 const dpi = (density) => DPI[density] || density * 25.4;
@@ -76,7 +77,7 @@ async function renderOffline(zpl, { density }, { width, height }, format) {
   } catch (err) {
     if (err instanceof WebAssembly.RuntimeError) engine = undefined; // it crashed: load a fresh copy next time
     const message = String(err?.message ?? err).replace(/^\d:/, '');
-    throw new Error(message === 'No labels found' ? 'This ZPL prints nothing' : message);
+    throw new Error(message === 'No labels found' ? PRINTS_NOTHING : message);
   }
 }
 
@@ -107,4 +108,4 @@ async function render(zpl, settings, { format = 'png', labelaryUrl } = {}) {
     : renderOffline(zpl, settings, size, format);
 }
 
-module.exports = { render, labelSize, inchesToDots, dpi };
+module.exports = { PRINTS_NOTHING, render, labelSize, inchesToDots, dpi };

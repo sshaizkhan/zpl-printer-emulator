@@ -138,7 +138,7 @@ They are published with the online demo. This builds everything into `web/client
 
 The guides are in `site/guides`. A code block with the language `zpl` also shows the label that it prints.
 
-The accuracy page compares the labels of all examples with how Labelary renders them, from `site/accuracy/references`. The build fails in two cases:
+The accuracy page compares the labels of all examples, and those of `site/accuracy/variants.mjs`, with how Labelary renders them, from `site/accuracy/references`. The build fails in two cases:
 
 - **A label has no reference**, because an example is new or has changed. This sends the new labels to Labelary:
 

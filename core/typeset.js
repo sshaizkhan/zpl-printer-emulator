@@ -31,7 +31,7 @@ const TEXT_PARAMETER = {
   U: 2,
   Z: 2,
 };
-const QR_MARGIN = 3; // modules that a printer leaves free at the right side of ^BQ
+const QR_STEP = 8; // modules. A printer leaves some free at the right side of ^BQ, up to a multiple of these.
 // How far the long bars of these barcodes go below the others, in dots. ^FT is the bottom of the others.
 const LONG_BARS = { 8: 12, 9: 13, E: 12, U: 12 };
 const SYMBOL = [26, 24]; // dots that a symbol of ^GS takes, which only grows by whole factors
@@ -166,9 +166,13 @@ function placeFields(zpl, dpmm, draw) {
     const upright = [...values];
     if (isTurned) upright[0] = 'N';
     if (TEXT_PARAMETER[type]) upright[TEXT_PARAMETER[type]] = 'N';
-    const { width, height } = inkOf(drawField(`^FO0,0${field.replace(BARCODE, `^B${type}${upright}`)}`));
-    const margin = type === 'Q' ? QR_MARGIN * (values[2] ?? moduleSize) : 0;
-    return width ? { length: width + margin, thickness: height, turn: direction, shift } : null;
+    // LOGMARS always has a text. Without one, it is a Code 39 with a check character.
+    const command = type === 'L' ? `^B3N,Y,${values[1] ?? ''},N` : `^B${type}${upright}`;
+    const { width, height } = inkOf(drawField(`^FO0,0${field.replace(BARCODE, command)}`));
+    if (!width) return null;
+    const step = type === 'Q' ? QR_STEP * (values[2] ?? moduleSize) : 1;
+    const thickness = height - (LONG_BARS[type] ?? 0);
+    return { length: Math.ceil(width / step) * step, thickness, turn: direction, shift };
   }
 
   /**

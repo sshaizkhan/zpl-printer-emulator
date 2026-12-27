@@ -83,7 +83,10 @@ test('barcodes and images that are justified to the right end at x', async () =>
   const code128 = '^BY2^BCN,60,Y^FD1234^FS'; // 79 modules, the text below does not count
   await assertSame(`^FT400,200,1${code128}`, `^FT242,200${code128}`);
   await assertSame(`^FO400,200,1${code128}`, `^FO242,200${code128}`);
-  await assertSame('^FT400,300,1^BQN,2,5^FDQA,1234^FS', '^FT280,300^BQN,2,5^FDQA,1234^FS'); // with 3 free modules
+  // A QR Code has free modules at its right side: 3 of 24, and 7 of 32
+  await assertSame('^FT400,300,1^BQN,2,5^FDQA,1234^FS', '^FT280,300^BQN,2,5^FDQA,1234^FS');
+  const address = '^BQN,2,3^FDQA,https://example.com^FS';
+  await assertSame(`^FO400,100,1${address}`, `^FO304,100${address}`);
   const image = '^GFA,8,8,1,FF818181818181FF^FS';
   await assertSame(`^FT300,300,1${image}`, `^FT292,300${image}`);
   await assertSame(`^FO300,300,1${image}`, `^FO292,300${image}`);
@@ -199,6 +202,12 @@ test('an upside down text block starts with its first line at the bottom', async
   await assertInk('^FO100,100^A0I,40^FB150,3^FDgpq^FS', [192, 183, 247, 212]);
   await assertSame('^FWI^CF0,40^FO100,100^FB150,4^FDTest^FS', '^FO100,100^A0I,40^FB150,4^FDTest^FS');
   await assertSame('^FO100,100^A0I,40^FB150,4^FD ^FS^FO9,9^GB9,9^FS', '^FO9,9^GB9,9^FS');
+});
+
+test('turned barcodes are justified by their bars, without the text and the long bars', async () => {
+  for (const field of ['^B9R,60^FD1230000045', '^BLR,60^FD12AB', '^BER,60^FD400638133393', '^B8R,60^FD9638507']) {
+    await assertSame(`^FO400,20,1^BY3${field}^FS`, `^FO340,20^BY3${field}^FS`);
+  }
 });
 
 test('centred lines are half a space to the left', async () => {

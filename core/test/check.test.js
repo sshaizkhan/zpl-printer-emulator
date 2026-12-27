@@ -100,6 +100,27 @@ test('data that does not suit its field is found', async () => {
   await assertFound(inLabel('^FO9,9^GFA,4,4,3,FF^FS'), /rows of 3/, /should have 4 bytes, but there are 1/);
 });
 
+test('a PDF417 that is too small for its data is found', async () => {
+  const text = 'A long text that does not fit. '.repeat(8);
+  const barcode = (parameters, data = text) => `^FO9,9^B7N,2${parameters}^FD${data}^FS`;
+  await assertFound(
+    inLabel(`^FO9,300^FDText^FS${barcode(',2,3,3')}`),
+    /^error \^B7 It is not printed: the data does not fit in 3 rows and 3 columns\. Allow more/
+  );
+  await assertFound(inLabel(barcode(',2,,3')), /does not fit in 3 rows\./);
+  await assertFound(inLabel(barcode(',2,1')), /does not fit in 1 column\./);
+  await assertFound(inLabel(barcode('', text.repeat(20))), /too much data for a PDF417/);
+  // Only the one that is missing, also from a stored format
+  await assertFound(
+    `^XA^DFR:T.ZPL^FS^FO9,9^B7N,2,2,3,3^FN1^FS^XZ^XA^XFR:T.ZPL^FS^FN1^FD${text}^FS^XZ`,
+    /^error \^XF It is not printed: .* 3 rows/
+  );
+  await assertFound(inLabel(`${barcode(',2,6,40')}^FO9,200${barcode(',2,3,3').slice(6)}`), /3 rows and 3 columns/);
+  await assertFound(inLabel(barcode(',2,3', 'Short')));
+  await assertFound('^XA^DFR:T.ZPL^FS^FO9,9^B7N,2,2,3,3^FN1^FS^XZ^XA^XFR:T.ZPL^FS^XZ');
+  await assertFound(inLabel(barcode(',2,3,3')), /printed/); // it is alone on the label
+});
+
 test('fields that do not fit on the label are found', async () => {
   await assertFound(inLabel('^FO9,9^GB803,9,9^FS^FO0,397^GB812,9,9^FS')); // exactly up to the edges
   await assertFound(
