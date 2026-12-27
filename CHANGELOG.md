@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.11.2
 
 ### Fixed
 - `^FT` is the bottom of the short bars of EAN and UPC barcodes. They were 12 or 13 dots too high.
