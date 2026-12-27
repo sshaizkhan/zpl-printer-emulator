@@ -88,6 +88,10 @@ It checks:
 - **Data:** whether it suits the barcode, whether it fits in a PDF417 with the given rows and columns, wrong check digits, the size of `^GF` and `~DG` images, and other characters than ASCII without `^CI28`.
 - **Layout:** fields that start outside the label or are cut off, for the paper that is set for the printer, and texts that need more lines than their `^FB` allows. Texts with placeholders such as `{{name}}` are not checked for that. Labels of more than 16 million dots are only checked for where fields start.
 
+- **Barcodes:** whether a scanner can read them on the finished label. The barcodes are read back from the image with [ZXing](https://github.com/zxing-cpp/zxing-cpp), so this finds texts, lines and images that are over a barcode or too close to it, and barcodes that are white on black. Bars or squares of less than 0.15 mm are mentioned, because not every scanner can read them, and Data Matrix without quality 200 too. Barcodes with placeholders are not read. Neither are Code 11, Code 49, Codablock, MSI, Plessey, 2 of 5 except Interleaved, TLC39, postal barcodes and UPC/EAN extensions, which ZXing does not know.
+
+The image is perfect, unlike a print. A barcode without a problem can still be unreadable when the printer is dirty or set too dark.
+
 The parameters of commands that set up the printer, such as `^MM` or `^PR`, are not checked.
 
 ## Links with a label

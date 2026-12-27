@@ -190,6 +190,8 @@ The web UI takes the faults and the designer from `core/`. Add a fault or a desi
 
 The packages in `web/server/package.json` are also in the main `package.json`, for the desktop app.
 
+The version of the barcode reader, `zxing-wasm`, is set in the same two files as that of the renderer.
+
 The renderer's version is set in `package.json` and `core/package.json`. Change both, and copy the licences from the [Labelize release](https://github.com/GoodBoy008/labelize/releases) to `licenses/labelize`. Then unpack its source and list its Rust libraries, which needs Cargo:
 
 ```bash

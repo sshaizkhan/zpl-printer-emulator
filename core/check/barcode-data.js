@@ -36,6 +36,10 @@ function checkBarcodeData(code, data, parameters) {
       return /^(?:D[^,]*,)?[HQML]?[AM],/i.test(data)
         ? null
         : warn('The data of a QR code must start with its error correction and mode, such as ^FDQA,');
+    case 'BX':
+      return parameters[2] === '200'
+        ? null
+        : warn('Most scanners cannot read this old kind of Data Matrix. Set the quality to 200, such as ^BXN,8,200');
     default:
       return null;
   }

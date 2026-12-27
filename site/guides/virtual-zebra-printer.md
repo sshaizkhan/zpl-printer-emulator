@@ -71,7 +71,7 @@ Set the size and the density of the labels in the emulator. A label for 203 dpi 
 
 ## 4. Look for mistakes
 
-The emulator lists what a printer ignores silently: unknown commands, wrong parameters, fields that do not fit on the label, and barcodes that are left out because their data is too long. In the web page they are underlined while you type. From a script:
+The emulator lists what a printer ignores silently: unknown commands, wrong parameters, fields that do not fit on the label, and barcodes that a scanner cannot read or that are left out because their data is too long. In the web page they are underlined while you type. From a script:
 
 ```bash
 curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @label.zpl

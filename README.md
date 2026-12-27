@@ -21,7 +21,7 @@
 - **It talks back.** Status, configuration, serial number and odometer come from the same settings, so the replies agree with each other.
 - **It breaks.** Simulate paper out, head open, ribbon out, a pause and more. Labels wait in the queue and print once the fault is cleared. The connection can be slow, silent or [dropped halfway](docs/api.md#connection-faults) too.
 - **It prints only labels.** Settings, unknown commands and stray text print nothing.
-- **It finds mistakes.** Unknown commands, wrong parameters and fields that are cut off are listed while you type.
+- **It finds mistakes.** Unknown commands, wrong parameters, fields that are cut off and barcodes that a scanner cannot read are listed while you type.
 - **It works offline.** Labels are rendered on your machine and never leave it.
 - **It scales.** Run several printers at once, each with its own port, label size and density.
 
@@ -177,4 +177,4 @@ The ZPL beside it completes commands, explains their parameters and underlines m
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Based on [ZplEscPrinter](https://github.com/erikn69/ZplEscPrinter) by ErikN, itself based on [ZplPrinter](https://github.com/MrL0co/ZplPrinter) by MrL0co. Labels are rendered by [Labelize](https://github.com/GoodBoy008/labelize). Released under the [ISC licence](LICENSE), with [third-party software](licenses) under other permissive licences. Not affiliated with Zebra Technologies. Zebra and ZPL are trademarks of their owners.
+Based on [ZplEscPrinter](https://github.com/erikn69/ZplEscPrinter) by ErikN, itself based on [ZplPrinter](https://github.com/MrL0co/ZplPrinter) by MrL0co. Labels are rendered by [Labelize](https://github.com/GoodBoy008/labelize), and their barcodes are read by [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp). Released under the [ISC licence](LICENSE), with [third-party software](licenses) under other permissive licences. Not affiliated with Zebra Technologies. Zebra and ZPL are trademarks of their owners.

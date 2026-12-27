@@ -85,6 +85,7 @@ async function startPrinter({ paper, port, apiPort }) {
     stdio: ['ignore', log, log],
     env: { ...env, PORT: apiPort, CONFIG_DIR: folder, PASSWORD: '' }, // a password of the workflow is not meant for it
   });
+  server.unref(); // it must not keep this step running, also when something fails below
   const stopped = new Promise((_, reject) => {
     server.on('exit', () => reject(new Error(`The emulator stopped:\n${fs.readFileSync(logFile, 'utf8')}`)));
   });
@@ -93,7 +94,6 @@ async function startPrinter({ paper, port, apiPort }) {
   await Promise.race([printer.ready(), stopped]);
   await printer.configure({ ...paper, port, saveLabels: true, filetype: '1', path: labels });
   await printer.start();
-  server.unref();
   console.log(`The printer listens on port ${port}, its HTTP API is ${url}`);
   return { url, labels, pid: server.pid };
 }
@@ -110,10 +110,8 @@ async function run() {
   if (isFailure) process.exitCode = 1;
 }
 
-run()
-  .catch((err) => {
-    console.log(annotation({ severity: 'error', message: err.message }));
-    process.exitCode = 1;
-  })
-  // Do not wait for idle connections to the server
-  .finally(() => process.stdout.write('', () => process.exit()));
+// process.exit() is not used here: Node.js 24 sometimes hangs in it while V8 compiles code in the background
+run().catch((err) => {
+  console.log(annotation({ severity: 'error', message: err.message }));
+  process.exitCode = 1;
+});

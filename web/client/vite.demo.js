@@ -19,6 +19,7 @@ export default {
       replace(/^\.{1,2}\/(?:\.\.\/)*api$/, 'api.js'),
       replace(/^\.{1,2}\/(?:\.\.\/)*socket$/, 'socket.js'),
       replace(/^\.\/labelize$/, 'labelize.js'),
+      replace(/^\.\.\/zxing$/, 'zxing.js'),
       replace(/^\.\/sync-inflate$/, 'sync-inflate.cjs'),
       replace(/^pngjs$/, 'png.js'),
       replace(/^(?:crypto|fs|net|path|zlib)$/, 'node.js'),

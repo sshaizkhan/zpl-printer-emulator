@@ -60,7 +60,7 @@ Printed:
 
 ## Check the ZPL
 
-`check(zpl)` finds mistakes that a printer ignores, such as fields that are cut off. This also works without printing:
+`check(zpl)` finds mistakes that a printer ignores, such as fields that are cut off or barcodes that a scanner cannot read. This also works without printing:
 
 ```js
 assert.deepEqual(await printer.check(createOrderLabel(42)), []);
