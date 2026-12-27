@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.12.1
 
 ### Fixed
 - The text of Code 11, Code 93 and Codabar shows the start and stop characters, and the check digits of Code 11.
