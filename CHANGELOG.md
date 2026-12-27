@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.11.0
 
 ### Added
 - Images can be resized in the label designer, by dragging or by typing their size. They are drawn anew from the picture that was added, so they stay sharp. Stored graphics are enlarged in whole steps with `^XG`.
