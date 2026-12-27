@@ -94,6 +94,48 @@ test('the first and the last digit of UPC-A have long bars', async () => {
   await assertInk('^FO300,300^BY3^BUB,60,Y,Y^FD03600029145^FS', [265, 300, 372, 584]);
 });
 
+test('the digits below small EAN-13, EAN-8 and UPC-A barcodes are as wide as those above', async () => {
+  // Where each digit starts, in dots from the first bar. An 8 is 5 dots wide, or 10.
+  for (const [field, module, width, starts] of [
+    ['^BEN,40,Y^FD888888888888', 1, 5, [-11, 5, 12, 18, 25, 31, 38, 51, 58, 64, 71, 77, 84]],
+    ['^BEN,40,Y^FD888888888888', 2, 10, [-22, 10, 23, 36, 50, 63, 76, 102, 115, 128, 142, 155, 168]],
+    ['^B8N,40,Y^FD8888888', 1, 5, [5, 11, 18, 24, 37, 43, 50]],
+    ['^B8N,40,Y^FD8888888', 2, 10, [10, 23, 35, 48, 74, 87, 99]],
+    ['^BUN,40,Y^FD88888888888', 1, 5, [-11, 12, 19, 25, 32, 38, 51, 58, 64, 71, 77]],
+    ['^BUN,40,Y^FD88888888888', 2, 10, [-22, 24, 37, 50, 63, 76, 102, 115, 128, 141, 154]],
+  ]) {
+    const image = await draw(`^FO100,100^BY${module}${field}^FS`);
+    const height = module === 1 ? 7 : 14;
+    for (const start of starts) {
+      const left = 100 + start;
+      const found = inkOf(image, [left - 1, 143, left + width + 1, 170]);
+      const expected = [left, 144, left + width - 1, 143 + height];
+      assert.ok(
+        expected.every((value, i) => Math.abs(value - found[i]) <= 1),
+        `${field} with ^BY${module}: ${found} instead of ${expected}`
+      );
+    }
+  }
+});
+
+test('a small barcode with digits can be turned, and placed with ^FT', async () => {
+  const data = { E: '978020137962', U: '03600029145', 8: '1234567' };
+  for (const [zpl, expected] of [
+    ['^FO300,300^BY2^BEN,50', [278, 300, 489, 367]],
+    ['^FO300,300^BY2^BER,50', [282, 278, 349, 489]],
+    ['^FO300,300^BY2^BEI,50', [300, 282, 511, 349]],
+    ['^FT300,300^BY2^BEB,50', [250, 110, 317, 321]],
+    ['^FT300,300^BY1^BEN,50', [289, 250, 394, 312]],
+    ['^FT300,300^BY2^BUN,50', [278, 250, 502, 317]],
+    ['^FT300,300^BY2^BUR,50', [282, 278, 349, 502]],
+    ['^FO300,300,1^BY2^BUI,50', [97, 282, 321, 349]],
+    ['^FO300,300^BY1^B8B,50', [300, 300, 362, 366]],
+    ['^FT300,300^BY2^B8I,50', [166, 282, 299, 349]],
+  ]) {
+    await assertInk(`${zpl}^FD${data[/\^B([EU8])/.exec(zpl)[1]]}^FS`, expected);
+  }
+});
+
 test('the digits above a UPC extension are close to the bars', async () => {
   for (const [module, expected] of [
     [2, [117, 82, 173, 95]],

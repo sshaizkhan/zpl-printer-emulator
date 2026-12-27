@@ -1,6 +1,6 @@
 /**
  * Draws barcodes like a printer where Labelize does not: the text below or above some of them, the long bars of
- * UPC-A, and the distances between the bars of POSTNET, PLANET and Plessey.
+ * UPC-A, the digits below small EAN-13, EAN-8 and UPC-A, and the distances between the bars of POSTNET, PLANET and Plessey.
  */
 const { fields } = require('./fields');
 const { columnsOf, combine, readInk, readRows, trim } = require('./raster');
@@ -13,15 +13,37 @@ const DIGITS = '0123456789';
 const TEXT_PARAMETERS = {
   1: [3, 4], // Code 11
   5: [2, 3], // PLANET
+  8: [2, 3], // EAN-8
   A: [2, 3], // Code 93
+  E: [2, 3], // EAN-13
   K: [3, 4], // Codabar
   P: [3, 4], // Plessey
   S: [2, 3], // UPC/EAN extension
   U: [2, 3], // UPC-A
   Z: [2, 3], // postal
 };
-const HAS_TEXT = { 1: 'Y', A: 'Y', K: 'Y', P: 'Y', S: 'Y', U: 'Y' }; // without the parameter
+const HAS_TEXT = { 1: 'Y', 8: 'Y', A: 'Y', E: 'Y', K: 'Y', P: 'Y', S: 'Y', U: 'Y' }; // without the parameter
 const IS_ABOVE = { S: 'Y' };
+
+// Where each digit below a barcode starts, in modules from the first bar, and all of them in groups of equal distance:
+// [first, last, count]
+const DIGIT_PLACES = {
+  8: [
+    [5, 24, 4],
+    [37, 56, 4],
+  ],
+  E: [
+    [-11, -11, 1],
+    [5, 38, 6],
+    [51, 84, 6],
+  ],
+  U: [
+    [-11, -11, 1],
+    [12, 38, 5],
+    [51, 77, 5],
+    [97, 97, 1],
+  ],
+};
 
 const isYes = (value) => /^Y/.test(value);
 
@@ -127,13 +149,16 @@ function drawBarcode({ type, values, field, ratio, draw }) {
   const isAbove = isYes(values[places[1]] ?? IS_ABOVE[type]);
   const isMail = type === 'Z' && values[4] === '3';
   const isPostal = type === 'Z' || type === '5';
+  const isEan = type === 'E' || type === '8';
   if (!hasText && !isPostal && type !== 'P' && type !== 'U') return null;
+  if (isEan && isAbove) return null;
 
   // Upright, and with the text or without it
-  const drawWith = (shows, position = '0,0', before = '') => {
+  const drawWith = (shows, position = '0,0', before = '', above = values[places[1]]) => {
     const upright = Array.from({ length: Math.max(values.length, places[0] + 1) }, (_, i) => values[i] ?? '');
     upright[0] = 'N';
     upright[places[0]] = shows;
+    if (above) upright[places[1]] = above;
     return draw(`^FO${position}${field.replace(/\^B([^Y])[^^~]*/i, `${before}^B$1${upright}`)}`);
   };
   const image = drawWith('N');
@@ -141,7 +166,9 @@ function drawBarcode({ type, values, field, ratio, draw }) {
   if (!bars) return null;
   const module = narrowest(columnsOf(bars));
 
-  if (type === 'U') return drawUpcA();
+  // Labelize draws the digits of larger ones like a printer
+  if (isEan && module > 2) return null;
+  if (type === 'U' || isEan) return drawEan();
   if (type === 'P') bars = moveBars(bars, (found) => placePlessey(found, ratio));
   if (isPostal && module % 2) {
     // From a small one, because this one can be wider than the paper
@@ -236,24 +263,45 @@ function drawBarcode({ type, values, field, ratio, draw }) {
     );
   }
 
-  // The bars of its first and last digit are as long as those at the edges
-  function drawUpcA() {
+  // EAN-13, EAN-8 and UPC-A have long bars at the edges and in the middle
+  function drawEan() {
     const short = bars.findIndex((row) => row.some((isBlack, x) => isBlack !== bars[0][x]));
     if (short < 0) return null;
-    const drawn = hasText ? drawWith('Y', `${MARGIN},${MARGIN}`) : null;
-    const long = bars.slice(short).map((row) => {
-      const edge = 10 * module;
-      return row.map((isBlack, x) => isBlack || ((x < edge || x >= row.length - edge) && bars[0][x]));
-    });
-    const pictures = [
-      { rows: bars, left: 0, top: 0 },
-      { rows: long, left: 0, top: short },
-    ];
-    if (drawn) {
-      const all = readInk(drawn);
+    const pictures = [{ rows: bars, left: 0, top: 0 }];
+    if (type === 'U') {
+      // The bars of its first and last digit are also long
+      const long = bars.slice(short).map((row) => {
+        const edge = 10 * module;
+        return row.map((isBlack, x) => isBlack || ((x < edge || x >= row.length - edge) && bars[0][x]));
+      });
+      pictures.push({ rows: long, left: 0, top: short });
+    }
+    if (hasText && !isAbove && module <= 2) pictures.push(...drawSmallDigits(short));
+    else if (hasText) {
+      const all = readInk(drawWith('Y', `${MARGIN},${MARGIN}`));
       pictures.push({ rows: all.rows, left: all.left - MARGIN, top: all.top - MARGIN });
     }
     return { length: bars[0].length, thickness: short, picture: combine(pictures) };
+  }
+
+  // The digits above the bars have the right shape, but Labelize squeezes those below. So these are taken from above.
+  function drawSmallDigits(thickness) {
+    const drawn = drawWith('Y', `${MARGIN},${MARGIN}`, '', 'Y');
+    const lefts = DIGIT_PLACES[type].flatMap(([first, last, count]) =>
+      Array.from({ length: count }, (_, i) =>
+        Math.round(module * (first + (i * (last - first)) / Math.max(count - 1, 1)))
+      )
+    );
+    const width = 6 * module;
+    const inset = module - 1; // dots from the start of a cell to its digit
+    const start = MARGIN + Math.floor((bars[0].length - lefts.length * width) / 2) - 2 * inset;
+    return lefts.flatMap((left, i) => {
+      const cell = start + i * width;
+      const digit = readInk(drawn, cell, 0, cell + width, MARGIN);
+      if (!digit) return [];
+      const top = digit.top - MARGIN + thickness + (module === 1 ? 21 : 30);
+      return [{ rows: digit.rows, left: left - inset + digit.left, top }];
+    });
   }
 }
 
