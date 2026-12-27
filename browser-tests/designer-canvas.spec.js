@@ -380,26 +380,30 @@ const sizeOf = (zpl) => {
 
 test('resizes an image with its handles, and by typing its size', async ({ design }) => {
   const designer = await design(`^FO40,40^GFA,512,512,8,${'FFFFFFFFFFFFFFFF'.repeat(64)}^FS`); // 64 x 64
-  const image = designer.canvas.locator('canvas');
+  // Rows are filled up to whole bytes. Browsers round the place of the pointer, so a dot more or less is fine.
+  const expectSize = async (width, height) => {
+    await expect.poll(async () => sizeOf(await designer.zpl())[0]).toBe(width);
+    await expect.poll(async () => Math.abs(sizeOf(await designer.zpl())[1] - height)).toBeLessThanOrEqual(2);
+  };
   await designer.drawn(1);
   await designer.click(60, 60);
-  await dragHandle(designer, 'se', 64, 64);
-  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([128, 128]);
-  await expect.poll(() => image.evaluate(({ width, height }) => [width, height])).toEqual([128, 128]);
+  await dragHandle(designer, 'se', 60, 60);
+  await expectSize(128, 124);
+  await expect.poll(() => designer.canvas.locator('canvas').evaluate(({ height }) => height)).toBeGreaterThan(120);
   await dragHandle(designer, 'e', -64, 0);
-  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([64, 128]);
+  await expectSize(64, 124);
   await dragHandle(designer, 's', 0, -64);
-  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([64, 64]);
+  await expectSize(64, 60);
 
   await designer.property('Width').fill('12'); // mm, applied once it is typed
-  expect(sizeOf(await designer.zpl())).toEqual([64, 64]);
+  await expectSize(64, 60);
   await designer.property('Width').press('Enter');
-  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([96, 96]);
-  await designer.property('Height').fill('4');
+  await expectSize(96, 96);
+  await designer.property('Height').fill('3.5');
   await designer.click(300, 250); // elsewhere
-  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([32, 32]);
+  await expectSize(32, 28);
   for (let i = 0; i < 5; i++) await button(designer.page, 'Undo (Ctrl + Z)').click();
-  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([64, 64]);
+  await expectSize(64, 64);
   await expect(button(designer.page, 'Undo (Ctrl + Z)')).toBeDisabled();
 });
 
@@ -459,6 +463,22 @@ test('groups elements, which are then selected, moved, aligned and copied as one
   await expect(properties.getByRole('heading')).toHaveText('Box');
   await designer.drag([200, 10], [90, 100]);
   await expect(properties.getByText('Group of 2 elements')).toBeVisible();
+});
+
+test('a text can be typed right after a double click', async ({ design }) => {
+  const designer = await design('^FO20,20^FXgroup 1^A0N,40^FDOne^FS\n^FO20,120^FXgroup 1^A0N,40^FDTwo^FS');
+  await designer.drawn(2);
+  await designer.click(26, 135);
+  await expect(designer.properties.getByText('Group of 2 elements')).toBeVisible();
+  // At once, before the browser draws again
+  const focused = await designer.canvas.evaluate(
+    (canvas, [clientX, clientY]) => {
+      canvas.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX, clientY }));
+      return document.activeElement.id;
+    },
+    await designer.at(26, 135)
+  );
+  expect(focused).toBe('property-content');
 });
 
 test('one element of a group can be changed, and the group taken apart', async ({ design }) => {

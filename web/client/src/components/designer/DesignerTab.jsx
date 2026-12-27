@@ -239,13 +239,12 @@ export default function DesignerTab() {
     return setZpl(next, { kind: 'resize' });
   };
 
-  // Where the text of an element is typed. It only appears once the element is selected.
-  const editText = ({ slot }) =>
-    requestAnimationFrame(() =>
-      (
-        document.getElementById('property-content') ?? document.getElementById(`value-${slotName(slot?.number)}`)
-      )?.select()
-    );
+  // Where the text of the selected element is typed
+  const editText = ({ slot }) => {
+    const input =
+      document.getElementById('property-content') ?? document.getElementById(`value-${slotName(slot?.number)}`);
+    input?.select();
+  };
 
   const send = async () => {
     let reply;

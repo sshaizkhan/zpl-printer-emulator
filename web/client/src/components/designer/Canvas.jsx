@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { hit, snap, unionOf } from '@core/designer/geometry.mjs';
 import { withGroups } from '@core/designer/groups.mjs';
 import { handlesOf, stretchOf } from '@core/designer/properties.mjs';
@@ -200,7 +201,7 @@ export default function Canvas({
   const editElement = (event) => {
     const target = hit(items, pointOf(event), scale);
     if (!target) return;
-    select([target.field.index]);
+    flushSync(() => select([target.field.index])); // what is typed next must find the input
     onEdit(target.field);
   };
 
