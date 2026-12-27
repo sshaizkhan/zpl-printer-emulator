@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { PNG } = require('pngjs');
 const { VirtualPrinter, defaults, fields, render } = require('..');
 
 const settings = { ...defaults, width: '2', height: '2' };
@@ -62,4 +63,144 @@ test('a graphic that was placed with ^FT keeps its position in the ZPL', async (
   assert.equal(others.length, 0);
   assert.match(problem.message, /Cut off: 4 dots at the bottom/);
   assert.equal(zpl.slice(problem.start, problem.end), '^FT9,410^GB99,60,4');
+});
+
+const DATABAR = '^FD0123456789012';
+const MATRIX = '^BXN,5,200^FD1234'; // 50 x 50 dots
+
+test('barcodes and images that are justified to the right end at x', async () => {
+  const cases = {
+    '^FT300,300,1': '^FT250,300',
+    '^FO300,200,1': '^FO250,200',
+    '^FWN,1^FT300,300': '^FT250,300,0',
+    '^LH40,30^FT260,270,1': '^FT250,300',
+    '^FT20,300,1': '^FT0,300', // it stays on the label
+  };
+  for (const [position, expected] of Object.entries(cases)) {
+    await assertSame(`${position}${MATRIX}^FS`, `${expected}${MATRIX}^FS`);
+  }
+  await assertSame(`^MUM^FT37.5,37.5,1^BXN,0.625,200^FD1234^FS`, `^FT250,300${MATRIX}^FS`);
+  const code128 = '^BY2^BCN,60,Y^FD1234^FS'; // 79 modules, the text below does not count
+  await assertSame(`^FT400,200,1${code128}`, `^FT242,200${code128}`);
+  await assertSame(`^FO400,200,1${code128}`, `^FO242,200${code128}`);
+  await assertSame('^FT400,300,1^BQN,2,5^FDQA,1234^FS', '^FT280,300^BQN,2,5^FDQA,1234^FS'); // with 3 free modules
+  const image = '^GFA,8,8,1,FF818181818181FF^FS';
+  await assertSame(`^FT300,300,1${image}`, `^FT292,300${image}`);
+  await assertSame(`^FO300,300,1${image}`, `^FO292,300${image}`);
+});
+
+test('a turned field that is justified to the right ends at its position', async () => {
+  // ^FT goes back along the direction of reading, and ^FO always to the left
+  for (const [turn, typeset, origin] of [
+    ['R', '^FT300,142', '^FO240,200'],
+    ['I', '^FT458,300', '^FO142,200'],
+    ['B', '^FT300,458', '^FO240,200'],
+  ]) {
+    const field = `^BY2^BC${turn},60,N^FD1234^FS`;
+    await assertSame(`^FT300,300,1${field}`, `${typeset}${field}`);
+    await assertSame(`^FO300,200,1${field}`, `${origin}${field}`);
+    await assertSame(`^FW${turn},1^FT300,300^BY2^BC,60,N^FD1234^FS`, `${typeset}${field}`);
+  }
+  const text = '^A0R,40^FDTest^FS';
+  await assertSame(`^FO300,200,1${text}`, `^FO260,200${text}`);
+  await assertSame('^CF0,40^FWR,1^FO300,200^FDTest^FS', `^FO260,200${text}`);
+  const block = '^A0R,40^FB150,2,10^FDTest abc defg^FS';
+  await assertSame(`^FO300,200,1${block}`, `^FO200,200${block}`);
+});
+
+test('a text that is justified to the right ends at x', async () => {
+  const rightEdge = async (zpl) => {
+    const { width, height, data } = PNG.sync.read(await draw(zpl));
+    let edge = 0;
+    for (let i = 0; i < width * height; i++) if (data[i * 4] < 128) edge = Math.max(edge, i % width);
+    return edge;
+  };
+  for (const text of ['^A0N,40^FDTest', '^A0N,40^FD Test  ', '^ADN,36,20^FDTest', '^A0N,40^SNTest,1', '^CF0,40^FDx']) {
+    const [typeset, origin] = [await rightEdge(`^FT300,100,1${text}^FS`), await rightEdge(`^FO300,60,1${text}^FS`)];
+    assert.ok(Math.abs(typeset - origin) <= 3, `${text} ends at ${typeset} instead of ${origin}`);
+  }
+  await assertSame('^FT300,200,1^A0N,40^FB200,2^FDTest abc^FS', '^FT100,200^A0N,40^FB200,2^FDTest abc^FS');
+  await assertSame('^FT300,200,1^A0R,40^FB150,2^FDTest abc^FS', '^FT300,50^A0R,40^FB150,2^FDTest abc^FS');
+  // The next field goes on with its own position
+  const next = '^FO20,300^A0N,30^FDNext^FS';
+  assert.ok((await draw(`^LH9,9^FT300,100,1^A0N,40^FD ^FS${next}`)).equals(await draw(`^LH9,9${next}`)));
+});
+
+test('a recalled graphic that is justified to the right ends at x', async () => {
+  const printer = new VirtualPrinter({ ...settings });
+  const labels = [];
+  printer.on('label', (label) => labels.push(label));
+  await printer.receive('~DGR:BOX.GRF,8,1,FF818181818181FF^XA^FT300,300,1^XGR:BOX.GRF,2,2^FS^XZ');
+  await printer.receive('^XA^FT284,300^XGR:BOX.GRF,2,2^FS^XZ');
+  assert.ok(labels[0].image.equals(labels[1].image));
+});
+
+test('a field that cannot be measured is still reported', async () => {
+  await assert.rejects(draw('^FT300,300,1^BEN,60^FDabc^FS'));
+});
+
+// The heights of the rows of a barcode at the top left corner
+function rowsOf(png) {
+  const { width, height, data } = PNG.sync.read(png);
+  const rows = [];
+  for (let y = 0; y < height; y++) {
+    const dots = Array.from({ length: width }, (_, x) => (data[(y * width + x) * 4] < 128 ? 1 : 0)).join('');
+    if (!dots.includes('1')) break;
+    if (rows.at(-1)?.dots === dots) rows.at(-1).height++;
+    else rows.push({ dots, height: 1 });
+  }
+  return rows.map((row) => row.height);
+}
+
+test('stacked GS1 DataBar has rows of the right height', async () => {
+  const expanded = '^FD019001234567890831030017501512123100';
+  for (const [field, heights] of Object.entries({
+    [`^BRN,3,2,1${DATABAR}`]: [10, 2, 14],
+    [`^BRN,3,2,2${DATABAR}`]: [10, 4, 14],
+    [`^BRN,3,3${DATABAR}`]: [15, 3, 21],
+    [`^BRN,4,2,2${DATABAR}`]: [66, 4, 4, 4, 66],
+    [`^BRN,4${DATABAR}`]: [66, 2, 2, 2, 66],
+    [`^BRN,6,1,2,,4${expanded}`]: [34, 1, 1, 1, 34, 1, 1, 1, 34],
+    [`^BRN,6,1,2,,22${expanded}`]: [34], // all in one row
+    [`^BRN,1,2${DATABAR}`]: [66],
+  })) {
+    assert.deepEqual(rowsOf(await draw(`^FO0,0${field}^FS`)), heights, field);
+  }
+});
+
+test('stacked GS1 DataBar can be turned, and placed like other barcodes', async () => {
+  const boxOf = async (zpl) => {
+    const { width, height, data } = PNG.sync.read(await draw(zpl));
+    const box = [width, height, 0, 0];
+    for (let i = 0; i < width * height; i++) {
+      if (data[i * 4] >= 128) continue;
+      const [x, y] = [i % width, Math.floor(i / width)];
+      box.splice(0, 4, Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y));
+    }
+    return box;
+  };
+  // 100 x 28 dots
+  for (const [field, box] of Object.entries({
+    '^FO50,50^BRN': [50, 50, 149, 77],
+    '^FO50,50^BRR': [50, 50, 77, 149],
+    '^FO50,50^BR': [50, 50, 77, 149],
+    '^FO50,50^BRI': [50, 50, 149, 77],
+    '^FO50,50^BRB': [50, 50, 77, 149],
+    '^FT250,300^BRN': [250, 272, 349, 299],
+    '^FT250,300^BRR': [250, 300, 277, 399],
+    '^FT250,300^BRI': [150, 300, 249, 327],
+    '^FT250,300^BRB': [222, 200, 249, 299],
+    '^FT250,300,1^BRN': [150, 272, 249, 299],
+    '^FO250,200,1^BRR': [222, 200, 249, 299],
+  })) {
+    assert.deepEqual(await boxOf(`${field},3,2,2${DATABAR}^FS`), box, field);
+  }
+  // Turned twice, it is the same as the printer turning the label
+  const pixels = (png) => PNG.sync.read(png);
+  const [upright, inverted] = [
+    pixels(await draw(`^FO0,0^BRN,4,2${DATABAR}^FS`)),
+    pixels(await draw(`^FO306,268^BRI,4,2${DATABAR}^FS`)),
+  ];
+  const last = upright.data.length - 4;
+  for (let i = 0; i <= last; i += 4) assert.equal(upright.data[i], inverted.data[last - i]);
 });

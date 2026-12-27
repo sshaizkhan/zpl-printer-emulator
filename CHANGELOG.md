@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Fields that are justified to the right, as in `^FT300,100,1` or with `^FWN,1`, end where a printer ends them. `^FT` ignored this for texts, barcodes and images, and `^FO` for barcodes, images and texts that are turned by 90 or 270 degrees.
+- The stacked kinds of GS1 DataBar (`^BR` with 3, 4, or 6 and a number of segments) have rows of the right height, so they can be scanned.
+- MSI barcodes (`^BM`) use the bar ratio of `^BY`.
+- An `H` at the start of a line was drawn as gray and black stripes when font `0` was 75 or 150 dots wide, as were an `I` at 195 and an `l` at 165.
+- The text under a Code 128 barcode is no longer wider than on a printer when a large font is set with `^CF`.
+
 ## 6.11.0
 
 ### Added

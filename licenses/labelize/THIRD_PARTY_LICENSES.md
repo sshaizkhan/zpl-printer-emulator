@@ -33,9 +33,9 @@ POSSIBILITY OF SUCH DAMAGE.
 
 SPDX-License-Identifier: BSD-3-Clause
 
-## OCR-B digits for UPC-E
+## OCR-B digits for EAN and UPC
 
-The large UPC-E captions use the ten digits from Matthew Skala’s
+Large EAN and UPC captions use the ten digits from Matthew Skala’s
 [OCR-B 0.3.1](https://tsukurimashou.org/ocr.php.en), based on Norbert
 Schwarz’s Metafont definitions. The [original README](https://ctan.org/tex-archive/fonts/ocr-b)
 allows use, modification and distribution. Skala describes the conversion and
@@ -55,7 +55,7 @@ python3 tools/fonts/subset_ocrb.py ocr-0.3.1.zip
 
 Copyright 2017 The Roboto Flex Project Authors (https://github.com/TypeNetwork/Roboto-Flex).
 [Roboto Flex 3.200](https://github.com/google/fonts/tree/8426394c2031cb9b07b7e4ffe6fd3953fcf9db08/ofl/robotoflex)
-is distributed under the [SIL Open Font License 1.1](Roboto-Flex-OFL.txt).
+is distributed under the [SIL Open Font License 1.1](licenses/Roboto-Flex-OFL.txt).
 
 `src/assets/fonts/RobotoFlexFont0.ttf` is a static subset for ASCII letters
 and digits. Labelize sets `wght=675`, `wdth=60` and `opsz=34`, leaves the other
@@ -81,7 +81,7 @@ the playground embeds the notice under About Labelize (`/#roboto-flex-license`).
 `src/assets/fonts/RobotoCondensedBoldFont0.ttf` derives from the hinted
 static Roboto Condensed Bold face in [Roboto 3.008](https://github.com/googlefonts/roboto-3-classic/releases/tag/v3.008).
 Copyright 2011 Google Inc. All Rights Reserved.
-The release archive and font metadata specify [Apache License 2.0](Roboto-Condensed-Apache2.txt).
+The release archive and font metadata specify [Apache License 2.0](licenses/Roboto-Condensed-Apache2.txt).
 The distribution archives, npm package, Android AAR and container include
 this notice. The playground embeds it under About Labelize.
 
@@ -137,7 +137,7 @@ In the Android AAR the notice is at `assets/labelize/licenses/Unifont-OFL.txt`,
 and in the Docker image at `/usr/share/doc/labelize/Unifont-OFL.txt`.
 The playground serves the same notice under About Labelize → GNU Unifont
 (`/#unifont-license`). All copies come from
-[licenses/Unifont-OFL.txt](Unifont-OFL.txt).
+[licenses/Unifont-OFL.txt](licenses/Unifont-OFL.txt).
 
 The same outlines are embedded on all targets. Named Chinese bitmap fonts
 use a full cell for Han and a half cell for ASCII. The subset covers the BMP
