@@ -2,15 +2,18 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { hit, snap, unionOf } from '@core/designer/geometry.mjs';
 import { handlesOf } from '@core/designer/properties.mjs';
 import { useDesign } from '../../design';
+import { paint } from './drawing';
 import Ruler, { RULER_SIZE } from './Ruler';
 
 const MARGIN = 36; // pixels around the label
 const SNAP_DISTANCE = 6;
 const ZOOM = { min: 0.1, max: 8 };
-const HANDLES = {
-  e: 'designer-handle-e cursor-ew-resize',
-  s: 'designer-handle-s cursor-ns-resize',
-  se: 'designer-handle-se cursor-nwse-resize',
+const HANDLES = { e: 'designer-handle-e', s: 'designer-handle-s', se: 'designer-handle-se' };
+// Upright, and on a label that is turned by 90 degrees
+const CURSORS = {
+  e: ['ew-resize', 'ns-resize'],
+  s: ['ns-resize', 'ew-resize'],
+  se: ['nwse-resize', 'nesw-resize'],
 };
 export const DRAG_TYPE = 'application/x-label-element';
 
@@ -19,9 +22,21 @@ export const limitZoom = (scale) => Math.min(ZOOM.max, Math.max(ZOOM.min, scale)
 /**
  * The label, with each field as the printer draws it.
  * items: [{ field, box, piece, isEmpty, error, hollow }]. onMove, onResize and onDrop get distances in dots.
+ * onPoint gets the dot under the pointer, or null.
  */
-export default function Canvas({ size, density, items, onMove, onResize, onResized, onDrop, onEdit, onScale }) {
-  const { selection, select, unit, zoom, setZoom, snaps } = useDesign();
+export default function Canvas({
+  size,
+  density,
+  items,
+  onMove,
+  onResize,
+  onResized,
+  onDrop,
+  onEdit,
+  onScale,
+  onPoint,
+}) {
+  const { selection, select, unit, zoom, setZoom, snaps, rotation } = useDesign();
   const viewport = useRef(null);
   const paper = useRef(null);
   const [room, setRoom] = useState(null);
@@ -36,9 +51,12 @@ export default function Canvas({ size, density, items, onMove, onResize, onResiz
   }, []);
 
   const free = (total) => Math.max(total - RULER_SIZE - 2 * MARGIN, 40);
-  const fit = room ? Math.min(free(room.width) / size.width, free(room.height) / size.height, 3) : 1;
+  // Turned by a quarter, the label is as wide as it is high
+  const isTurned = rotation % 2 === 1;
+  const [across, down] = isTurned ? [size.height, size.width] : [size.width, size.height];
+  const fit = room ? Math.min(free(room.width) / across, free(room.height) / down, 3) : 1;
   const scale = zoom ?? limitZoom(fit);
-  const [width, height] = [size.width * scale, size.height * scale];
+  const [width, height] = [across * scale, down * scale];
   const area = {
     width: Math.max(width + 2 * MARGIN, (room?.width ?? 0) - RULER_SIZE),
     height: Math.max(height + 2 * MARGIN, (room?.height ?? 0) - RULER_SIZE),
@@ -61,7 +79,13 @@ export default function Canvas({ size, density, items, onMove, onResize, onResiz
 
   const pointOf = (event) => {
     const { left: x, top: y } = paper.current.getBoundingClientRect();
-    return { x: (event.clientX - x) / scale, y: (event.clientY - y) / scale };
+    const [right, below] = [(event.clientX - x) / scale, (event.clientY - y) / scale];
+    return [
+      { x: right, y: below },
+      { x: below, y: size.height - right },
+      { x: size.width - right, y: size.height - below },
+      { x: size.width - below, y: right },
+    ][rotation];
   };
   const selected = selection.filter((index) => items[index]);
 
@@ -90,6 +114,11 @@ export default function Canvas({ size, density, items, onMove, onResize, onResiz
     if (next.includes(index)) setDrag({ type: 'move', start, moving: next, dx: 0, dy: 0, guides: [] });
   };
 
+  const followPointer = (event) => {
+    const { x, y } = pointOf(event);
+    onPoint(x >= 0 && y >= 0 && x < size.width && y < size.height ? { x: Math.floor(x), y: Math.floor(y) } : null);
+    continueDrag(event);
+  };
   const continueDrag = (event) => {
     if (!drag) return;
     const point = pointOf(event);
@@ -151,6 +180,8 @@ export default function Canvas({ size, density, items, onMove, onResize, onResiz
   const marked = selected.length > 0 && unionOf(selected.map((index) => items[index].box));
   if (marked && isMoving(selected[0])) Object.assign(marked, { x: marked.x + drag.dx, y: marked.y + drag.dy });
   const ruler = { scale, unit, density };
+  const alongX = { length: size.width, mark: marked && [marked.x, marked.x + marked.width] };
+  const alongY = { length: size.height, mark: marked && [marked.y, marked.y + marked.height] };
 
   return (
     <div ref={viewport} className="designer-viewport min-h-0 min-w-0 flex-1 overflow-auto">
@@ -165,20 +196,20 @@ export default function Canvas({ size, density, items, onMove, onResize, onResiz
         <div className="sticky top-0 z-20 overflow-hidden border-b border-line">
           <Ruler
             {...ruler}
+            {...(isTurned ? alongY : alongX)}
+            reversed={rotation === 1 || rotation === 2}
             offset={left}
-            length={size.width}
             total={area.width}
-            mark={marked && [marked.x, marked.x + marked.width]}
           />
         </div>
         <div className="sticky left-0 z-20 overflow-hidden border-r border-line">
           <Ruler
             {...ruler}
             vertical
+            {...(isTurned ? alongX : alongY)}
+            reversed={rotation === 2 || rotation === 3}
             offset={top}
-            length={size.height}
             total={area.height}
-            mark={marked && [marked.y, marked.y + marked.height]}
           />
         </div>
 
@@ -188,14 +219,26 @@ export default function Canvas({ size, density, items, onMove, onResize, onResiz
           tabIndex={0}
           className="relative touch-none select-none outline-none"
           onPointerDown={startDrag}
-          onPointerMove={continueDrag}
+          onPointerMove={followPointer}
+          onPointerLeave={() => onPoint(null)}
           onPointerUp={stopDrag}
           onPointerCancel={() => setDrag(null)}
           onDoubleClick={(event) => hit(items, pointOf(event), scale) && onEdit()}
           onDragOver={(event) => event.dataTransfer.types.includes(DRAG_TYPE) && event.preventDefault()}
           onDrop={drop}
         >
-          <div ref={paper} className="absolute rounded-[3px] shadow-xl" style={{ left, top, width, height }}>
+          <div
+            ref={paper}
+            className="absolute rounded-[3px] shadow-xl"
+            style={{
+              // It turns around its center
+              left: left + (width - size.width * scale) / 2,
+              top: top + (height - size.height * scale) / 2,
+              width: size.width * scale,
+              height: size.height * scale,
+              transform: rotation ? `rotate(${rotation * 90}deg)` : undefined,
+            }}
+          >
             {/* Reversed fields invert what is below them, and nothing outside the label */}
             <div className="absolute inset-0 isolate overflow-hidden rounded-[3px] bg-white">
               {items.map((item) => (
@@ -226,11 +269,15 @@ export default function Canvas({ size, density, items, onMove, onResize, onResiz
                         key={handle}
                         data-handle={handle}
                         onPointerDown={(event) => startDrag(event, handle)}
-                        onPointerMove={continueDrag}
+                        onPointerMove={(event) => {
+                          event.stopPropagation(); // the canvas would do it again
+                          continueDrag(event);
+                        }}
                         onPointerUp={(event) => {
                           event.stopPropagation();
                           stopDrag();
                         }}
+                        style={{ cursor: CURSORS[handle][rotation % 2] }}
                         className={`designer-handle ${HANDLES[handle]}`}
                       />
                     ))}
@@ -274,21 +321,7 @@ function Drawing({ piece, field, style }) {
 
   useLayoutEffect(() => {
     if (!piece) return;
-    const { width, height, bits } = piece;
-    const canvas = ref.current;
-    Object.assign(canvas, { width, height });
-    const context = canvas.getContext('2d');
-    const image = context.createImageData(width, height);
-    const pixels = new Uint32Array(image.data.buffer);
-    const bytes = atob(bits);
-    const row = Math.ceil(width / 8);
-    const color = isLight ? 0xffffffff : 0xff000000;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if ((bytes.charCodeAt(y * row + (x >> 3)) >> (7 - (x & 7))) & 1) pixels[y * width + x] = color;
-      }
-    }
-    context.putImageData(image, 0, 0);
+    paint(ref.current, piece, isLight);
   }, [piece, isLight]);
 
   if (!piece) return null;

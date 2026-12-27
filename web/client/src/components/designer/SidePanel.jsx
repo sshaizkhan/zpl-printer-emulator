@@ -1,10 +1,10 @@
-import { Barcode, Circle, Hexagon, Image, Slash, Square, Type } from 'lucide-react';
+import { useState } from 'react';
+import { Barcode, ChevronDown, ChevronUp, Circle, Copyright, Hexagon, Image, Slash, Square, Type } from 'lucide-react';
 import { describeField } from '@core/designer/parse.mjs';
 import { readContent } from '@core/designer/edit.mjs';
 import { useDesign } from '../../design';
-import { Field, Input } from '../ui/fields';
 import { DRAG_TYPE } from './Canvas';
-import { ELEMENTS } from './insert';
+import { ELEMENTS, MORE_ELEMENTS } from './insert';
 
 const ICONS = {
   text: Type,
@@ -14,21 +14,24 @@ const ICONS = {
   ellipse: Circle,
   diagonal: Slash,
   image: Image,
+  symbol: Copyright,
 };
 
-/** The elements to add, those on the label, and its variables. */
-export default function SidePanel({ items, variables, onAdd }) {
-  const { selection, select, values, setValue } = useDesign();
+/** The elements to add, and those on the label. children are shown below. */
+export default function SidePanel({ items, onAdd, children }) {
+  const { selection, select } = useDesign();
+  const [showsMore, setShowsMore] = useState(false);
 
   return (
     <div className="designer-side">
       <section aria-label="Add">
         <h3 className="mb-2 text-xs font-medium text-muted">Add</h3>
         <div className="designer-elements">
-          {ELEMENTS.map(({ id, label, icon: Icon }) => (
+          {[...ELEMENTS, ...(showsMore ? MORE_ELEMENTS : [])].map(({ id, label, title, icon: Icon, asks }) => (
             <button
               key={id}
-              draggable={id !== 'image'}
+              draggable={!asks}
+              title={title}
               onDragStart={({ dataTransfer }) => dataTransfer.setData(DRAG_TYPE, id)}
               onClick={() => onAdd(id)}
               className="flex h-16 flex-col items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
@@ -37,6 +40,13 @@ export default function SidePanel({ items, variables, onAdd }) {
               {label}
             </button>
           ))}
+          <button
+            aria-expanded={showsMore}
+            onClick={() => setShowsMore(!showsMore)}
+            className="btn designer-more h-8 gap-1 px-1 text-xs"
+          >
+            {showsMore ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {showsMore ? 'Fewer' : 'More'}
+          </button>
         </div>
       </section>
 
@@ -70,27 +80,7 @@ export default function SidePanel({ items, variables, onAdd }) {
         </ul>
       </section>
 
-      <section aria-label="Variables" className="designer-lists">
-        <h3 className="mb-2 text-xs font-medium text-muted">Variables</h3>
-        {variables.length ? (
-          <div className="flex flex-col gap-2.5">
-            {variables.map((name) => (
-              <Field key={name} label={name}>
-                <Input
-                  className="!h-8"
-                  value={values[name] ?? ''}
-                  placeholder={`{{${name}}}`}
-                  onChange={({ target }) => setValue(name, target.value)}
-                />
-              </Field>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs leading-relaxed text-muted">
-            Write <code>{'{{name}}'}</code> in a text or barcode for what your application fills in.
-          </p>
-        )}
-      </section>
+      {children}
     </div>
   );
 }

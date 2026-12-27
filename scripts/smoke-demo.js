@@ -84,11 +84,31 @@ async function check(browser, origin) {
   const canvas = page.getByRole('application', { name: 'Label' });
   await canvas.locator('canvas').nth(13).waitFor(); // the example has 13 elements
   await page.getByLabel('Diameter').fill('20');
-  await page.locator('.zpl-editor pre', { hasText: '^GC160,' }).waitFor();
+  const zpl = page.getByRole('textbox', { name: 'ZPL of the label' });
+  await zpl.getByText('160,').first().waitFor();
   await page.getByRole('button', { name: 'Print', exact: true }).click();
   await page.getByRole('button', { name: 'Labels', exact: true }).click();
   await waitForLabels(1);
   console.log('Designs a label and prints it');
+
+  await page.goto('about:blank');
+  await page.goto(
+    `${origin}${BASE}#zpl=${Buffer.from('^XA^FO9,9^A0N,60^FD{{who}}^FS^XZ').toString('base64')}&name=Linked`
+  );
+  await page.getByRole('tab', { name: 'Linked' }).waitFor();
+  const [table, names] = [
+    page.getByLabel('Table file'),
+    'who\nAnn\nA name that is much too long for this label, whatever it is\n',
+  ];
+  await table.setInputFiles({ name: 'names.csv', mimeType: 'text/csv', buffer: Buffer.from(names) });
+  await page.getByRole('button', { name: 'Check all rows' }).click();
+  await page.getByText('1 of 2 rows have problems').waitFor();
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await zpl.click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('^g');
+  await page.getByRole('option', { name: '^GB' }).waitFor();
+  console.log('Opens a link, checks the rows of a table and completes commands');
 
   const licenses = await page.request.get(`${origin}${BASE}licenses/THIRD_PARTY.txt`);
   assert.equal(licenses.status(), 200);

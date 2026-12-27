@@ -165,6 +165,9 @@
   .designer-elements > button {
     @apply w-[72px] flex-none;
   }
+  .designer-more {
+    @apply self-center;
+  }
   .designer-lists {
     @apply hidden;
   }
@@ -209,6 +212,9 @@
     .designer-elements {
       @apply grid grid-cols-2 overflow-visible;
     }
+    .designer-more {
+      @apply col-span-2;
+    }
     .designer-lists {
       @apply block;
     }
@@ -234,25 +240,85 @@
     @apply -bottom-[5px] -right-[5px];
   }
 
-  /* A transparent text field on top of the same text in color */
+  /* CodeMirror in the colors of the page */
   .zpl-editor {
-    @apply relative min-w-0 flex-1 font-mono text-[12.5px] leading-[1.6];
+    @apply min-w-0 flex-1 overflow-hidden;
   }
-  .zpl-editor > * {
-    @apply absolute inset-0 m-0 h-full w-full overflow-y-scroll whitespace-pre-wrap border-0 px-4 py-3;
-    font: inherit;
-    letter-spacing: normal;
-    overflow-wrap: anywhere;
+  .zpl-editor .cm-editor {
+    @apply h-full bg-surface text-[12.5px] text-ink outline-none;
   }
-  .zpl-editor > pre {
-    @apply text-ink;
+  .zpl-editor .cm-editor .cm-scroller {
+    @apply font-mono leading-[1.6];
   }
-  .zpl-editor > textarea {
-    @apply resize-none bg-transparent text-transparent outline-none;
+  .zpl-editor .cm-editor .cm-content {
+    @apply py-2;
     caret-color: rgb(var(--ink));
   }
-  .zpl-editor mark {
-    @apply rounded-sm bg-accent/[0.16] text-ink;
+  .zpl-editor .cm-editor .cm-line {
+    overflow-wrap: anywhere;
+  }
+  .zpl-editor .cm-editor .cm-cursor {
+    border-left-color: rgb(var(--ink));
+  }
+  .zpl-editor .cm-editor .cm-gutters {
+    @apply border-r-0 bg-surface text-muted/70;
+  }
+  .zpl-editor .cm-editor .cm-activeLineGutter {
+    @apply bg-transparent text-ink;
+  }
+  .zpl-editor .cm-editor .cm-activeLine {
+    @apply bg-ink/[0.03];
+  }
+  .zpl-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+    @apply bg-accent/25;
+  }
+  .zpl-editor .cm-editor .cm-foldPlaceholder {
+    @apply mx-1 border-line bg-sunken px-1.5 text-muted;
+  }
+  .zpl-command {
+    @apply text-accent;
+  }
+  .zpl-comment {
+    @apply text-muted;
+  }
+  .zpl-variable {
+    @apply text-ok;
+  }
+  .zpl-selected {
+    @apply rounded-sm bg-accent/[0.16];
+  }
+  .zpl-editor .cm-editor .cm-tooltip {
+    @apply overflow-hidden rounded-lg border-line bg-surface text-ink shadow-xl;
+  }
+  .zpl-editor .cm-editor .cm-tooltip-autocomplete > ul {
+    @apply font-mono text-xs;
+  }
+  .zpl-editor .cm-editor .cm-tooltip-autocomplete > ul > li {
+    @apply px-2 py-1;
+  }
+  .zpl-editor .cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
+    @apply bg-button text-white;
+  }
+  .zpl-editor .cm-editor .cm-completionDetail {
+    @apply font-sans not-italic opacity-75;
+  }
+  .zpl-editor .cm-editor .cm-completionMatchedText {
+    @apply no-underline;
+  }
+  .zpl-editor .cm-editor .cm-diagnostic {
+    @apply px-2 py-1 font-sans text-xs;
+  }
+  .zpl-editor .cm-editor .cm-panels {
+    @apply border-line bg-surface text-ink;
+  }
+  .zpl-editor .cm-editor .cm-textfield {
+    @apply border-line bg-surface;
+  }
+  .zpl-editor .cm-editor .cm-button {
+    @apply rounded border-line bg-sunken bg-none;
+  }
+  .zpl-editor .cm-editor .cm-searchMatch {
+    @apply bg-warn/30;
   }
 
   /* The front of the virtual printer. It is dark in both themes, like the real one. */

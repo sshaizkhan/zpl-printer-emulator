@@ -8,13 +8,14 @@ const AT_ONCE = 6; // so that a large label appears bit by bit
  * What the printer draws for each field: { piece, dx, dy, error }, with the printed part of the label and how far
  * it has to be moved. While a changed field is drawn, this is what was there before, moved along with the field.
  * piece is null when nothing is printed, and undefined when that is not known yet.
+ * drawnFor is { opened, files }: numbers that change with the design, and with the files that the printer has stored.
  */
-export function usePieces(printerId, density, zpls, fields, { width, height }, opened) {
+export function usePieces(printerId, density, zpls, fields, { width, height }, { opened, files }) {
   const cache = useRef(new Map());
   const shown = useRef({ opened, items: [] }); // of the same design
   const busy = useRef(false);
   const [, setVersion] = useState(0);
-  const prefix = `${printerId} ${density} ${width}x${height} `;
+  const prefix = `${printerId} ${files} ${density} ${width}x${height} `;
   const missing = [...new Set(zpls.filter((zpl) => !cache.current.has(prefix + zpl)))].slice(0, AT_ONCE);
 
   // One request at a time. After it, the effect runs again for what has changed meanwhile.

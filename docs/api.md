@@ -28,6 +28,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | GET | `/api/login` | See whether there is a password, and whether this browser is logged in: `{ "required": true, "loggedIn": false }` |
 | POST | `/api/login` | Log a browser in with `{ "password": "..." }`. The answer sets a cookie |
 | POST | `/api/logout` | Log the browser out |
+| GET | `/api/commands` | List the commands of ZPL: `[{ "name": "^LH", "label": "Origin of the label", "parameters": [{ "name": "x position", "expected": "a number from 0 to 32000" }, ...] }]` |
 | GET | `/api/printers` | List all printers and get state |
 | POST | `/api/printers` | Add a new printer |
 | DELETE | `/api/printers/:printerId` | Remove a printer (requires at least one remaining) |
@@ -37,6 +38,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | POST | `/api/printers/:printerId/tcp/stop` | Stop TCP server for printer |
 | POST | `/api/printers/:printerId/print` | Print ZPL sent as `text/plain` |
 | POST | `/api/printers/:printerId/check` | [Check](#check-zpl) ZPL sent as `text/plain` without printing it |
+| GET | `/api/printers/:printerId/files` | List what the printer has [stored](#stored-formats-and-graphics): `[{ "name": "E:LOGO.GRF", "size": 1200 }]`, with the size in bytes |
 | GET | `/api/printers/:printerId/status` | See whether faults hold labels |
 | GET | `/api/printers/:printerId/labels` | Get labels for a printer, or only those that [match](#labels) |
 | GET | `/api/printers/:printerId/labels/wait` | [Wait](#wait-for-labels) until labels are printed |
@@ -45,7 +47,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | DELETE | `/api/printers/:printerId/labels` | Clear all labels for a printer |
 | DELETE | `/api/printers/:printerId/labels/:labelId` | Remove one label |
 
-The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/status` and `/api/labels`, including everything below `labels`.
+The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/files`, `/api/status` and `/api/labels`, including everything below `labels`.
 
 Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
 
@@ -87,6 +89,23 @@ It checks:
 - **Layout:** fields that start outside the label or are cut off, for the paper that is set for the printer, and texts that need more lines than their `^FB` allows. Texts with placeholders such as `{{name}}` are not checked for that. Labels of more than 16 million dots are only checked for where fields start.
 
 The parameters of commands that set up the printer, such as `^MM` or `^PR`, are not checked.
+
+## Links with a label
+
+The address of the web app or of the [online demo](https://sshaizkhan.github.io/zpl-printer-emulator/) can contain a label, which then opens in the designer. **Share** makes such links, and your application can too. Everything is after the `#`, which browsers do not send to the server:
+
+```js
+const link = `http://localhost:4000/#zpl=${encodeURIComponent(btoa('^XA^FO50,50^A0N,50^FDHello^FS^XZ'))}&name=Hello`;
+```
+
+| Parameter | Meaning |
+|---|---|
+| `zpl` | The ZPL in UTF-8, as Base64 |
+| `zplz` | Instead of `zpl`, for shorter links: the ZPL compressed with raw DEFLATE, as Base64 with `-` and `_` |
+| `name` | The name of the label |
+| `values` | The values of its variables as JSON, such as `{"name":"Alex"}` |
+| `open`, `close` | What stands before and after the name of a variable, if not `{{` and `}}` |
+| `dpmm` | The dots per mm that the label is made for |
 
 ## Labels
 
@@ -186,7 +205,7 @@ To refuse connections, use `tcp/stop`.
 
 ## Stored formats and graphics
 
-Formats stored with `^DF`, graphics stored with `~DG` or `~DY`, and labels saved as an image with `^IS` stay in the printer until they are deleted. Each printer has its own. Like on a real printer, a restart clears drive `R:`, which is used when the ZPL names none, and keeps what is on `E:`, `B:` and `A:`. Delete them all before a test that must not depend on an earlier one:
+Formats stored with `^DF`, graphics stored with `~DG` or `~DY`, fonts stored with `~DU` or `~DY`, and labels saved as an image with `^IS` stay in the printer until they are deleted. Each printer has its own. Like on a real printer, a restart clears drive `R:`, which is used when the ZPL names none, and keeps what is on `E:`, `B:` and `A:`. Delete them all before a test that must not depend on an earlier one:
 
 ```bash
 curl -X POST localhost:4000/api/print -H 'Content-Type: text/plain' -d '^XA^IDR:*.*^FS^IDE:*.*^FS^XZ'
