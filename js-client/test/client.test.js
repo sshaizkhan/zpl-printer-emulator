@@ -3,6 +3,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
+const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
@@ -244,4 +245,14 @@ test('an emulator with a password only answers a client that has it', async (t) 
   await assert.rejects(new ZplPrinter(address, { password: 'wrong' }).ready(), refused(/refuses the password/));
   await assert.rejects(new ZplPrinter(address).ready(), refused(/needs a password/));
   await assert.rejects(ZplPrinter.create(address, { password: 'wrong' }), refused(/refuses the password/));
+});
+
+test('another server than the emulator is reported', async (t) => {
+  const other = http.createServer((req, res) => res.writeHead(502).end('<h1>Bad gateway</h1>'));
+  await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve));
+  t.after(() => other.close());
+  await assert.rejects(new ZplPrinter(`http://127.0.0.1:${other.address().port}`).labels(), (err) => {
+    assert.match(err.message, /is not a ZPL printer emulator, or an old version \(GET .*labels\?? returned 502\)/);
+    return err instanceof ZplPrinterError && err.status === 502;
+  });
 });

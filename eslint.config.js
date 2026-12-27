@@ -14,6 +14,7 @@ module.exports = [
     },
   },
   { files: ['**/*.js'], ignores: ['web/client/**'], languageOptions: { sourceType: 'commonjs' } },
+  { files: ['browser-tests/*.js'], languageOptions: { globals: globals.browser } }, // in page.evaluate()
   {
     files: ['web/client/**/*.{js,jsx}'],
     plugins: { react, 'react-hooks': reactHooks },

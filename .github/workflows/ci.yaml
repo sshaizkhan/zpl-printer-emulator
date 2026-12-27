@@ -286,3 +286,55 @@ jobs:
           "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
       - name: Open the demo and print a label
         run: NODE_PATH="$RUNNER_TEMP/playwright/node_modules" node scripts/smoke-demo.js
+
+  browser:
+    name: Web interface (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [ firefox, webkit ] # Chromium is used to measure the coverage
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install and build
+        run: |
+          for folder in core web/server web/client browser-tests; do
+            (cd "$folder" && npm ci)
+          done
+          npm run build --prefix web/client
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        working-directory: browser-tests
+      - run: npx playwright test --project=${{ matrix.browser }}
+        working-directory: browser-tests
+
+  coverage:
+    name: Web interface (chromium) and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          for folder in core web/server web/client browser-tests; do
+            (cd "$folder" && npm ci)
+          done
+      - run: npx playwright install --with-deps chromium
+        working-directory: browser-tests
+      - name: Run all tests, and check that they cover enough of the code
+        run: npm run coverage
+        working-directory: browser-tests
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage
+          path: |
+            coverage
+            !coverage/node
+            !coverage/client

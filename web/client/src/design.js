@@ -11,7 +11,15 @@ const snapshotOf = ({ name, zpl, values, delimiters }) => ({ name, zpl, values, 
 let lastId = 0;
 
 /** A tab with a design. Its ZPL is all there is: elements are read from it, see @core/designer/parse.mjs. */
-const newTab = ({ name = '', zpl, values = {}, delimiters = DELIMITERS, table = null, isSaved = true }) => {
+const newTab = ({
+  name = '',
+  zpl,
+  values = {},
+  delimiters = DELIMITERS,
+  table = null,
+  isSaved = true,
+  isStart = false,
+}) => {
   const text = zpl?.replace(/\r\n?/g, '\n') ?? null; // the editor only has these line breaks
   return {
     id: ++lastId,
@@ -22,6 +30,7 @@ const newTab = ({ name = '', zpl, values = {}, delimiters = DELIMITERS, table = 
     // Rows for the variables: { fileName, columns, rows, mapping, row }, where mapping has a column by variable
     table,
     savedZpl: isSaved ? text : null,
+    isStart, // comes from a template, so nothing is lost without it
     selection: [], // indexes of fields
     labelNumber: 0,
     rotation: 0, // of the view, in quarters
@@ -99,12 +108,13 @@ export const useDesign = create((set, get) => {
       set({ ...future[0], past: [...past, snapshotOf(get())], future: future.slice(1), selection: [] });
     },
 
-    /** Open a design in a new tab, or in the current one if nothing was done there. */
+    /** Open a design in a new tab, or in the current one if it only has a template. */
     open: (design) => {
       const state = get();
       const tab = newTab(design);
       const tabs = tabsOf(state);
-      const isUntouched = state.zpl === null || (!state.past.length && !state.future.length && !isChanged(state));
+      const isUntouched =
+        state.zpl === null || (state.isStart && !state.past.length && !state.future.length && !isChanged(state));
       if (isUntouched) tabs[tabs.findIndex(({ id }) => id === state.id)] = tab;
       else tabs.push(tab);
       show(tab, tabs);
@@ -120,7 +130,7 @@ export const useDesign = create((set, get) => {
       const all = tabsOf(state);
       const index = all.findIndex((tab) => tab.id === id);
       const tabs = all.filter((tab) => tab.id !== id);
-      if (!tabs.length) tabs.push(newTab({ zpl: '' }));
+      if (!tabs.length) tabs.push(newTab({ zpl: '', isStart: true }));
       if (id === state.id) show(tabs[Math.min(index, tabs.length - 1)], tabs);
       else set({ tabs });
     },
@@ -147,9 +157,10 @@ export const isChanged = ({ zpl, savedZpl }) => zpl !== savedZpl && !!zpl?.trim(
 
 /** The values of the variables, where those of the row that is shown count more. */
 export function valuesOf({ values, table }, row = table?.row) {
-  if (!table) return values;
+  const typed = Object.fromEntries(Object.entries(values).filter(([, value]) => value));
+  if (!table) return typed;
   const fromRow = Object.entries(table.mapping).map(([name, column]) => [name, table.rows[row][column]]);
-  return { ...values, ...Object.fromEntries(fromRow) };
+  return { ...typed, ...Object.fromEntries(fromRow) };
 }
 
 function save() {
@@ -165,6 +176,7 @@ function save() {
           ...snapshotOf(tab),
           ...(withTables && { table: tab.table }),
           isSaved: !isChanged(tab),
+          isStart: tab.isStart && !tab.past.length && !isChanged(tab),
         })),
       })
     );

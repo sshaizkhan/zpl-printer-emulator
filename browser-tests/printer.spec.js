@@ -1,0 +1,341 @@
+// The virtual printer, its labels, and the panels beside it
+const net = require('node:net');
+const { PNG } = require('../core/node_modules/pngjs');
+const { beforeReload, button, copied, expect, file, notice, saved, test, view } = require('./app');
+
+const label = (text) => `^XA^FO50,50^A0N,60^FD${text}^FS^XZ`;
+
+/** Print as an application does. */
+const printTo = ({ port }, zpl) =>
+  new Promise((resolve, reject) => {
+    const socket = net.connect(port, '127.0.0.1', () => socket.end(zpl));
+    socket.on('error', reject).on('close', resolve).resume();
+  });
+
+const stripOf = (page) => page.getByTitle('Open this label');
+const listOf = (page) => page.getByRole('region', { name: 'Printed labels' });
+const thumbnails = (page) =>
+  listOf(page)
+    .getByRole('button')
+    .filter({ has: page.locator('img') });
+const panel = (page, name) => page.getByRole('form', { name });
+const openPanel = async (page, name) => {
+  await button(page, name).click();
+  return panel(page, name);
+};
+const display = (page) => page.locator('.printer-display');
+
+test('shows what applications print, and tears it off', async ({ page, server }) => {
+  await expect(page.getByRole('heading', { name: 'Waiting for a label' })).toBeVisible();
+  await expect(button(page, 'Tear off')).toBeDisabled();
+  await button(page, 'Copy the command').click();
+  expect(await copied(page)).toEqual([`nc -w 1 127.0.0.1 ${server.port} < label.zpl`]);
+
+  await printTo(server, label('One') + label('Two') + label('Three'));
+  await expect(stripOf(page)).toHaveCount(3);
+  await expect(display(page)).toContainText('Printing');
+  await expect(display(page)).toContainText('Ready');
+  await button(page, 'Tear off 3 labels').click();
+  await expect(page.locator('.strip-torn')).toHaveCount(1); // falls
+  await expect(page.locator('.strip-torn')).toHaveCount(0);
+  await expect(stripOf(page)).toHaveCount(0);
+  await expect(thumbnails(page)).toHaveCount(3);
+
+  await page.reload(); // torn off labels stay so
+  await expect(thumbnails(page)).toHaveCount(3);
+  await expect(stripOf(page)).toHaveCount(0);
+});
+
+test('does not move the paper for people who do not want that', async ({ page, server }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await printTo(server, label('One'));
+  await expect(button(page, 'Tear off')).toBeEnabled();
+  await button(page, 'Tear off').click();
+  await expect(stripOf(page)).toHaveCount(0);
+  await expect(page.locator('.strip-torn')).toHaveCount(0);
+});
+
+test('looks at one label, downloads, edits and deletes it', async ({ page, server }) => {
+  await printTo(server, label('One') + label('Two'));
+  await expect(thumbnails(page)).toHaveCount(2);
+  await thumbnails(page).nth(1).click(); // the older one
+  await expect(page.getByTitle('Back to the printer')).toBeVisible();
+  await button(page, 'Edit ZPL').click();
+  await expect(panel(page, 'Send ZPL').getByLabel('ZPL', { exact: true })).toHaveValue(label('One'));
+
+  const { name, content } = await saved(page, () => page.getByTitle('Download').click());
+  expect(name).toMatch(/^label-.*\.png$/);
+  expect(PNG.sync.read(content).width).toBe(812);
+
+  await button(page, 'Actual size').click();
+  await expect(page.locator('.stage img')).toHaveJSProperty('width', 812);
+  await button(page, 'Actual size').click();
+  await button(page, 'Delete').click();
+  await expect(thumbnails(page)).toHaveCount(1);
+  await expect(stripOf(page)).toHaveCount(1); // back at the printer
+
+  await stripOf(page).click();
+  await page.getByTitle('Back to the printer').click();
+  await expect(display(page)).toBeVisible();
+  await button(page, 'Actual size').click(); // of the newest label
+  await expect(page.locator('.stage img')).toHaveJSProperty('width', 812);
+  await page.getByTitle('Open in the designer').click();
+  await expect(page.getByRole('textbox', { name: 'ZPL of the label' })).toContainText(label('Two'));
+});
+
+test('the paper is out at once when the page was hidden', async ({ page, server }) => {
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { get: () => true });
+  });
+  await printTo(server, label('One') + label('Two'));
+  await expect(stripOf(page)).toHaveCount(2);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('.strip').first()).not.toHaveAttribute('style', /translateY/);
+  await expect(display(page)).toContainText('Ready');
+});
+
+test('a deleted label leaves no gap in the strip', async ({ page, server }) => {
+  await printTo(server, label('One') + label('Two') + label('Three'));
+  await expect(button(page, 'Tear off 3 labels')).toBeEnabled();
+  await server.printer.removeLabel(server.printer.labels[1].id);
+  await expect(stripOf(page)).toHaveCount(2);
+  await expect(async () => {
+    const [first, second] = await Promise.all([0, 1].map((i) => stripOf(page).nth(i).boundingBox()));
+    expect(Math.abs(second.y - first.y - first.height)).toBeLessThan(1);
+  }).toPass();
+});
+
+test('shows all labels, and asks before it deletes them', async ({ page, server }) => {
+  await printTo(server, label('One') + label('Two'));
+  await button(page, 'Show all labels').click();
+  await expect(display(page)).toHaveCount(0);
+  await thumbnails(page).nth(1).click();
+  await expect(page.getByTitle('Back to the printer')).toBeVisible();
+
+  const dialog = page.getByRole('dialog', { name: 'Delete labels' });
+  await button(page, 'Delete all labels').click();
+  await expect(dialog).toContainText('Delete all 2 labels of this printer?');
+  await button(dialog, 'Cancel').click();
+  await expect(thumbnails(page)).toHaveCount(2);
+  await button(page, 'Delete all labels').click();
+  await button(dialog, 'Delete labels').click();
+  await expect(listOf(page)).toHaveCount(0);
+  expect(server.printer.labels).toEqual([]);
+});
+
+test('turns the printer off and on, and prints a sample', async ({ page, server }) => {
+  const power = page.getByRole('switch', { name: 'Accept connections' });
+  await expect(power).toBeChecked();
+  await power.click();
+  await expect(page.getByRole('heading', { name: 'This printer is off' })).toBeVisible();
+  await expect(display(page)).toContainText('Offline');
+  await expect(printTo(server, label('One'))).rejects.toThrow('ECONNREFUSED');
+  await button(page, 'Print a sample').click();
+  await expect(stripOf(page)).toHaveCount(1);
+  await button(page, 'Tear off').click();
+  await button(page, 'Turn on').click();
+  await expect(power).toBeChecked();
+  await printTo(server, label('One'));
+  await expect(stripOf(page)).toHaveCount(1);
+});
+
+test('tells when the port is already in use', async ({ page, server }) => {
+  const other = net.createServer().listen(0, '127.0.0.1');
+  await new Promise((resolve) => other.on('listening', resolve));
+  const settings = await openPanel(page, 'Settings');
+  await settings.getByLabel('Port').fill(String(other.address().port));
+  await button(settings, 'Save changes').click();
+  await expect(notice(page, /already in use/)).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Accept connections' })).not.toBeChecked();
+  await button(notice(page, /already in use/).locator('..'), 'Dismiss').click();
+  await expect(notice(page, /already in use/)).toHaveCount(0);
+  other.close();
+});
+
+test('adds, selects and removes printers', async ({ page, server }) => {
+  const list = page.getByRole('navigation', { name: 'Printers' });
+  await expect(list.getByTitle(/^Remove/)).toHaveCount(0); // not the only one
+  await button(page, 'Add printer').click();
+  await expect(page.getByRole('heading', { name: 'Printer 2' })).toBeVisible();
+  await printTo(server, label('One'));
+  await expect(listOf(page)).toHaveCount(0); // it is on the other printer
+  await list.getByRole('button', { name: /Printer 1 \d+/ }).click();
+  await expect(thumbnails(page)).toHaveCount(1);
+
+  await list.getByRole('button', { name: /Printer 2 \d+/ }).hover();
+  await button(page, 'Remove Printer 2').click();
+  await button(page, 'Cancel').click();
+  await button(page, 'Remove Printer 2').click();
+  await button(page.getByRole('dialog'), 'Remove printer').click();
+  await expect(list.getByText('Printer 2')).toHaveCount(0);
+  expect(server.printers.list).toHaveLength(1);
+});
+
+test('sends ZPL, and shows the reply', async ({ page }) => {
+  const form = await openPanel(page, 'Send ZPL');
+  const zpl = form.getByLabel('ZPL', { exact: true });
+  await expect(button(form, 'Send')).toBeDisabled();
+  await button(form, 'Hello World').click();
+  await expect(form.getByText('No mistakes found')).toBeVisible();
+  await zpl.press('ControlOrMeta+Enter');
+  await expect(stripOf(page)).toHaveCount(1);
+
+  await form.locator('input[type=file]').setInputFiles(file('status.zpl', '~HS'));
+  await button(form, 'Send').click();
+  await expect(form.locator('.reply')).toContainText('<STX>030,0,0,1218');
+
+  await zpl.fill(`${label('One')}\n^XA^QQ^XZ`);
+  const problem = form.getByRole('region', { name: 'Problems' }).getByRole('button');
+  await expect(problem).toContainText('line 2');
+  await problem.click();
+  const selected = await zpl.evaluate(({ value, selectionStart, selectionEnd }) =>
+    value.slice(selectionStart, selectionEnd)
+  );
+  expect(selected).toContain('^QQ');
+
+  await view(page, 'Designer').click();
+  await button(form, 'Shipping label').click();
+  await button(form, 'Send').click();
+  await expect(notice(page, 'Sent to the printer')).toBeVisible(); // the labels are not in view
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+});
+
+test('tells when the server cannot be reached', async ({ open }) => {
+  const page = await open('', { allowed: /Failed to load|NetworkError|access control|Cross-Origin/ });
+  await page.route('**/print', (route) => route.abort());
+  await button(page, 'Print a sample').click();
+  await expect(notice(page, 'Not printed: Could not reach the server')).toBeVisible();
+  await page.route('**/print', (route) => route.fulfill({ status: 502, body: 'Bad gateway' }));
+  await button(page, 'Print a sample').click();
+  await expect(notice(page, 'Not printed: Server error (502)')).toBeVisible();
+  await page.route('**/config', (route) => route.abort());
+  const faults = await openPanel(page, 'Faults');
+  await faults.getByLabel('Paper out').click();
+  await expect(notice(page, 'Fault not changed')).toBeVisible();
+  await expect(faults.getByLabel('Paper out')).not.toBeChecked();
+});
+
+test('changes the settings', async ({ page, server }) => {
+  const form = await openPanel(page, 'Settings');
+  await form.getByLabel('Name').fill('Warehouse');
+  await form.getByLabel('Model').fill('ZT411');
+  await form.getByLabel('Width').fill('100');
+  await form.getByLabel('Height').fill('50');
+  await form.getByRole('combobox', { name: 'Unit' }).selectOption('millimeters (mm)');
+  await form.getByRole('combobox', { name: 'Print density' }).selectOption('12 dpmm (300 dpi)');
+  await expect(form.getByLabel('Folder')).toHaveCount(0);
+  await form.getByLabel('Save labels to disk').check();
+  await expect(form.getByLabel('Folder')).toHaveValue(/labels$/);
+  await form.getByRole('combobox', { name: 'File type' }).selectOption('RAW');
+  await button(form, 'Save changes').click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Warehouse' })).toBeVisible();
+  await expect(display(page)).toContainText('100 x 50 mm');
+  const { name, model, density, unit, filetype } = server.printer.settings;
+  expect([name, model, density, unit, filetype]).toEqual(['Warehouse', 'ZT411', '12', '3', '3']);
+
+  await openPanel(page, 'Settings');
+  await form.getByLabel('Use the size in the ZPL').check();
+  await button(form, 'Save changes').click();
+  await expect(display(page)).toContainText('Size from the ZPL, or 100 x 50 mm');
+  await openPanel(page, 'Settings');
+  await form.getByLabel('Name').fill('Not saved');
+  await button(form, 'Cancel').click();
+  await expect(page.getByRole('heading', { name: 'Warehouse' })).toBeVisible();
+});
+
+test('chooses the folder with a dialog in the desktop app', async ({ open, context }) => {
+  await context.addInitScript(() => {
+    const answers = [undefined, '/home/me/labels']; // the first time, the user cancels
+    window.desktop = { chooseFolder: async () => answers.shift() };
+  });
+  const form = await openPanel(await open(), 'Settings');
+  await form.getByLabel('Save labels to disk').check();
+  const before = await form.getByLabel('Folder', { exact: true }).inputValue();
+  await form.getByRole('button', { name: /^Choose/ }).click();
+  await expect(form.getByLabel('Folder', { exact: true })).toHaveValue(before);
+  await form.getByRole('button', { name: /^Choose/ }).click();
+  await expect(form.getByLabel('Folder', { exact: true })).toHaveValue('/home/me/labels');
+});
+
+test('simulates faults, and prints what waited once they are gone', async ({ page, server }) => {
+  const faults = await openPanel(page, 'Faults');
+  await expect(faults.locator('.reply')).toContainText('ERRORS:         0 00000000 00000000');
+  await faults.getByLabel('Media Out').check();
+  await faults.locator('section', { hasText: '~HQES' }).getByLabel('Head Open').check();
+  await expect(faults.locator('.reply')).toContainText('ERRORS:         1 00000000 00000005');
+  await expect(page.getByRole('button', { name: 'Faults 2' })).toBeVisible();
+  await printTo(server, label('One'));
+  await expect(display(page)).toContainText('1 label waiting');
+  await expect(page.getByTitle(/^Not printing/)).toHaveCount(1);
+  await button(page, 'Clear and print').click();
+  await expect(stripOf(page)).toHaveCount(1);
+  await expect(faults.getByLabel('Paper out')).not.toBeChecked();
+
+  // Numbers apply when the user is done
+  await faults.getByLabel('Delay (ms)').fill('250');
+  expect(server.printer.settings.tcpDelay).toBeFalsy();
+  await faults.getByLabel('Delay (ms)').press('Enter');
+  await expect.poll(() => Number(server.printer.settings.tcpDelay)).toBe(250);
+  await faults.getByLabel('Drop after (bytes)').fill('9');
+  await faults.getByLabel('Drop after (bytes)').blur();
+  await expect.poll(() => Number(server.printer.settings.tcpDropAfter)).toBe(9);
+  await faults.getByLabel('Print, but never answer').check();
+  await faults.getByLabel('Do not answer, like printers').check();
+  await expect.poll(() => String(server.printer.settings.disableHqes)).toBe('true');
+  await expect(page.getByRole('button', { name: 'Faults 3' })).toBeVisible();
+  await button(faults, 'Close').click();
+  await expect(faults).toHaveCount(0);
+});
+
+test('keeps the theme, which first is that of the system', async ({ page }) => {
+  const root = page.locator('html');
+  await expect(root).not.toHaveClass(/dark/);
+  await button(page, 'Toggle dark mode').click();
+  await expect(root).toHaveClass(/dark/);
+  await page.reload();
+  await expect(root).toHaveClass(/dark/);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+
+  test('nothing is wider than the page', async ({ page, server }) => {
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    await printTo(server, label('One'));
+    await expect(stripOf(page)).toHaveCount(1);
+    for (const name of ['Designer', 'Examples', 'Labels']) {
+      await view(page, name).click();
+      expect(await fits(), name).toBe(true);
+    }
+    for (const name of ['Settings', 'Faults', 'Send ZPL']) {
+      const form = await openPanel(page, name);
+      await expect(form).toBeVisible();
+      expect(await fits(), name).toBe(true);
+      await button(form, 'Close').click();
+    }
+    await view(page, 'Examples').click();
+    await page.getByRole('combobox', { name: 'Example' }).selectOption('host-status');
+    await expect(page.getByRole('article', { name: 'Host status' })).toBeVisible();
+  });
+});
+
+test.describe('with a password', () => {
+  test.use({ serverOptions: { password: 'secret' } });
+
+  test('logs in and out', async ({ open }) => {
+    const page = await open('', { allowed: /401|403|WebSocket/ });
+    await page.getByLabel('Password').fill('wrong');
+    await button(page, 'Log in').click();
+    await expect(page.getByRole('alert')).toContainText(/password/i);
+    await button(page, 'Toggle dark mode').click();
+    await page.getByLabel('Password').fill('secret');
+    await button(page, 'Log in').click();
+    await expect(page.getByRole('heading', { name: 'Waiting for a label' })).toBeVisible();
+    await beforeReload(page);
+    await button(page, 'Log out').click();
+    await expect(page.getByLabel('Password')).toBeVisible();
+  });
+});

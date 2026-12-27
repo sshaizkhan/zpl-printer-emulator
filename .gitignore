@@ -1,5 +1,7 @@
 node_modules/
 dist/
+coverage/
+test-results/
 out/
 *.log
 __pycache__/

@@ -11,4 +11,6 @@ docs
 action
 action.yml
 examples
+browser-tests
+coverage
 *.md

@@ -1,10 +1,12 @@
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { promisify } = require('node:util');
 const { PNG } = require('pngjs');
 const { VirtualPrinter, defaults, fields, render } = require('..');
 
@@ -866,4 +868,30 @@ test('a format that only changes the size tells what it does', async () => {
     'The print width is now 600 dots',
     'The label length is now 400 dots',
   ]);
+});
+
+test('a port that does not exist is reported', async () => {
+  const printer = createPrinter({ port: '70000' });
+  const errors = [];
+  printer.on('server-error', (err) => errors.push(err.message));
+  const message = await printer.start();
+  assert.match(message, /port/i);
+  assert.deepEqual(errors, [message]);
+  assert.equal(printer.running, false);
+});
+
+// The online demo downloads the renderer. In a process of its own, because there can be only one copy.
+test('the renderer can be loaded again after that has failed', async () => {
+  const script = `
+    const labelize = require('./labelize');
+    const { readLabelize } = labelize;
+    let calls = 0;
+    labelize.readLabelize = () => (++calls === 1 ? Promise.reject(new Error('No connection')) : readLabelize());
+    const { render } = require('./render');
+    const draw = () => render('${LABEL}', { density: '8', width: '2', height: '1', unit: '1' });
+    draw().then(() => 'printed', (err) => err.message).then(async (first) => {
+      console.log(first, (await draw()).length > 100, calls);
+    });`;
+  const { stdout } = await promisify(execFile)(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..') });
+  assert.equal(stdout, 'No connection true 2\n');
 });

@@ -11,7 +11,7 @@ import { toDots, toGraphicField } from '../designer/image.mjs';
 import { fromLink, isLink, toLink } from '../designer/link.mjs';
 import { describeField, fillIn, fillInWithOffsets, parse, tokenize, variablesOf } from '../designer/parse.mjs';
 import { handlesOf, propertiesOf, resizeField } from '../designer/properties.mjs';
-import { labelSizeDots } from '../label-size.mjs';
+import { describeLabelSize, labelSizeDots } from '../label-size.mjs';
 
 const require = createRequire(import.meta.url);
 const { VirtualPrinter, defaults } = require('../index.js');
@@ -289,8 +289,10 @@ test('variables with other delimiters, and where they stand', () => {
   assert.equal(fillIn('^FD${a}{{b}}^FS', { a: '1', b: '2' }, dollar), '^FD1{{b}}^FS');
   assert.equal(fillIn('{{constructor}}', {}), '{{constructor}}');
 
+  assert.equal(fillIn('^FD{{a}}!^FS', { a: '' }), '^FD!^FS'); // an empty cell of a table
+
   const zpl = '^FD{{a}}x{{bb}}y^FS';
-  const { text, toOriginal } = fillInWithOffsets(zpl, { a: 'longer', bb: '' });
+  const { text, toOriginal } = fillInWithOffsets(zpl, { a: 'longer' });
   assert.equal(text, '^FDlongerx{{bb}}y^FS');
   for (const part of ['^FD', 'x', '{{bb}}', 'y', '^FS'])
     assert.equal(toOriginal(text.indexOf(part)), zpl.indexOf(part), part);
@@ -411,4 +413,38 @@ test('links can also be written by other programs', async () => {
   const plain = await fromLink(`#zpl=${Buffer.from('^XA^FD>>>???^FS^XZ').toString('base64')}`);
   assert.equal(plain.zpl, '^XA^FD>>>???^FS^XZ');
   assert.equal(isLink('#examples/host-status'), false);
+});
+
+test('Beautify keeps the text between commands', () => {
+  assert.equal(
+    beautify('! U1 getvar "device.name"\r\n^xa^fo9,9^gb9,9,9^fs^xz the end'),
+    '! U1 getvar "device.name"\n^XA\n^FO9,9^GB9,9,9^FS\n^XZ the end\n'
+  );
+  assert.equal(beautify(' no commands '), 'no commands\n');
+});
+
+test('a wide image is compressed', () => {
+  // More than 400 characters in a row need two letters that repeat them
+  const dots = new Uint8Array(3400);
+  dots[3399] = 1;
+  assert.equal(toGraphicField(dots, 3400), '^GFA,425,425,425,z0z0hO01');
+});
+
+test('the kind of a GS1 DataBar changes with data that suits it', () => {
+  const changed = change('^FO9,9^BRN,1,2^FD0123456789012^FS', 'kind', '6');
+  assert.match(changed, /\^BRN,6,2/);
+});
+
+test('a symbol keeps its proportions when it is resized', () => {
+  const zpl = '^XA^FO9,9^GSN,64,32^FDA^FS^XZ';
+  const fields = fieldsOf(zpl);
+  const drawn = { width: 32, height: 64 };
+  const resized = resizeField(zpl, fields, fields[0], 'se', { dx: 0, dy: 64, drawn });
+  assert.match(resized, /\^GSN,128,64/);
+});
+
+test('the size of a label is described in its unit and in mm', () => {
+  assert.equal(describeLabelSize({ width: '4', height: '6', unit: '1' }), '4 x 6 in (101.6 x 152.4 mm)');
+  assert.equal(describeLabelSize({ width: '10', height: '5', unit: '2' }), '10 x 5 cm (100.0 x 50.0 mm)');
+  assert.equal(describeLabelSize({ width: '', height: '', unit: '9' }), '4 x 6 in (101.6 x 152.4 mm)');
 });

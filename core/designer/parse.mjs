@@ -187,14 +187,15 @@ export const variablesOf = (zpl, delimiters = DELIMITERS) => [
 ];
 
 /**
- * The ZPL with the values of its variables. One without a value stays as it is. Returns the text, and
+ * The ZPL with the values of its variables. One without a value stays as it is, but not one whose value
+ * is an empty text. Returns the text, and
  * toOriginal(offset), which finds the same place in the ZPL with the variables.
  */
 export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
   const filled = []; // { start, end } in the text, and by how much the original is longer up to there
   let shift = 0;
   const text = zpl.replace(placeholders(delimiters), (placeholder, name, at) => {
-    const value = (Object.hasOwn(values, name) && values[name].replace(/[\^~]/g, ' ')) || placeholder;
+    const value = Object.hasOwn(values, name) ? values[name].replace(/[\^~]/g, ' ') : placeholder;
     const start = at - shift;
     shift += placeholder.length - value.length;
     filled.push({ start, end: start + value.length, at, shift });

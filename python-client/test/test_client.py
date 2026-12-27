@@ -8,7 +8,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
 from unittest import mock
 
 ROOT = Path(__file__).parents[2]
@@ -210,6 +212,28 @@ class Client(unittest.TestCase):
             ZplPrinter(nowhere).ready(timeout=0)
         with self.assertRaisesRegex(ValueError, "must start with http"):
             ZplPrinter("localhost:4000").ready()
+
+    def test_another_server_than_the_emulator_is_reported(self):
+        class Other(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(502)
+                self.end_headers()
+                self.wfile.write(b"<h1>Bad gateway</h1>")
+
+            def log_message(self, *_):
+                pass
+
+        with HTTPServer((HOST, 0), Other) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+            with self.assertRaisesRegex(ZplPrinterError, r"is not a ZPL printer emulator.* returned 502\)") as raised:
+                ZplPrinter(f"http://{HOST}:{server.server_port}").labels()
+            self.assertEqual(raised.exception.status, 502)
+            server.shutdown()
+
+    def test_waiting_only_explains_a_timeout(self):
+        with self.assertRaisesRegex(ZplPrinterError, "count must be a whole number") as raised:
+            self.printer.wait_for_labels(0)
+        self.assertEqual(raised.exception.status, 400)
 
     def test_an_emulator_that_does_not_answer_is_reported(self):
         with socket.create_server((HOST, 0)) as silent:

@@ -44,6 +44,38 @@ The GitHub Action needs the first two above as well:
 node --test action/test/action.test.js
 ```
 
+The label designer and the rest of the web interface are tested in a browser. Install one once, and build the web client after each change of it:
+
+```bash
+cd browser-tests && npm ci && npx playwright install chromium
+```
+
+```bash
+npm run build --prefix web/client && cd browser-tests && npm test -- --project=chromium
+```
+
+CI also runs these in Firefox and WebKit, the engine of Safari.
+
+`core/test/labels` has labels with an image of how they must look. If a change is meant to change them, write the images anew, and look at them before you commit:
+
+```bash
+cd core && UPDATE_LABELS=1 node --test test/labels.test.js
+```
+
+### Coverage
+
+This runs all tests above except the Python ones, in about a minute, and shows how much of the code they run. `coverage/index.html` marks the lines and branches that no test runs. CI fails below the minimum in `browser-tests/coverage.mjs`.
+
+```bash
+cd browser-tests && npm run coverage
+```
+
+For the Python client, use [coverage.py](https://coverage.readthedocs.io):
+
+```bash
+cd python-client && coverage run --branch --source zpl_printer_client -m unittest discover -s test && coverage report -m
+```
+
 ## Online demo
 
 The [online demo](https://sshaizkhan.github.io/zpl-printer-emulator/) is the web app with the printers of `web/server` in a web worker instead of a server. `web/client/vite.demo.js` lists the files that `web/client/src/demo` replaces. Build it, and open it at the address that the second command shows:

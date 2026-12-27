@@ -15,13 +15,14 @@ const LICENSES = path.join(__dirname, '..', '..', 'licenses');
  * The web server with its printers. The caller makes it listen, and starts the printers.
  * - store: keeps the settings and stored files of the printers, see config-store.js
  * - labelaryUrl: unset to render labels offline
+ * - client: folder with the built web client
  * - licenses: folder with the licences of the code and fonts in the client
  * - key: only answer requests that have it in the header X-App-Key
  * - password: people and programs need it to use the API and the labels, see login.js
  * - sessionMs: how long a browser stays logged in
  * Without a key and a password, everybody can use the server.
  */
-function createWebServer({ store, labelaryUrl, licenses = LICENSES, key, password, sessionMs }) {
+function createWebServer({ store, labelaryUrl, client = CLIENT, licenses = LICENSES, key, password, sessionMs }) {
   const app = express();
   const server = http.createServer(app);
   const login = new Login(password, { sessionMs, onEnd: (session) => io.in(session).disconnectSockets(true) });
@@ -46,7 +47,7 @@ function createWebServer({ store, labelaryUrl, licenses = LICENSES, key, passwor
   app.use((req, res, next) => (isAllowed(req) ? next() : res.status(403).json({ error: 'Not allowed' })));
   if (isPublic) app.use(cors());
   app.use('/api', createApi(printers, { labelaryUrl, login }));
-  app.use(express.static(CLIENT));
+  app.use(express.static(client));
   app.use('/licenses', express.static(licenses));
 
   io.on('connection', (socket) => {

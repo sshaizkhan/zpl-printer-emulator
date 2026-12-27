@@ -387,3 +387,19 @@ test('the commands of ZPL are listed, and the files that a printer has stored', 
     { name: 'R:DOT.GRF', size: 1 }
   );
 });
+
+test('a printer that is on moves to its new port', async () => {
+  const before = tcpPort;
+  tcpPort = await freePort();
+  assert.equal((await api('POST', '/api/config', { port: String(tcpPort) })).status, 200);
+  (await connect()).destroy();
+  await assert.rejects(
+    new Promise((resolve, reject) => net.connect(before, '127.0.0.1').on('connect', resolve).on('error', reject)),
+    /ECONNREFUSED/
+  );
+});
+
+test('a client may give up while it waits for a label', async () => {
+  await assert.rejects(fetch(`${base}/api/labels/wait?text=never`, { signal: AbortSignal.timeout(100) }), /timeout/);
+  assert.equal((await api('GET', '/api/labels')).status, 200);
+});
