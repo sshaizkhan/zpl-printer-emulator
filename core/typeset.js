@@ -165,23 +165,18 @@ function placeFields(zpl, dpmm, draw) {
     return [0, (isTypeset ? base : thickness) - start.top - end.height];
   }
 
-  // The shift of a text from right to left that is justified to the right. Its first letter stands before its
-  // position instead of after it, and the text goes on from there.
-  function shiftBackwards(origin, field, upright, { turn: direction, thickness, letterWidth, gap }) {
+  /**
+   * The shift of a text from right to left that is justified to the right. Its last letter ends about 0.7 letters
+   * before its position, as measured with Labelary. Labelize starts it as far after its position, or, upside down
+   * and upwards at ^FO, ends it there.
+   */
+  function shiftBackwards(origin, upright, { turn: direction, thickness, letterWidth, gap }) {
     // Drawn from left to right, so that it does not leave the label
-    const forwards = upright.replace(/\^FP\s*R/gi, '^FPH');
-    const height = 2 * thickness + 40;
-    const text = inkOf(drawField(`^FO0,0${forwards}`, height));
-    const hasCodes = find(field, 'FH');
-    const first = forwards.replace(
-      hasCodes ? /(\^(?:F[DV]|SN)(?:_[\dA-F]{2}|.))[^^]*/i : /(\^(?:F[DV]|SN).)[^^]*/i,
-      '$1'
-    );
-    const letter = inkOf(drawField(`^FO0,0${first}`, height));
-    if (!text.width || !letter.width) return [0, 0];
-    const rest = text.width - letter.width - letterWidth + gap;
-    const isBack = /[IB]/.test(direction);
-    const along = isBack ? -(rest + (origin === 'FO' ? Math.round(0.77 * letterWidth) : 0)) : rest;
+    const { left, width } = inkOf(drawField(`^FO0,0${upright.replace(/\^FP\s*R/gi, '^FPH')}`, 2 * thickness + 40));
+    if (!width) return [0, 0];
+    const length = width - left;
+    let along = Math.round(length + gap - 1.47 * letterWidth);
+    if (/[IB]/.test(direction)) along = origin === 'FO' ? Math.round(0.7 * letterWidth) - 1 - length : -along;
     return /[RB]/.test(direction) ? [0, along] : [along, 0];
   }
 
@@ -204,7 +199,7 @@ function placeFields(zpl, dpmm, draw) {
       const letterWidth = (name && toDots(wide)) || text.thickness;
       return {
         turn: text.turn,
-        shift: shiftBackwards(origin, field, upright, { ...text, letterWidth, gap: toDots(gap) }),
+        shift: shiftBackwards(origin, upright, { ...text, letterWidth, gap: toDots(gap) }),
       };
     }
     if (origin === 'FO' && !/[RB]/.test(text.turn)) return null; // Labelize does this

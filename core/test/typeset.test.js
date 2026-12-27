@@ -206,6 +206,7 @@ test('a text from right to left that is justified to the right goes on from its 
   await assertInk('^FT200,200,1^A0N,40^FPR^FDTest^FS', [171, 170, 235, 200]);
   await assertInk('^FO200,200,1^A0N,40^FPR^FDTest^FS', [171, 200, 235, 230]);
   await assertInk('^FT200,200,1^A0N,40^FPR,10^FDTe^FS', [172, 170, 217, 200]);
+  await assertInk('^FT200,200,1^A0N,40^FPR^FDWord^FS', [171, 170, 253, 200]);
   await assertInk('^FO200,200,1^A0R,40^FPR^FDTest^FS', [209, 171, 239, 235]);
   await assertInk('^FT200,200,1^A0I,40^FPR^FDTest^FS', [163, 199, 227, 229]);
   await assertInk('^FO200,200,1^A0I,60^FPR^FDTest^FS', [145, 214, 243, 259]);
