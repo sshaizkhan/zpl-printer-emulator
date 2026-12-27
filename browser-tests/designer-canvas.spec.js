@@ -78,6 +78,25 @@ test('moves an element with the mouse, and snaps to the edges of others', async 
   await designer.expectZpl(/\^FO\d+,197\^GB80/);
 });
 
+test('an element ends where the mouse button is released, however fast that is', async ({ design }) => {
+  const designer = await design(BOX);
+  await designer.drawn(1);
+  const [from, half, to] = await Promise.all([designer.at(140, 130), designer.at(160, 150), designer.at(180, 170)]);
+  await designer.page.keyboard.down('Alt'); // without snapping
+  await designer.page.mouse.move(...from);
+  await designer.page.mouse.down();
+  await designer.page.mouse.move(...half);
+  await designer.page.evaluate(([x, y]) => {
+    const target = document.elementFromPoint(x, y);
+    const at = { clientX: x, clientY: y, altKey: true, bubbles: true, pointerId: 1 };
+    // Nothing is drawn between these two
+    for (const type of ['pointermove', 'pointerup']) target.dispatchEvent(new PointerEvent(type, at));
+  }, to);
+  await designer.page.mouse.up();
+  await designer.page.keyboard.up('Alt');
+  await designer.expectZpl('^FO140,140^GB80');
+});
+
 test('a click selects the element on top, and a click beside it none', async ({ design }) => {
   const designer = await design(`${BOX}\n^FO120,110^GB30,30,30^FS`);
   await designer.drawn(2);

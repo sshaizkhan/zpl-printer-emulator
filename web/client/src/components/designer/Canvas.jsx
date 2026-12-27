@@ -40,7 +40,13 @@ export default function Canvas({
   const viewport = useRef(null);
   const paper = useRef(null);
   const [room, setRoom] = useState(null);
-  const [drag, setDrag] = useState(null);
+  const [drag, showDrag] = useState(null);
+  // The pointer can move and be released before React draws again, so its events need the latest state
+  const latestDrag = useRef(null);
+  const setDrag = (next) => {
+    latestDrag.current = next;
+    showDrag(next);
+  };
 
   useLayoutEffect(() => {
     const measure = () => setRoom({ width: viewport.current.clientWidth, height: viewport.current.clientHeight });
@@ -120,6 +126,7 @@ export default function Canvas({
     continueDrag(event);
   };
   const continueDrag = (event) => {
+    const drag = latestDrag.current;
     if (!drag) return;
     const point = pointOf(event);
     const [dx, dy] = [point.x - drag.start.x, point.y - drag.start.y];
@@ -157,6 +164,7 @@ export default function Canvas({
   };
 
   const stopDrag = () => {
+    const drag = latestDrag.current;
     if (drag?.type === 'move' && (drag.dx || drag.dy)) onMove(drag);
     if (drag?.type === 'resize') onResized();
     setDrag(null);
