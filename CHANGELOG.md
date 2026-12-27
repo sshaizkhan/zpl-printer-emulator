@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.10.1
 
 ### Fixed
 - The label designer closed an opened label when another file was opened, or several were dropped at once. Each one now gets a tab.
