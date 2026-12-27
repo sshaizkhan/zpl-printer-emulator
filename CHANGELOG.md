@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.12.3
 
 ### Fixed
 - The check finds a PDF417 (`^B7`) that is not printed because its data does not fit in its rows and columns. The label was printed without it, and without a message.
