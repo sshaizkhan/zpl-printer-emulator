@@ -128,6 +128,26 @@ This formats the code:
 yarn format
 ```
 
+## Guides and accuracy page (`site/`)
+
+They are published with the online demo. This builds everything into `web/client/demo/dist`:
+
+```bash
+(cd web/client && npm ci && npm run build:demo) && (cd site && npm ci && npm run build)
+```
+
+The guides are in `site/guides`. A code block with the language `zpl` also shows the label that it prints.
+
+The accuracy page compares the labels of all examples with how Labelary renders them, from `site/accuracy/references`. The build fails in two cases:
+
+- **A label has no reference**, because an example is new or has changed. This sends the new labels to Labelary:
+
+  ```bash
+  cd site && npm run references
+  ```
+
+- **A command looks different from Labelary now, or the same again.** Look at it, then fix it, or change its explanation in `site/accuracy/notes.mjs`.
+
 ## Desktop app (`desktop/`)
 
 The app runs the web server on a free port that only its own window may use, and shows the web interface in it. Change the interface in `web/client`. What it can do only in the app is in `desktop/preload.js`.
@@ -163,6 +183,7 @@ yarn package && node scripts/smoke-desktop.js
 | `desktop-server.js` | Headless mode |
 | `js-client/`, `python-client/` | JavaScript and Python client for automated tests |
 | `action.yml`, `action/` | The GitHub Action |
+| `site/` | The guides and the accuracy page |
 | `examples/` | Example projects. CI runs their tests with the action |
 
 The web UI takes the faults and the designer from `core/`. Add a fault or a designer property there.

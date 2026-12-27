@@ -1,0 +1,274 @@
+/* The guides and the accuracy page. The colors are those of the web app, see web/client/src/index.css. */
+@font-face {
+  font-family: Geist;
+  src: url('fonts/geist.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('fonts/geist-mono.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --stage: #f3f4f6;
+  --surface: #fff;
+  --line: #e6e8eb;
+  --ink: #1b1d21;
+  --muted: #646a73;
+  --accent: #4c5fd0;
+  --ok: #168c54;
+  --warn: #a15c00;
+  --bad: #c4242b;
+  --theirs: #b34f00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --stage: #141518;
+    --surface: #1c1e21;
+    --line: #32353a;
+    --ink: #eceef0;
+    --muted: #a0a5ad;
+    --accent: #a3aff5;
+    --ok: #4ac986;
+    --warn: #f3b74a;
+    --bad: #fa7a7a;
+    --theirs: #ff9d57;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--stage);
+  color: var(--ink);
+  font:
+    16px/1.6 Geist,
+    system-ui,
+    sans-serif;
+}
+nav,
+main,
+footer {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+header {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  padding-block: 12px;
+  font-size: 15px;
+}
+nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+nav a:hover,
+nav a[aria-current] {
+  color: var(--ink);
+}
+nav .home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  color: var(--ink);
+  font-weight: 600;
+}
+main {
+  padding-block: 32px 48px;
+}
+h1 {
+  margin: 0 0 16px;
+  font-size: 34px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+h2 {
+  margin: 40px 0 12px;
+  font-size: 22px;
+}
+h3 {
+  margin: 28px 0 10px;
+  font-size: 17px;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+.lead {
+  font-size: 18px;
+}
+li {
+  margin: 4px 0;
+}
+code,
+pre {
+  font-family: 'Geist Mono', monospace;
+  font-size: 0.9em;
+}
+:not(pre) > code {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+}
+pre {
+  overflow-x: auto;
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  line-height: 1.5;
+}
+table {
+  display: block;
+  overflow-x: auto;
+  margin: 14px 0;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 7px 14px 7px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+img {
+  max-width: 100%;
+  height: auto;
+}
+figure {
+  margin: 0;
+}
+figure img {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.label {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: start;
+  gap: 16px;
+  margin: 14px 0;
+}
+.label pre {
+  margin: 0;
+}
+.guides {
+  padding: 0;
+  list-style: none;
+}
+.guides li {
+  margin: 0 0 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.guides a {
+  font-size: 18px;
+  font-weight: 600;
+}
+.guides p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+footer {
+  padding-block: 20px 40px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+.fine {
+  margin-top: 32px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Accuracy */
+.result {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.same {
+  color: var(--ok);
+}
+.small {
+  color: var(--warn);
+}
+.different {
+  color: var(--bad);
+}
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ours {
+  color: var(--accent);
+}
+.theirs {
+  color: var(--theirs);
+}
+.command {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.command + .command {
+  border-top: 0;
+}
+.command > summary {
+  display: grid;
+  grid-template-columns: 5.5em 1fr auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.command > summary > code {
+  justify-self: start;
+}
+.note {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 14px;
+}
+.command ol {
+  margin: 0;
+  padding: 4px 16px 16px;
+  list-style: none;
+}
+.command li + li {
+  margin-top: 20px;
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.command li summary {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}

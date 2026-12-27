@@ -1,5 +1,7 @@
-// Opens the online demo in a browser, and checks that it prints and answers without a server.
-// Usage: node scripts/smoke-demo.js (after `npm run build:demo` in web/client, needs Playwright)
+// Opens the online demo in a browser, and checks that it prints and answers without a server. Also opens the guides
+// and the accuracy page, and checks that their links and images exist.
+// Usage: node scripts/smoke-demo.js (after `npm run build:demo` in web/client and `npm run build` in site. It needs
+// Playwright)
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -8,13 +10,19 @@ const { chromium } = require('playwright');
 
 const FOLDER = path.join(__dirname, '..', 'web', 'client', 'demo', 'dist');
 const BASE = '/zpl-printer-emulator/';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
 
 /** Serves the files as GitHub Pages does: below the name of the repository, and nothing else. */
 async function serve() {
   const server = http.createServer((req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost');
-    const file = path.join(FOLDER, pathname.slice(BASE.length) || 'index.html');
+    const file = path.join(FOLDER, pathname.slice(BASE.length), pathname.endsWith('/') ? 'index.html' : '');
     if (!pathname.startsWith(BASE) || !fs.existsSync(file)) {
       res.writeHead(404).end();
       return;
@@ -119,11 +127,35 @@ async function check(browser, origin) {
   console.log('Shows no errors, and asks no other server for anything');
 }
 
+/** Opens every page of the sitemap, and checks that all its images and links to other pages of the site exist. */
+async function checkPages(browser, origin) {
+  const sitemap = fs.readFileSync(path.join(FOLDER, 'sitemap.xml'), 'utf8');
+  const addresses = [...sitemap.matchAll(/<loc>[^<]*?\/zpl-printer-emulator\/([^<]+)<\/loc>/g)].map(([, page]) => page);
+  assert.ok(addresses.includes('accuracy/') && addresses.length >= 8);
+
+  const page = await browser.newPage();
+  const targets = new Set();
+  for (const address of addresses) {
+    await page.goto(origin + BASE + address);
+    assert.equal(await page.locator('h1').count(), 1);
+    const found = await page.evaluate(`[
+      ...[...document.querySelectorAll('a')].map(({ href }) => href),
+      ...[...document.querySelectorAll('img, script')].map(({ src }) => src),
+      ...[...document.querySelectorAll('link[rel="stylesheet"], link[rel="icon"]')].map(({ href }) => href),
+    ]`);
+    for (const url of found) if (url.startsWith(origin)) targets.add(url.split('#')[0]);
+  }
+  for (const url of targets) assert.equal((await page.request.get(url)).status(), 200, url);
+  console.log(`Opens ${addresses.length} pages, whose ${targets.size} links and images exist`);
+}
+
 async function main() {
   const server = await serve();
   const browser = await chromium.launch();
+  const origin = `http://127.0.0.1:${server.address().port}`;
   try {
-    await check(browser, `http://127.0.0.1:${server.address().port}`);
+    await check(browser, origin);
+    await checkPages(browser, origin);
   } finally {
     await browser.close();
     server.close();

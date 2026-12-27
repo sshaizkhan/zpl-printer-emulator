@@ -281,6 +281,8 @@ jobs:
         working-directory: web/client
       - run: npm run build:demo
         working-directory: web/client
+      - run: npm ci && npm test && npm run build
+        working-directory: site
       - name: Install a browser outside of the project
         run: |
           npm install --prefix "$RUNNER_TEMP/playwright" playwright
