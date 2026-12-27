@@ -55,8 +55,10 @@ const BARCODE_DATA = {
   9: (data) => (/^\d{10}$/.test(data) ? `0${data}` : data), // UPC-E without the number system
 };
 
-// Labelize 1.16.0 fills a T at the start of a line when font 0 is 40 dots wide and has one of these heights
+// Labelize 1.16.0 fills a T at the start of a line when font 0 is 40 dots wide and has one of these heights,
+// or many of those above 200. At a width of 39 it is right at every height.
 const STRIPED_WIDTH = 40;
+const HIGHEST_KNOWN = 200;
 const STRIPED_HEIGHTS = new Set([
   10, 12, 14, 16, 18, 20, 23, 24, 28, 31, 32, 33, 36, 37, 39, 40, 45, 46, 47, 48, 51, 55, 56, 59, 62, 63, 64, 65, 66,
   67, 69, 72, 73, 74, 75, 77, 78, 80, 83, 87, 90, 91, 92, 93, 94, 96, 102, 105, 107, 109, 110, 111, 112, 113, 117, 124,
@@ -64,12 +66,17 @@ const STRIPED_HEIGHTS = new Set([
   165, 166, 169, 173, 174, 177, 179, 180, 182, 183, 184, 185, 186, 188, 189, 192, 193, 197, 199,
 ]);
 
-/** Gives such a T the nearest height at which it is right, which is 41 for ^A0N,40. The width stays the same. */
+/**
+ * Gives such a T the nearest height at which it is right, which is 41 for ^A0N,40. The width stays the same.
+ * The lines of ^TB and ^FPV have no spacing that could make up for another height, so these get a width of 39.
+ * The block of ^TB becomes narrower as well, so that its lines hold the same words.
+ */
 function avoidStripes(zpl, dpmm) {
   let unit = 1; // dots
   let usual = {}; // font of ^CF
   let field = {};
-  const toDots = (value) => Math.round(parseFloat(value) * unit) || 0;
+  // Labelize ignores fractions of a dot
+  const toDots = (value) => (unit === 1 && /\./.test(value) ? 0 : Math.round(parseFloat(value) * unit) || 0);
 
   return zpl.replace(
     /\^(?:(F[DV])([^^]*)|(MU|CF|A[A-Z\d@]|FB|TB|FP|FH|SN|FS|XZ)([^^~]*))/gi,
@@ -86,23 +93,34 @@ function avoidStripes(zpl, dpmm) {
         field.font = { name: name[1], turn: values[0].slice(0, 1), height, width: toDots(values[2]) || height };
       }
       if (name === 'FB') field.block = values;
-      if (name === 'TB' || (name === 'FP' && /^V/i.test(values[0]))) field.hasLines = true;
+      if (name === 'TB') field.textBlock = values;
+      if (name === 'FP') field.isVertical = /^V/i.test(values[0]);
       if (name === 'FH') field.hex = values[0][0] ?? '_';
       if (name === 'FS' || name === 'XZ') field = {};
       if (!isData && name !== 'SN') return command;
 
-      const { font = usual, block, hasLines, hex } = field;
+      const { font = usual, block, textBlock, isVertical, hex } = field;
+      const hasLines = block || textBlock || isVertical;
       const height = Math.max(font.height, 10); // the smallest that Labelize draws
-      if (font.name !== '0' || font.width !== STRIPED_WIDTH || !STRIPED_HEIGHTS.has(height)) return command;
+      if (font.name !== '0' || font.width !== STRIPED_WIDTH) return command;
+      if (height <= HIGHEST_KNOWN && !STRIPED_HEIGHTS.has(height)) return command;
       const text = (isData ? data : rest).replace(/[\r\n]/g, '');
-      if (!(block || hasLines ? /T/ : /^T/).test(hex ? decodeHex(text, hex) : text)) return command;
+      if (!(hasLines ? /T/ : /^T/).test(hex ? decodeHex(text, hex) : text)) return command;
+
+      const setSize = (high, wide) => `^A0${font.turn},${high / unit},${wide / unit}`;
+      if (textBlock || isVertical || height > HIGHEST_KNOWN) {
+        const narrow = STRIPED_WIDTH - 1;
+        const [turn, width, ...others] = textBlock ?? [];
+        const narrowBlock = `^TB${[turn, Math.round((toDots(width) * narrow) / STRIPED_WIDTH) / unit, ...others]}`;
+        return setSize(height, narrow) + (textBlock ? narrowBlock : '') + command;
+      }
 
       let change = 1;
       while (STRIPED_HEIGHTS.has(height + change)) change = change > 0 ? -change : 1 - change;
-      const size = `^A0${font.turn},${(height + change) / unit},${font.width / unit}`;
+      const size = setSize(height + change, font.width);
       if (!block) return size + command;
       const [width, lines = '', spacing, ...others] = block;
-      // The lines stay where they are. ^TB has no spacing to correct.
+      // The lines stay where they are
       return `${size}^FB${[width, lines, (toDots(spacing) - change) / unit, ...others]}${command}`;
     }
   );

@@ -74,6 +74,12 @@ test('no height gives a T with stripes', async () => {
   }
 });
 
+test('a T that is higher than 200 dots has no stripes', async () => {
+  for (const height of [201, 220, 260, 300, 320]) {
+    assert.equal(inspect(await draw(`^FO50,20^A0N,${height},40^FDT^FS`)).striped, false, height);
+  }
+});
+
 test('a T at the start of any line has no stripes, and the lines stay where they are', async () => {
   const font = '^FO50,50^A0N,40';
   await assertText(`${font}^FB300,3^FDTe\\&Te\\&Te^FS`, [51, 50, 87, 160]);
@@ -81,7 +87,19 @@ test('a T at the start of any line has no stripes, and the lines stay where they
   await assertText(`^MUM^FO6.25,6.25^A0N,5^FB37.5,3^FDTe\\&Te\\&Te^FS`, [51, 50, 87, 160]);
   await assertText(`${font}^FB90,2^FDaaaa Test^FS`, [51, 56, 122, 120]);
   await assertText(`${font}^FPV^FDaT^FS`, [51, 56, 69, 120]);
-  assert.equal(inspect(await draw(`${font}^TBN,90,90^FDaaaa Test^FS`)).striped, false);
+  // The difference must not add up with every line
+  await assertText(`${font}^FPV^FDTaTaTa^FS`, [51, 50, 69, 280]);
+  await assertText('^FO50,50^A0N,65,40^FPV^FDTaTa^FS', [51, 50, 69, 294]);
+  const words = '^FDTe aaa Tab To Ta a Te^FS';
+  for (const [zpl, bottom] of Object.entries({
+    [`${font}^TBN,120,300${words}`]: 180,
+    [`^FO50,50^A0N,65,40^TBN,120,300${words}`]: 261,
+    [`^MUM^FO6.25,6.25^A0N,5^TBN,15,37.5${words}`]: 180,
+  })) {
+    const { box, striped } = inspect(await draw(zpl));
+    assert.ok(!striped, `${zpl} has stripes`);
+    assert.ok(Math.abs(box[3] - bottom) <= 1, `${zpl} ends at ${box[3]} instead of ${bottom}`);
+  }
 });
 
 test('the height of other texts does not change', async () => {
@@ -89,6 +107,7 @@ test('the height of other texts does not change', async () => {
     '^A0N,40^FDHTest': [52, 50, 140, 80],
     '^A0N,40^FD Test': [62, 50, 128, 80],
     '^A0N,41^FDTest': [51, 50, 118, 81],
+    '^A0N,40.4^FDTest': [50, 49, 66, 57], // Labelize ignores such a height
   })) {
     assert.deepEqual(inspect(await draw(`^FO50,50${field}^FS`)).box, box, field);
   }
