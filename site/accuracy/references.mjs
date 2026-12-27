@@ -38,9 +38,7 @@ async function renderWithLabelary({ zpl }, { density, width, height }) {
 
 async function update(all) {
   mkdirSync(FOLDER, { recursive: true });
-  const labels = (await printCases()).flatMap(({ commands }) =>
-    commands.flatMap(({ paper, labels }) => labels.map((label) => ({ ...label, paper })))
-  );
+  const labels = (await printCases()).flatMap(({ commands }) => commands.flatMap(({ labels }) => labels));
   const saved = new Set(readdirSync(FOLDER));
   const wanted = new Set(labels.map((label) => path.basename(fileOf(label))));
   for (const file of saved) if (!wanted.has(file)) rmSync(path.join(FOLDER, file));

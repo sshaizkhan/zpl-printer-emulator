@@ -85,7 +85,7 @@ It checks:
 
 - **Commands:** whether they exist, whether their parameters have values that [Zebra's guide](https://docs.zebra.com/us/en/printers/software/zpl-pg.html) allows, and text that belongs to no command.
 - **Structure:** a missing `^XA`, `^XZ` or `^FS`, fields without data, and formats or graphics that are not stored.
-- **Data:** whether it suits the barcode, wrong check digits, the size of `^GF` and `~DG` images, and other characters than ASCII without `^CI28`.
+- **Data:** whether it suits the barcode, whether it fits in a PDF417 with the given rows and columns, wrong check digits, the size of `^GF` and `~DG` images, and other characters than ASCII without `^CI28`.
 - **Layout:** fields that start outside the label or are cut off, for the paper that is set for the printer, and texts that need more lines than their `^FB` allows. Texts with placeholders such as `{{name}}` are not checked for that. Labels of more than 16 million dots are only checked for where fields start.
 
 The parameters of commands that set up the printer, such as `^MM` or `^PR`, are not checked.

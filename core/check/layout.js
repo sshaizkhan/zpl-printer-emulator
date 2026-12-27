@@ -3,7 +3,7 @@
  * fit on the label, or whose text does not fit in its block.
  */
 const { PNG } = require('pngjs');
-const { dpi, render } = require('../render');
+const { dpi, PRINTS_NOTHING, render } = require('../render');
 const { groupFields, tokenize } = require('./tokens');
 
 const MARGIN = 200; // dots of extra paper on every side
@@ -19,6 +19,7 @@ const WHOLE_LABEL = /^(?:LL|LS|LT|PM|PO|PQ|PW)$/;
 const PLACEHOLDER = /\{[^}]*\}|<[^>]*>/; // of a template, such as {{name}}: its length says nothing about the text
 
 const toDots = { D: () => 1, M: (density) => density, I: (density) => density * 25.4 };
+const hasData = ({ code, parameters }) => /^(?:F[DV]|SN)$/.test(code) && parameters !== '';
 const position = (token, unit) => token.parameters.split(',').map((value) => (parseFloat(value) || 0) * unit);
 
 const isDark = ({ data }, i) => data[i] < DARK && data[i + 3] >= DARK;
@@ -28,6 +29,16 @@ function countDark(png) {
   let count = 0;
   for (let i = 0; i < image.data.length; i += 4) if (isDark(image, i)) count++;
   return count;
+}
+
+/** Why a PDF417 with too much data is not printed. parameters are those of ^B7. */
+function describeOmission(parameters) {
+  const [, , , columns, rows] = parameters.split(',').map((value) => parseInt(value, 10) || 0);
+  const count = (number, name) => number && `${number} ${name}${number > 1 ? 's' : ''}`;
+  const size = [count(rows, 'row'), count(columns, 'column')].filter(Boolean).join(' and ');
+  return size
+    ? `It is not printed: the data does not fit in ${size}. Allow more, or leave them out`
+    : 'It is not printed: this is too much data for a PDF417';
 }
 
 // How far the ink reaches over each edge of the label, in dots
@@ -145,7 +156,7 @@ async function checkLayout(zpl, { density, width, height }) {
       const over = isTooLarge ? {} : overhang(png, { width, height });
       return SIDES.some((side) => over[side]) && ['warning', describeOverhang(over)];
     } catch (err) {
-      if (err.message === 'This ZPL prints nothing') return null;
+      if (err.message === PRINTS_NOTHING) return null;
       const reason = err.message
         .replace(/^Render error: (?:invalid data: )?/, '')
         .replace('unreachable', 'the renderer crashed');
@@ -175,6 +186,17 @@ async function checkLayout(zpl, { density, width, height }) {
     await search(chosen.slice(half), find);
   };
   await search(visible, findCutOff);
+
+  // Printers leave out a PDF417 that is too small for its data, and print the rest of the label
+  for (const field of visible) {
+    const barcode = field.tokens.find(({ code }) => code === 'B7');
+    if (!barcode || !field.tokens.some(hasData) || renders >= MAX_RENDERS) continue;
+    try {
+      await draw([field]);
+    } catch (err) {
+      if (err.message === PRINTS_NOTHING) report(field, 'error', describeOmission(barcode.parameters));
+    }
+  }
 
   const isBlock = ({ tokens }) =>
     tokens.some(({ code, parameters }) => code === 'FB' && parseFloat(parameters) > 0) &&

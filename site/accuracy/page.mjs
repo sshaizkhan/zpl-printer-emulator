@@ -83,7 +83,9 @@ ${Object.entries(RESULTS)
 <h2>How it is measured</h2>
 <ul>
   <li>Both render the same ${labels.length} labels, at 203 dpi. They are those of the
-    <a href="https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/examples.md">examples</a>.</li>
+    <a href="https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/examples.md">examples</a>, and of most
+    barcodes also small ones, in all directions, placed with <code>^FO</code> and <code>^FT</code>, and justified to the
+    right.</li>
   <li>A command has the result of its label that differs most.</li>
   <li>The page is made again with every change of the emulator. It cannot be published while a difference has no
     explanation.</li>
