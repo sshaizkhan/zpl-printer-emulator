@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { hit, snap, unionOf } from '@core/designer/geometry.mjs';
-import { handlesOf } from '@core/designer/properties.mjs';
+import { withGroups } from '@core/designer/groups.mjs';
+import { handlesOf, stretchOf } from '@core/designer/properties.mjs';
 import { useDesign } from '../../design';
 import { paint } from './drawing';
 import Ruler, { RULER_SIZE } from './Ruler';
@@ -22,6 +24,7 @@ export const limitZoom = (scale) => Math.min(ZOOM.max, Math.max(ZOOM.min, scale)
 /**
  * The label, with each field as the printer draws it.
  * items: [{ field, box, piece, isEmpty, error, hollow }]. onMove, onResize and onDrop get distances in dots.
+ * onResize resolves to whether that changed an image, which is only drawn anew after the drag.
  * onPoint gets the dot under the pointer, or null.
  */
 export default function Canvas({
@@ -47,6 +50,12 @@ export default function Canvas({
     latestDrag.current = next;
     showDrag(next);
   };
+  // An image that was resized, until the printer has drawn it: { index, piece, stretch }
+  const [stretched, setStretched] = useState(null);
+  const isOld = stretched && items[stretched.index]?.piece !== stretched.piece;
+  useEffect(() => {
+    if (isOld) setStretched(null);
+  }, [isOld]);
 
   useLayoutEffect(() => {
     const measure = () => setRoom({ width: viewport.current.clientWidth, height: viewport.current.clientHeight });
@@ -94,9 +103,11 @@ export default function Canvas({
     ][rotation];
   };
   const selected = selection.filter((index) => items[index]);
+  const fields = items.map(({ field }) => field);
 
   const startDrag = (event, handle = null) => {
     if (event.button !== 0) return;
+    document.activeElement?.blur(); // a size that was typed is applied before another element is selected
     const start = pointOf(event);
     event.currentTarget.setPointerCapture(event.pointerId);
     if (handle) {
@@ -112,10 +123,13 @@ export default function Canvas({
       return;
     }
     const { index } = target.field;
+    const together = withGroups(fields, [index]);
     let next = selected;
     if (event.shiftKey)
-      next = selected.includes(index) ? selected.filter((other) => other !== index) : [...selected, index];
-    else if (!selected.includes(index)) next = [index];
+      next = selected.includes(index)
+        ? selected.filter((other) => !together.includes(other))
+        : [...new Set([...selected, ...together])];
+    else if (!selected.includes(index)) next = together;
     select(next);
     if (next.includes(index)) setDrag({ type: 'move', start, moving: next, dx: 0, dy: 0, guides: [] });
   };
@@ -130,7 +144,10 @@ export default function Canvas({
     if (!drag) return;
     const point = pointOf(event);
     const [dx, dy] = [point.x - drag.start.x, point.y - drag.start.y];
-    if (drag.type === 'resize') {
+    if (drag.type === 'resize' && items[drag.index]?.field.kind === 'image') {
+      const by = { dx, dy };
+      setDrag({ ...drag, by, stretch: stretchOf(items[drag.index].field, drag.handle, { ...by, drawn: drag.drawn }) });
+    } else if (drag.type === 'resize') {
       onResize(drag, { dx: Math.round(dx), dy: Math.round(dy) });
     } else if (drag.type === 'area') {
       const box = unionOf([drag.start, point].map(({ x, y }) => ({ x, y, width: 0, height: 0 })));
@@ -139,7 +156,10 @@ export default function Canvas({
         other.x + other.width > box.x &&
         other.y < box.y + box.height &&
         other.y + other.height > box.y;
-      const inside = items.filter(isInside).map(({ field }) => field.index);
+      const inside = withGroups(
+        fields,
+        items.filter(isInside).map(({ field }) => field.index)
+      );
       select([...new Set([...drag.kept, ...inside])]);
       setDrag({ ...drag, end: point });
     } else {
@@ -165,9 +185,24 @@ export default function Canvas({
 
   const stopDrag = () => {
     const drag = latestDrag.current;
+    if (drag?.stretch) resizeImage(drag);
     if (drag?.type === 'move' && (drag.dx || drag.dy)) onMove(drag);
     if (drag?.type === 'resize') onResized();
     setDrag(null);
+  };
+
+  const resizeImage = async (drag) => {
+    const { index, stretch, by } = drag;
+    setStretched({ index, stretch, piece: items[index].piece });
+    if (!(await onResize(drag, by))) setStretched(null);
+  };
+
+  // An element was clicked twice: only it is selected, also in a group
+  const editElement = (event) => {
+    const target = hit(items, pointOf(event), scale);
+    if (!target) return;
+    flushSync(() => select([target.field.index])); // what is typed next must find the input
+    onEdit(target.field);
   };
 
   const drop = (event) => {
@@ -179,12 +214,24 @@ export default function Canvas({
   };
 
   const isMoving = (index) => drag?.type === 'move' && drag.moving.includes(index);
-  const placed = ({ box, field }) => ({
-    left: (box.x + (isMoving(field.index) ? drag.dx : 0)) * scale,
-    top: (box.y + (isMoving(field.index) ? drag.dy : 0)) * scale,
-    width: box.width * scale,
-    height: box.height * scale,
-  });
+  const placed = ({ box, field }) => {
+    const [across, down] = [drag, !isOld && stretched].find((image) => image?.stretch && image.index === field.index)
+      ?.stretch ?? [1, 1];
+    return {
+      left: (box.x + (isMoving(field.index) ? drag.dx : 0)) * scale,
+      top: (box.y + (isMoving(field.index) ? drag.dy : 0)) * scale,
+      width: box.width * across * scale,
+      height: box.height * down * scale,
+    };
+  };
+  // The frame around a group that is selected as a whole
+  const groups = [...new Set(selected.map((index) => fields[index].group).filter(Boolean))]
+    .map((group) => ({ group, members: items.filter(({ field }) => field.group === group) }))
+    .filter(({ members }) => members.every(({ field }) => selected.includes(field.index)))
+    .map(({ group, members }) => ({
+      group,
+      item: { field: members[0].field, box: unionOf(members.map(({ box }) => box)) },
+    }));
   const marked = selected.length > 0 && unionOf(selected.map((index) => items[index].box));
   if (marked && isMoving(selected[0])) Object.assign(marked, { x: marked.x + drag.dx, y: marked.y + drag.dy });
   const ruler = { scale, unit, density };
@@ -231,7 +278,7 @@ export default function Canvas({
           onPointerLeave={() => onPoint(null)}
           onPointerUp={stopDrag}
           onPointerCancel={() => setDrag(null)}
-          onDoubleClick={(event) => hit(items, pointOf(event), scale) && onEdit()}
+          onDoubleClick={editElement}
           onDragOver={(event) => event.dataTransfer.types.includes(DRAG_TYPE) && event.preventDefault()}
           onDrop={drop}
         >
@@ -293,6 +340,14 @@ export default function Canvas({
               );
             })}
 
+            {groups.map(({ group, item }) => (
+              <div
+                key={group}
+                data-group={group}
+                style={placed(item)}
+                className="pointer-events-none absolute -m-1.5 box-content rounded-sm border border-dashed border-[#4c5fd0] p-[5px]"
+              />
+            ))}
             {drag?.guides?.map(({ axis, at }) => (
               <div
                 key={axis}

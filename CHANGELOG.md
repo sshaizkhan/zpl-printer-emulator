@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Images can be resized in the label designer, by dragging or by typing their size. They are drawn anew from the picture that was added, so they stay sharp. Stored graphics are enlarged in whole steps with `^XG`.
+- Elements can be grouped with Ctrl + G, and are then selected, moved, aligned and copied as one. A comment such as `^FXgroup 1` keeps this in the ZPL.
+- The designer makes stored formats: **Store it on the printer as a format** writes `^DF`, and texts and barcodes can be filled in when printed (`^FN`), with a name and a number. Their values are typed beside the label or come from a table. **Print** stores the format and prints it, and the ZPL that your application sends to print it can be copied.
+
+### Changed
+- Copies of several elements are printed in the same order as the originals.
+
 ## 6.10.2
 
 ### Fixed

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { toDots as toBlack, toGraphicField } from '@core/designer/image.mjs';
+import { rememberPicture, toDots as toBlack, toGraphicField } from '@core/designer/image.mjs';
 import { useStore } from '../../store';
 import { Checkbox, Field } from '../ui/fields';
 import Modal from '../ui/Modal';
 import { Buttons, LengthInput } from './Inspector';
 
+const MAX_KEPT = 1600; // dots in a row of the picture that is kept to resize the image
 const MODES = [
   [true, 'Photo'],
   [false, 'Logo or drawing'],
@@ -61,7 +62,7 @@ export default function ImageDialog({ file, density, maxWidth, onAdd, onClose })
     if (!picture) return;
     const { gray, height } = readGray(picture, width);
     const dots = toBlack(gray, width, { dither, brightness, invert });
-    result.current = { dots, width };
+    result.current = { dots, width, height };
     const canvas = Object.assign(preview.current, { width, height });
     const context = canvas.getContext('2d');
     const image = context.createImageData(width, height);
@@ -69,11 +70,20 @@ export default function ImageDialog({ file, density, maxWidth, onAdd, onClose })
     context.putImageData(image, 0, 0);
   }, [picture, width, dither, brightness, invert]);
 
+  const add = () => {
+    const { dots, width, height } = result.current;
+    const command = toGraphicField(dots, width);
+    const columns = Math.min(picture.width, MAX_KEPT);
+    const { gray, height: rows } = readGray(picture, columns);
+    rememberPicture(command, { gray, columns, rows, width, height, dither, brightness, invert });
+    onAdd(command);
+  };
+
   return (
     <Modal
       title="Add an image"
       onClose={onClose}
-      onSubmit={() => onAdd(toGraphicField(result.current.dots, result.current.width))}
+      onSubmit={add}
       footer={
         <>
           <button type="button" onClick={onClose} className="btn">

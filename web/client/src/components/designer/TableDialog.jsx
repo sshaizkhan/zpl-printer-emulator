@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fillIn } from '@core/designer/parse.mjs';
+import { checkable, printable } from '@core/designer/slots.mjs';
 import { check, print } from '../../api';
 import { useDesign, valuesOf } from '../../design';
 import { attempt, useStore } from '../../store';
@@ -20,7 +20,6 @@ export default function TableDialog({ printer, variables, onClose }) {
   const [found, setFound] = useState(null); // [{ row, problems }]
   const isOpen = useRef(true);
   const count = table.rows.length;
-  const zplOf = (row) => fillIn(zpl, valuesOf(design, row), delimiters);
 
   useEffect(() => {
     isOpen.current = true; // in development, React runs this twice
@@ -43,7 +42,7 @@ export default function TableDialog({ printer, variables, onClose }) {
     const work = async () => {
       while (next < count && isOpen.current && !failed) {
         const row = next++;
-        const problems = await check(printer.id, zplOf(row));
+        const problems = await check(printer.id, checkable(zpl, valuesOf(design, row), delimiters).text);
         const serious = problems.filter(({ severity }) => severity !== 'info');
         if (serious.length) result.push({ row, problems: serious });
         setProgress({ action: 'Checking', done: ++done });
@@ -74,7 +73,8 @@ export default function TableDialog({ printer, variables, onClose }) {
     const succeeded = await attempt(async () => {
       while (done < count && isOpen.current) {
         const rows = Array.from({ length: Math.min(PRINT_AT_ONCE, count - done) }, (_, i) => done + i);
-        await print(printer.id, rows.map(zplOf).join('\n'));
+        const values = rows.map((row) => valuesOf(design, row));
+        await print(printer.id, printable(zpl, values, delimiters));
         done += rows.length;
         if (isOpen.current) setProgress({ action: 'Printing', done });
       }
@@ -105,8 +105,8 @@ export default function TableDialog({ printer, variables, onClose }) {
     >
       <h3 className="mb-2 text-xs font-medium text-muted">The column for each variable</h3>
       <div className="grid gap-3 sm:grid-cols-2">
-        {variables.map((name) => (
-          <Field key={name} label={name}>
+        {variables.map(({ name, label }) => (
+          <Field key={name} label={label}>
             <Select
               disabled={!!progress}
               options={[[NONE, 'None, use the value that was typed'], ...table.columns.map((column, i) => [i, column])]}

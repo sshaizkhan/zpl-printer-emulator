@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { matchColumns, parseCsv } from '@core/designer/csv.mjs';
 import * as edit from '@core/designer/edit.mjs';
-import { align, distribute } from '@core/designer/geometry.mjs';
-import { fillInWithOffsets, parametersOf, parse, variablesOf } from '@core/designer/parse.mjs';
+import { align, distribute, unionOf } from '@core/designer/geometry.mjs';
+import { groupFields, regroup, ungroupFields, unitsOf, withGroups } from '@core/designer/groups.mjs';
+import { fillIn, parametersOf, parse, variablesOf } from '@core/designer/parse.mjs';
 import { resizeField } from '@core/designer/properties.mjs';
+import {
+  checkable,
+  describeSlot,
+  formatOf,
+  nextSlot,
+  printable,
+  recall,
+  slotName,
+  slotsOf,
+  toFormatPath,
+} from '@core/designer/slots.mjs';
 import { labelSizeDots } from '@core/label-size.mjs';
 import { listFiles, print } from '../../api';
 import { useDesign, valuesOf } from '../../design';
@@ -86,8 +98,10 @@ export default function DesignerTab() {
   const size = { width: label.width ?? paper.width, height: label.length ?? paper.height };
   const variables = variablesOf(zpl, delimiters);
   const copies = parseInt(parametersOf(label.tokens, 'PQ')[0], 10) || 1;
-  const { text: filled, toOriginal } = fillInWithOffsets(zpl, values, delimiters);
-  const found = useCheck(printer, filled);
+  const fillable = [...variables.map((name) => ({ name, label: name })), ...slotsOf(labels)];
+  const path = formatOf(label);
+  const { text: checked, toOriginal } = checkable(zpl, values, delimiters);
+  const found = useCheck(printer, checked);
   // Their places in the ZPL with the variables. Only when they change, because the editor underlines them.
   const [problems, setProblems] = useState(null);
   useEffect(() => {
@@ -98,21 +112,32 @@ export default function DesignerTab() {
 
   const drawnFor = { opened: design.opened, files: stored.version };
   const items = useItems({ printer, fields, size, values, delimiters, drawnFor });
-  const selected = selection.map((index) => items[index]).filter(Boolean);
+  const selected = items.filter(({ field }) => selection.includes(field.index)); // in the order in which they print
   const chosen = selected.map(({ field }) => field);
 
   const mm = (value) => Math.max(Math.round(value * density), 1);
 
-  const addZpl = (commands, at) => {
+  const storeIt = (text) => {
+    const current = parse(text, { density })[labelNumber];
+    if (!current || formatOf(current)) return text;
+    const name = design.name.replace(/[^\w-]+/g, '').slice(0, 8);
+    return edit.setFormat(text, current, toFormatPath(name || 'LABEL'));
+  };
+
+  // A field that is filled in later only makes sense in a label that the printer stores, or that recalls such a one
+  const withFormat = (text) => (label.tokens.some(({ code }) => code === 'XF') ? text : storeIt(text));
+
+  const addZpl = (commands, at, { needsFormat } = {}) => {
+    const finish = needsFormat ? withFormat : (text) => text;
     const boxes = items.map(({ box }) => box);
     const position = at ?? freePosition(boxes, size, mm);
     const text = `^FO${position.x},${position.y}${commands}`;
-    if (!labels.length) setZpl(`${zpl}^XA\n^CI28\n${text}\n^XZ\n`, { selection: [0] });
-    else setZpl(edit.addFields(zpl, label, [text]), { selection: [fields.length] });
+    if (!labels.length) setZpl(finish(`${zpl}^XA\n^CI28\n${text}\n^XZ\n`), { selection: [0] });
+    else setZpl(finish(edit.addFields(zpl, label, [text])), { selection: [fields.length] });
   };
   const add = (id, at) => {
     const element = findElement(id);
-    if (element.zpl) addZpl(element.zpl({ mm, ...size }), at);
+    if (element.zpl) addZpl(element.zpl({ mm, slot: nextSlot(fields), ...size }), at, element);
     else if (id === 'image') inputs.image.current.click();
     else setDialog({ type: id });
   };
@@ -128,21 +153,63 @@ export default function DesignerTab() {
   const paste = (copied) => {
     if (!copied.length) return;
     // A little further, so that they do not cover the originals
-    const shifted = copied.map((text) => {
+    const shifted = regroup(copied, fields).map((text) => {
       const [{ fields: only }] = parse(`^XA${text}^XZ`, { density });
       return edit.moveFields(`^XA${text}^XZ`, [{ field: only[0], dx: mm(2), dy: mm(2) }]).slice(3, -3);
     });
     setZpl(edit.addFields(zpl, label, shifted), { selection: shifted.map((_, i) => fields.length + i) });
   };
 
-  const boxesOf = (list) => list.map(({ box }) => box);
+  // Groups are aligned as one element
+  const units = unitsOf(fields, chosen);
+  const moveUnits = (movesOf) => {
+    const moves = movesOf(units.map((unit) => unionOf(unit.map((i) => selected[i].box))));
+    move(chosen.map((_, i) => moves[units.findIndex((unit) => unit.includes(i))]));
+  };
+  // The ZPL of a resized image takes a moment. Resolves to whether it changed something.
+  const setZplLater = async (promise) => {
+    let next = zpl;
+    await attempt(async () => (next = await promise), 'Not resized');
+    if (next === zpl || useDesign.getState().zpl !== zpl) return false;
+    setZpl(next);
+    return true;
+  };
+  // What a field printed becomes the first value of it, and the other way round
+  const setSlot = (property, isOn) => {
+    const [field] = chosen;
+    if (!isOn) {
+      const content = values[slotName(field.slot.number)] ?? '';
+      setZpl(property.set(zpl, field, false, { content }));
+      return;
+    }
+    const content = edit.readContent(field);
+    const [variable] = variablesOf(content, delimiters);
+    const prompt = variable && content === `${delimiters.open}${variable}${delimiters.close}` ? variable : '';
+    const value = fillIn(content, values, delimiters);
+    design.change({
+      zpl: withFormat(property.set(zpl, field, true, { fields, prompt })),
+      values: { ...design.values, [slotName(nextSlot(fields))]: value === content && prompt ? '' : value },
+    });
+  };
   const actions = {
-    setProperty: (property, value, box) =>
-      setZpl(property.set(zpl, chosen[0], value, { fields, width: box.width, delimiters }), {
-        kind: `${property.id} ${chosen[0].index}`,
-      }),
-    align: (side) => move(align(boxesOf(selected), side, { x: 0, y: 0, ...size })),
-    distribute: (axis) => move(distribute(boxesOf(selected), axis)),
+    setProperty: (property, value, box) => {
+      if (property.id === 'slot') return setSlot(property, value);
+      const next = property.set(zpl, chosen[0], value, { fields, width: box.width, delimiters });
+      if (next instanceof Promise) return setZplLater(next);
+      const kind = `${property.id} ${chosen[0].index}`;
+      const [old, now] = [chosen[0].slot?.number, value].map(slotName);
+      // The value stays with the field when its number changes
+      if (property.id !== 'slotNumber' || !design.values[old] || design.values[now]) return setZpl(next, { kind });
+      return design.change({ zpl: next, values: { ...design.values, [now]: design.values[old] } }, { kind });
+    },
+    align: (side) => moveUnits((boxes) => align(boxes, side, { x: 0, y: 0, ...size })),
+    distribute: (axis) => moveUnits((boxes) => distribute(boxes, axis)),
+    countUnits: () => units.length,
+    group: () => setZpl(groupFields(zpl, fields, chosen)),
+    ungroup: () => setZpl(ungroupFields(zpl, chosen)),
+    selectGroup: () => design.select(withGroups(fields, selection)),
+    setStored: (isStored) => setZpl(isStored ? storeIt(zpl) : edit.setFormat(zpl, label, null)),
+    setFormat: (next) => setZpl(edit.setFormat(zpl, label, next), { kind: 'format' }),
     duplicate: () => paste(chosen.map(edit.copyField)),
     remove: () => setZpl(edit.removeFields(zpl, fields, chosen), { selection: [] }),
     reorder: (step) => {
@@ -167,13 +234,27 @@ export default function DesignerTab() {
   const resize = ({ index, handle, drawn }, { dx, dy }) => {
     resizing.current ??= { zpl, fields };
     const { zpl: before, fields: fieldsBefore } = resizing.current;
-    setZpl(resizeField(before, fieldsBefore, fieldsBefore[index], handle, { dx, dy, drawn }), { kind: 'resize' });
+    const next = resizeField(before, fieldsBefore, fieldsBefore[index], handle, { dx, dy, drawn });
+    if (fieldsBefore[index].kind === 'image') return setZplLater(Promise.resolve(next));
+    return setZpl(next, { kind: 'resize' });
+  };
+
+  // Where the text of the selected element is typed
+  const editText = ({ slot }) => {
+    const input =
+      document.getElementById('property-content') ?? document.getElementById(`value-${slotName(slot?.number)}`);
+    input?.select();
   };
 
   const send = async () => {
     let reply;
-    const done = await attempt(async () => (reply = await print(printer.id, filled)), 'Not printed');
-    if (done) notify(reply ? `Sent to ${printer.name}, which replied` : `Sent to ${printer.name}`, 'success');
+    const done = await attempt(
+      async () => (reply = await print(printer.id, printable(zpl, [values], delimiters))),
+      'Not printed'
+    );
+    if (!done) return;
+    if (path) notify(`${printer.name} stored ${path} and printed it`, 'success');
+    else notify(reply ? `Sent to ${printer.name}, which replied` : `Sent to ${printer.name}`, 'success');
   };
   const openDesign = (opened) => {
     design.open(opened);
@@ -185,13 +266,13 @@ export default function DesignerTab() {
       notify(`${file.name} needs the names of the columns in the first row, and values below`, 'error');
       return;
     }
-    design.setTable({ fileName: file.name, columns, rows, mapping: matchColumns(variables, columns), row: 0 });
+    design.setTable({ fileName: file.name, columns, rows, mapping: matchColumns(fillable, columns), row: 0 });
     setDialog({ type: 'table' });
   };
   const openFile = async (file) => {
     if (/^image\//.test(file.type)) setDialog({ type: 'image', file });
     else if (/\.(?:csv|tsv)$/i.test(file.name)) {
-      if (variables.length) await openTable(file);
+      if (fillable.length) await openTable(file);
       else notify('This label has no variables for the values of a table', 'warning');
     } else {
       const text = await readText(file);
@@ -223,6 +304,10 @@ export default function DesignerTab() {
         y: design.redo,
         a: () => design.select(fields.map(({ index }) => index)),
         d: () => chosen.length && actions.duplicate(),
+        g: () => {
+          if (shiftKey) actions.ungroup();
+          else if (chosen.length > 1) actions.group();
+        },
         c: () => (clipboard = chosen.map(edit.copyField)),
         x: () => {
           clipboard = chosen.map(edit.copyField);
@@ -287,7 +372,7 @@ export default function DesignerTab() {
       <div className="designer-body">
         <SidePanel items={items} onAdd={add}>
           <VariablesPanel
-            variables={variables}
+            variables={fillable}
             onOpenTable={() => inputs.table.current.click()}
             onCheckTable={() => setDialog({ type: 'table' })}
             onDelimiters={() => setDialog({ type: 'delimiters' })}
@@ -302,7 +387,7 @@ export default function DesignerTab() {
             onResize={resize}
             onResized={() => (resizing.current = null)}
             onDrop={add}
-            onEdit={() => document.getElementById('property-content')?.select()}
+            onEdit={editText}
             onScale={updateScale}
             onPoint={showPoint}
           />
@@ -342,6 +427,12 @@ export default function DesignerTab() {
               size={size}
               paper={paper}
               copies={copies}
+              format={
+                path && {
+                  path,
+                  zpl: recall(label, values, describeSlot),
+                }
+              }
               density={density}
               actions={actions}
             />
@@ -410,7 +501,7 @@ export default function DesignerTab() {
       {dialog?.type === 'link' && <LinkDialog density={density} onClose={closeDialog} />}
       {dialog?.type === 'delimiters' && <DelimitersDialog onClose={closeDialog} />}
       {dialog?.type === 'table' && design.table && (
-        <TableDialog printer={printer} variables={variables} onClose={closeDialog} />
+        <TableDialog printer={printer} variables={fillable} onClose={closeDialog} />
       )}
     </div>
   );

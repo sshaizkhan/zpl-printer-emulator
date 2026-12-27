@@ -103,7 +103,7 @@ const link = `http://localhost:4000/#zpl=${encodeURIComponent(btoa('^XA^FO50,50^
 | `zpl` | The ZPL in UTF-8, as Base64 |
 | `zplz` | Instead of `zpl`, for shorter links: the ZPL compressed with raw DEFLATE, as Base64 with `-` and `_` |
 | `name` | The name of the label |
-| `values` | The values of its variables as JSON, such as `{"name":"Alex"}` |
+| `values` | The values of its variables as JSON, such as `{"name":"Alex"}`. Those of a stored format have names such as `^FN1` |
 | `open`, `close` | What stands before and after the name of a variable, if not `{{` and `}}` |
 | `dpmm` | The dots per mm that the label is made for |
 

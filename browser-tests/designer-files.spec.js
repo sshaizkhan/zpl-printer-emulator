@@ -401,3 +401,75 @@ test('opens a second link in a tab of its own', async ({ design }) => {
   await designer.page.evaluate((hash) => (location.hash = hash), linkTo(label(VARIABLE), 'Two'));
   await expect(designer.tabs).toHaveText(['One', 'Two']);
 });
+
+test('makes a stored format with fields that are filled in, and prints it', async ({ design, server }) => {
+  const designer = await design('^FO20,20^A0N,30^FDAnn^FS\n^FO20,80^A0N,30^FD{{city}}^FS\n^FO20,120^BQN,2,3^FDQA,x^FS');
+  const { page, properties, variables } = designer;
+  const slot = () => properties.getByLabel('Filled in when printed (^FN)');
+  await designer.select(0);
+  await slot().check();
+  await designer.expectZpl('^XA\n^DFR:TEST.ZPL^FS\n^PW400');
+  await designer.expectZpl('^A0N,30^FN1^FS');
+  await expect(variables.getByLabel('^FN1')).toHaveValue('Ann'); // what it printed before
+  await designer.property('Name').fill('Customer');
+  await designer.expectZpl('^FN1"Customer"^FS');
+  await designer.property('Number (^FN)').fill('7');
+  await designer.expectZpl('^FN7"Customer"^FS');
+  await expect(variables.getByLabel('Customer (^FN7)')).toHaveValue('Ann');
+  await expect(designer.elements.first()).toHaveText('Customer');
+
+  await designer.select(1);
+  await slot().check();
+  await designer.expectZpl('^FN1"city"^FS');
+  await variables.getByLabel('city (^FN1)').fill('Bath');
+  await designer.select(2);
+  await slot().check();
+  await variables.getByLabel('^FN2').fill('code');
+  await button(page, 'Print').click();
+  await expect(notice(page, 'Printer 1 stored R:TEST.ZPL and printed it')).toBeVisible();
+  await expect.poll(() => server.printer.labels.length).toBe(1);
+  expect(server.printer.labels[0].fields.map(({ data }) => data)).toEqual(['Ann', 'Bath', 'code']);
+
+  // What an application sends
+  await page.keyboard.press('Escape');
+  await button(properties, 'Copy what prints it').click();
+  const recall = '^XA\n^XFR:TEST.ZPL^FS\n^FN1^FDBath^FS\n^FN2^FDQA,code^FS\n^FN7^FDAnn^FS\n^XZ';
+  expect((await copied(page)).at(-1)).toBe(recall);
+  await designer.property('Stored as').fill('E:SHIP');
+  await designer.expectZpl('^DFE:SHIP.ZPL^FS');
+  await designer.property('Stored as').fill('no path?');
+  await designer.expectZpl('^DFE:SHIP.ZPL^FS');
+  await properties.getByLabel('Store it on the printer as a format').uncheck();
+  await designer.expectZpl('^XA\n^PW400');
+  await properties.getByLabel('Store it on the printer as a format').check();
+  await designer.expectZpl('^XA\n^DFR:TEST.ZPL^FS\n^PW400');
+
+  await designer.select(0);
+  await slot().uncheck();
+  await designer.expectZpl('^A0N,30^FDAnn^FS');
+});
+
+test('finds what does not fit in a stored format, and fills it in from a table', async ({ design, server }) => {
+  const designer = await design('^DFR:A.ZPL^FS\n^FO20,20^A0N,60^FN1"Name"^FS');
+  const { page, variables } = designer;
+  await designer.drawn(1); // its name
+  await expect(page.getByLabel('0 problems')).toBeVisible();
+  const [x, y] = await designer.at(30, 40);
+  await page.mouse.dblclick(x, y);
+  const value = variables.getByLabel('Name (^FN1)');
+  await expect(value).toBeFocused();
+  await value.fill('Much too long for this label');
+  await expect(page.getByLabel('1 problems')).toBeVisible();
+
+  await page.getByLabel('Table file').setInputFiles(file('names.csv', 'Name\nAnn\nMuch too long for this label\nCy'));
+  const dialog = page.getByRole('dialog', { name: 'names.csv' });
+  await button(dialog, 'Check all rows').click();
+  await expect(dialog.getByText('1 of 3 rows have problems')).toBeVisible();
+  await button(dialog, 'Print 3 labels').click();
+  await expect.poll(() => server.printer.labels.length).toBe(3);
+  expect(server.printer.labels.map(({ fields }) => fields[0].data).reverse()).toEqual([
+    'Ann',
+    'Much too long for this label',
+    'Cy',
+  ]);
+});

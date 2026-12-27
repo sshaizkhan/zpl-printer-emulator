@@ -3,7 +3,10 @@ import { useDesign, valuesOf } from '../../design';
 import { Field, Input } from '../ui/fields';
 import { IconButton } from './Inspector';
 
-/** The variables of the design with their values, which can come from the rows of a table. */
+/**
+ * The variables of the design with their values, which can come from the rows of a table.
+ * variables: [{ name, label }], also for the fields of a stored format.
+ */
 export default function VariablesPanel({ variables, onOpenTable, onCheckTable, onDelimiters }) {
   const design = useDesign();
   const { delimiters, table, setValue, setTable } = design;
@@ -56,16 +59,17 @@ export default function VariablesPanel({ variables, onOpenTable, onCheckTable, o
       )}
       {variables.length ? (
         <div className="flex flex-col gap-2.5">
-          {variables.map((name) => {
+          {variables.map(({ name, label, number }) => {
             const column = table?.mapping[name];
             return (
-              <Field key={name} label={name}>
+              <Field key={name} label={label}>
                 <Input
+                  id={`value-${name}`}
                   className="!h-8"
                   value={values[name] ?? ''}
                   readOnly={column !== undefined}
                   title={column === undefined ? undefined : `From the column ${table.columns[column]}`}
-                  placeholder={placeholderOf(name)}
+                  placeholder={number === undefined ? placeholderOf(name) : 'Filled in when printed'}
                   onChange={({ target }) => setValue(name, target.value)}
                 />
               </Field>

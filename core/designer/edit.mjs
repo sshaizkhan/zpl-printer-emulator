@@ -174,9 +174,11 @@ export function readContent(field) {
   return isBlock(field) ? text.replaceAll('\\&', '\n') : text;
 }
 
-/** Change the text of a field. Characters that would start a command are written with ^FH. */
-export function writeContent(zpl, field, content) {
-  const data = field.tokens.findLast(({ code }) => DATA.test(code));
+/**
+ * Change the text of a field. Characters that would start a command are written with ^FH. data is the command to
+ * replace, which can also be ^FN.
+ */
+export function writeContent(zpl, field, content, data = field.tokens.findLast(({ code }) => DATA.test(code))) {
   let text = isBlock(field) ? content.replace(/\r?\n/g, '\\&') : content.replace(/[\r\n]+/g, ' ');
   if (barcodeOf(field)?.code === 'BQ') text = `${/^[HQML]?[AM],/i.exec(data?.parameters ?? '')?.[0] ?? 'QA,'}${text}`;
   const hex = field.tokens.find(({ code }) => code === 'FH');
@@ -190,7 +192,41 @@ export function writeContent(zpl, field, content) {
   }
   if (!data) return insertInField(zpl, field, `^FD${text}`);
   if (data.code === 'SN') text = [text, ...parametersOf([data], 'SN').slice(1)].join(',');
-  return replaceCommand(zpl, data, `${needsHex && !hex ? '^FH' : ''}${data.name}${text}`);
+  return replaceCommand(zpl, data, `${needsHex && !hex ? '^FH' : ''}${data.code === 'FN' ? '^FD' : data.name}${text}`);
+}
+
+const slotCommand = (number, prompt) => `^FN${number}${prompt && `"${prompt.replace(/["^~\r\n]/g, '')}"`}`;
+
+/** Let a field be filled in when a stored format is printed, by its number. Its own text goes away. */
+export function toSlot(zpl, field, number, prompt = '') {
+  const text = slotCommand(number, prompt);
+  const data = field.tokens.findLast(({ code }) => DATA.test(code));
+  if (!data) return insertInField(zpl, field, text);
+  // ^FH would also count for what is filled in
+  const hex = field.tokens.filter(({ code }) => code === 'FH').map((token) => ({ ...token, text: '' }));
+  return apply(zpl, [...hex, { ...data, text }]);
+}
+
+/** Give such a field a text of its own again. */
+export const fromSlot = (zpl, field, content) => writeContent(zpl, field, content, slotToken(field));
+const slotToken = (field) => field.tokens.findLast(({ code }) => code === 'FN');
+
+/** Change the number of ^FN, or what it asks for. */
+export function setSlot(zpl, field, changes) {
+  const { number, prompt } = { ...field.slot, ...changes };
+  return replaceCommand(zpl, slotToken(field), slotCommand(number, prompt));
+}
+
+/** Store a label on the printer instead of printing it, or print it when path is null. */
+export function setFormat(zpl, label, path) {
+  const token = label.tokens.findLast(({ code }) => code === 'DF');
+  if (token && path) return replaceCommand(zpl, token, `^DF${path}`);
+  if (token) {
+    const [rest] = /^\s*(?:\^FS)?\n?/i.exec(zpl.slice(token.end));
+    return apply(zpl, [{ start: token.start, end: token.end + rest.length, text: '' }]);
+  }
+  const at = label.start + 3; // after ^XA
+  return path ? apply(zpl, [{ start: at, end: at, text: `\n^DF${path}^FS` }]) : zpl;
 }
 
 /** Make another kind of barcode of a field. Its data is replaced if the new one cannot be expected to hold it. */

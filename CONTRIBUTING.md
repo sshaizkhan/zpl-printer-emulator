@@ -154,7 +154,7 @@ yarn package && node scripts/smoke-desktop.js
 |---|---|
 | `core/` | The printer itself: receives data, answers commands, renders and saves labels |
 | `core/check/` | Finds mistakes in ZPL. `commands.js` lists the commands and what their parameters accept, and `command-names.json` says what they do |
-| `core/designer/` | The label designer without its user interface: finds the fields in ZPL (`parse.mjs`), changes them (`edit.mjs`) and lists their properties (`properties.mjs`). Also tables (`csv.mjs`), links (`link.mjs`) and tidy ZPL (`format.mjs`) |
+| `core/designer/` | The label designer without its user interface: finds the fields in ZPL (`parse.mjs`), changes them (`edit.mjs`) and lists their properties (`properties.mjs`). Also images (`image.mjs`), groups (`groups.mjs`), stored formats (`slots.mjs`), tables (`csv.mjs`), links (`link.mjs`) and tidy ZPL (`format.mjs`) |
 | `core/flags.json` | Every simulated fault of the printer itself, with its label, its bit in `~HQES` and whether it stops printing |
 | `web/server/` | HTTP API and Socket.IO. `api.js` has all routes |
 | `web/client/` | Web UI in React |
