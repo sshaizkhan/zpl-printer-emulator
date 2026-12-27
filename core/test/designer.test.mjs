@@ -2,19 +2,39 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { deflateSync } from 'node:zlib';
 import { BARCODES } from '../designer/barcodes.mjs';
 import { matchColumns, parseCsv } from '../designer/csv.mjs';
 import * as edit from '../designer/edit.mjs';
 import { beautify } from '../designer/format.mjs';
 import { align, distribute, hit, snap } from '../designer/geometry.mjs';
-import { toDots, toGraphicField } from '../designer/image.mjs';
+import { groupFields, regroup, ungroupFields, unitsOf, withGroups } from '../designer/groups.mjs';
+import {
+  readGraphicField,
+  rememberPicture,
+  resizeGraphicField,
+  sizeOfGraphicField,
+  toDots,
+  toGraphicField,
+} from '../designer/image.mjs';
 import { fromLink, isLink, toLink } from '../designer/link.mjs';
 import { describeField, fillIn, fillInWithOffsets, parse, tokenize, variablesOf } from '../designer/parse.mjs';
 import { handlesOf, propertiesOf, resizeField } from '../designer/properties.mjs';
+import {
+  checkable,
+  formatOf,
+  nextSlot,
+  previewOf,
+  printable,
+  recall,
+  slotsOf,
+  toFormatPath,
+} from '../designer/slots.mjs';
 import { describeLabelSize, labelSizeDots } from '../label-size.mjs';
 
 const require = createRequire(import.meta.url);
 const { VirtualPrinter, defaults } = require('../index.js');
+const { fields: fieldsIn } = require('../fields.js');
 const { tokenize: tokenizeForCheck } = require('../check/tokens.js');
 
 const printer = new VirtualPrinter({ ...defaults });
@@ -381,7 +401,13 @@ test('tables are read with any usual separator', () => {
   assert.deepEqual(parseCsv('a\tb\n1\t2').rows, [['1', '2']]);
   assert.deepEqual(parseCsv('only\nx').rows, [['x']]);
   assert.deepEqual(parseCsv(' \n').rows, []);
-  assert.deepEqual(matchColumns(['order_no', 'City', 'x'], ['city', 'Order No']), { order_no: 1, City: 0 });
+  assert.deepEqual(
+    matchColumns(
+      ['order_no', 'City', 'x'].map((name) => ({ name })),
+      ['city', 'Order No']
+    ),
+    { order_no: 1, City: 0 }
+  );
 });
 
 const canDeflate = (() => {
@@ -448,4 +474,184 @@ test('the size of a label is described in its unit and in mm', () => {
   assert.equal(describeLabelSize({ width: '4', height: '6', unit: '1' }), '4 x 6 in (101.6 x 152.4 mm)');
   assert.equal(describeLabelSize({ width: '10', height: '5', unit: '2' }), '10 x 5 cm (100.0 x 50.0 mm)');
   assert.equal(describeLabelSize({ width: '', height: '', unit: '9' }), '4 x 6 in (101.6 x 152.4 mm)');
+});
+
+const graphic = (command) => tokenize(command)[0];
+
+test('images are read in every form in which they are text', async () => {
+  // 16 x 5: a line, the same again, black, white, and a pattern
+  const rows = ['FF00', 'FF00', 'FFFF', '0000', 'A5A5'].join('');
+  const expected = Array.from(Buffer.from(rows, 'hex'), (byte) => byte.toString(2).padStart(8, '0')).join('');
+  const base64 = (bytes) => bytes.toString('base64');
+  for (const data of [
+    rows,
+    `HFH0\r\n:!,A5A5`, // repeats, a row like the last one, and the rest of a row
+    `:B64:${base64(Buffer.from(rows, 'hex'))}:0000`,
+    `:Z64:${base64(deflateSync(Buffer.from(rows, 'hex')))}:0000`,
+  ]) {
+    const { dots, width, height } = await readGraphicField(graphic(`^GFA,10,10,2,${data}`));
+    assert.deepEqual([width, height, dots.join('')], [16, 5, expected], data);
+  }
+  const wide = `^GFA,250,250,250,${'0'.repeat(500)}`;
+  const counted = await readGraphicField(graphic('^GFA,250,250,250,zK0'.replace('K', 'jK')));
+  assert.deepEqual(counted.dots, (await readGraphicField(graphic(wide))).dots); // 400 + 80 + 5, and the rest is white
+  await assert.rejects(readGraphicField(graphic('^GFC,4,4,1,abcd')), /binary/);
+  assert.equal(sizeOfGraphicField(graphic('^GFA,x')), null);
+});
+
+test('an image keeps its picture when it is resized', async () => {
+  // A black square of 20 dots in a white one of 40
+  const gray = Uint8Array.from({ length: 1600 }, (_, i) =>
+    Math.abs((i % 40) - 19.5) < 10 && Math.abs(Math.floor(i / 40) - 19.5) < 10 ? 0 : 255
+  );
+  const command = toGraphicField(toDots(gray, 40, { dither: false }), 40);
+  const resize = async (text, width, height = width) => resizeGraphicField(graphic(text), { width, height });
+  const count = async (text) => (await readGraphicField(graphic(text))).dots.reduce((sum, dot) => sum + dot, 0);
+  assert.equal(await resize(command, 40), command);
+  assert.equal(await count(await resize(command, 80)), 1600);
+  assert.equal(await count(await resize(command, 80, 40)), 800);
+
+  const small = await resize(command, 20);
+  assert.equal(await count(small), 100);
+  assert.deepEqual(sizeOfGraphicField(graphic(small)), { width: 20, height: 20 }); // not 24, which its rows have
+  assert.equal(await resize(small, 40), command); // nothing was lost
+
+  // Grays are patterns again in the new size
+  const pattern = toGraphicField(toDots(new Uint8Array(6400).fill(128), 80), 80);
+  const larger = await count(await resize(pattern, 160));
+  assert.ok(Math.abs(larger / 25600 - 0.5) < 0.05, `${larger} of 25600 dots`);
+
+  // The picture that it was made of counts more than its dots. Only the latest ones are kept.
+  rememberPicture(command, { gray: new Uint8Array(4), columns: 2, rows: 2, width: 40, height: 40, dither: false });
+  assert.equal(await count(await resize(command, 16)), 256);
+  for (let i = 0; i < 20; i++) rememberPicture(`^GFA,${i}`, {});
+  assert.equal(await count(await resize(command, 16)), 64);
+});
+
+test('images are resized by their handles and properties', async () => {
+  const resize = async (commands, handle, dx, dy, drawn = { width: 40, height: 40 }) => {
+    const [zpl, field] = only(commands);
+    return inner(await resizeField(zpl, [field], field, handle, { dx, dy, drawn }));
+  };
+  const black = toGraphicField(new Uint8Array(1600).fill(1), 40);
+  assert.deepEqual(handlesOf(only(`${black}^FS`)[1]), ['e', 's', 'se']);
+  assert.match(await resize(`${black}^FS`, 'e', 40, 40), /^\^GFA,400,400,10,/);
+  assert.match(await resize(`${black}^FS`, 's', 40, 40), /^\^GFA,400,400,5,/);
+  assert.match(await resize(`${black}^FS`, 'se', 60, 20), /^\^GFA,800,800,10,/);
+  assert.match(await resize(`${black}^FS`, 'se', -90, -90), /^\^GFA,1,1,1,/);
+  const [zpl, field] = only(`${black}^FS`);
+  assert.match(inner(await property(field, 'width').set(zpl, field, 80)), /^\^GFA,800,800,10,/);
+
+  assert.equal(await resize('^XGR:A.GRF,2^FS', 'se', 20, 20), '^XGR:A.GRF,3,2^FS');
+  assert.equal(await resize('^XGR:A.GRF,2,2^FS', 'e', 400, 0), '^XGR:A.GRF,10,2^FS');
+  assert.equal(await resize('^IMR:A.GRF^FS', 's', 0, 40), '^XGR:A.GRF,1,2^FS');
+  assert.equal(change('^XGR:A.GRF^FS', 'width', 4), '^XGR:A.GRF,4,1^FS');
+  assert.deepEqual(handlesOf(only('^GFA,x^FS')[1]), []);
+});
+
+test('groups are comments in their elements', async () => {
+  const [first, second] = ['^FO1,2^FDone^FS', '^FO3,4^FDtwo^FS'];
+  const zpl = `^XA${first}${second}^FO5,6^FXgroup 3^FDthree^FS^FDfour^FS^XZ`;
+  const fields = fieldsOf(zpl);
+  assert.deepEqual(
+    fields.map(({ group }) => group),
+    [null, null, null, null]
+  ); // the rest of group 3 is gone
+  const grouped = groupFields(zpl, fields, [fields[3], fields[0], fields[2]]);
+  assert.equal(inner(grouped), `^FO1,2^FXgroup 4^FDone^FS${second}^FO5,6^FXgroup 4^FDthree^FS^FXgroup 4^FDfour^FS`);
+  const now = fieldsOf(grouped);
+  assert.deepEqual(
+    now.slice(0, 3).map(({ group }) => group),
+    [4, null, 4]
+  );
+  assert.deepEqual(withGroups(now, [0, 1]), [0, 1, 2]);
+  assert.deepEqual(unitsOf(now, now.slice(0, 3)), [[0, 2], [1]]);
+  assert.deepEqual(unitsOf(now, now.slice(0, 2)), [[0], [1]]); // only a part of the group
+  assert.equal(inner(ungroupFields(grouped, now.slice(0, 3))).includes('^FO5,6^FDthree^FS'), true);
+
+  const copies = [now[0], now[1], now[2]].map(edit.copyField);
+  assert.deepEqual(
+    regroup(copies, now).map((text) => /\^FX[^^]*/.exec(text)?.[0]),
+    ['^FXgroup 5', undefined, '^FXgroup 5']
+  );
+  assert.equal(regroup([copies[0]], now)[0], first); // one alone is no group
+  assert.ok(!now[0].zpl.includes('^FX'));
+});
+
+test('fields of stored formats have a number, a name and a value', async () => {
+  const [zpl, field] = only('^FO1,1^A0N,30^FH^FDA_5E^FS');
+  const [other] = fieldsOf('^XA^FN1^FDx^FS^XZ');
+  const set = property(field, 'slot').set(zpl, field, true, { fields: [field, other], prompt: 'My "name"' });
+  assert.equal(inner(set), '^FO1,1^A0N,30^FN2"My name"^FS');
+  const [slot] = fieldsOf(set);
+  assert.deepEqual(
+    propertiesOf(slot)
+      .slice(2, 5)
+      .map(({ id }) => id),
+    ['slotPrompt', 'slotNumber', 'slot']
+  );
+  assert.equal(describeField(slot, ''), 'My name');
+  assert.equal(inner(property(slot, 'slot').set(set, slot, false, { content: 'a^b' })), '^FO1,1^A0N,30^FH^FDa_5Eb^FS');
+  assert.equal(change('^FN1"a"^FS', 'slotNumber', 12), '^FN12"a"^FS');
+  assert.equal(change('^FN1"a"^FS', 'slotPrompt', ''), '^FN1^FS');
+  assert.equal(change('^BQN,2,3^FN1^FS', 'slot', false), '^BQN,2,3^FDQA,^FS');
+  assert.equal(property(only('^FN1^FDx^FS')[1], 'slot'), undefined); // what a label gives to a format
+  assert.equal(edit.toSlot('^XA^GB1,1^FS^XZ', fieldsOf('^XA^GB1,1^FS^XZ')[0], 1), '^XA^FN1^GB1,1^FS^XZ');
+  assert.equal(nextSlot([]), 1);
+
+  const labels = parse('^XA^FN2^FS^FN1^FS^FN2"b"^FS^FN2"c"^FS^FN3^FS^FN3^FDx^FS^XZ');
+  assert.deepEqual(
+    slotsOf(labels).map(({ name, label }) => [name, label]),
+    [
+      ['^FN1', '^FN1'],
+      ['^FN2', 'b (^FN2)'],
+    ]
+  );
+  const preview = (commands, values = {}) => inner(previewOf(only(commands)[1], values));
+  assert.equal(preview('^FN1^FS'), '^FDField 1^FS');
+  assert.equal(preview('^FN1"b"^FS', { '^FN1': '{{x}}' }), '^FD{{x}}^FS');
+  assert.equal(preview('^BCN,50^FN1^FS'), '^BCN,50^FD12345678^FS');
+  assert.equal(preview('^B4N,50^FN1^FS'), '^B4N,50^FD12345678^FS');
+  assert.equal(preview('^FN1^FS^FN1^FDx^FS'), '^FDx^FS');
+});
+
+test('a stored format is printed with its values', async () => {
+  assert.deepEqual(['ship', 'E:a.zpl', 'x:y:z', ''].map(toFormatPath), ['R:SHIP.ZPL', 'E:A.ZPL', null, null]);
+  const zpl = '^XA\n^CI28\n^FO20,20^A0N,30^FN1^FS\n^FO20,60^BQN,2,3^FN2^FS\n^XZ';
+  const format = edit.setFormat(zpl, parse(zpl)[0], 'R:A.ZPL');
+  assert.equal(format, zpl.replace('^XA', '^XA\n^DFR:A.ZPL^FS'));
+  const [label] = parse(format);
+  assert.equal(formatOf(label), 'R:A.ZPL');
+  assert.match(edit.setFormat(format, label, 'E:B.ZPL'), /\^DFE:B\.ZPL\^FS/);
+  assert.equal(edit.setFormat(format, label, null), '^XA\n^CI28\n^FO20,20^A0N,30^FN1^FS\n^FO20,60^BQN,2,3^FN2^FS\n^XZ');
+  assert.equal(edit.setFormat(zpl, parse(zpl)[0], null), zpl);
+  assert.equal(recall(label, { '^FN1': 'a^b' }), '^XA^CI28\n^XFR:A.ZPL^FS\n^FN1^FDa b^FS\n^XZ');
+  assert.match(
+    recall(label, {}, () => 'x'),
+    /\^FN2\^FDQA,x\^FS/
+  );
+
+  const own = new VirtualPrinter({ ...defaults });
+  const printed = [];
+  own.on('label', ({ zpl: source }) => printed.push(fieldsIn(source).map(({ data }) => data)));
+  const sent = printable(format, [{ '^FN1': 'a', '^FN2': 'b' }, { '^FN1': 'c' }]);
+  assert.equal(sent.match(/\^DF/g).length, 1);
+  await own.receive(sent);
+  assert.deepEqual(printed, [['a', 'b'], ['c']]);
+
+  // With variables, the format itself changes. One that is recalled already is left alone.
+  assert.equal(printable(format.replace('^FN2', '^FD{{x}}'), [{ x: '1' }, { x: '2' }]).match(/\^DF/g).length, 2);
+  const both = `${format}\n^XA^XFA^FS^FN1^FDown^FS^XZ`;
+  assert.equal(printable(both, [{ '^FN1': 'a' }]), both);
+  assert.equal(checkable(both, { '^FN1': 'a' }).text, both);
+});
+
+test('mistakes in a stored format are found where they are', async () => {
+  const zpl = '^XA^DFR:A.ZPL^FS^PW812^FO1,90^FD{{x}}^FS^FO20,20^A0N,60^FN1"Name"^FS^FO1,1^FN2^FS^XZ';
+  assert.equal(checkable(zpl, {}).text, zpl);
+  const { text, toOriginal } = checkable(zpl, { x: 'long value', '^FN1': 'M'.repeat(80) });
+  const [problem, ...others] = await printer.check(text);
+  assert.match(problem.message, /does not fit/);
+  assert.deepEqual(others, []);
+  assert.equal(zpl.slice(toOriginal(problem.start), toOriginal(problem.end)), '^FO20,20^A0N,60^FN1"Name"');
 });

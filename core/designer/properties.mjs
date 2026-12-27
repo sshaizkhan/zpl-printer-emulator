@@ -1,6 +1,8 @@
 /** What can be set for each kind of field, and what dragging its handles does. */
 import { BARCODES, DATABAR_TYPES, sampleOfDatabar } from './barcodes.mjs';
 import * as edit from './edit.mjs';
+import { LIMITS, resizeGraphicField, sizeOfGraphicField } from './image.mjs';
+import { nextSlot, openSlot } from './slots.mjs';
 import { barcodeOf, boxStyle, parametersOf } from './parse.mjs';
 
 export const FONTS = [
@@ -32,6 +34,7 @@ const number = (value, fallback) => {
   const parsed = parseFloat(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 };
+const limit = ({ min = 1, max = Infinity }, value) => Math.min(max, Math.max(min, Math.round(value)));
 const has = (field, code) => field.tokens.some((token) => token.code === code);
 
 // The rotation that counts without one in the command
@@ -101,7 +104,7 @@ const CONTENT = {
   label: 'Text',
   type: 'content',
   get: edit.readContent,
-  set: edit.writeContent,
+  set: (zpl, field, value) => edit.writeContent(zpl, field, value),
 };
 
 const REVERSED = {
@@ -112,8 +115,38 @@ const REVERSED = {
   set: (zpl, field, value) => (value ? edit.addCommand(zpl, field, '^FR') : edit.removeCommand(zpl, field, 'FR')),
 };
 
+const SLOT = {
+  id: 'slot',
+  label: 'Filled in when printed (^FN)',
+  type: 'toggle',
+  get: (field) => !!openSlot(field),
+  set: (zpl, field, value, { fields, prompt, content = '' }) =>
+    value ? edit.toSlot(zpl, field, nextSlot(fields), prompt) : edit.fromSlot(zpl, field, content),
+};
+const SLOT_NUMBER = {
+  id: 'slotNumber',
+  label: 'Number (^FN)',
+  type: 'number',
+  min: 0,
+  max: 9999,
+  get: ({ slot }) => slot.number,
+  set: (zpl, field, value) => edit.setSlot(zpl, field, { number: value }),
+};
+const SLOT_PROMPT = {
+  id: 'slotPrompt',
+  label: 'Name',
+  type: 'text',
+  get: ({ slot }) => slot.prompt,
+  set: (zpl, field, value) => edit.setSlot(zpl, field, { prompt: value }),
+};
+/** What a text or barcode prints: a text of its own, or what a label gives to a stored format. */
+function contentOf(field, content) {
+  if (openSlot(field)) return [SLOT_PROMPT, SLOT_NUMBER, SLOT];
+  if (field.slot) return [content, SLOT_NUMBER];
+  return has(field, 'SN') || has(field, 'FC') ? [content] : [content, SLOT];
+}
+
 const TEXT = [
-  CONTENT,
   fontProperty('font', { id: 'font', label: 'Font', type: 'select', options: FONTS, wide: true }),
   fontProperty('height', { id: 'fontHeight', label: 'Height', type: 'length', min: 1 }),
   fontProperty('width', { id: 'fontWidth', label: 'Width', type: 'length', min: 0, empty: 'Auto' }),
@@ -170,7 +203,7 @@ const CLOCK = {
   optionsFor: (value) =>
     CLOCK_FORMATS.some(([format]) => format === value) ? CLOCK_FORMATS : [[value, 'Other'], ...CLOCK_FORMATS],
   get: edit.readContent,
-  set: edit.writeContent,
+  set: (zpl, field, value) => edit.writeContent(zpl, field, value),
 };
 const SYMBOLS = [
   ['A', 'Registered trademark'],
@@ -192,15 +225,13 @@ const SYMBOL = [
 ];
 
 function textProperties(field) {
-  const special = [
+  return [
     ...(has(field, 'FC') ? [CLOCK] : []),
+    ...contentOf(field, has(field, 'SN') ? { ...CONTENT, label: 'First value' } : CONTENT),
     ...TEXT.filter(({ applies }) => !applies || applies(field)),
     ...(has(field, 'SN') ? COUNTER : []),
     ...(has(field, 'TB') ? TEXT_BLOCK : has(field, 'FB') ? BLOCK : []),
   ];
-  return special.map((property) =>
-    property.id === 'content' && has(field, 'SN') ? { ...property, label: 'First value' } : property
-  );
 }
 
 const moduleWidth = (field) => number(parametersOf(all(field), 'BY')[0], 2);
@@ -221,7 +252,7 @@ function barcodeProperties(field) {
     set: (zpl, of, value) => edit.setParameters(zpl, of, code, { [index]: value ? 'Y' : 'N' }),
   });
   return [
-    { ...CONTENT, label: 'Data' },
+    ...contentOf(field, { ...CONTENT, label: 'Data' }),
     {
       id: 'type',
       label: 'Type',
@@ -269,24 +300,25 @@ function barcodeProperties(field) {
       min: 1,
       max: known.max,
     },
-    code === 'BQ' && {
-      id: 'correction',
-      label: 'Error correction',
-      type: 'select',
-      options: [
-        ['L', '7%'],
-        ['M', '15%'],
-        ['Q', '25%'],
-        ['H', '30%'],
-      ],
-      get: () => /^([HQML])[AM],/i.exec(parametersOf(field.tokens, 'FD').join(','))?.[1].toUpperCase() ?? 'Q',
-      set: (zpl, of, value) => {
-        const data = of.tokens.findLast((token) => token.code === 'FD');
-        return data
-          ? edit.replaceCommand(zpl, data, data.text.replace(/^(\^FD)(?:[HQML]?([AM]),)?/i, `$1${value}A,`))
-          : zpl;
+    code === 'BQ' &&
+      !openSlot(field) && {
+        id: 'correction',
+        label: 'Error correction',
+        type: 'select',
+        options: [
+          ['L', '7%'],
+          ['M', '15%'],
+          ['Q', '25%'],
+          ['H', '30%'],
+        ],
+        get: () => /^([HQML])[AM],/i.exec(parametersOf(field.tokens, 'FD').join(','))?.[1].toUpperCase() ?? 'Q',
+        set: (zpl, of, value) => {
+          const data = of.tokens.findLast((token) => token.code === 'FD');
+          return data
+            ? edit.replaceCommand(zpl, data, data.text.replace(/^(\^FD)(?:[HQML]?([AM]),)?/i, `$1${value}A,`))
+            : zpl;
+        },
       },
-    },
     {
       id: 'rotation',
       label: 'Rotation',
@@ -350,18 +382,94 @@ const SHAPES = {
   ],
 };
 
+const imageToken = (field) => field.tokens.findLast(({ code }) => /^(?:GF|XG|IM)$/.test(code));
+
+// ^XG prints a stored graphic up to 10 times as large. ^IM cannot, but prints the same otherwise.
+function setMagnification(zpl, field, [across, down]) {
+  const token = imageToken(field);
+  const [file] = parametersOf([token], token.code);
+  return edit.replaceCommand(zpl, token, `^XG${file},${across},${down}`);
+}
+const magnificationOf = (field) => {
+  const { code } = imageToken(field);
+  return code === 'XG'
+    ? parametersOf(field.tokens, 'XG')
+        .slice(1, 3)
+        .concat(1, 1)
+        .slice(0, 2)
+        .map((value) => number(value, 1))
+    : [1, 1];
+};
+const setImageSize = async (zpl, field, size) =>
+  edit.replaceCommand(zpl, imageToken(field), await resizeGraphicField(imageToken(field), size));
+
+function imageProperties(field) {
+  const token = imageToken(field);
+  if (token.code !== 'GF') {
+    return ['Times wider', 'Times higher'].map((label, i) => ({
+      id: ['width', 'height'][i],
+      label,
+      type: 'number',
+      min: 1,
+      max: 10,
+      get: () => magnificationOf(field)[i],
+      set: (zpl, of, value) =>
+        setMagnification(
+          zpl,
+          of,
+          magnificationOf(of).map((old, j) => (i === j ? value : old))
+        ),
+    }));
+  }
+  const drawn = sizeOfGraphicField(token);
+  if (!drawn) return [];
+  return ['width', 'height'].map((side) => ({
+    id: side,
+    label: side === 'width' ? 'Width' : 'Height',
+    type: 'length',
+    ...LIMITS,
+    waits: true,
+    get: () => drawn[side],
+    set: (zpl, of, value) => {
+      const factor = value / drawn[side];
+      return setImageSize(zpl, of, {
+        width: limit(LIMITS, drawn.width * factor),
+        height: limit(LIMITS, drawn.height * factor),
+      });
+    },
+  }));
+}
+
+/** By how much dragging a handle stretches an image: [across, down]. The corner keeps its proportions. */
+export function stretchOf(field, handle, { dx, dy, drawn }) {
+  const token = imageToken(field);
+  const { width, height } = drawn;
+  // How far the pointer went along the diagonal
+  const along = 1 + (dx * width + dy * height) / (width * width + height * height);
+  const wanted = { e: [1 + dx / width, 1], s: [1, 1 + dy / height], se: [along, along] }[handle];
+  if (token.code !== 'GF')
+    return magnificationOf(field).map((old, i) => limit({ min: 1, max: 10 }, old * wanted[i]) / old);
+  const size = sizeOfGraphicField(token);
+  const sides = [size.width, size.height];
+  if (handle !== 'se') return wanted.map((factor, i) => limit(LIMITS, sides[i] * factor) / sides[i]);
+  const factor = Math.min(Math.max(along, LIMITS.min / Math.min(...sides)), LIMITS.max / Math.max(...sides));
+  return [factor, factor];
+}
+
 /**
  * The properties of a field. Each is { id, label, type, get, set }, with options, min and max where they apply:
- * - type: content, length (in dots), number, select, buttons or toggle
+ * - type: content, text, length (in dots), number, select, buttons or toggle
  * - get(field) returns the value
- * - set(zpl, field, value, { fields, width }) returns the new ZPL. width is that of the drawn field.
+ * - set(zpl, field, value, { fields, width, prompt, content }) returns the new ZPL, or a promise of it for an image.
+ *   width is that of the drawn field. prompt and content are the new name or text of a field when slot is changed.
+ * - waits: whether it takes so long that it should wait until the whole value is typed
  */
 export function propertiesOf(field) {
   if (field.kind === 'text') return [...POSITION, ...textProperties(field), REVERSED];
   if (field.kind === 'symbol') return [...POSITION, ...SYMBOL, REVERSED];
   if (field.kind === 'barcode') return [...POSITION, ...barcodeProperties(field)];
   if (field.kind in SHAPES) return [...POSITION, ...SHAPES[field.kind][1], REVERSED];
-  return [...POSITION, ...(field.kind === 'image' ? [REVERSED] : [])];
+  return [...POSITION, ...(field.kind === 'image' ? [...imageProperties(field), REVERSED] : [])];
 }
 
 /** The handles for resizing a field: e on the right, s at the bottom, and se in the corner. */
@@ -381,17 +489,29 @@ export function handlesOf(field) {
     return [width > (height || 1) ? 'e' : 's'];
   }
   if (field.kind === 'circle') return ['se'];
+  if (field.kind === 'image') return imageProperties(field).length ? ['e', 's', 'se'] : [];
   return field.kind in SHAPES ? ['e', 's', 'se'] : [];
 }
 
 /**
  * Resize a field by dragging a handle by dx and dy dots. drawn is its size at the start, in dots.
- * Returns the new ZPL.
+ * Returns the new ZPL, or a promise of it for an image.
  */
 export function resizeField(zpl, fields, field, handle, { dx, dy, drawn }) {
+  if (field.kind === 'image') {
+    const [across, down] = stretchOf(field, handle, { dx, dy, drawn });
+    if (imageToken(field).code !== 'GF') {
+      const old = magnificationOf(field);
+      return setMagnification(zpl, field, [Math.round(old[0] * across), Math.round(old[1] * down)]);
+    }
+    const { width, height } = sizeOfGraphicField(imageToken(field));
+    return setImageSize(zpl, field, {
+      width: limit(LIMITS, width * across),
+      height: limit(LIMITS, height * down),
+    });
+  }
   const properties = Object.fromEntries(propertiesOf(field).map((property) => [property.id, property]));
   const isTurned = /[RB]/.test(properties.rotation?.get(field) ?? 'N');
-  const limit = ({ min = 1, max = Infinity }, value) => Math.min(max, Math.max(min, Math.round(value)));
   const set = (text, id, value) => properties[id].set(text, field, limit(properties[id], value), { fields });
   const get = (id) => properties[id].get(field);
   const wide = handle.includes('e');

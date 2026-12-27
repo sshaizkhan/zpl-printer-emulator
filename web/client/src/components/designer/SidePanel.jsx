@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { Barcode, ChevronDown, ChevronUp, Circle, Copyright, Hexagon, Image, Slash, Square, Type } from 'lucide-react';
+import {
+  Barcode,
+  ChevronDown,
+  ChevronUp,
+  Circle,
+  Copyright,
+  Group,
+  Hexagon,
+  Image,
+  Slash,
+  Square,
+  Type,
+} from 'lucide-react';
 import { describeField } from '@core/designer/parse.mjs';
 import { readContent } from '@core/designer/edit.mjs';
 import { useDesign } from '../../design';
@@ -73,6 +85,7 @@ export default function SidePanel({ items, onAdd, children }) {
                 >
                   <Icon size={14} className="flex-none opacity-70" />
                   <span className="truncate">{describeField(field, readContent(field))}</span>
+                  {field.group && <Group size={12} className="ml-auto flex-none opacity-50" aria-hidden />}
                 </button>
               </li>
             );

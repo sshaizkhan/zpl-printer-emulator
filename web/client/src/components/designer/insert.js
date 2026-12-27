@@ -1,4 +1,4 @@
-/** The elements that can be added to a label. zpl gets the size of the label, and mm() that turns mm into dots. */
+/** The elements that can be added to a label. zpl gets the size of the label, mm() that turns mm into dots, and the next number for ^FN. */
 import {
   Barcode,
   CalendarClock,
@@ -13,6 +13,7 @@ import {
   SeparatorVertical,
   Slash,
   Square,
+  TextCursorInput,
   TextSelect,
   Type,
   WrapText,
@@ -61,6 +62,14 @@ export const MORE_ELEMENTS = [
     icon: CalendarClock,
     title: 'When the label is printed, from the clock of the printer',
     zpl: ({ mm }) => `^A0N,${mm(TEXT_MM)}^FC%^FD%Y-%m-%d %H:%M^FS`,
+  },
+  {
+    id: 'slot',
+    label: 'Format field',
+    icon: TextCursorInput,
+    title: 'A text that is filled in when the printer prints a stored format',
+    zpl: ({ mm, slot }) => `^A0N,${mm(TEXT_MM)}^FN${slot}^FS`,
+    needsFormat: true,
   },
   {
     id: 'symbol',

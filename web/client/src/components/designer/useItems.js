@@ -1,4 +1,5 @@
-import { fillIn, parametersOf } from '@core/designer/parse.mjs';
+import { parametersOf } from '@core/designer/parse.mjs';
+import { previewOf } from '@core/designer/slots.mjs';
 import { usePieces } from './usePieces';
 
 const PLACEHOLDER_SIZE = 24; // dots, of a field that prints nothing
@@ -8,7 +9,7 @@ export function useItems({ printer, fields, size, values, delimiters, drawnFor }
   const pieces = usePieces(
     printer.id,
     printer.density,
-    fields.map((field) => fillIn(field.zpl, values, delimiters)),
+    fields.map((field) => previewOf(field, values, delimiters)),
     fields,
     size,
     drawnFor

@@ -11,9 +11,10 @@ const CONTENT = /^(?:F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF)$/; // makes a field print 
 const RECALLS = /^(?:XG|IM|IL)$/;
 /** Settings that also count for the fields after them. */
 export const SETUP = /^(?:BY|CF|CI|CW|FE|FW|LH|LR|MU|PA)$/;
-const BETWEEN = /^(?:FX|LL|LS|LT|MC|MD|MM|MN|MT|PM|PO|PQ|PR|PW|JM|JU|JZ|SD|PH|PP|PF|PS|LF|HT|FL|SE)$/;
+const BETWEEN = /^(?:FX|DF|LL|LS|LT|MC|MD|MM|MN|MT|PM|PO|PQ|PR|PW|JM|JU|JZ|SD|PH|PP|PF|PS|LF|HT|FL|SE)$/;
 const BARCODE = /^B(?!Y)[A-Z0-9]$/;
 const FONT = /^(?:A@|CW)$/;
+const DATA = /^(?:F[DV]|SN)$/;
 /** What stands before and after the name of a variable. */
 export const DELIMITERS = { open: '{{', close: '}}' };
 
@@ -59,6 +60,20 @@ export const parametersOf = (tokens, code) =>
     .split(',')
     .map((value) => value.trim()) ?? [];
 
+/** The number of the group in a comment such as ^FXgroup 1, or null. See groups.mjs. */
+export function groupIn({ code, parameters }) {
+  const [, number] = (code === 'FX' && /^\s*group (\d+)\s*$/i.exec(parameters)) || [];
+  return number ? Number(number) : null;
+}
+
+// ^FN1"Name": the number of a field, and what to ask for. It is open when it has no data of its own.
+function slotOf(tokens) {
+  const token = tokens.findLast(({ code }) => code === 'FN');
+  if (!token) return null;
+  const [, number, prompt = ''] = /^\s*(\d*)\s*(?:"([^"]*))?/.exec(token.parameters);
+  return { number: Number(number), prompt, isOpen: !tokens.some(({ code }) => DATA.test(code)), source: null };
+}
+
 function kindOf(tokens) {
   const has = (test) => tokens.find(({ code }) => test.test(code))?.code;
   const shape = has(/^(?:G[BCDEFS]|XG|IM)$/);
@@ -101,6 +116,9 @@ function pieceOf(field, setup, stored) {
  * - x, y: its position in dots, without that of ^LH
  * - unit: the dots in one unit of ^MU
  * - isWhite, isReversed: how it is printed
+ * - group: the number that it shares with other fields, or null
+ * - slot: { number, prompt, isOpen, source } of ^FN, or null. source is the data that another field of the label has
+ *   for this number, or null
  * - zpl: a label with only this field
  */
 export function parse(zpl, { density = 8 } = {}) {
@@ -135,6 +153,8 @@ export function parse(zpl, { density = 8 } = {}) {
             .findLast(({ code }) => code === 'LR')
             ?.parameters.trim()[0]
             ?.toUpperCase() === 'Y',
+        group: tokens.map(groupIn).findLast(Boolean) ?? null,
+        slot: slotOf(tokens),
       };
       field.zpl = pieceOf(field, before, stored);
       label.fields.push(field);
@@ -172,6 +192,14 @@ export function parse(zpl, { density = 8 } = {}) {
   for (const each of labels) {
     each.width = parseInt(parametersOf(each.tokens, 'PW')[0], 10) || null;
     each.length = parseInt(parametersOf(each.tokens, 'LL')[0], 10) || null;
+    for (const field of each.fields) {
+      // The rest of the group can be gone
+      if (field.group && !each.fields.some((other) => other !== field && other.group === field.group))
+        field.group = null;
+      if (!field.slot?.isOpen) continue;
+      const source = each.fields.find(({ slot }) => slot && !slot.isOpen && slot.number === field.slot.number);
+      if (source) field.slot.source = source.tokens.findLast(({ code }) => DATA.test(code)).parameters;
+    }
   }
   return labels;
 }
@@ -187,26 +215,42 @@ export const variablesOf = (zpl, delimiters = DELIMITERS) => [
 ];
 
 /**
- * The ZPL with the values of its variables. One without a value stays as it is, but not one whose value
- * is an empty text. Returns the text, and
- * toOriginal(offset), which finds the same place in the ZPL with the variables.
+ * Replace parts of a text. edits: [{ start, end, text }] in the order of the text. Returns the new text, and
+ * toOriginal(offset), which finds the same place in the old one.
  */
-export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
-  const filled = []; // { start, end } in the text, and by how much the original is longer up to there
-  let shift = 0;
-  const text = zpl.replace(placeholders(delimiters), (placeholder, name, at) => {
-    const value = Object.hasOwn(values, name) ? values[name].replace(/[\^~]/g, ' ') : placeholder;
-    const start = at - shift;
-    shift += placeholder.length - value.length;
-    filled.push({ start, end: start + value.length, at, shift });
-    return value;
-  });
+export function replaceWithOffsets(original, edits) {
+  const done = []; // { start, end } in the new text, and by how much the original is longer up to there
+  let text = '';
+  let from = 0;
+  for (const edit of [...edits].sort((a, b) => a.start - b.start)) {
+    text += original.slice(from, edit.start);
+    const start = text.length;
+    text += edit.text;
+    from = edit.end;
+    done.push({ start, end: text.length, at: edit.start, shift: from - text.length });
+  }
+  text += original.slice(from);
   const toOriginal = (offset) => {
-    const last = filled.findLast(({ start }) => start <= offset);
+    const last = done.findLast(({ start }) => start <= offset);
     if (!last) return offset;
     return offset < last.end ? last.at : offset + last.shift;
   };
   return { text, toOriginal };
+}
+
+/**
+ * The ZPL with the values of its variables, as { text, toOriginal }. One without a value stays as it is, but not
+ * one whose value is an empty text.
+ */
+export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
+  const edits = [...zpl.matchAll(placeholders(delimiters))]
+    .filter(([, name]) => Object.hasOwn(values, name))
+    .map(({ 0: placeholder, 1: name, index }) => ({
+      start: index,
+      end: index + placeholder.length,
+      text: values[name].replace(/[\^~]/g, ' '),
+    }));
+  return replaceWithOffsets(zpl, edits);
 }
 
 export const fillIn = (zpl, values, delimiters) => fillInWithOffsets(zpl, values, delimiters).text;
@@ -224,11 +268,9 @@ export function boxStyle(field) {
 /** A short name for a field, for the list of elements. */
 export function describeField(field, content) {
   const names = { circle: 'Circle', ellipse: 'Ellipse', diagonal: 'Diagonal line', image: 'Image', symbol: 'Symbol' };
-  if (field.kind === 'text') {
-    const [number] = parametersOf(field.tokens, 'FN');
-    return content || (number === undefined ? 'Empty text' : `Field ${number.replace(/".*/, '')}`);
-  }
-  if (field.kind === 'barcode') return `${BARCODES[barcodeOf(field).code]?.label ?? 'Barcode'}: ${content}`;
+  const text = field.slot?.isOpen ? field.slot.prompt || `Field ${field.slot.number}` : content;
+  if (field.kind === 'text') return text || 'Empty text';
+  if (field.kind === 'barcode') return `${BARCODES[barcodeOf(field).code]?.label ?? 'Barcode'}: ${text}`;
   if (field.kind === 'box') return { line: 'Line', filled: 'Filled box' }[boxStyle(field)] ?? 'Box';
   return names[field.kind] ?? field.tokens.find(({ code }) => CONTENT.test(code)).name;
 }

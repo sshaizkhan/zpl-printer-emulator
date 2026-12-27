@@ -11,7 +11,9 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Group,
   Trash2,
+  Ungroup,
 } from 'lucide-react';
 import { propertiesOf } from '@core/designer/properties.mjs';
 import { useDesign } from '../../design';
@@ -75,16 +77,24 @@ export function LengthInput({ value, onChange, density, min = 0, empty, ...props
 export default function Inspector({ items, actions, density, variables, fonts }) {
   const count = items.length;
   const [{ field, box }] = items;
+  const { group } = field;
+  const isGroup = count > 1 && group && items.every((item) => item.field.group === group);
 
   return (
     <div className="flex flex-col gap-4 p-4">
       <div className="flex items-center gap-0.5">
-        <h3 className="mr-auto truncate font-semibold">{count > 1 ? `${count} elements` : KINDS[field.kind]}</h3>
+        <h3 className="mr-auto truncate font-semibold">
+          {count > 1 ? `${isGroup ? 'Group of ' : ''}${count} elements` : KINDS[field.kind]}
+        </h3>
         {count === 1 && (
           <>
             <IconButton icon={ChevronUp} label="Print earlier, below others" onClick={() => actions.reorder(-1)} />
             <IconButton icon={ChevronDown} label="Print later, above others" onClick={() => actions.reorder(1)} />
           </>
+        )}
+        {count > 1 && !isGroup && <IconButton icon={Group} label="Group (Ctrl + G)" onClick={actions.group} />}
+        {count > 1 && items.some((item) => item.field.group) && (
+          <IconButton icon={Ungroup} label="Ungroup (Ctrl + Shift + G)" onClick={actions.ungroup} />
         )}
         <IconButton icon={Copy} label="Duplicate (Ctrl + D)" onClick={actions.duplicate} />
         <IconButton icon={Trash2} label="Delete (Del)" className="btn-danger" onClick={actions.remove} />
@@ -94,7 +104,7 @@ export default function Inspector({ items, actions, density, variables, fonts })
         {ALIGNMENTS.map(([side, label, icon]) => (
           <IconButton key={side} icon={icon} label={label} onClick={() => actions.align(side)} />
         ))}
-        {count > 2 &&
+        {actions.countUnits() > 2 &&
           DISTRIBUTIONS.map(([axis, label, icon]) => (
             <IconButton key={axis} icon={icon} label={label} onClick={() => actions.distribute(axis)} />
           ))}
@@ -116,14 +126,21 @@ export default function Inspector({ items, actions, density, variables, fonts })
         </div>
       )}
       {count === 1 && field.kind === 'image' && (
-        <p className="text-xs text-muted">To change its size, delete it and add the image again in the new size.</p>
+        <p className="text-xs leading-relaxed text-muted">
+          Drag the corner to keep its proportions, or a side to stretch it.
+        </p>
+      )}
+      {count === 1 && group && (
+        <button type="button" onClick={actions.selectGroup} className="btn btn-outline h-8 text-xs">
+          <Group size={14} /> Select its group
+        </button>
       )}
     </div>
   );
 }
 
 function Property({ property, value, onChange, density, variables, fonts }) {
-  const { id, label, type, optionsFor, min, max, empty, wide } = property;
+  const { id, label, type, optionsFor, min, max, empty, wide, waits } = property;
   let options = optionsFor?.(value) ?? property.options;
   if (id === 'font') {
     // A label can name a font that this printer does not have
@@ -163,8 +180,10 @@ function Property({ property, value, onChange, density, variables, fonts }) {
           density={density}
           min={min}
           empty={empty}
+          waits={waits}
         />
       )}
+      {type === 'text' && <DraftInput value={value} onChange={onChange} />}
       {type === 'number' && <DraftInput type="number" min={min} max={max} value={value} onChange={changeNumber} />}
     </Field>
   );

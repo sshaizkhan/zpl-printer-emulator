@@ -44,14 +44,19 @@ export function parseCsv(csv) {
 
 const plain = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-/** The columns for variables that have the same name, or nearly: { variable: index }. */
+/**
+ * The columns that have the same name as a variable, or nearly: { variable: index }.
+ * variables: [{ name, prompt }], where the prompt of a stored format counts more than its number.
+ */
 export function matchColumns(variables, columns) {
+  const find = (name) => {
+    const exact = columns.indexOf(name);
+    return exact >= 0 ? exact : columns.findIndex((column) => plain(column) && plain(column) === plain(name));
+  };
   const found = {};
-  for (const variable of variables) {
-    const exact = columns.indexOf(variable);
-    const index =
-      exact >= 0 ? exact : columns.findIndex((column) => plain(column) && plain(column) === plain(variable));
-    if (index >= 0) found[variable] = index;
+  for (const { name, prompt } of variables) {
+    const index = [prompt, name].map((text) => (text ? find(text) : -1)).find((column) => column >= 0);
+    if (index !== undefined) found[name] = index;
   }
   return found;
 }

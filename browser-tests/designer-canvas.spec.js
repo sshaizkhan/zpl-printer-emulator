@@ -20,6 +20,7 @@ const ELEMENTS = [
   ['Upright line', '^GB3,180,3^FS'],
   ['Diagonal', '^GD120,80,3,B,R^FS'],
   ['Ellipse', '^GE160,80,3^FS'],
+  ['Format field', '^A0N,40^FN1^FS'],
 ];
 
 test('adds every element, and the printer draws it', async ({ design }) => {
@@ -358,4 +359,121 @@ test('draws text in white on black areas', async ({ design }) => {
   const designer = await design('^FO0,0^GB400,300,300^FS\n^FO20,20^A0N,90^FR^FDXXXX^FS');
   await designer.drawn(2);
   await expect(designer.canvas.locator('canvas.mix-blend-difference')).toHaveCount(1);
+});
+
+/** Drag a handle of the selected element by dots. */
+async function dragHandle(designer, name, dx, dy) {
+  const { mouse } = designer.page;
+  const { x, y, width, height } = await designer.canvas.locator(`[data-handle=${name}]`).boundingBox();
+  const [from, to] = [await designer.at(0, 0), await designer.at(dx, dy)];
+  const start = [x + width / 2, y + height / 2];
+  await mouse.move(...start);
+  await mouse.down();
+  await mouse.move(start[0] + (to[0] - from[0]) / 2, start[1] + (to[1] - from[1]) / 2);
+  await mouse.move(start[0] + to[0] - from[0], start[1] + to[1] - from[1]);
+  await mouse.up();
+}
+const sizeOf = (zpl) => {
+  const [, total, bytesPerRow] = /\^GFA,(\d+),\d+,(\d+),/.exec(zpl).map(Number);
+  return [bytesPerRow * 8, total / bytesPerRow];
+};
+
+test('resizes an image with its handles, and by typing its size', async ({ design }) => {
+  const designer = await design(`^FO40,40^GFA,512,512,8,${'FFFFFFFFFFFFFFFF'.repeat(64)}^FS`); // 64 x 64
+  const image = designer.canvas.locator('canvas');
+  await designer.drawn(1);
+  await designer.click(60, 60);
+  await dragHandle(designer, 'se', 64, 64);
+  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([128, 128]);
+  await expect.poll(() => image.evaluate(({ width, height }) => [width, height])).toEqual([128, 128]);
+  await dragHandle(designer, 'e', -64, 0);
+  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([64, 128]);
+  await dragHandle(designer, 's', 0, -64);
+  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([64, 64]);
+
+  await designer.property('Width').fill('12'); // mm, applied once it is typed
+  expect(sizeOf(await designer.zpl())).toEqual([64, 64]);
+  await designer.property('Width').press('Enter');
+  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([96, 96]);
+  await designer.property('Height').fill('4');
+  await designer.click(300, 250); // elsewhere
+  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([32, 32]);
+  for (let i = 0; i < 5; i++) await button(designer.page, 'Undo (Ctrl + Z)').click();
+  await expect.poll(async () => sizeOf(await designer.zpl())).toEqual([64, 64]);
+  await expect(button(designer.page, 'Undo (Ctrl + Z)')).toBeDisabled();
+});
+
+test('enlarges a stored graphic in whole steps', async ({ design, server }) => {
+  const dots = `~DGR:DOT.GRF,128,4,${'FFFFFFFF'.repeat(32)}`; // 32 x 32
+  await fetch(`${server.url}api/printers/${server.printer.id}/print`, { method: 'POST', body: dots });
+  const designer = await design('^FO40,40^IMR:DOT.GRF^FS');
+  await designer.drawn(1);
+  await designer.click(50, 50);
+  await dragHandle(designer, 'se', 40, 40);
+  await designer.expectZpl('^XGR:DOT.GRF,2,2^FS');
+  await dragHandle(designer, 'se', 5, 5); // not enough for another step
+  await designer.property('Times higher').fill('3');
+  await designer.expectZpl('^XGR:DOT.GRF,2,3^FS');
+});
+
+test('tells when the size of an image cannot be changed', async ({ design }) => {
+  const designer = await design('^FO40,40^GFC,64,64,8,binary^FS');
+  await designer.select(0);
+  await designer.property('Width').fill('20');
+  await designer.property('Width').press('Enter');
+  await expect(designer.page.getByText('Not resized: The size of an image in binary form')).toBeVisible();
+  await designer.expectZpl('^GFC,64,64,8,binary^FS');
+});
+
+test('groups elements, which are then selected, moved, aligned and copied as one', async ({ design }) => {
+  const designer = await design(BOXES);
+  const { page, properties } = designer;
+  await designer.drawn(3);
+  await designer.click(40, 40);
+  await page.keyboard.press('ControlOrMeta+g'); // one element is no group
+  await designer.select(0, 1);
+  await page.keyboard.press('ControlOrMeta+g');
+  await designer.expectZpl('^FO20,20^FXgroup 1^GB40,40,40^FS\n^FO120,60^FXgroup 1^GB40,40,40^FS\n^FO300');
+  await expect(properties.getByText('Group of 2 elements')).toBeVisible();
+  await expect(designer.canvas.locator('[data-group]')).toHaveCount(1);
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('Alt');
+  await designer.drag([140, 80], [150, 90]);
+  await page.keyboard.up('Alt');
+  await designer.expectZpl(/\^FO(29|30|31),(29|30|31)\^FX.*\n\^FO(129|130|131),(69|70|71)\^FX/);
+  await button(properties, 'Align left').click(); // with the label, as one
+  await button(properties, 'Align top').click();
+  await designer.expectZpl('^FO0,0^FXgroup 1^GB40,40,40^FS\n^FO100,40^FXgroup 1');
+  await page.keyboard.press('ControlOrMeta+d');
+  await designer.expectZpl('^FO16,16^FXgroup 2^GB40,40,40^FS\n^FO116,56^FXgroup 2');
+  await page.keyboard.press('ControlOrMeta+z');
+
+  // Shift adds or removes the whole group, and an area selects all of it
+  await designer.click(320, 220);
+  await page.keyboard.down('Shift');
+  await designer.click(20, 20);
+  await expect(properties.getByText('3 elements')).toBeVisible();
+  await designer.click(20, 20);
+  await page.keyboard.up('Shift');
+  await expect(properties.getByRole('heading')).toHaveText('Box');
+  await designer.drag([200, 10], [90, 100]);
+  await expect(properties.getByText('Group of 2 elements')).toBeVisible();
+});
+
+test('one element of a group can be changed, and the group taken apart', async ({ design }) => {
+  const designer = await design('^FO20,20^FXgroup 4^A0N,40^FDOne^FS\n^FO20,120^FXgroup 4^A0N,40^FDTwo^FS');
+  const { page, properties } = designer;
+  await designer.drawn(2);
+  const [x, y] = await designer.at(26, 135);
+  await page.mouse.dblclick(x, y);
+  await expect(properties.getByLabel('Text', { exact: true })).toBeFocused();
+  await expect(properties.getByLabel('Text', { exact: true })).toHaveValue('Two');
+  await button(properties, 'Select its group').click();
+  await button(properties, 'Ungroup (Ctrl + Shift + G)').click();
+  await designer.expectZpl('^FO20,20^A0N,40^FDOne^FS\n^FO20,120^A0N,40^FDTwo^FS');
+  await button(properties, 'Group (Ctrl + G)').click();
+  await designer.expectZpl('^FO20,120^FXgroup 1^A0N');
+  await page.keyboard.press('ControlOrMeta+Shift+g');
+  await designer.expectZpl('^FO20,120^A0N');
 });

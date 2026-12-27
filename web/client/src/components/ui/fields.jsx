@@ -47,18 +47,24 @@ export function Checkbox({ checked, onChange, children }) {
 /**
  * An input that applies each change, but keeps showing what the user types until it loses the
  * focus. The applied value can look different, e.g. "a, b" while the user is typing "a, b,".
+ * With waits, it only applies what was typed when it loses the focus or Enter is pressed.
  */
-export function DraftInput({ value, onChange, ...props }) {
+export function DraftInput({ value, onChange, waits = false, ...props }) {
   const [draft, setDraft] = useState(null);
+  const finish = () => {
+    if (waits && draft !== null) onChange(draft);
+    setDraft(null);
+  };
   return (
     <Input
       {...props}
       value={draft ?? value}
       onChange={(event) => {
         setDraft(event.target.value);
-        onChange(event.target.value);
+        if (!waits) onChange(event.target.value);
       }}
-      onBlur={() => setDraft(null)}
+      onBlur={finish}
+      onKeyDown={(event) => event.key === 'Enter' && waits && finish()}
     />
   );
 }
