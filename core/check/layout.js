@@ -1,9 +1,10 @@
 /**
  * Renders the fields of a label on larger paper, to find those that cannot be rendered, that do not
- * fit on the label, or whose text does not fit in its block.
+ * fit on the label, whose text does not fit in its block, or whose barcode cannot be scanned.
  */
 const { PNG } = require('pngjs');
 const { dpi, PRINTS_NOTHING, render } = require('../render');
+const { scanBarcodes } = require('./scan');
 const { groupFields, tokenize } = require('./tokens');
 
 const MARGIN = 200; // dots of extra paper on every side
@@ -145,10 +146,14 @@ async function checkLayout(zpl, { density, width, height }) {
   }
 
   let renders = 0;
+  let all; // the label with all of its fields
   const draw = async (chosen, extraLines) => {
+    if (chosen.length === visible.length && !extraLines && all) return all;
     renders++;
     await new Promise(setImmediate); // so that the printer can answer meanwhile
-    return render(onLargerPaper(prefix, fields, new Set(chosen), dpmm, extraLines), paper);
+    const png = await render(onLargerPaper(prefix, fields, new Set(chosen), dpmm, extraLines), paper);
+    if (chosen.length === visible.length && !extraLines) all = png;
+    return png;
   };
   const findCutOff = async (chosen) => {
     try {
@@ -207,6 +212,10 @@ async function checkLayout(zpl, { density, width, height }) {
       visible.filter((field) => isBlock(field) && !isBroken(field)),
       findLongText
     );
+    const hasProblem = (field) => problems.some(({ index }) => fields[index] === field);
+    const isTemplate = ({ tokens }) => tokens.some((token) => hasData(token) && PLACEHOLDER.test(token.parameters));
+    const canScan = (field) => field.tokens.some(hasData) && !hasProblem(field) && !isTemplate(field);
+    await scanBarcodes({ fields, visible: visible.filter((field) => !isBroken(field)), canScan, draw, dpmm, report });
   }
   return { problems, fieldCount: fields.length };
 }
