@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.12.2
 
 ### Fixed
 - The digits below EAN-13, EAN-8 and UPC-A barcodes with a module width of 1 or 2 (`^BY`) are as wide as on a printer. They were about half as wide.
