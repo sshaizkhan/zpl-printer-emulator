@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- A `T` at the start of a line was drawn as gray and black stripes when font `0` was 40 dots wide, as in `^A0N,40`.
+- An element of the label designer that was dragged and released quickly could end a little before the place of the pointer.
+
 ## 6.10.1
 
 ### Fixed
