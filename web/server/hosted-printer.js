@@ -118,6 +118,10 @@ class HostedPrinter extends EventEmitter {
     return this.virtual.check(zpl.replace(/\\[ntrb]/g, '\r\r')); // see unescapeZpl(), but of the same length
   }
 
+  get files() {
+    return this.virtual.files;
+  }
+
   /** Draw fields without printing them, see VirtualPrinter. */
   draw(zpls, size) {
     return this.virtual.draw(zpls, size);

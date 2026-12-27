@@ -146,15 +146,17 @@ Complete projects to copy from: [shipping labels in Node.js](examples/node), [sh
 
 ## Design labels and simulate faults
 
-The designer opens any ZPL file, and changes only the commands of what you move or edit. Texts can have variables such as `{{name}}` for your application to fill in.
+The designer opens any ZPL file, and changes only the commands of what you move or edit. Texts can have variables such as `{{name}}` for your application to fill in, and a CSV file with values shows whether every row fits.
+
+The ZPL beside it completes commands, explains their parameters and underlines mistakes. Labels can be shared as a [link](docs/api.md#links-with-a-label) that contains them.
 
 | Label designer that works on the ZPL itself | Simulated faults |
 |---|---|
-| ![The label designer: elements to add, a shipping label with rulers and a selected barcode, its properties, and the ZPL with the same barcode marked](docs/images/designer.png) | ![The web app with paper out: the printer holds a label, and the Faults panel shows the resulting ~HQES reply](docs/images/faults.png) |
+| ![The label designer: elements to add, a shipping label with rulers and a selected barcode, its properties, and the ZPL with the same barcode marked beside an explanation of its command](docs/images/designer.png) | ![The web app with paper out: the printer holds a label, and the Faults panel shows the resulting ~HQES reply](docs/images/faults.png) |
 
 ## Limitations
 
-- **Rendering is close to a real printer, not identical.** Text uses substitute fonts, MSI barcodes ignore the bar ratio set with `^BY`, the stacked kinds of GS1 DataBar are too flat, and `^FT` does not justify texts, barcodes and images to the right. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
+- **Rendering is close to a real printer, not identical.** Text uses substitute fonts unless you store your own, MSI barcodes ignore the bar ratio set with `^BY`, the stacked kinds of GS1 DataBar are too flat, and `^FT` does not justify texts, barcodes and images to the right. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web app and its API have no login by default.** Set a [password](docs/api.md#password) to share them on a network. Printing to the TCP port never needs one, as on a real printer.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.

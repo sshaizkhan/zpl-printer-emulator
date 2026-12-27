@@ -44,7 +44,7 @@ Format: `^Afo,h,w`
 Prints a field with a font that is stored in the printer.
 Use it for the font of your brand, or for characters that the built-in fonts do not have.
 
-![Video: This field uses a font from drive E. The height and width work as in ^A. A second field does not have to name the file again. The emulator has no other font files. It prints any name with this font.](../images/examples/font-file.webp)
+![Video: This field uses a font from drive E. The height and width work as in ^A. A second field does not have to name the file again. Fonts that you store with ~DY are printed too. Without one, the emulator prints another font.](../images/examples/font-file.webp)
 
 ```zpl
 ^XA

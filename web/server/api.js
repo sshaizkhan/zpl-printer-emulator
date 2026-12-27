@@ -1,4 +1,5 @@
 const express = require('express');
+const { describeCommands } = require('../../core');
 const { comparePng } = require('./compare');
 const { MAX_LABELS } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
@@ -160,6 +161,10 @@ function createApi(printers, { labelaryUrl, login }) {
   route('post', '/check', async (printer, { body }) => ({
     problems: await printer.check(requireText(body, 'No ZPL data provided (send it as text/plain)')),
   }));
+
+  route('get', '/files', (printer) => printer.files);
+
+  api.get('/commands', (req, res) => res.json(describeCommands()));
 
   // Used by the label designer: draws fields one by one
   route('post', '/draw', async (printer, { body }) => {

@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { BARCODES } from '../designer/barcodes.mjs';
+import { matchColumns, parseCsv } from '../designer/csv.mjs';
 import * as edit from '../designer/edit.mjs';
+import { beautify } from '../designer/format.mjs';
 import { align, distribute, hit, snap } from '../designer/geometry.mjs';
 import { toDots, toGraphicField } from '../designer/image.mjs';
-import { describeField, fillIn, parse, tokenize, variablesOf } from '../designer/parse.mjs';
+import { fromLink, isLink, toLink } from '../designer/link.mjs';
+import { describeField, fillIn, fillInWithOffsets, parse, tokenize, variablesOf } from '../designer/parse.mjs';
 import { handlesOf, propertiesOf, resizeField } from '../designer/properties.mjs';
 import { labelSizeDots } from '../label-size.mjs';
 
@@ -277,4 +281,134 @@ test('snapping, aligning and selecting on the canvas', () => {
   assert.equal(hit([text, frame], { x: 50, y: 50 }, 1), text);
   assert.equal(hit([text, frame], { x: 1, y: 50 }, 1), frame);
   assert.equal(hit([text, frame], { x: 20, y: 20 }, 1), undefined);
+});
+
+test('variables with other delimiters, and where they stand', () => {
+  const dollar = { open: '${', close: '}' };
+  assert.deepEqual(variablesOf('^FD${a} {{b}} ${ a }^FS', dollar), ['a']);
+  assert.equal(fillIn('^FD${a}{{b}}^FS', { a: '1', b: '2' }, dollar), '^FD1{{b}}^FS');
+  assert.equal(fillIn('{{constructor}}', {}), '{{constructor}}');
+
+  const zpl = '^FD{{a}}x{{bb}}y^FS';
+  const { text, toOriginal } = fillInWithOffsets(zpl, { a: 'longer', bb: '' });
+  assert.equal(text, '^FDlongerx{{bb}}y^FS');
+  for (const part of ['^FD', 'x', '{{bb}}', 'y', '^FS'])
+    assert.equal(toOriginal(text.indexOf(part)), zpl.indexOf(part), part);
+  assert.equal(toOriginal(text.indexOf('nger')), zpl.indexOf('{{a}}'));
+});
+
+test('counters, dates, symbols and text areas', async () => {
+  assert.equal(change('^FO1,1^A0N,30^SN001,1,Y^FS', 'content', '050'), '^FO1,1^A0N,30^SN050,1,Y^FS');
+  assert.equal(change('^FO1,1^A0N,30^SN001,1,Y^FS', 'step', 5), '^FO1,1^A0N,30^SN001,5,Y^FS');
+  assert.equal(change('^FO1,1^A0N,30^SN001,1,Y^FS', 'zeros', false), '^FO1,1^A0N,30^SN001,1,N^FS');
+  assert.equal(change('^FO1,1^FC%^FD%d^FS', 'clock', '%H:%M'), '^FO1,1^FC%^FD%H:%M^FS');
+  assert.equal(change('^FO1,1^GSN,30,30^FDA^FS', 'symbol', 'C'), '^FO1,1^GSN,30,30^FDC^FS');
+  assert.equal(change('^FO1,1^TBN,200,50^FDx^FS', 'blockHeight', 80), '^FO1,1^TBN,200,80^FDx^FS');
+  for (const [commands, handles] of [
+    ['^FO1,1^GSN,30,30^FDA^FS', ['se']],
+    ['^FO1,1^TBN,200,50^FDxxxx^FS', ['e', 's']],
+  ]) {
+    const [, field] = only(commands);
+    assert.deepEqual(handlesOf(field), handles);
+    const [piece] = await printer.draw([field.zpl], PAPER);
+    assert.ok(piece.width > 5, commands);
+  }
+});
+
+test('a font can be a stored file', async () => {
+  // A has one filled square, so that it can be told from the built-in fonts
+  const font = readFileSync(new URL('./block-font.hex', import.meta.url), 'utf8').trim();
+  assert.equal(change('^FO1,1^A0R,30^FDA^FS', 'font', 'E:BLOCK.TTF'), '^FO1,1^A@R,30,,E:BLOCK.TTF^FDA^FS');
+  assert.equal(change('^FO1,1^A@R,30,20,E:BLOCK.TTF^FDA^FS', 'font', '0'), '^FO1,1^A0R,30,20^FDA^FS');
+
+  const own = new VirtualPrinter({ ...defaults });
+  const isBlock = async (commands) => {
+    const [, field] = only(commands);
+    const [{ width, height, bits }] = await own.draw([field.zpl], PAPER);
+    const row = Math.ceil(width / 8) * 8;
+    const dark = Buffer.from(bits, 'base64').reduce(
+      (sum, byte) => sum + byte.toString(2).replaceAll('0', '').length,
+      0
+    );
+    return dark === width * height && row >= width && width > 20;
+  };
+  const uses = ['^FO1,1^A@N,40,40,E:BLOCK.TTF^FDA^FS', '^CWQ,E:BLOCK.TTF^FO1,1^AQN,40,40^FDA^FS'];
+  for (const commands of uses) assert.equal(await isBlock(commands), false, commands);
+  await own.receive(`~DYE:BLOCK,A,T,${font.length / 2},,${font}`);
+  for (const commands of uses) assert.equal(await isBlock(commands), true, commands);
+  assert.deepEqual(own.files, [{ name: 'E:BLOCK.TTF', size: font.length / 2 }]);
+
+  const labels = [];
+  own.on('label', ({ zpl }) => labels.push(zpl));
+  await own.receive(`^XA${uses[0]}^XZ`);
+  assert.deepEqual(labels, [`^XA${uses[0]}^XZ`]); // the font is left out
+
+  const problems = await own.check(`^XA${uses[0]}^FO1,90^A@N,40,40,E:OTHER.TTF^FDA^FS^XZ`);
+  assert.deepEqual(
+    problems.map(({ severity, message }) => `${severity} ${message}`),
+    ['info The font E:OTHER.TTF is not stored here, so another one is printed']
+  );
+});
+
+test('beautified ZPL has a line for each field, and prints the same', () => {
+  const zpl = '~DGR:A.GRF,1,1,F0^xa^PW300^FX note^FS^fo1,2^A0N,30^FDa ~ B^FS^BY3^FO1,1\n^BCN,50^FDx^FS^XZ ! U1 beep 1';
+  const pretty = beautify(zpl);
+  assert.deepEqual(pretty.trimEnd().split('\n'), [
+    '~DGR:A.GRF,1,1,F0',
+    '^XA',
+    '^PW300',
+    '^FX note^FS',
+    '^FO1,2^A0N,30^FDa ~ B^FS',
+    '^BY3',
+    '^FO1,1^BCN,50^FDx^FS',
+    '^XZ ! U1 beep 1',
+  ]);
+  assert.equal(beautify(pretty), pretty);
+  assert.equal(beautify(''), '\n');
+});
+
+test('tables are read with any usual separator', () => {
+  assert.deepEqual(parseCsv('\uFEFFName;Order\r\n"A; ""B""\nC";1,5\r\n\r\nD'), {
+    columns: ['Name', 'Order'],
+    rows: [
+      ['A; "B"\nC', '1,5'],
+      ['D', ''],
+    ],
+  });
+  assert.deepEqual(parseCsv('a\tb\n1\t2').rows, [['1', '2']]);
+  assert.deepEqual(parseCsv('only\nx').rows, [['x']]);
+  assert.deepEqual(parseCsv(' \n').rows, []);
+  assert.deepEqual(matchColumns(['order_no', 'City', 'x'], ['city', 'Order No']), { order_no: 1, City: 0 });
+});
+
+const canDeflate = (() => {
+  try {
+    return !!new CompressionStream('deflate-raw');
+  } catch {
+    return false; // Node.js 18. Browsers have it.
+  }
+})();
+
+test('links contain the whole label', { skip: !canDeflate }, async () => {
+  const design = {
+    name: 'Größe',
+    zpl: '^XA^FDé ${x}^FS^XZ',
+    values: { x: '1&2' },
+    delimiters: { open: '${', close: '}' },
+  };
+  const link = `#${await toLink(design, 12)}`;
+  assert.match(link, /^#zplz=[\w-]+&/);
+  assert.ok(isLink(link));
+  assert.deepEqual(await fromLink(link), { ...design, density: 12 });
+
+  await assert.rejects(fromLink(link.slice(0, 20)));
+  const bomb = `#${await toLink({ zpl: '0'.repeat(6_000_000) }, 8)}`;
+  assert.ok(bomb.length < 20_000);
+  await assert.rejects(fromLink(bomb), /too large/);
+});
+
+test('links can also be written by other programs', async () => {
+  const plain = await fromLink(`#zpl=${Buffer.from('^XA^FD>>>???^FS^XZ').toString('base64')}`);
+  assert.equal(plain.zpl, '^XA^FD>>>???^FS^XZ');
+  assert.equal(isLink('#examples/host-status'), false);
 });

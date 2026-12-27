@@ -1,9 +1,9 @@
 /** Changes to the ZPL of a design. All return the new ZPL, and leave the rest of it as it was. */
 import { BARCODES } from './barcodes.mjs';
-import { barcodeOf, parametersOf, SETUP } from './parse.mjs';
+import { barcodeOf, DELIMITERS, parametersOf, SETUP, variablesOf } from './parse.mjs';
 
 const DATA = /^(?:F[DV]|SN)$/;
-const NUMERIC = /^B[E8U92K]$/; // barcodes
+const NUMERIC = /^B[E8U912KR]$/; // barcodes
 const DRAWS = /^(?:F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF)$/;
 
 /** edits: [{ start, end, text }], which do not overlap. */
@@ -194,7 +194,7 @@ export function writeContent(zpl, field, content) {
 }
 
 /** Make another kind of barcode of a field. Its data is replaced if the new one cannot be expected to hold it. */
-export function changeBarcode(zpl, field, code) {
+export function changeBarcode(zpl, field, code, { delimiters = DELIMITERS } = {}) {
   const token = barcodeOf(field);
   const old = BARCODES[token.code] ?? {};
   const next = BARCODES[code];
@@ -212,7 +212,8 @@ export function changeBarcode(zpl, field, code) {
   if (data) {
     const content = token.code === 'BQ' ? data.parameters.replace(/^[HQML]?[AM],/i, '') : data.parameters;
     const isKept =
-      /\{\{/.test(content) || (code === 'B3' ? /^[\dA-Z\-. $/+%]*$/ : NUMERIC.test(code) ? /^$/ : /./).test(content);
+      variablesOf(content, delimiters).length > 0 ||
+      (code === 'B3' ? /^[\dA-Z\-. $/+%]*$/ : NUMERIC.test(code) ? /^$/ : /./).test(content);
     edits.push({ ...data, text: `^FD${code === 'BQ' ? 'QA,' : ''}${isKept ? content : next.sample}` });
   }
   return apply(zpl, edits);

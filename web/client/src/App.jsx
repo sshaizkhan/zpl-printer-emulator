@@ -12,6 +12,7 @@ import DemoBanner from './components/layout/DemoBanner';
 import ConfirmDialog from './components/ui/ConfirmDialog';
 import Notifications from './components/ui/Notifications';
 import { IS_DEMO } from './is-demo';
+import { useLinkedDesign } from './useLinkedDesign';
 import { useServerState } from './socket';
 import { useActivePrinter, useStore } from './store';
 
@@ -20,6 +21,7 @@ const PANELS = { send: SendPanel, faults: FaultsPanel, settings: SettingsPanel }
 
 export default function App() {
   useServerState();
+  useLinkedDesign();
   const Tab = TABS[useStore((state) => state.activeTab)];
   const darkMode = useStore((state) => state.darkMode);
   const Panel = PANELS[useStore((state) => state.openPanel)];

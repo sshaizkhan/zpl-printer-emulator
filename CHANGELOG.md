@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- The label designer has a real editor for ZPL: a list of commands while you type, an explanation of the command and parameter at the caret, line numbers, folding, search, underlined mistakes, and **Beautify**, which puts each field on a line of its own.
+- Values for variables from a CSV file. Step through its rows on the label, check all of them for texts that are cut off and barcodes that do not work, and print them all.
+- Variables can be written in another way than `{{name}}`, such as `${name}`.
+- Several labels can be open in tabs. They are all there again after a restart, and a dot marks those that are not saved in a file.
+- Links that [contain a label](docs/api.md#links-with-a-label), and open it in the designer or the online demo. **Share** also copies the label as an image or saves it as PNG.
+- More elements: counters, date and time, symbols, text areas, ellipses, upright and diagonal lines, and texts in your own font. Barcodes can also be Code 11 or GS1 DataBar.
+- Fonts that are stored with `~DY` or `~DU` are printed by `^A@` and `^CW`. ZPL checking tells when one is not stored.
+- The designer turns the view, shows the dot under the pointer, and opens files that are dropped on it.
+- `GET /api/commands` lists the commands of ZPL with their parameters, and `GET /api/files` what a printer has stored.
+
 ## 6.9.0
 
 ### Added

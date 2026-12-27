@@ -13,9 +13,20 @@ const RECALLS = /^(?:XG|IM|IL)$/;
 export const SETUP = /^(?:BY|CF|CI|CW|FE|FW|LH|LR|MU|PA)$/;
 const BETWEEN = /^(?:FX|LL|LS|LT|MC|MD|MM|MN|MT|PM|PO|PQ|PR|PW|JM|JU|JZ|SD|PH|PP|PF|PS|LF|HT|FL|SE)$/;
 const BARCODE = /^B(?!Y)[A-Z0-9]$/;
-const PLACEHOLDER = /\{\{\s*([\w.-]+)\s*\}\}/g;
+const FONT = /^(?:A@|CW)$/;
+/** What stands before and after the name of a variable. */
+export const DELIMITERS = { open: '{{', close: '}}' };
 
-const SHAPES = { GB: 'box', GC: 'circle', GE: 'ellipse', GD: 'diagonal', GF: 'image', XG: 'image', IM: 'image' };
+const SHAPES = {
+  GB: 'box',
+  GC: 'circle',
+  GE: 'ellipse',
+  GD: 'diagonal',
+  GF: 'image',
+  XG: 'image',
+  IM: 'image',
+  GS: 'symbol',
+};
 const WITH_COLOR = { GB: 3, GC: 2, GD: 3, GE: 3 }; // the parameter that can be W for white
 
 /** Each token is { code, name, parameters, text, start, end }, where text ends without line breaks. */
@@ -50,10 +61,10 @@ export const parametersOf = (tokens, code) =>
 
 function kindOf(tokens) {
   const has = (test) => tokens.find(({ code }) => test.test(code))?.code;
-  const shape = has(/^(?:G[BCDEF]|XG|IM)$/);
+  const shape = has(/^(?:G[BCDEFS]|XG|IM)$/);
   if (shape) return SHAPES[shape];
   if (has(BARCODE)) return 'barcode';
-  return has(/^(?:F[DV]|SN)$/) ? 'text' : 'other';
+  return has(/^(?:F[DVN]|SN)$/) ? 'text' : 'other';
 }
 
 /** The barcode command of a field, or undefined. */
@@ -71,14 +82,20 @@ function pieceOf(field, setup, stored) {
       values[WITH_COLOR[code]] = 'B';
       return name + values;
     });
-  const graphics = field.tokens.some(({ code }) => RECALLS.test(code)) ? stored.map(({ text }) => `${text}\n`) : [];
-  return [...graphics, '^XA', ...before, ...commands, '^FS^XZ'].join('');
+  const files = stored
+    .filter(({ code, parameters }) =>
+      code === 'DU' || /^[^,]*,[^,]*,\s*T/i.test(code === 'DY' ? parameters : '')
+        ? [...setup, ...field.tokens].some((token) => FONT.test(token.code))
+        : field.tokens.some((token) => RECALLS.test(token.code))
+    )
+    .map(({ text }) => `${text}\n`);
+  return [...files, '^XA', ...before, ...commands, '^FS^XZ'].join('');
 }
 
 /**
  * The labels in ZPL. Each is { start, end, insertAt, width, length, tokens, fields }, with its size in dots, or
  * null when it does not set one. A field is:
- * - kind: text, barcode, box, circle, ellipse, diagonal, image or other
+ * - kind: text, barcode, box, circle, ellipse, diagonal, image, symbol or other
  * - tokens, start, end: its commands, and where they stand in the ZPL
  * - before: the settings before it that count for it
  * - x, y: its position in dots, without that of ^LH
@@ -128,7 +145,7 @@ export function parse(zpl, { density = 8 } = {}) {
 
   for (const token of tokenize(zpl)) {
     const { code } = token;
-    if (code === 'DG' || code === 'DY') stored.push(token);
+    if (/^D[GUY]$/.test(code)) stored.push(token);
     if (code === 'XA') {
       if (label) continue;
       label = { start: token.start, end: zpl.length, insertAt: zpl.length, tokens: [], fields: [] };
@@ -159,12 +176,39 @@ export function parse(zpl, { density = 8 } = {}) {
   return labels;
 }
 
-/** The names of the variables in ZPL, such as {{name}}. */
-export const variablesOf = (zpl) => [...new Set([...zpl.matchAll(PLACEHOLDER)].map(([, name]) => name))];
+function placeholders({ open, close }) {
+  const [before, after] = [open, close].map((text) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&'));
+  return new RegExp(`${before}\\s*([\\w.-]+?)\\s*${after}`, 'g');
+}
 
-/** The ZPL with the values of its variables. One without a value stays as it is. */
-export const fillIn = (zpl, values) =>
-  zpl.replace(PLACEHOLDER, (placeholder, name) => values[name]?.replace(/[\^~]/g, ' ') || placeholder);
+/** The names of the variables in ZPL, such as {{name}}. */
+export const variablesOf = (zpl, delimiters = DELIMITERS) => [
+  ...new Set([...zpl.matchAll(placeholders(delimiters))].map(([, name]) => name)),
+];
+
+/**
+ * The ZPL with the values of its variables. One without a value stays as it is. Returns the text, and
+ * toOriginal(offset), which finds the same place in the ZPL with the variables.
+ */
+export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
+  const filled = []; // { start, end } in the text, and by how much the original is longer up to there
+  let shift = 0;
+  const text = zpl.replace(placeholders(delimiters), (placeholder, name, at) => {
+    const value = (Object.hasOwn(values, name) && values[name].replace(/[\^~]/g, ' ')) || placeholder;
+    const start = at - shift;
+    shift += placeholder.length - value.length;
+    filled.push({ start, end: start + value.length, at, shift });
+    return value;
+  });
+  const toOriginal = (offset) => {
+    const last = filled.findLast(({ start }) => start <= offset);
+    if (!last) return offset;
+    return offset < last.end ? last.at : offset + last.shift;
+  };
+  return { text, toOriginal };
+}
+
+export const fillIn = (zpl, values, delimiters) => fillInWithOffsets(zpl, values, delimiters).text;
 
 /** Whether a box is a line, filled or null: ^GB draws all of them. */
 export function boxStyle(field) {
@@ -178,8 +222,11 @@ export function boxStyle(field) {
 
 /** A short name for a field, for the list of elements. */
 export function describeField(field, content) {
-  const names = { circle: 'Circle', ellipse: 'Ellipse', diagonal: 'Diagonal line', image: 'Image' };
-  if (field.kind === 'text') return content || 'Empty text';
+  const names = { circle: 'Circle', ellipse: 'Ellipse', diagonal: 'Diagonal line', image: 'Image', symbol: 'Symbol' };
+  if (field.kind === 'text') {
+    const [number] = parametersOf(field.tokens, 'FN');
+    return content || (number === undefined ? 'Empty text' : `Field ${number.replace(/".*/, '')}`);
+  }
   if (field.kind === 'barcode') return `${BARCODES[barcodeOf(field).code]?.label ?? 'Barcode'}: ${content}`;
   if (field.kind === 'box') return { line: 'Line', filled: 'Filled box' }[boxStyle(field)] ?? 'Box';
   return names[field.kind] ?? field.tokens.find(({ code }) => CONTENT.test(code)).name;

@@ -38,6 +38,7 @@ const KINDS = {
   ellipse: 'Ellipse',
   diagonal: 'Diagonal line',
   image: 'Image',
+  symbol: 'Symbol',
   other: 'Other element',
 };
 
@@ -70,8 +71,8 @@ export function LengthInput({ value, onChange, density, min = 0, empty, ...props
   );
 }
 
-/** The properties of the selected elements. actions are the functions of useActions(). */
-export default function Inspector({ items, actions, density, variables }) {
+/** The properties of the selected elements. fonts are the paths of those that the printer has stored. */
+export default function Inspector({ items, actions, density, variables, fonts }) {
   const count = items.length;
   const [{ field, box }] = items;
 
@@ -108,6 +109,7 @@ export default function Inspector({ items, actions, density, variables }) {
               value={property.get(field)}
               density={density}
               variables={variables}
+              fonts={fonts}
               onChange={(value) => actions.setProperty(property, value, box)}
             />
           ))}
@@ -120,8 +122,14 @@ export default function Inspector({ items, actions, density, variables }) {
   );
 }
 
-function Property({ property, value, onChange, density, variables }) {
-  const { id, label, type, options, min, max, empty, wide } = property;
+function Property({ property, value, onChange, density, variables, fonts }) {
+  const { id, label, type, optionsFor, min, max, empty, wide } = property;
+  let options = optionsFor?.(value) ?? property.options;
+  if (id === 'font') {
+    // A label can name a font that this printer does not have
+    const files = value.length === 1 || fonts.includes(value) ? fonts : [value, ...fonts];
+    options = [...options, ...files.map((path) => [path, path || 'No file'])];
+  }
   if (type === 'content') return <ContentInput label={label} value={value} onChange={onChange} variables={variables} />;
   if (type === 'toggle') {
     return (
@@ -189,7 +197,8 @@ function ContentInput({ label, value, onChange, variables }) {
     while (variables.includes(`variable${number}`)) number++;
     return `variable${number}`;
   };
-  const insert = (name) => onChange(`${value}{{${name}}}`);
+  const { open, close } = useDesign((state) => state.delimiters);
+  const insert = (name) => onChange(`${value}${open}${name}${close}`);
 
   return (
     <div className="col-span-2">

@@ -10,7 +10,7 @@ const { splitFormats } = require('./formats');
 const { imageSource, toGraphic } = require('./images');
 const { drawPiece } = require('./pieces');
 const { labelSize, render: renderHere } = require('./render');
-const { Storage, withGraphics } = require('./storage');
+const { Storage, withGraphics, withoutFonts } = require('./storage');
 
 const IDLE_MS = 100; // silence that marks the end of a job
 const UNFINISHED_MS = 3000; // the same, while a label has not reached its ^XZ
@@ -70,7 +70,8 @@ function httpResponse(status, body) {
  *   Also for files that are stored or deleted, and for ZPL that prints nothing: only
  *   ^XA...^XZ with something to print is a label
  * - label ({ zpl, image, width, height }) for each copy, render-error (Error)
- *   zpl also contains the stored formats and graphics that the label recalls, and has the usual prefixes
+ *   zpl also contains the stored formats and graphics that the label recalls, but no fonts, and has the usual
+ *   prefixes
  * - status ({ waiting, heldBy }) when printing stops or resumes, and for each label held
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed
@@ -204,6 +205,11 @@ class VirtualPrinter extends EventEmitter {
     const { media, prefixes } = this.commands;
     const { configs, storage } = this;
     return check(zpl, { configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
+  }
+
+  /** What is stored on the drives: [{ name: 'E:LOGO.GRF', size }], with the size in bytes. */
+  get files() {
+    return [...this.storage.files].map(([name, { size }]) => ({ name, size }));
   }
 
   /**
@@ -358,7 +364,7 @@ class VirtualPrinter extends EventEmitter {
         if (!this.removed) this.emit('render-error', err);
       }
       if (this.removed) return;
-      if (image) this.emit('label', { zpl, image, ...labelSize(settings) });
+      if (image) this.emit('label', { zpl: withoutFonts(zpl), image, ...labelSize(settings) });
     }
 
     const extension = EXTENSIONS[settings.filetype];
