@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Labels that wait because of a fault or a pause survive a restart of the emulator, in the web app, the desktop app and headless mode. If the fault is still set, they go on waiting. Otherwise they are printed. They are in the folder `waiting-labels` beside the settings, so a Docker container that is replaced needs a volume for `/app/config` to keep them.
+
 ## 6.11.2
 
 ### Fixed

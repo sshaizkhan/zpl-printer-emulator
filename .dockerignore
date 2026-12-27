@@ -5,6 +5,7 @@
 **/test
 **/*.log
 **/stored-files
+**/waiting-labels
 **/config.json
 out
 docs

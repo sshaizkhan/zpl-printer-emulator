@@ -10,7 +10,7 @@ const { splitFormats } = require('./formats');
 const { imageSource, toGraphic } = require('./images');
 const { drawPiece } = require('./pieces');
 const { labelSize, render: renderHere } = require('./render');
-const { Storage, withGraphics, withoutFonts } = require('./storage');
+const { Storage, partsOf, withoutFonts } = require('./storage');
 
 const IDLE_MS = 100; // silence that marks the end of a job
 const UNFINISHED_MS = 3000; // the same, while a label has not reached its ^XZ
@@ -49,8 +49,7 @@ function httpResponse(status, body) {
  * needs a setting, so change it in place, then call update(). The printer itself changes
  * `counter` and `zplPrinterPaused`, and then emits `config-changed`.
  *
- * While a fault such as paper out is set, labels wait in memory. They print once every
- * fault is cleared.
+ * While a fault such as paper out is set, labels wait. They print once every fault is cleared.
  *
  * tcpDelay, tcpNoReply and tcpDropAfter simulate a bad connection. They only affect data that
  * arrives over TCP, not receive().
@@ -61,6 +60,7 @@ function httpResponse(status, body) {
  * - render       replaces render() from render.js, to render in another process
  * - savePath     folder for saved labels when the settings name none
  * - files        what is on its drives at the start: storedFiles of an earlier printer
+ * - waiting      labels that it prints first: waitingLabels of an earlier printer. Call update() to start.
  *
  * Events:
  * - started, stopped, server-error (Error)
@@ -76,9 +76,10 @@ function httpResponse(status, body) {
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed
  * - files-changed: save storedFiles to give them to the printer after a restart
+ * - waiting-changed: the same for waitingLabels. Not for labels that are printed right away.
  */
 class VirtualPrinter extends EventEmitter {
-  constructor(configs, { display = true, labelaryUrl, render = renderHere, savePath, files } = {}) {
+  constructor(configs, { display = true, labelaryUrl, render = renderHere, savePath, files, waiting = [] } = {}) {
     super();
     this.configs = configs;
     this.commands = new ZplCommands(configs);
@@ -91,7 +92,10 @@ class VirtualPrinter extends EventEmitter {
     this.tcpJobs = []; // received over TCP and not handled yet: { arrived, handle }
     this.tcpTimer = null; // until the first of them is due, see tcpDelay
     this.storage = new Storage(files, () => this.removed || this.emit('files-changed'));
-    this.waiting = []; // labels that are not printed yet, see _addLabels()
+    // Labels that are not printed yet, see _addLabels()
+    this.waiting = waiting.map((label) => ({ ...label, ready: Promise.resolve(), settle: () => {} }));
+    this.waitingSaved = waiting.length > 0; // whether waitingLabels had labels when they were last announced
+    this.waitingChanged = false; // since then
     this.odometer = { labels: 0, inches: 0 }; // printed since the start
     this.printing = null; // promise while labels are being printed
     this.lastStatus = JSON.stringify({ waiting: 0, heldBy: [] });
@@ -105,6 +109,21 @@ class VirtualPrinter extends EventEmitter {
   // Formats, graphics and images that a printer keeps when it is switched off
   get storedFiles() {
     return this.storage.kept;
+  }
+
+  // Labels to print after a restart: { parts, media, copies, pauseEvery, perSerial, printed }. The last of the parts
+  // is the label, and those before it are the graphics and fonts that it recalls.
+  get waitingLabels() {
+    return this.waiting
+      .filter(({ parts }) => parts)
+      .map(({ parts, media, copies, pauseEvery, perSerial, printed }) => ({
+        parts,
+        media,
+        copies,
+        pauseEvery,
+        perSerial,
+        printed,
+      }));
   }
 
   // heldBy lists the settings that stop the printer, e.g. ['zplPaperOut']
@@ -238,6 +257,15 @@ class VirtualPrinter extends EventEmitter {
     this._reportStatus();
   }
 
+  // Labels that are printed right away are not worth saving
+  _announceWaiting() {
+    const isHeld = this.waiting.length > 0 && heldBy(this.configs).length > 0;
+    if (this.removed || !this.waitingChanged || !(isHeld || this.waitingSaved)) return;
+    this.waitingChanged = false;
+    this.waitingSaved = this.waiting.length > 0;
+    this.emit('waiting-changed');
+  }
+
   _runCommand(command) {
     const wasPaused = this.configs.zplPrinterPaused;
     const [first] = this.waiting;
@@ -266,8 +294,8 @@ class VirtualPrinter extends EventEmitter {
       for (const message of errors) this.emit('render-error', new Error(message));
       for (const message of messages) this.emit('command', message);
       const { media, changes, warnings } = this.commands.media.read(zpl ?? '');
-      const complete = withGraphics(zpl, graphics);
-      for (const image of images) labels.push(this._storeImage(image, complete, media));
+      const parts = partsOf(zpl, graphics);
+      for (const image of images) labels.push(this._storeImage(image, parts, media));
       if (prints) {
         for (const warning of warnings) this.emit('command', warning);
         const { requested, ...quantity } = printQuantity(zpl);
@@ -275,9 +303,14 @@ class VirtualPrinter extends EventEmitter {
           const message = `Only ${MAX_COPIES} of ${requested} copies are printed`;
           this.emit('command', { command: '^PQ', message });
         }
-        labels.push(
-          new Promise((settle) => this.waiting.push({ zpl: complete, media, ...quantity, printed: 0, settle }))
-        );
+        const job = { media, ...quantity, printed: 0 };
+        labels.push(new Promise((settle) => (job.settle = settle)));
+        job.ready = parts.then((ready) => {
+          job.parts = ready;
+          this.waitingChanged = true;
+          this._announceWaiting();
+        });
+        this.waiting.push(job);
       } else if (changes.length) {
         for (const change of changes) this.emit('command', change);
       } else if (zpl && !messages.length && !errors.length && !images.length && !ONLY_PREFIXES.test(zpl)) {
@@ -287,12 +320,12 @@ class VirtualPrinter extends EventEmitter {
     return labels;
   }
 
-  // ^IS. zpl is a promise of the label. Resolves once the image is rendered, also while a fault holds labels.
-  async _storeImage(path, zpl, forMedia) {
+  // ^IS. parts is a promise, see partsOf(). Resolves once the image is rendered, also while a fault holds labels.
+  async _storeImage(path, parts, forMedia) {
     const { media } = this.commands;
     const settings = media.imageSettingsFor(forMedia);
     const { error, key, ready } = this.storage.addImage(path, media.dotsFor(forMedia), async (name) => {
-      const image = await this.render(imageSource(await zpl), settings, {
+      const image = await this.render(imageSource((await parts).join('\n')), settings, {
         format: 'png',
         labelaryUrl: this.labelaryUrl,
       });
@@ -305,6 +338,8 @@ class VirtualPrinter extends EventEmitter {
 
   _cancelWaiting() {
     for (const { settle } of this.waiting.splice(0)) settle();
+    this.waitingChanged = true;
+    this._announceWaiting();
   }
 
   // One label at a time, so they keep their arrival order
@@ -312,11 +347,13 @@ class VirtualPrinter extends EventEmitter {
     await null; // let update() store the promise first
     while (this.waiting.length && !heldBy(this.configs).length) {
       const job = this.waiting[0];
-      const zpl = advanceSerials(await job.zpl, Math.floor(job.printed / job.perSerial));
+      await job.ready;
+      const zpl = advanceSerials(job.parts.join('\n'), Math.floor(job.printed / job.perSerial));
       await this._printLabel(zpl, job).catch((err) => console.error('Print error:', err));
       this.odometer.labels++;
       this.odometer.inches += labelSize(this.commands.media.settingsFor(job.media)).height;
       job.printed++;
+      this.waitingChanged = true;
       if (this.waiting[0] !== job) continue; // cancelled meanwhile
       if (job.printed === job.copies) {
         this.waiting.shift();
@@ -327,9 +364,11 @@ class VirtualPrinter extends EventEmitter {
       } else {
         await new Promise(setImmediate); // so that ~JA can stop many copies
       }
+      this._announceWaiting();
     }
     this.printing = null;
     for (const { settle } of this.waiting) settle(); // held
+    this._announceWaiting();
     this._reportStatus();
   }
 

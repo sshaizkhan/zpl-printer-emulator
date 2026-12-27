@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Headless mode: one printer without a user interface, set up with environment variables
 const path = require('path');
-const { StoredFiles, VirtualPrinter, defaults, describeFaults, readEnvironment } = require('./core');
+const { StoredFiles, VirtualPrinter, WaitingLabels, defaults, describeFaults, readEnvironment } = require('./core');
 
 const { env } = process;
 
@@ -14,15 +14,19 @@ if (!configs.isOn) {
   process.exit(0);
 }
 
-// What is on drive E: survives a restart. The first printer of the web server has the same ID and folder,
-// so both can use the same CONFIG_DIR one after the other.
+// What is on drive E: and labels that wait survive a restart. The first printer of the web server has the
+// same ID and folders, so both can use the same CONFIG_DIR one after the other.
 const ID = 'printer-1';
-const store = new StoredFiles(path.join(env.CONFIG_DIR || __dirname, 'stored-files'));
+const folder = env.CONFIG_DIR || __dirname;
+const store = new StoredFiles(path.join(folder, 'stored-files'));
+const labelStore = new WaitingLabels(path.join(folder, 'waiting-labels'));
 const files = store.load(ID);
+const waiting = labelStore.load(ID);
 
 // There is no display, so labels are only processed when they are saved
-const printer = new VirtualPrinter(configs, { display: false, labelaryUrl: env.LABELARY_URL, files });
+const printer = new VirtualPrinter(configs, { display: false, labelaryUrl: env.LABELARY_URL, files, waiting });
 printer.on('files-changed', () => store.save(ID, () => printer.storedFiles));
+printer.on('waiting-changed', () => labelStore.save(ID, () => printer.waitingLabels));
 
 printer.on('started', () => {
   const { host, port, density, width, height, unit, keepTcpSocket } = configs;
@@ -32,6 +36,8 @@ printer.on('started', () => {
     console.log(
       `Stored files: ${files.map(({ drive, name, extension }) => `${drive}:${name}.${extension}`).join(', ')}`
     );
+  if (waiting.length) console.log(`Labels from before the restart: ${printer.status.waiting}`);
+  printer.update();
 });
 printer.on('connected', (client) => console.log(`CONNECTED: ${client}`));
 printer.on('dropped', ({ client, bytes }) => console.log(`DROPPED: ${client} after ${bytes} bytes`));
@@ -56,7 +62,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     console.log(`${signal} received, shutting down`);
     printer.stop();
     await printer.printing;
-    await store.saving;
+    await Promise.all([store.saving, labelStore.saving]);
     process.exit(0);
   });
 }

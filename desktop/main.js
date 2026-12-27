@@ -18,6 +18,7 @@ if (!app.requestSingleInstanceLock()) return app.quit();
 if (process.platform === 'win32') updateElectronApp();
 
 let win;
+let store; // of the settings, see config-store.js
 
 app.on('second-instance', () => {
   if (win?.isMinimized()) win.restore();
@@ -25,6 +26,14 @@ app.on('second-instance', () => {
 });
 app.on('window-all-closed', () => {
   if (win) app.quit(); // not after the hidden window that reads the old settings
+});
+
+// Finish what is still being saved
+app.on('will-quit', async (event) => {
+  if (!store?.files.saving && !store?.waiting.saving) return;
+  event.preventDefault();
+  await store.finish();
+  app.quit();
 });
 
 ipcMain.handle('choose-folder', async () => {
@@ -66,7 +75,7 @@ async function listenOnSavedPort(server, file) {
 
 async function startServer() {
   const folder = app.getPath('userData');
-  const store = createStore({
+  store = createStore({
     file: path.join(folder, 'printers.json'),
     defaults: { path: path.join(app.getPath('documents'), 'ZPL labels') },
     firstPrinter: { isOn: true },

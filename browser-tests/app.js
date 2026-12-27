@@ -37,7 +37,7 @@ async function startServer(options) {
     for (const each of printers.list) each.stop();
     for (const socket of sockets) socket.destroy(); // closeAllConnections() leaves out WebSockets
     await new Promise((resolve) => server.close(resolve));
-    await store.files.saving;
+    await store.finish();
     fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   };
   return { url: `http://127.0.0.1:${server.address().port}/`, folder, printers, printer, port, close };

@@ -107,7 +107,7 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `MODEL`, `FIRMWARE`, `SERIAL_NUMBER` - What the printer says it is
 - `ZPL_PAPER_OUT`, `ZPL_HEAD_OPEN`, `ZPL_RIBBON_OUT`, `ZPL_PRINTER_PAUSED`, `ZPL_HEAD_TOO_HOT` - Set to `true` to report that fault in `~HS` and hold every label
 - `TCP_DELAY`, `TCP_NO_REPLY`, `TCP_DROP_AFTER` - Simulate a bad connection, see [Connection faults](api.md#connection-faults)
-- `CONFIG_DIR` - Where the settings and stored files are kept (default: `/app/config`)
+- `CONFIG_DIR` - Where the settings, stored files and waiting labels are kept (default: `/app/config`)
 - `LABELARY_URL` - Render with a Labelary server, such as `https://api.labelary.com`, instead of offline
 
 **Web:**
@@ -118,9 +118,9 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `PORT` - TCP port of the printer (default: 9100)
 - `HOST` - Bind address (default: 0.0.0.0)
 
-A headless printer keeps a fault until the container is restarted without it. Only a pause ends earlier, with `~PS`.
+A headless printer keeps a fault until the container is restarted without it. It then prints the labels that waited. Only a pause ends earlier, with `~PS`.
 
 ## Volumes
 
-- `/app/config` - What printers have stored on drive `E:`, and the settings of the printers in the web UI
+- `/app/config` - What printers have stored on drive `E:`, the labels that wait because of a fault, and the settings of the printers in the web UI
 - `/app/labels` - Saved labels

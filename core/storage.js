@@ -249,11 +249,14 @@ class Storage {
   }
 }
 
-/** The label after the graphics it recalls, so that it prints the same without the storage. */
-async function withGraphics(zpl, graphics) {
+/** The graphics that a label recalls, and then the label, so that they print the same without the storage. */
+async function partsOf(zpl, graphics) {
   await Promise.all(graphics.map(({ ready }) => ready));
-  return [...graphics.map((file) => file.zpl).filter(Boolean), zpl].join('\n');
+  return [...graphics.map((file) => file.zpl).filter(Boolean), zpl];
 }
+
+/** The same as one text. */
+const withGraphics = async (zpl, graphics) => (await partsOf(zpl, graphics)).join('\n');
 
 /** A label without the fonts before it. They can have megabytes, and the printer still has them. */
 const withoutFonts = (zpl) => zpl.replace(/~D(?:U[^,^~]*|Y[^,^~]*,[^,^~]*,\s*[TE]\s*),[^^~]*/gi, '');
@@ -312,4 +315,4 @@ function fillFields(zpl) {
     .join('');
 }
 
-module.exports = { Storage, withGraphics, withoutFonts };
+module.exports = { Storage, partsOf, withGraphics, withoutFonts };
