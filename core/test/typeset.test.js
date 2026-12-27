@@ -126,6 +126,95 @@ test('a text that is justified to the right ends at x', async () => {
   assert.ok((await draw(`^LH9,9^FT300,100,1^A0N,40^FD ^FS${next}`)).equals(await draw(`^LH9,9${next}`)));
 });
 
+// The first and last dots of what is drawn: left, top, right, bottom
+async function inkOf(zpl) {
+  const { width, height, data } = PNG.sync.read(await draw(zpl));
+  const ink = [width, height, -1, -1];
+  for (let i = 0; i < width * height; i++) {
+    if (data[i * 4] >= 128) continue;
+    const [x, y] = [i % width, Math.floor(i / width)];
+    ink.splice(0, 4, Math.min(ink[0], x), Math.min(ink[1], y), Math.max(ink[2], x), Math.max(ink[3], y));
+  }
+  return ink;
+}
+
+async function assertInk(zpl, expected, tolerance = 3) {
+  const ink = await inkOf(zpl);
+  const isClose = expected.every((value, i) => value === null || Math.abs(value - ink[i]) <= tolerance);
+  assert.ok(isClose, `${zpl} is at ${ink} instead of ${expected}`);
+}
+
+test('^FT is the bottom of the short bars of EAN and UPC', async () => {
+  for (const [code, long] of Object.entries({
+    'E#,60,N^FD123456789012': 12,
+    'E#,60,Y^FD123456789012': 12,
+    '8#,60,N^FD1234567': 12,
+    'U#,60,N^FD12345678901': 12,
+    '9#,60,N^FD1230000045': 13,
+  })) {
+    const [upright, up] = ['N', 'B'].map((turn) => `^BY2^B${code.replace('#', turn)}^FS`);
+    await assertSame(`^FT100,200${upright}`, `^FO100,140${upright}`);
+    await assertInk(`^FT200,300${up}`, [200 - 60, null, null, null], 0);
+    assert.equal((await inkOf('^FT100,200^BY2^B' + code.replace('#', 'N').replace(',Y', ',N') + '^FS'))[3], 199 + long);
+  }
+  const field = '^BEN,60,N^FD123456789012^FS';
+  await assertSame(`^FT300,200,1${field}`, `^FO110,140${field}`);
+  await assertSame(`^FWB^FT200,300^BE,60,N^FD123456789012^FS`, `^FT200,300^BEB,60,N^FD123456789012^FS`);
+  // The other directions were right
+  for (const turn of ['R', 'I']) {
+    const turned = `^BE${turn},60,N^FD123456789012^FS`;
+    await assertSame(`^FT200,100${turned}`, `^FO${turn === 'R' ? '200,100' : '10,100'}${turned}`);
+  }
+});
+
+test('a symbol of ^GS fills the corner where reading starts', async () => {
+  const symbol = (turn) => `^GS${turn},40,60^FDC^FS`; // 78 x 48 dots
+  for (const [zpl, expected] of [
+    [`^FO200,200${symbol('N')}`, [200, 200, null, null]],
+    [`^FT200,200${symbol('N')}`, [200, 152, null, null]],
+    [`^FT200,200,1${symbol('N')}`, [122, 152, null, null]],
+    [`^FO200,200,1${symbol('N')}`, [122, 200, null, null]],
+    [`^FO200,200${symbol('R')}`, [null, 200, 247, null]],
+    [`^FT200,200,1${symbol('R')}`, [null, 122, 247, null]],
+    [`^FT200,200${symbol('I')}`, [null, null, 199, 247]],
+    [`^FT200,200${symbol('B')}`, [152, null, null, 199]],
+    [`^FWB^FT200,200^GS,40,60^FDC^FS`, [152, null, null, 199]],
+    [`^MUM^FT25,25^GSN,5,7.5^FDC^FS`, [200, 152, null, null]],
+    ['^FT200,200^GSN,40^FDA^FS', [200, 152, null, null]],
+  ]) {
+    await assertInk(zpl, expected, 0);
+  }
+  await assert.doesNotReject(draw('^FT200,200^GSN^FDA^FS^FT200,200^GSN,40,40^FD ^FS'));
+});
+
+test('an upside down text block starts with its first line at the bottom', async () => {
+  const block = (lines) => `^A0I,40^FB150,${lines}^FDTest abc defg^FS`; // two lines of text
+  // As measured with Labelary
+  await assertInk(`^FO100,100${block('2')}`, [117, 103, 248, 179]);
+  await assertInk(`^FO100,100${block('4')}`, [117, 183, 248, 259]);
+  await assertInk(`^FO100,100${block('3,-5')}`, [117, 133, 248, 204]);
+  await assertInk(`^FO100,100${block('4,10')}`, [117, 213, 248, 299]);
+  await assertInk(`^FT300,100${block('4')}`, [167, 173, 298, 249]);
+  await assertInk(`^FT200,100,1${block('2')}`, [217, 93, 348, 169]);
+  await assertInk('^FO100,100^A0I,40^FB150,3^FDgpq^FS', [192, 183, 247, 212]);
+  await assertSame('^FWI^CF0,40^FO100,100^FB150,4^FDTest^FS', '^FO100,100^A0I,40^FB150,4^FDTest^FS');
+  await assertSame('^FO100,100^A0I,40^FB150,4^FD ^FS^FO9,9^GB9,9^FS', '^FO9,9^GB9,9^FS');
+});
+
+test('a text from right to left that is justified to the right goes on from its position', async () => {
+  // As measured with Labelary
+  await assertInk('^FT200,200,1^A0N,40^FPR^FDTest^FS', [171, 170, 235, 200]);
+  await assertInk('^FO200,200,1^A0N,40^FPR^FDTest^FS', [171, 200, 235, 230]);
+  await assertInk('^FT200,200,1^A0N,40^FPR,10^FDTe^FS', [172, 170, 217, 200]);
+  await assertInk('^FT200,200,1^A0N,40^FPR^FDWord^FS', [171, 170, 253, 200]);
+  await assertInk('^FO200,200,1^A0R,40^FPR^FDTest^FS', [209, 171, 239, 235]);
+  await assertInk('^FT200,200,1^A0I,40^FPR^FDTest^FS', [163, 199, 227, 229]);
+  await assertInk('^FO200,200,1^A0I,60^FPR^FDTest^FS', [145, 214, 243, 259]);
+  await assertInk('^FO200,200,1^A0B,40^FPR^FDTest^FS', [200, 163, 230, 227]);
+  await assertSame('^FT200,200,1^A0N,40^FPR^FH^FD_54est^FS', '^FT200,200,1^A0N,40^FPR^FDTest^FS');
+  await assertSame('^FT200,200,1^A0N,40^FPR^FD ^FS^FO9,9^GB9,9^FS', '^FO9,9^GB9,9^FS');
+});
+
 test('a recalled graphic that is justified to the right ends at x', async () => {
   const printer = new VirtualPrinter({ ...settings });
   const labels = [];
