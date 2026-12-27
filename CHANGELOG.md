@@ -9,6 +9,9 @@
 - An `H` at the start of a line was drawn as gray and black stripes when font `0` was 75 or 150 dots wide, as were an `I` at 195 and an `l` at 165.
 - The text under a Code 128 barcode is no longer wider than on a printer when a large font is set with `^CF`.
 
+### Changed
+- Some Code 128 barcodes have other bars than before, with the same content, and the text under barcodes looks slightly different. If your tests compare labels with reference images, look at the differences and save the images again.
+
 ## 6.11.0
 
 ### Added
