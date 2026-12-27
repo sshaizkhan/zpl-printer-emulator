@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.10.0
 
 ### Added
 - The label designer has a real editor for ZPL: a list of commands while you type, an explanation of the command and parameter at the caret, line numbers, folding, search, underlined mistakes, and **Beautify**, which puts each field on a line of its own.
