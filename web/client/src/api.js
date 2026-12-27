@@ -43,6 +43,12 @@ export const check = async (printerId, zpl) =>
 export const renderPreview = async (zpl, { density, width, height, unit }) =>
   (await request('POST', '/render-preview', { zpl, density, width, height, unit })).image;
 
+/** The commands of ZPL: [{ name, label, parameters: [{ name, expected }] }]. */
+export const listCommands = () => request('GET', '/commands');
+
+/** The files that a printer has stored: [{ name: 'E:LOGO.GRF', size }]. */
+export const listFiles = (printerId) => request('GET', `${printerPath(printerId)}/files`);
+
 /** Draw labels with one field each, see core/pieces.js. width and height are the size of the label in dots. */
 export const draw = async (printerId, zpl, { width, height }) =>
   (await request('POST', `${printerPath(printerId)}/draw`, { zpl, width, height })).pieces;

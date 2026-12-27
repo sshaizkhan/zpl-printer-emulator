@@ -70,7 +70,8 @@ test('parameters are compared with what a printer accepts', async () => {
   await assertFound(inLabel('^FO9,9^GB9,9,2,X,9^FS'), /color must be B or W, not "X"/, /rounding must be .* 0 to 8/);
   await assertFound(inLabel('^FO9,9^A0X,30^FDx^FS'), /^warning \^A The orientation must be N, R, I or B, not "X"/);
   await assertFound(inLabel('^FO9,9^AJN,30^FDx^FS'), /no font J/);
-  await assertFound(inLabel('^CWJ,E:A.TTF^FO9,9^AJN,30^FDx^FS'));
+  await assertFound(inLabel('^CWJ,E:A.TTF^FO9,9^AJN,30^FDx^FS'), /^info \^CW The font E:A.TTF is not stored/);
+  await assertFound(inLabel('^CWJ,Z:A.FNT^FO9,9^AJN,30^FDx^FS'));
   await assertFound(inLabel('^FO9,9,0,5^FDx^FS'), /It has 3 parameters/);
   await assertFound(inLabel('^FO9,9^FDx^FS^ISR:F.GRF,X^FS'), /^warning \^IS .*must be Y or N, not "X"/);
   await assertFound(inLabel('^FO9,9^FDBL00-0^SFAAdd%d,1%1^FS^FO9,50^FD12A^SFnnA,F^FS^FO9,90^FD1^SFd^FS'));

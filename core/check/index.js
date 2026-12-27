@@ -3,7 +3,7 @@ const { serialCharacters } = require('../copies');
 const { decodeHex } = require('../fields');
 const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
-const { COMMANDS, NUMBER, PARAMETERS, isKnown } = require('./commands');
+const { COMMANDS, describeCommands, NUMBER, PARAMETERS, isKnown } = require('./commands');
 const { checkLayout } = require('./layout');
 const { groupFields, tokenize } = require('./tokens');
 
@@ -196,6 +196,17 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
     report.add('error', named ?? recalls[0] ?? tokens[0], error);
   }
 
+  for (const { key, file } of storage.fontsOf(zpl ?? '')) {
+    if (file) continue;
+    const name = key.replace(/^.:/, '');
+    const token = tokens.find(({ code, text }) => /^(?:A@|CW)$/.test(code ?? '') && text.toUpperCase().includes(name));
+    report.add(
+      'info',
+      token ?? recalls[0] ?? tokens[0],
+      `The font ${key} is not stored here, so another one is printed`
+    );
+  }
+
   const { media: paper, warnings } = media.read(zpl ?? '');
   for (const { command, message } of warnings) {
     const token = tokens.findLast(({ code }) => command.startsWith(`^${code}`));
@@ -302,4 +313,4 @@ async function check(text, printer) {
   return report.sorted;
 }
 
-module.exports = { check };
+module.exports = { check, describeCommands };

@@ -1,5 +1,5 @@
 /**
- * The files of the printer: graphics (~DG, ~DY), labels saved as an image (^IS) and formats (^DF),
+ * The files of the printer: graphics (~DG, ~DY), fonts (~DU, ~DY), labels saved as an image (^IS) and formats (^DF),
  * which later labels recall.
  * They stay until they are deleted. This only keeps them in memory: see kept for what must survive a restart.
  */
@@ -108,16 +108,16 @@ class Storage {
       errors,
     });
 
-    let rest = zpl.replace(/~D([GY])([^,^~]*),([^^~]*)/gi, (_, kind, path, parameters) => {
-      const isGraphic = kind.toUpperCase() === 'G';
+    let rest = zpl.replace(/~D([GUY])([^,^~]*),([^^~]*)/gi, (_, kind, path, parameters) => {
+      const type = kind.toUpperCase();
       const values = parameters.split(',');
-      const extension = isGraphic ? 'GRF' : (OBJECT_TYPES[values[1]?.trim().toUpperCase()] ?? 'GRF');
-      const data = values.slice(isGraphic ? 2 : 4).join(',');
-      const size = Math.max(parseInt(values[isGraphic ? 0 : 2], 10) || 0, Math.ceil(data.length / 2));
-      store(`~D${kind.toUpperCase()}`, path, extension, size, (key) => {
+      const extension = { G: 'GRF', U: 'FNT' }[type] ?? OBJECT_TYPES[values[1]?.trim().toUpperCase()] ?? 'GRF';
+      const data = values.slice({ G: 2, U: 1, Y: 4 }[type]).join(',');
+      const size = Math.max(parseInt(values[type === 'Y' ? 2 : 0], 10) || 0, Math.ceil(data.length / 2));
+      store(`~D${type}`, path, extension, size, (key) => {
         // ~DY names the type in a parameter of its own
-        const target = isGraphic ? key : key.slice(0, key.lastIndexOf('.'));
-        return `~D${kind.toUpperCase()}${target},${parameters.trimEnd()}`;
+        const target = type === 'Y' ? key.slice(0, key.lastIndexOf('.')) : key;
+        return `~D${type}${target},${parameters.trimEnd()}`;
       });
       return '';
     });
@@ -221,7 +221,17 @@ class Storage {
       graphics.add(file);
       return command + key;
     });
+    for (const { file } of this.fontsOf(label)) if (file) graphics.add(file);
     return { label, graphics: [...graphics] };
+  }
+
+  /** The fonts that a label names with ^A@ and ^CW: [{ key, file }]. file is undefined for one that is not stored. */
+  fontsOf(label) {
+    const paths = [...label.matchAll(/\^(?:A@(?:[^,^~]*,){3}|CW[^,^~]*,)([^,^~]+)/gi)].map(([, path]) => path.trim());
+    return paths
+      .filter(Boolean)
+      .map((path) => this._find(path, 'FNT'))
+      .filter(({ key }) => !/^Z:/.test(key) && !key.includes(`${FONT.name}.`));
   }
 
   _delete(zpl, messages) {
@@ -244,6 +254,9 @@ async function withGraphics(zpl, graphics) {
   await Promise.all(graphics.map(({ ready }) => ready));
   return [...graphics.map((file) => file.zpl).filter(Boolean), zpl].join('\n');
 }
+
+/** A label without the fonts before it. They can have megabytes, and the printer still has them. */
+const withoutFonts = (zpl) => zpl.replace(/~D(?:U[^,^~]*|Y[^,^~]*,[^,^~]*,\s*[TE]\s*),[^^~]*/gi, '');
 
 // The commands of a format, grouped by field. ^FS ends a field, and so does the next ^FO or ^FT.
 function splitFields(zpl) {
@@ -299,4 +312,4 @@ function fillFields(zpl) {
     .join('');
 }
 
-module.exports = { Storage, withGraphics };
+module.exports = { Storage, withGraphics, withoutFonts };

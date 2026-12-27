@@ -74,7 +74,10 @@ export default [
         ),
         point: ['next'],
       },
-      { say: 'The emulator has no other font files. It prints any name with this font.', point: ['file'] },
+      {
+        say: 'Fonts that you store with `~DY` are printed too. Without one, the emulator prints another font.',
+        point: ['file'],
+      },
     ],
   },
   {

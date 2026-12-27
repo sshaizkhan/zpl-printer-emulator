@@ -3,6 +3,8 @@
  * https://docs.zebra.com/us/en/printers/software/zpl-pg.html
  */
 
+const LABELS = require('./command-names.json');
+
 // A parameter is { name, expected, accepts(value) }. Letters can be small or capital.
 const oneOf = (name, values, expected = values.join(', ').replace(/, (?=[^,]*$)/, ' or ')) => ({
   name,
@@ -17,7 +19,7 @@ const number = (name, min, max) => ({
 });
 // With ^MU, these can be millimeters or inches, so that the limits do not apply
 const dots = (name, min = 1, max = 32000) => ({ ...number(name, min, max), isLength: true });
-const anything = null;
+const anything = (name) => ({ name, expected: 'any text', accepts: () => true });
 
 const ORIENTATION = oneOf('orientation', ['N', 'R', 'I', 'B']);
 const HEIGHT = dots('height');
@@ -40,13 +42,13 @@ const AZTEC = [
   },
   yesNo('setting for a menu symbol'),
   number('number of symbols', 1, 26),
-  anything,
+  anything('ID of the symbols'),
 ];
 
 /** The parameters of the commands that draw or place something. */
 const PARAMETERS = {
   A: [ORIENTATION, dots('height', 0), dots('width', 0)], // the font is checked by itself
-  'A@': [ORIENTATION, dots('height', 0), dots('width', 0), anything],
+  'A@': [ORIENTATION, dots('height', 0), dots('width', 0), anything('file of the font')],
   B0: AZTEC,
   B1: [ORIENTATION, CHECK_DIGIT, HEIGHT, TEXT, TEXT_ABOVE],
   B2: [...PLAIN_BARCODE, CHECK_DIGIT],
@@ -130,7 +132,7 @@ const PARAMETERS = {
     number('number of columns', 0, 144),
     number('number of rows', 0, 144),
     number('format', 0, 6),
-    anything,
+    anything('escape character'),
     oneOf('shape', ['1', '2']),
   ],
   BY: [dots('width of the bars', 1, 10), number('ratio', 2, 3), HEIGHT],
@@ -163,7 +165,7 @@ const PARAMETERS = {
   ],
   GE: [dots('width', 3, 4095), dots('height', 3, 4095), dots('thickness', 1, 4095), COLOR],
   GS: [ORIENTATION, dots('height', 0), dots('width', 0)],
-  IS: [anything, yesNo('setting to print the label')],
+  IS: [anything('file'), yesNo('setting to print the label')],
   LH: [dots('x position', 0), dots('y position', 0)],
   LL: [dots('length'), yesNo('setting for all kinds of paper')],
   LR: [yesNo('setting')],
@@ -187,11 +189,11 @@ const PARAMETERS = {
       expected: 'made of the letters D, H, O, A and N, and % for what stays',
       accepts: (value) => /^[DHOAN%]+$/i.test(value),
     },
-    anything,
+    anything('increment'),
   ],
-  SN: [anything, number('increment', -999999999999, 999999999999), yesNo('setting for leading zeros')],
+  SN: [anything('first value'), number('increment', -999999999999, 999999999999), yesNo('setting for leading zeros')],
   TB: [ORIENTATION, dots('width'), dots('height')],
-  XG: [anything, number('magnification', 1, 10), number('magnification', 1, 10)],
+  XG: [anything('file'), number('magnification', 1, 10), number('magnification', 1, 10)],
 };
 
 const names = (text) => text.trim().split(/\s+/);
@@ -216,4 +218,18 @@ const COMMANDS = {
 
 const isKnown = ({ name, code }) => !!code && COMMANDS[name[0]].has(code);
 
-module.exports = { COMMANDS, isKnown, NUMBER, PARAMETERS };
+/**
+ * What to tell people about the commands: [{ name, label, parameters: [{ name, expected }] }]. label is null for
+ * those that are only known by their name, and parameters is empty where they are not checked.
+ */
+const describeCommands = () =>
+  Object.entries(COMMANDS).flatMap(([prefix, codes]) =>
+    [...codes].map((code) => {
+      const parameters = ((prefix === '^' && PARAMETERS[code]) || []).map(({ name, expected }) => ({ name, expected }));
+      if (code === 'A')
+        parameters[0] = { name: 'font and orientation', expected: 'a letter or digit, then N, R, I or B' };
+      return { name: prefix + code, label: LABELS[prefix + code] ?? null, parameters };
+    })
+  );
+
+module.exports = { COMMANDS, describeCommands, isKnown, NUMBER, PARAMETERS };

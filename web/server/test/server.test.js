@@ -366,3 +366,24 @@ test('ZPL can be checked without printing it', async () => {
   assert.equal((await check(' ')).status, 400);
   assert.deepEqual(await printed(), []);
 });
+
+test('the commands of ZPL are listed, and the files that a printer has stored', async () => {
+  const { body: commands } = await api('GET', '/api/commands');
+  const find = (name) => commands.find((command) => command.name === name);
+  assert.deepEqual(find('^LH'), {
+    name: '^LH',
+    label: 'Origin of the label',
+    parameters: [
+      { name: 'x position', expected: 'a number from 0 to 32000' },
+      { name: 'y position', expected: 'a number from 0 to 32000' },
+    ],
+  });
+  assert.equal(find('~HS').label, 'Return the status');
+
+  await api('POST', '/api/print', '~DGR:DOT.GRF,1,1,80', 'text/plain');
+  const { body: files } = await api('GET', '/api/files');
+  assert.deepEqual(
+    files.find(({ name }) => name === 'R:DOT.GRF'),
+    { name: 'R:DOT.GRF', size: 1 }
+  );
+});

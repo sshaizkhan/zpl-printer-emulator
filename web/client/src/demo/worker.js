@@ -1,6 +1,7 @@
 // Runs the printers of the web server in the browser, for the online demo
 import './globals';
 import { renderPreview } from '../../../server/preview';
+import { describeCommands } from '../../../../core';
 import { Printers } from '../../../server/printers';
 import store from './store';
 
@@ -44,6 +45,8 @@ const api = {
   removeLabel: ({ printerId, id }) => printers.get(printerId).removeLabel(id),
   print: (printerId, zpl) => printers.get(printerId).print(zpl),
   check: (printerId, zpl) => printers.get(printerId).check(zpl),
+  listCommands: () => describeCommands(),
+  listFiles: (printerId) => printers.get(printerId).files,
   draw: (printerId, zpl, size) => printers.get(printerId).draw(zpl, size),
   renderPreview: (zpl, { density, width, height, unit }) => renderPreview(zpl, { density, width, height, unit }),
 };
