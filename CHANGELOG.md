@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.13.0
 
 ### Added
 - The check reads the barcodes of a label back, and warns when a scanner cannot read one: something is printed over it or too close to it, or it is white on black. It also mentions bars and squares of less than 0.15 mm, and Data Matrix without quality 200, which most scanners cannot read. See [Check ZPL](docs/api.md#check-zpl).
