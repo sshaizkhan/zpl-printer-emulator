@@ -60,4 +60,13 @@ Paste the ZPL into the [online demo](../../). It renders in your browser, and se
 
 ## Does it look like the printed label?
 
-Close, but not in every dot. Texts use substitute fonts, unless you store your own in the printer. The [accuracy page](../../accuracy/) shows every command beside the same label from Labelary.
+Close, but not in every dot. Most commands look the same as in Labelary, an online ZPL viewer. These are different:
+
+- **Text in the built-in fonts.** It uses substitute fonts. With `^A`, `^A@` and `^CW`, the letters on the accuracy page are up to 6 dots smaller, higher or lower, and `^`, `_` and `,` have another shape. For the exact letters, store your own font in the printer.
+- **Symbols of `^GS`**, such as ® and ™, have bolder lines.
+- **Data Matrix codes** can have another pattern, because the text is encoded in another way. The size and the text are the same.
+- **Inches in `^MU`** are 203 dots at 8 dots per mm. Labelary counts 200.
+
+Labelary does not draw Codablock, Code 49 and TLC39, so these are not compared.
+
+The [accuracy page](../../accuracy/) shows every command beside the same label from Labelary. It is made again with every change of the emulator.
