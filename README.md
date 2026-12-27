@@ -156,7 +156,7 @@ The ZPL beside it completes commands, explains their parameters and underlines m
 
 ## Limitations
 
-- **Rendering is close to a real printer, not identical.** Text uses substitute fonts unless you store your own, MSI barcodes ignore the bar ratio set with `^BY`, the stacked kinds of GS1 DataBar are too flat, and `^FT` does not justify texts, barcodes and images to the right. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
+- **Rendering is close to a real printer, not identical.** Text uses substitute fonts unless you store your own. To compare with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web app and its API have no login by default.** Set a [password](docs/api.md#password) to share them on a network. Printing to the TCP port never needs one, as on a real printer.
 - **Waiting labels are kept in memory**, so restarting the emulator loses them.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.

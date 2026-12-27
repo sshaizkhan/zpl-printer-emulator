@@ -2,9 +2,10 @@
  * Turns ZPL into PNG or PDF. Labels are rendered on this machine by Labelize
  * (WebAssembly), or by a Labelary server when a base URL for one is given.
  */
+const { PNG } = require('pngjs');
 const { decodeHex } = require('./fields');
 const { readLabelize } = require('./labelize');
-const { placeGraphics } = require('./typeset');
+const { placeFields } = require('./typeset');
 
 const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
 const MAX_LABELARY_WIDTH = 15; // inches
@@ -42,22 +43,11 @@ function loadLabelize() {
   return engine;
 }
 
-const CODE39 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%';
-
-// What a printer does with the data of a barcode, but Labelize does not
-const BARCODE_DATA = {
-  2: (data, parameters) => (parameters[4]?.toUpperCase() !== 'Y' && data.length % 2 ? `0${data}` : data),
-  3: (data, parameters) => {
-    const values = [...data].map((character) => CODE39.indexOf(character));
-    if (parameters[1]?.toUpperCase() !== 'Y' || values.includes(-1)) return data;
-    return data + CODE39[values.reduce((sum, value) => sum + value, 0) % 43]; // check character
-  },
-  9: (data) => (/^\d{10}$/.test(data) ? `0${data}` : data), // UPC-E without the number system
-};
-
-// Labelize 1.16.0 fills a T at the start of a line when font 0 is 40 dots wide and has one of these heights,
-// or many of those above 200. At a width of 39 it is right at every height.
-const STRIPED_WIDTH = 40;
+// Labelize 1.16.1 fills these letters at the start of a line when font 0 has this width in dots, at about a third
+// of all heights. With one dot less they are right at every height.
+const STRIPED = { 40: 'T', 75: 'H', 150: 'H', 165: 'l', 195: 'I' };
+// A T has the exact width more often, so it gets another height instead, unless it is higher than HIGHEST_KNOWN.
+const STRIPED_T = 40;
 const HIGHEST_KNOWN = 200;
 const STRIPED_HEIGHTS = new Set([
   10, 12, 14, 16, 18, 20, 23, 24, 28, 31, 32, 33, 36, 37, 39, 40, 45, 46, 47, 48, 51, 55, 56, 59, 62, 63, 64, 65, 66,
@@ -68,8 +58,8 @@ const STRIPED_HEIGHTS = new Set([
 
 /**
  * Gives such a T the nearest height at which it is right, which is 41 for ^A0N,40. The width stays the same.
- * The lines of ^TB and ^FPV have no spacing that could make up for another height, so these get a width of 39.
- * The block of ^TB becomes narrower as well, so that its lines hold the same words.
+ * The lines of ^TB and ^FPV have no spacing that could make up for another height, so these become narrower,
+ * like the other letters. The block of ^TB becomes narrower as well, so that its lines hold the same words.
  */
 function avoidStripes(zpl, dpmm) {
   let unit = 1; // dots
@@ -102,16 +92,18 @@ function avoidStripes(zpl, dpmm) {
       const { font = usual, block, textBlock, isVertical, hex } = field;
       const hasLines = block || textBlock || isVertical;
       const height = Math.max(font.height, 10); // the smallest that Labelize draws
-      if (font.name !== '0' || font.width !== STRIPED_WIDTH) return command;
-      if (height <= HIGHEST_KNOWN && !STRIPED_HEIGHTS.has(height)) return command;
+      const letter = font.name === '0' && STRIPED[font.width];
+      const isT = font.width === STRIPED_T && height <= HIGHEST_KNOWN;
+      if (!letter || (isT && !STRIPED_HEIGHTS.has(height))) return command;
       const text = (isData ? data : rest).replace(/[\r\n]/g, '');
-      if (!(hasLines ? /T/ : /^T/).test(hex ? decodeHex(text, hex) : text)) return command;
+      const shown = hex ? decodeHex(text, hex) : text;
+      if (!(hasLines ? shown.includes(letter) : shown.startsWith(letter))) return command;
 
       const setSize = (high, wide) => `^A0${font.turn},${high / unit},${wide / unit}`;
-      if (textBlock || isVertical || height > HIGHEST_KNOWN) {
-        const narrow = STRIPED_WIDTH - 1;
+      if (textBlock || isVertical || !isT) {
+        const narrow = font.width - 1;
         const [turn, width, ...others] = textBlock ?? [];
-        const narrowBlock = `^TB${[turn, Math.round((toDots(width) * narrow) / STRIPED_WIDTH) / unit, ...others]}`;
+        const narrowBlock = `^TB${[turn, Math.round((toDots(width) * narrow) / font.width) / unit, ...others]}`;
         return setSize(height, narrow) + (textBlock ? narrowBlock : '') + command;
       }
 
@@ -127,11 +119,12 @@ function avoidStripes(zpl, dpmm) {
 }
 
 function forLabelize(zpl, dpmm) {
-  return avoidStripes(placeGraphics(zpl, dpmm), dpmm)
-    .replace(/(\^B([239])([^^~]*)(?:\^(?!F[DSV]|B|XZ)[^^~]*)*\^F[DV])([^^]*)/gi, (_, start, type, parameters, data) => {
-      const text = data.replace(/[\r\n]/g, '');
-      return start + BARCODE_DATA[type](text, parameters.trim().split(','));
-    })
+  return avoidStripes(zpl, dpmm)
+    .replace(
+      // UPC-E with 10 digits, which has no number system. Printers use 0.
+      /(\^B9[^^~]*(?:\^(?!F[DSV]|B|XZ)[^^~]*)*\^F[DV])[\r\n]*(\d{10})(?=[\r\n]*\^)/gi,
+      '$10$2'
+    )
     .replace(/\^IS[^^~]*/gi, '') // it prints no label with it
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }
@@ -140,18 +133,21 @@ async function renderOffline(zpl, { density }, { width, height }, format) {
   const labelize = await loadLabelize();
   const dpmm = parseInt(density, 10);
   const mm = (inches) => Math.max(1, inchesToDots(inches, dpmm)) / dpmm;
-  try {
-    return Buffer.from(
-      labelize.lz_render_lang(
-        Buffer.from(forLabelize(zpl, dpmm), 'utf8'),
-        mm(width),
-        mm(height),
-        dpmm,
-        true,
-        format === 'pdf',
-        'zpl'
-      )
+  const draw = (label, wide, high, isPdf = false) =>
+    Buffer.from(
+      labelize.lz_render_lang(Buffer.from(forLabelize(label, dpmm), 'utf8'), wide, high, dpmm, true, isPdf, 'zpl')
     );
+  const side = Math.max(mm(width), mm(height)); // a field can be turned
+  const measure = (label, dots) => {
+    try {
+      return PNG.sync.read(draw(label, side, dots ? dots / dpmm : side));
+    } catch (err) {
+      if (err instanceof WebAssembly.RuntimeError) throw err;
+      return { width: 0, height: 0, data: [] }; // the error is about the field, so the label has it as well
+    }
+  };
+  try {
+    return draw(placeFields(zpl, dpmm, measure), mm(width), mm(height), format === 'pdf');
   } catch (err) {
     if (err instanceof WebAssembly.RuntimeError) engine = undefined; // it crashed: load a fresh copy next time
     const message = String(err?.message ?? err).replace(/^\d:/, '');

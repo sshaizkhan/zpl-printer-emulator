@@ -80,6 +80,19 @@ test('a T that is higher than 200 dots has no stripes', async () => {
   }
 });
 
+test('other letters of font 0 have no stripes', async () => {
+  for (const [letter, width] of Object.entries({ H: [75, 150], I: [195], l: [165] }).flatMap(([a, b]) =>
+    b.map((c) => [a, c])
+  )) {
+    for (let height = 10; height <= 230; height += 11) {
+      for (const field of ['^FD', '^FB400,2^FDa\\&', '^FPV^FDa']) {
+        const zpl = `^FO5,5^A0N,${height},${width}${field}${letter}^FS`;
+        assert.equal(inspect(await draw(zpl)).striped, false, zpl);
+      }
+    }
+  }
+});
+
 test('a T at the start of any line has no stripes, and the lines stay where they are', async () => {
   const font = '^FO50,50^A0N,40';
   await assertText(`${font}^FB300,3^FDTe\\&Te\\&Te^FS`, [51, 50, 87, 160]);
