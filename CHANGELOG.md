@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `^FT` is the bottom of the short bars of EAN and UPC barcodes. They were 12 or 13 dots too high.
+- Symbols (`^GS`) start exactly at their position, stand on the line of `^FT`, and can be justified to the right.
+- Text blocks (`^FB`) that are turned by 180 degrees start at the right height. They were up to about 60 dots off, depending on the number of lines.
+- Texts from right to left (`^FPR`) that are justified to the right are where Labelary puts them.
+
 ## 6.11.1
 
 ### Fixed
