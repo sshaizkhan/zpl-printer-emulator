@@ -116,7 +116,15 @@ There are complete projects in [Java](https://github.com/sshaizkhan/zpl-printer-
 
 The first run saves the label as an image. Look at it, and commit it. Later runs fail if the label looks different, and save an image that shows where. After a change that you want, run the tests with `UPDATE_LABELS=1`.
 
-An update of the emulator can change how labels are rendered. Use a fixed version, such as `ghcr.io/sshaizkhan/zpl-printer-emulator:6.12.0`, to choose when that happens.
+An update of the emulator can change how labels are rendered. Use a fixed version, such as `ghcr.io/sshaizkhan/zpl-printer-emulator:6.12.2`, to choose when that happens.
+
+After an update, a test can fail although your label is still right. Versions 6.12.1 and 6.12.2 changed these on purpose, to match Labelary:
+
+- the text of Code 11, Code 93 and Codabar, and the bars of UPC-A, Plessey and postal barcodes
+- the digits of UPC/EAN extensions, and those below EAN-13, EAN-8 and UPC-A with `^BY1` or `^BY2`
+- centred lines of `^FB`, the bitmap fonts `A` to `H`, and the symbols of `^GS`
+
+Look at the image that shows the difference, then run the tests with `UPDATE_LABELS=1`. The [changelog](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/CHANGELOG.md) tells which labels change with a version.
 
 ## What to test
 

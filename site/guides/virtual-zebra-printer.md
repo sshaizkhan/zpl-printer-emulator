@@ -79,4 +79,6 @@ curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @la
 
 ## What it does not replace
 
-Before you print thousands of labels, print some on the real printer. A virtual one cannot tell you whether the darkness, the speed and the ribbon suit your material, or whether your scanner reads the result. The labels are also not identical to those of a printer in every dot. See [how accurate they are](../../accuracy/).
+Before you print thousands of labels, print some on the real printer. A virtual one cannot tell you whether the darkness, the speed and the ribbon suit your material, or whether your scanner reads the result.
+
+The labels are also not identical to those of a printer in every dot. Mainly the letters differ, because the built-in fonts are replaced by similar ones. Leave a few dots of room around a text that only just fits. See [what looks different](../zpl-to-png/#does-it-look-like-the-printed-label) and the [comparison of every command](../../accuracy/).
