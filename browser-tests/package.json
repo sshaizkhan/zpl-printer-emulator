@@ -1,0 +1,14 @@
+{
+  "name": "zpl-printer-browser-tests",
+  "private": true,
+  "license": "ISC",
+  "description": "ZPL Printer Emulator - Tests of the web interface in real browsers",
+  "scripts": {
+    "test": "playwright test",
+    "coverage": "node coverage.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "monocart-coverage-reports": "^3.3.3"
+  }
+}

@@ -1,0 +1,342 @@
+// Elements of the label designer: adding, moving, resizing, arranging, and their properties
+const { button } = require('./app');
+const { Designer, expect, linkTo, test } = require('./designer');
+
+const BOX = '^FO100,100^GB80,60,60^FS';
+const BOXES = '^FO20,20^GB40,40,40^FS\n^FO120,60^GB40,40,40^FS\n^FO300,200^GB40,40,40^FS';
+
+const ELEMENTS = [
+  ['Text', '^A0N,40^FDText^FS'],
+  ['Text box', '^FB'],
+  ['Barcode', '^BCN,80,Y,N^FD12345678^FS'],
+  ['QR code', '^BQN,2,5^FDMA,https://example.com^FS'],
+  ['Box', '^GB200,96,3^FS'],
+  ['Line', '^GB320,3,3^FS'],
+  ['Circle', '^GC96,3^FS'],
+  ['Counter', '^SN0001,1,Y^FS'],
+  ['Date, time', '^FC%^FD%Y-%m-%d %H:%M^FS'],
+  ['Symbol', '^GSN,64,64^FDB^FS'],
+  ['Text area', '^TBN'],
+  ['Upright line', '^GB3,180,3^FS'],
+  ['Diagonal', '^GD120,80,3,B,R^FS'],
+  ['Ellipse', '^GE160,80,3^FS'],
+];
+
+test('adds every element, and the printer draws it', async ({ design }) => {
+  const designer = await design('');
+  await expect(designer.page.getByText('Nothing yet')).toBeVisible();
+  const add = designer.page.getByRole('region', { name: 'Add' });
+  await button(add, 'More').click();
+  for (const [i, [name, zpl]] of ELEMENTS.entries()) {
+    await button(add, name).click();
+    await designer.expectZpl(zpl);
+    await expect(designer.elements).toHaveCount(i + 1);
+    await expect(designer.elements.last()).toHaveAttribute('aria-pressed', 'true');
+  }
+  await designer.drawn(ELEMENTS.length);
+  await button(add, 'Fewer').click();
+  await expect(button(add, 'Ellipse')).toHaveCount(0);
+});
+
+test('adds an element to an empty text', async ({ design }) => {
+  const designer = await design('');
+  await designer.editor.click();
+  await designer.page.keyboard.press('ControlOrMeta+a');
+  await designer.page.keyboard.press('Delete');
+  await button(designer.page, 'Text').click();
+  await designer.expectZpl(/^\^XA\n\^CI28\n\^FO\d+,\d+\^A0N,40\^FDText\^FS\n\^XZ/);
+});
+
+test('puts an element where it is dropped', async ({ design }) => {
+  const designer = await design('');
+  const target = await designer.at(200, 150);
+  const area = await designer.canvas.boundingBox();
+  await button(designer.page, 'Circle').dragTo(designer.canvas, {
+    targetPosition: { x: target[0] - area.x, y: target[1] - area.y },
+  });
+  await designer.expectZpl('^GC96');
+  const [, x, y] = /\^FO(\d+),(\d+)\^GC/.exec(await designer.zpl());
+  expect(Math.abs(x - 200)).toBeLessThanOrEqual(2);
+  expect(Math.abs(y - 150)).toBeLessThanOrEqual(2);
+});
+
+test('moves an element with the mouse, and snaps to the edges of others', async ({ design }) => {
+  const designer = await design(`${BOX}\n^FO300,200^GB50,50,50^FS`);
+  await designer.drawn(2);
+  await designer.page.keyboard.down('Alt'); // without snapping
+  await designer.drag([140, 130], [180, 150]);
+  await designer.page.keyboard.up('Alt');
+  await designer.expectZpl('^FO140,120^GB80');
+
+  await designer.drag([180, 150], [181, 231]); // its top is then one dot off that of the other
+  await designer.expectZpl(/\^FO\d+,200\^GB80/);
+
+  const before = await designer.zpl();
+  await button(designer.page, 'Snap to other elements').click();
+  await designer.drag([180, 230], [180, 227]);
+  await expect.poll(() => designer.zpl()).not.toBe(before);
+  await designer.expectZpl(/\^FO\d+,197\^GB80/);
+});
+
+test('a click selects the element on top, and a click beside it none', async ({ design }) => {
+  const designer = await design(`${BOX}\n^FO120,110^GB30,30,30^FS`);
+  await designer.drawn(2);
+  await designer.click(130, 120);
+  await expect(designer.elements.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await designer.click(105, 150);
+  await expect(designer.elements.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await designer.click(350, 280);
+  await expect(designer.properties.getByRole('heading', { name: 'Label' })).toBeVisible();
+});
+
+test('selects several elements, and moves them together', async ({ design }) => {
+  const designer = await design(BOXES);
+  await designer.drawn(3);
+  await designer.drag([5, 5], [180, 120]);
+  await expect(designer.properties.getByRole('heading', { name: '2 elements' })).toBeVisible();
+
+  await designer.page.keyboard.down('Shift');
+  await designer.click(320, 220);
+  await expect(designer.properties.getByRole('heading', { name: '3 elements' })).toBeVisible();
+  await designer.click(320, 220);
+  await expect(designer.properties.getByRole('heading', { name: '2 elements' })).toBeVisible();
+  await designer.page.keyboard.up('Shift');
+
+  await designer.page.keyboard.press('ArrowRight');
+  await designer.page.keyboard.press('Shift+ArrowDown');
+  await designer.expectZpl('^FO21,28^GB');
+  await designer.expectZpl('^FO121,68^GB');
+  await designer.expectZpl('^FO300,200^GB');
+});
+
+test('aligns and distributes elements', async ({ design }) => {
+  const designer = await design(BOXES);
+  await designer.drawn(3);
+  await designer.page.keyboard.press('ControlOrMeta+a');
+  await button(designer.properties, 'Same space between, horizontally').click();
+  await designer.expectZpl('^FO160,60^GB');
+  await button(designer.properties, 'Same space between, vertically').click();
+  await designer.expectZpl('^FO160,110^GB');
+  await button(designer.properties, 'Align top').click();
+  await designer.expectZpl('^FO300,20^GB');
+
+  // One element is aligned with the label
+  await designer.select(0);
+  for (const [name, position] of [
+    ['Align right', '360,20'],
+    ['Center horizontally', '180,20'],
+    ['Align bottom', '180,260'],
+    ['Center vertically', '180,130'],
+    ['Align left', '0,130'],
+  ]) {
+    await button(designer.properties, name).click();
+    await designer.expectZpl(`^FO${position}^GB`);
+  }
+});
+
+test('resizes an element with its handles', async ({ design }) => {
+  const designer = await design(BOX);
+  await designer.drawn(1);
+  await designer.click(140, 130);
+  const handle = designer.canvas.locator('[data-handle=se]');
+  const { x, y, width, height } = await handle.boundingBox();
+  const [right, bottom] = await designer.at(200, 200);
+  const [fromX, fromY] = await designer.at(180, 160);
+  await designer.page.mouse.move(x + width / 2, y + height / 2);
+  await designer.page.mouse.down();
+  await designer.page.mouse.move(x + width / 2 + (right - fromX) / 2, y + height / 2);
+  await designer.page.mouse.move(x + width / 2 + right - fromX, y + height / 2 + bottom - fromY);
+  await designer.page.mouse.up();
+  await designer.expectZpl(/\^GB100,100,/);
+  await button(designer.page, 'Undo (Ctrl + Z)').click(); // all of it is one step
+  await designer.expectZpl('^GB80,60,60');
+});
+
+test('copies, cuts, pastes, deletes and undoes with the keyboard', async ({ design }) => {
+  const designer = await design(BOX);
+  const { keyboard } = designer.page;
+  await designer.drawn(1);
+  await designer.click(140, 130);
+
+  await keyboard.press('ControlOrMeta+c');
+  await keyboard.press('ControlOrMeta+v');
+  await expect(designer.elements).toHaveCount(2);
+  await designer.expectZpl('^FO116,116^GB80');
+  await keyboard.press('ControlOrMeta+d');
+  await expect(designer.elements).toHaveCount(3);
+  await keyboard.press('Delete');
+  await expect(designer.elements).toHaveCount(2);
+  await keyboard.press('ControlOrMeta+a');
+  await keyboard.press('ControlOrMeta+x');
+  await expect(designer.elements).toHaveCount(0);
+  await keyboard.press('ControlOrMeta+v');
+  await expect(designer.elements).toHaveCount(2);
+
+  for (const count of [0, 2, 3, 2, 1]) {
+    await keyboard.press('ControlOrMeta+z');
+    await expect(designer.elements).toHaveCount(count);
+  }
+  await expect(button(designer.page, 'Undo (Ctrl + Z)')).toBeDisabled();
+  await keyboard.press('ControlOrMeta+Shift+z');
+  await expect(designer.elements).toHaveCount(2);
+  await keyboard.press('ControlOrMeta+y');
+  await expect(designer.elements).toHaveCount(3);
+  await button(designer.page, 'Redo (Ctrl + Y)').click();
+  await expect(designer.elements).toHaveCount(2);
+
+  await designer.select(0);
+  await keyboard.press('Escape');
+  await expect(designer.properties.getByRole('heading', { name: 'Label' })).toBeVisible();
+});
+
+test('changes the order in which elements are printed', async ({ design }) => {
+  const designer = await design('^FO9,9^GB50,50,3^FS\n^FO9,9^GC50,3^FS');
+  await designer.select(0);
+  await button(designer.properties, 'Print later, above others').click();
+  await designer.expectZpl(/\^GC50[^]*\^GB50/);
+  await button(designer.properties, 'Print earlier, below others').click();
+  await designer.expectZpl(/\^GB50[^]*\^GC50/);
+});
+
+test('changes the text, size, font and direction of a text', async ({ design }) => {
+  const designer = await design('^FO20,20^A0N,30^FDOld^FS');
+  await designer.drawn(1);
+  const [x, y] = await designer.at(30, 32);
+  await designer.page.mouse.dblclick(x, y); // selects the text to type over it
+  await designer.page.keyboard.type('New ^ text');
+  await designer.expectZpl(/\^FH.?\^FDNew _5E text\^FS/i);
+  await designer.property('Text').fill('Plain');
+  await designer.property('Height').fill('5');
+  await designer.expectZpl('^A0N,40');
+  await designer.choice('Font').selectOption('D');
+  await designer.expectZpl('^ADN,40');
+  await button(designer.properties, '90°').click();
+  await designer.expectZpl('^ADR,40');
+  await designer.property('X').fill('10');
+  await designer.expectZpl('^FO80,20^ADR');
+  await designer.properties.getByLabel('Wrap in a text box').check();
+  await designer.expectZpl('^FB');
+  await designer.properties.getByLabel('White on black areas').check();
+  await designer.expectZpl('^FR');
+});
+
+test('puts variables into a text', async ({ design }) => {
+  const designer = await design('^FO20,20^A0N,30^FDHi ^FS');
+  await expect(designer.variables).toContainText('Write {{name}} in a text');
+  await designer.select(0);
+  await designer.properties.getByLabel('Insert variable').selectOption('New variable');
+  await designer.expectZpl('^FDHi {{variable1}}^FS');
+  await designer.properties.getByLabel('Insert variable').selectOption('New variable');
+  await designer.properties.getByLabel('Insert variable').selectOption('variable1');
+  await designer.expectZpl('^FDHi {{variable1}}{{variable2}}{{variable1}}^FS');
+  await designer.variables.getByLabel('variable2').fill('there');
+  await expect(designer.variables.getByLabel('variable2')).toHaveValue('there');
+});
+
+test('changes the kind of a barcode, with data that suits it', async ({ design }) => {
+  const designer = await design('^FO20,20^BY2^BCN,80,Y,N^FD12345678^FS');
+  await designer.drawn(1);
+  await designer.select(0);
+  for (const [name, command] of [
+    ['Code 39', '^B3N'],
+    ['EAN-13', '^BEN'],
+    ['GS1 DataBar', '^BRN'],
+    ['Code 11', '^B1N'],
+    ['QR code', '^BQN'],
+    ['Data Matrix', '^BXN'],
+  ]) {
+    await designer.choice('Type').selectOption({ label: name });
+    await designer.expectZpl(command);
+    await designer.drawn(1);
+    await expect(designer.canvas.getByTitle(/./)).toHaveCount(0); // no error
+  }
+});
+
+test('marks an element that cannot be printed', async ({ design }) => {
+  const designer = await design('^FO20,20^BEN,80^FDletters^FS\n^FO20,200^A0N,30^FD^FS');
+  await expect(designer.canvas.locator('.border-dashed')).toHaveCount(2);
+});
+
+test('sets the size, the unit and the copies of the label', async ({ design, server }) => {
+  const designer = await design(BOX);
+  const { properties } = designer;
+  await expect(designer.choice('Size')).toHaveValue('-1');
+  await designer.choice('Size').selectOption('60 x 40 mm');
+  await designer.expectZpl(/\^PW480\n\^LL320/);
+  await designer.property('Width').fill('50');
+  await designer.expectZpl('^PW400');
+  await designer.property('Height').fill('30');
+  await designer.expectZpl('^LL240');
+  await designer.property('Copies').fill('3');
+  await designer.expectZpl('^PQ3');
+  await designer.property('Copies').fill('1');
+  await expect.poll(() => designer.zpl()).not.toContain('^PQ');
+
+  await button(properties, 'dots').click();
+  await expect(designer.property('Width')).toHaveValue('400');
+  await button(properties, 'inch').click();
+  await expect(designer.property('Width')).toHaveValue('1.97');
+  await designer.page.reload(); // the unit is kept
+  await designer.page.getByRole('button', { name: 'Designer' }).click();
+  await expect(designer.property('Width')).toHaveValue('1.97');
+
+  await button(properties, 'Load paper of this size').click();
+  await expect(button(properties, 'Load paper of this size')).toHaveCount(0);
+  const { width, height, unit } = server.printer.settings;
+  expect([width, height, unit]).toEqual(['50.05', '30.03', '3']);
+});
+
+test('turns and zooms the view, and shows the dot under the pointer', async ({ design }) => {
+  const designer = await design(BOX);
+  const { page, canvas } = designer;
+  await designer.drawn(1);
+  const zoom = page.getByTitle('Show one pixel for each dot');
+  const fitting = await zoom.innerText();
+  await button(page, 'Zoom in').click();
+  await expect(zoom).not.toHaveText(fitting);
+  await zoom.click();
+  await expect(zoom).toHaveText('100%');
+  await button(page, 'Zoom out').click();
+  await expect(zoom).toHaveText('80%');
+  await canvas.hover();
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up('Control');
+  await expect(zoom).not.toHaveText('80%');
+  await button(page, 'Show the whole label').click();
+  await expect(zoom).toHaveText(fitting);
+
+  await page.mouse.move(...(await designer.at(100.5, 50.5)));
+  await expect(page.getByLabel('Pointer')).toHaveText('12.5, 6.3 mm = dot 100, 50');
+  // After a quarter turn, the first dot is at the upper right
+  for (const corner of ['right top', 'right bottom', 'left bottom', 'left top']) {
+    await button(page, 'Turn the view').click();
+    const { x, y, width, height } = await canvas.locator('> div').boundingBox();
+    await page.mouse.move(
+      corner.includes('left') ? x + 1 : x + width - 1,
+      corner.includes('top') ? y + 1 : y + height - 1
+    );
+    await expect(page.getByLabel('Pointer')).toContainText('dot 0, 0');
+  }
+  await button(page, 'Turn the view').click();
+  await designer.select(0);
+  await page.locator('body').press('ArrowRight'); // is up on the label
+  await designer.expectZpl('^FO100,99^GB');
+});
+
+test('shows the labels of a file one by one, and hides the ZPL', async ({ open }) => {
+  const page = await open(linkTo('^XA^FO9,9^A0N,30^FDFirst^FS^XZ\n^XA^FO9,9^A0N,30^FDSecond^FS^FO9,90^GB9,9,9^FS^XZ'));
+  const designer = new Designer(page);
+  await expect(designer.elements).toHaveText(['First']);
+  await page.getByLabel('Label', { exact: true }).and(page.locator('select')).selectOption('Label 2 of 2');
+  await expect(designer.elements.first()).toHaveText('Second');
+  await expect(designer.elements).toHaveCount(2);
+  await page.getByTitle('Show the ZPL').click();
+  await expect(designer.editor).toHaveCount(0);
+});
+
+test('draws text in white on black areas', async ({ design }) => {
+  const designer = await design('^FO0,0^GB400,300,300^FS\n^FO20,20^A0N,90^FR^FDXXXX^FS');
+  await designer.drawn(2);
+  await expect(designer.canvas.locator('canvas.mix-blend-difference')).toHaveCount(1);
+});

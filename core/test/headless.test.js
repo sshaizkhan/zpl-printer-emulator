@@ -20,11 +20,13 @@ async function freePort() {
   return port;
 }
 
-async function start(t, folder) {
+async function start(t, folder, variables) {
   const port = await freePort();
-  const env = { ...process.env, HOST: '127.0.0.1', PORT: port, CONFIG_DIR: path.join(folder, 'config') };
+  const env = { ...process.env, HOST: '127.0.0.1', PORT: port, CONFIG_DIR: path.join(folder, 'config'), ...variables };
   const server = spawn(process.execPath, [SERVER], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   t.after(() => server.kill('SIGKILL'));
+  let output = '';
+  server.stdout.on('data', (data) => (output += data));
   await once(server.stdout, 'data');
 
   const stop = async () => {
@@ -42,7 +44,7 @@ async function start(t, folder) {
     }
     return reply;
   };
-  return { stop, send };
+  return { stop, send, output: () => output };
 }
 
 const DIRECTORY = '^XA^HWE:*.*^XZ';
@@ -67,4 +69,44 @@ test('what is on drive E: survives a restart, and is saved before the end', { sk
   const third = await start(t, folder);
   assert.doesNotMatch(await third.send(DIRECTORY), /E:FORM/);
   await third.stop();
+});
+
+/** What the server writes until it ends, and its exit code. */
+async function run(variables) {
+  const server = spawn(process.execPath, [SERVER], { env: { ...process.env, HOST: '127.0.0.1', ...variables } });
+  let output = '';
+  for (const stream of [server.stdout, server.stderr]) stream.on('data', (data) => (output += data));
+  const [code] = await once(server, 'close');
+  return { code, output };
+}
+
+test('it ends when it is switched off, and when the port is in use', async (t) => {
+  assert.deepEqual(await run({ IS_ON: 'false' }), { code: 0, output: 'Server is disabled (IS_ON=false)\n' });
+
+  const other = net.createServer().listen(0, '127.0.0.1');
+  t.after(() => other.close());
+  await once(other, 'listening');
+  const { code, output } = await run({ PORT: other.address().port });
+  assert.equal(code, 1);
+  assert.match(output, /^Server error: .*in use/);
+});
+
+test('it writes what happens to labels', { skip: windows }, async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-headless-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const labels = path.join(folder, 'labels');
+  fs.mkdirSync(labels);
+  const server = await start(t, folder, { SAVE_LABELS: 'true', LABELS_PATH: labels });
+  await server.send('^XA^FO9,9^GB50,50,3^FS^XZ~PP^XA^FO9,9^GB50,50,3^FS^XZ~HI');
+  await server.send('~PS~HI');
+  await server.stop();
+  assert.equal(fs.readdirSync(labels).length, 2);
+  for (const line of [
+    /^CONNECTED: 127/m,
+    /^COMMAND: ~PP/m,
+    /^HELD: \d label/m,
+    /^PRINTING RESUMED$/m,
+    /^Label .* saved$/m,
+  ])
+    assert.match(server.output(), line);
 });

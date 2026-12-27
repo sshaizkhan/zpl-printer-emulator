@@ -85,6 +85,7 @@ export function fromTemplate({ id, label, width, height, values, zpl }, density,
   return {
     name: id === 'empty' ? '' : label,
     values,
+    isStart: true,
     zpl: `^XA\n^CI28\n^PW${paper.width}\n^LL${paper.height}\n${fields}${fields && '\n'}^XZ\n`,
   };
 }

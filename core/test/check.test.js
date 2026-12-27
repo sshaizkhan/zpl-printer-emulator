@@ -11,8 +11,10 @@ async function find(zpl, printer = createPrinter()) {
   return (await printer.check(zpl)).map(({ severity, command, message }) => `${severity} ${command} ${message}`);
 }
 
-async function assertFound(zpl, ...expected) {
-  const found = await find(zpl);
+const assertFound = (zpl, ...expected) => assertFoundOn(createPrinter(), zpl, ...expected);
+
+async function assertFoundOn(printer, zpl, ...expected) {
+  const found = await find(zpl, printer);
   assert.equal(found.length, expected.length, `${zpl}\n${found.join('\n')}`);
   expected.forEach((pattern, i) => assert.match(found[i], pattern, zpl));
 }
@@ -143,4 +145,35 @@ test('checking changes nothing in the printer', async () => {
   assert.match((await find(recall, printer))[0], /not stored/);
   await printer.receive('~DGR:A.GRF,1,1,FF');
   assert.deepEqual(await find(recall, printer), []);
+});
+
+test('images without a size, text blocks without a width and odd numbers are found', async () => {
+  await assertFound(inLabel('^FO9,9^GFA,,,,FF^FS'), /^error \^GF It needs the number of bytes/);
+  await assertFound(inLabel('^FO9,9^GFA,3,3,2,FFFFFF^FS'), /^warning \^GF 3 bytes cannot be split into rows of 2/);
+  await assertFound(inLabel('^FO9,9^A0N,30^FB^FDx^FS'), /^warning \^FB Without a width/);
+  await assertFound(inLabel('^FO9,9^B2N,50^FD123^FS'), /^info \^FD The number of digits is odd/);
+});
+
+test('a label that does not fit on a full drive is an error', async () => {
+  // The image of the label needs more than the 1000 bytes that are left
+  const found = await find(`~DGR:L.GRF,6290456,1,FF${inLabel('^FO9,9^GB9,9,9^FS^ISR:FORM.GRF,N^FS')}`);
+  assert.ok(
+    found.some((text) => /^error \^IS R:FORM\.GRF is not stored: drive R: is full/.test(text)),
+    found.join('\n')
+  );
+});
+
+test('the size of a field is found with other units and another label home', async () => {
+  await assertFound(inLabel('^MUM^LH5,5^FO5,5^GB10,5,0.5^FS'));
+  await assertFound(inLabel('^MUM^LH95,5^FO5,5^GB10,5,0.5^FS'), /^warning \^GB It does not fit/);
+});
+
+test('a problem in a stored format is told where it is recalled', async () => {
+  const printer = createPrinter();
+  await printer.receive('^XA^DFR:WIDE.ZPL^FS^FO780,9^GB99,9,9^FS^XZ');
+  await assertFoundOn(printer, '^XA^XFR:WIDE.ZPL^FS^XZ', /^warning \^XF A field of this label: It does not fit/);
+});
+
+test('a length that counts from the next label is found', async () => {
+  await assertFound('^XA^MNN^FO9,9^GB9,9,9^FS^LL200^XZ', /^warning \^LL It counts from the next label/);
 });

@@ -1,0 +1,73 @@
+// The examples that show what each command does
+const { button, copied, expect, notice, test, view } = require('./app');
+
+const article = (page, name) => page.getByRole('article', { name });
+const commands = (page) => page.getByRole('navigation', { name: 'Examples' });
+
+test('finds an example, runs it, and goes back to its ZPL', async ({ page }) => {
+  await view(page, 'Examples').click();
+  await page.getByLabel('Search the examples').fill('nothing like this');
+  await expect(page.getByText('There is no example for this.')).toBeVisible();
+  await page.getByLabel('Search the examples').fill('host status');
+  await commands(page).getByRole('button', { name: '~HS Host status' }).click();
+  await expect(page).toHaveURL(/#examples\/host-status$/);
+
+  const example = article(page, 'Host status');
+  const zpl = example.getByLabel('ZPL of the example');
+  await button(example, 'Run').click();
+  await expect(example.getByText('030,0,0,1218')).toBeVisible();
+  await zpl.fill("~HI it's");
+  await zpl.press('ControlOrMeta+Enter');
+  await expect(example.getByText('ZPL-EMULATOR')).toBeVisible();
+  await button(example, 'Copy as a terminal command').click();
+  expect((await copied(page))[0]).toMatch(/^printf '%s' '~HI it'\\''s' \| nc -w 1 127\.0\.0\.1 \d+$/);
+  await button(example, 'Back to the example').click();
+  await expect(zpl).toHaveValue('~HS');
+
+  await view(page, 'Labels').click();
+  await expect(page).not.toHaveURL(/#/);
+});
+
+test('plays the steps of a linked example, and restores the settings', async ({ open, server }) => {
+  server.printer.configure({ zplPaperOut: true, density: '12' });
+  await server.printer.print('^XA^FDwaits^FS^XZ');
+  const page = await open('#examples/font');
+  const example = article(page, 'Font');
+  await button(example, 'Watch').click();
+  await expect(page.getByRole('dialog')).toContainText('1 waiting label');
+  await button(page.getByRole('dialog'), 'Watch').click();
+  await expect(example.getByText(/^1 \/ \d$/)).toBeVisible();
+  await expect.poll(() => String(server.printer.settings.zplPaperOut)).toBe('false');
+  await button(example, 'Pause').click();
+  await page.waitForTimeout(200); // the pause takes effect between two steps of the clock
+  await button(example, 'Go on').click();
+  const count = Number((await example.getByText(/^1 \/ \d$/).innerText()).split('/')[1]);
+  for (let step = 1; step < count; step++) {
+    await expect(example.getByText(new RegExp(`^${step} / `))).toBeVisible();
+    await button(example, 'Next step').click();
+    await expect(example.getByText(new RegExp(`^${step + 1} / `))).toBeVisible();
+  }
+  await expect(page.getByTitle('Open this label').first()).toBeVisible();
+  await button(example, 'Stop').click();
+  await expect(button(example, 'Watch')).toBeVisible();
+  await expect.poll(() => String(server.printer.settings.zplPaperOut)).toBe('true');
+  expect(server.printer.settings.density).toBe('12');
+});
+
+test('a reply is explained part by part', async ({ open }) => {
+  const page = await open('#examples/host-status');
+  const example = article(page, 'Host status');
+  await button(example, 'Watch').click();
+  await button(example, 'Next step').click();
+  await expect(example.locator('[data-pointed]').first()).toBeVisible();
+  await commands(page).getByRole('button').nth(1).click(); // stops it
+  await expect(example).toHaveCount(0);
+});
+
+test('tells when an example cannot go on', async ({ open }) => {
+  const page = await open('#examples/host-status', { allowed: /500/ });
+  await page.route('**/config', (route) => route.fulfill({ status: 500, json: { error: 'Out of order' } }));
+  await button(article(page, 'Host status'), 'Watch').click();
+  await expect(notice(page, 'The example stopped: Out of order')).toBeVisible();
+  await expect(notice(page, 'were not restored: Out of order')).toBeVisible();
+});

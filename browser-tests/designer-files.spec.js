@@ -1,0 +1,403 @@
+// Labels, tables, images and fonts that the label designer opens, saves and shares
+const fs = require('node:fs');
+const path = require('node:path');
+const { PNG } = require('../core/node_modules/pngjs');
+const { button, copied, dropFiles, file, notice, saved, view } = require('./app');
+const { Designer, expect, label, linkTo, test } = require('./designer');
+
+const VARIABLE = '^FO20,20^A0N,30^FD{{name}}^FS';
+const BOX = '^FO100,100^GB80,60,60^FS';
+const FONT = Buffer.from(fs.readFileSync(path.join(__dirname, '../core/test/block-font.hex'), 'utf8').trim(), 'hex');
+
+/** A picture that is black at the left and gray at the right. */
+function picture() {
+  const png = new PNG({ width: 80, height: 40 });
+  for (let i = 0; i < 80 * 40; i++) png.data.set(i % 80 < 40 ? [0, 0, 0, 255] : [128, 128, 128, 255], i * 4);
+  return PNG.sync.write(png);
+}
+const dotsIn = (zpl) => /\^GFA,\d+,\d+,\d+,([^^]*)/.exec(zpl)[1];
+
+test('starts with a shipping label, and offers others', async ({ page }) => {
+  await view(page, 'Designer').click();
+  const designer = new Designer(page);
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Shipping label');
+  await expect(designer.elements).toHaveCount(13);
+  await expect(page.getByLabel('0 problems')).toBeVisible();
+
+  for (const [name, count, title] of [
+    ['Price label', 5, 'Price label'],
+    ['Asset tag', 5, 'Asset tag'],
+    ['Empty label', 0, ''],
+  ]) {
+    await button(page, 'New').click();
+    const dialog = page.getByRole('dialog', { name: 'New label' });
+    await expect(dialog.locator('img')).toHaveCount(3); // previews
+    await button(dialog, name).click();
+    await expect(designer.elements).toHaveCount(count);
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(title);
+  }
+  await expect(designer.tabs).toHaveCount(0); // nothing was changed, so the same tab was used
+});
+
+test('opens and saves a ZPL file', async ({ design }) => {
+  const designer = await design(BOX);
+  const { page } = designer;
+  await button(page, 'New').click();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Open a ZPL file').click()]);
+  await chooser.setFiles(file('My box.v2.zpl', '^XA\r\n^FO1,1^GB9,9,9^FS\r\n^XZ'));
+  await expect(designer.tabs).toHaveText(['Test', 'My box.v2']);
+  await expect(designer.tabs.nth(1).getByTitle('Not saved in a file')).toHaveCount(0);
+
+  await page.getByLabel('Name', { exact: true }).fill('Box / 1');
+  await designer.type('^XA^XZ');
+  await expect(designer.tabs.nth(1).getByTitle('Not saved in a file')).toHaveCount(1);
+  const { name, content } = await saved(page, () => button(page, 'Save').click());
+  expect(name).toBe('Box-1.zpl');
+  expect(content.toString()).toBe('^XA\n^FO1,1^GB9,9,9^FS\n^XZ^XA^XZ');
+  await expect(designer.tabs.nth(1).getByTitle('Not saved in a file')).toHaveCount(0);
+
+  await page.getByLabel('ZPL file').setInputFiles(file('no.txt', 'nothing'));
+  await expect(notice(page, 'There is no label in no.txt')).toBeVisible();
+});
+
+test('opens files that are dropped on it', async ({ design }) => {
+  const designer = await design(VARIABLE);
+  const { page } = designer;
+  const area = page.locator('.designer');
+  await dropFiles(area, [{ name: 'names.csv', bytes: [...Buffer.from('name\nJos'), 0xe9] }]); // as Excel saves it
+  await expect(page.getByRole('dialog', { name: 'names.csv' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(designer.elements).toHaveText(['{{name}}']);
+  await expect(designer.variables.getByLabel('name')).toHaveValue('José');
+
+  await dropFiles(area, [
+    { name: 'one.zpl', text: '^XA^FO1,1^FDone^FS^XZ' },
+    { name: 'two.zpl', text: '^XA^FO1,1^FDtwo^FS^XZ' },
+  ]);
+  await expect(designer.tabs).toHaveText(['Test', 'one', 'two']);
+  await dropFiles(area, [{ name: 'names.csv', text: 'name\nA' }]);
+  await expect(notice(page, 'This label has no variables')).toBeVisible();
+  await dropFiles(area, [{ name: 'photo.png', type: 'image/png', bytes: [...picture()] }]);
+  await expect(page.getByRole('dialog', { name: 'Add an image' })).toBeVisible();
+});
+
+test('turns a picture into dots', async ({ design }) => {
+  const designer = await design('');
+  const { page } = designer;
+  const dialog = page.getByRole('dialog', { name: 'Add an image' });
+  const add = async (change = () => {}) => {
+    await page.getByLabel('Image file').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: picture() });
+    await expect(button(dialog, 'Add to the label')).toBeEnabled();
+    await change();
+    await button(dialog, 'Add to the label').click();
+    await expect(dialog).toHaveCount(0);
+    const zpl = await designer.zpl();
+    await button(page, 'Undo (Ctrl + Z)').click();
+    return dotsIn(zpl);
+  };
+
+  const photo = await add();
+  const logo = await add(() => button(dialog, 'Logo or drawing').click());
+  const bright = await add(async () => {
+    await button(dialog, 'Logo or drawing').click();
+    await dialog.getByLabel('Brightness').fill('60');
+  });
+  const swapped = await add(async () => {
+    await button(dialog, 'Logo or drawing').click();
+    await dialog.getByLabel('Brightness').fill('-60');
+    await dialog.getByLabel('Swap black and white').check();
+  });
+  expect(new Set([photo, logo, bright, swapped]).size).toBe(4);
+  expect(bright).toMatch(/^PF,/); // only the left half is black
+  expect(swapped).toMatch(/^P0!/);
+
+  const small = await add(() => dialog.getByLabel('Width').fill('5'));
+  expect(small.length).toBeLessThan(photo.length);
+});
+
+test('tells when a picture or font cannot be read', async ({ design }) => {
+  const { page } = await design('');
+  await page.getByLabel('Image file').setInputFiles(file('broken.png', 'no picture', 'image/png'));
+  await expect(notice(page, 'broken.png is not a picture that this browser can read')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await button(page, 'More').click();
+  await button(page, 'Own font').click();
+  await page.getByLabel('Font file').setInputFiles(file('broken.ttf', 'no font'));
+  await expect(notice(page, 'broken.ttf is not a TTF or OTF font')).toBeVisible();
+  await page.getByLabel('Font file').setInputFiles({ ...file('large.ttf', ''), buffer: Buffer.alloc(4_000_001) });
+  await expect(notice(page, 'large.ttf is larger than 4 MB')).toBeVisible();
+});
+
+test('stores a font on the printer, and uses it', async ({ design, server }) => {
+  const designer = await design('');
+  const { page } = designer;
+  const dialog = page.getByRole('dialog', { name: 'Text in your own font' });
+  await button(page, 'More').click();
+  await button(page, 'Own font').click();
+  await page.getByLabel('Font file').setInputFiles({ name: 'Block-Regular.ttf', mimeType: '', buffer: FONT });
+  await expect(dialog.getByLabel('Name on the printer')).toHaveValue('BLOCKREG');
+  await dialog.getByLabel('Name on the printer').fill('block');
+  const { name, content } = await saved(page, () => button(dialog, 'Save for a printer').click());
+  expect(name).toBe('BLOCK.zpl');
+  expect(content.toString()).toBe(`~DYE:BLOCK,A,T,${FONT.length},,${FONT.toString('hex').toUpperCase()}`);
+  await button(dialog, 'Store and add').click();
+  await designer.expectZpl('^A@N,40,,E:BLOCK.TTF^FDText^FS');
+  await designer.property('Text').fill('A'); // all that this font has
+  await designer.drawn(1);
+  expect(server.printer.files).toEqual([{ name: 'E:BLOCK.TTF', size: FONT.length }]);
+
+  // The next time, it is in the list
+  await button(page, 'Own font').click();
+  await button(dialog, 'E:BLOCK.TTF').click();
+  await expect(designer.elements).toHaveCount(2);
+  await designer.choice('Font').selectOption('0');
+  await designer.expectZpl(/\^A0N,40.*Text/);
+  await designer.choice('Font').selectOption('E:BLOCK.TTF');
+  await expect.poll(() => designer.zpl()).not.toContain('^A0N');
+});
+
+test('fills in, checks and prints the rows of a table', async ({ design, server }) => {
+  const designer = await design(`${VARIABLE}\n^FO20,90^A0N,30^FD{{city}} {{fixed}}^FS`);
+  const { page, variables } = designer;
+  await variables.getByLabel('fixed').fill('typed');
+  const long = 'A name that does not fit on this label at all';
+  await page
+    .getByLabel('Table file')
+    .setInputFiles(file('people.csv', `Name;Town;Other\nAnn;Bath;x\n"${long}";York;x\nCy;;x`));
+  const dialog = page.getByRole('dialog', { name: 'people.csv' });
+  await expect(dialog.getByRole('combobox', { name: 'name' })).toHaveValue('0');
+  await dialog.getByRole('combobox', { name: 'city' }).selectOption('Town');
+  await button(dialog, 'Check all rows').click();
+  await expect(dialog.getByText('1 of 3 rows have problems')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Row 2' }).click();
+  await expect(variables.getByText('Row 2 of 3')).toBeVisible();
+  await expect(variables.getByLabel('name')).toHaveValue(long);
+  await expect(variables.getByLabel('name')).toHaveJSProperty('readOnly', true);
+
+  await button(variables, 'Row after').click();
+  await expect(button(variables, 'Row after')).toBeDisabled();
+  await expect(variables.getByLabel('name')).toHaveValue('Cy');
+  await button(variables, 'Row before').click();
+  await button(variables, 'Check and print all').click();
+  await dialog.getByRole('combobox', { name: 'name' }).selectOption('Other');
+  await button(dialog, 'Check all rows').click();
+  await expect(dialog.getByText('All 3 rows are fine')).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'name' }).selectOption('None, use the value that was typed');
+  await dialog.getByRole('combobox', { name: 'name' }).selectOption('Name');
+  await button(dialog, 'Print 3 labels').click();
+  await expect(notice(page, 'Sent 3 labels to Printer 1')).toBeVisible();
+  await expect.poll(() => server.printer.labels.length).toBe(3);
+  const texts = server.printer.labels.map(({ fields }) => fields.map(({ data }) => data)).reverse();
+  expect(texts).toEqual([
+    ['Ann', 'Bath typed'],
+    [long, 'York typed'],
+    ['Cy', ' typed'],
+  ]);
+
+  await button(variables, 'Remove the table').click();
+  await expect(variables.getByLabel('name')).toHaveValue('');
+  await page.getByLabel('Table file').setInputFiles(file('empty.csv', 'name'));
+  await expect(notice(page, 'empty.csv needs the names of the columns')).toBeVisible();
+});
+
+test('checks and prints of a table stop when the server is gone', async ({ design }) => {
+  const { page } = await design(VARIABLE, 'Test', { allowed: /500/ });
+  await page.getByLabel('Table file').setInputFiles(file('a.csv', 'name\nA'));
+  for (const path of ['check', 'print']) {
+    await page.route(`**/${path}`, (route) => route.fulfill({ status: 500, json: { error: 'Out of order' } }));
+  }
+  await button(page, 'Check all rows').click();
+  await expect(notice(page, 'Not checked: Out of order')).toBeVisible();
+  await button(page, 'Print 1 label').click();
+  await expect(notice(page, 'Not all printed: Out of order')).toBeVisible();
+});
+
+test('writes variables in another way', async ({ design }) => {
+  const designer = await design(VARIABLE);
+  const { page, variables } = designer;
+  await variables.getByLabel('name').fill('Ann');
+  const dialog = page.getByRole('dialog', { name: 'How variables are written' });
+  await button(variables, 'How variables are written').click();
+  await dialog.getByLabel('Before the name').fill('a');
+  await expect(button(dialog, 'Use these')).toBeDisabled();
+  await dialog.getByLabel('Before the name').fill('${');
+  await dialog.getByLabel('After the name').fill('}');
+  await expect(dialog.getByText('A variable then looks like ${name}.')).toBeVisible();
+  await button(dialog, 'Use these').click();
+  await designer.expectZpl('^FD${name}^FS');
+  await expect(variables.getByLabel('name')).toHaveValue('Ann');
+  await expect(designer.editor.locator('.zpl-variable')).toHaveText('${name}');
+
+  await button(variables, 'How variables are written').click();
+  await dialog.getByLabel('Before the name').fill('[[');
+  await dialog.getByLabel('After the name').fill(']]');
+  await dialog.getByLabel('Also rewrite the variable').uncheck();
+  await button(dialog, 'Use these').click();
+  await designer.expectZpl('^FD${name}^FS');
+  await expect(variables.getByLabel('name')).toHaveCount(0);
+});
+
+test('prints the label with its values', async ({ design, server }) => {
+  const designer = await design(VARIABLE);
+  await designer.variables.getByLabel('name').fill('Ann');
+  await button(designer.page, 'Print').click();
+  await expect(notice(designer.page, 'Sent to Printer 1')).toBeVisible();
+  await expect.poll(() => server.printer.labels[0]?.fields[0].data).toBe('Ann');
+  await designer.type('~HI');
+  await button(designer.page, 'Print').click();
+  await expect(notice(designer.page, 'Sent to Printer 1, which replied')).toBeVisible();
+});
+
+test('shares a link that contains the label', async ({ design, open }) => {
+  const designer = await design(VARIABLE, 'Größe');
+  const { page } = designer;
+  await designer.variables.getByLabel('name').fill('Ann');
+  await button(page, 'Share').click();
+  await page.keyboard.press('ArrowUp'); // the last one
+  await page.keyboard.press('ArrowDown'); // the first one
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Link to this label' });
+  const link = dialog.getByRole('textbox', { name: 'Link' });
+  await expect(link).toHaveValue(/^https:\/\/sshaizkhan\.github\.io\/zpl-printer-emulator\/#zplz=/);
+  await dialog.getByRole('combobox', { name: 'Opens in' }).selectOption({ index: 1 });
+  await expect(link).toHaveValue(/^http:\/\/127/);
+  await button(dialog, 'Copy the link').click();
+  await expect(notice(page, 'Copied')).toBeVisible();
+  const [address] = await copied(page);
+
+  const other = new Designer(await open(address.slice(address.indexOf('#'))));
+  await other.expectZpl(VARIABLE);
+  await expect(other.variables.getByLabel('name')).toHaveValue('Ann');
+  await expect(other.tabs.last()).toContainText('Größe');
+  expect(new URL(other.page.url()).hash).toBe(''); // so that a reload does not open it again
+});
+
+test('tells that a long link can be cut off, and when a link is damaged', async ({ design, open }) => {
+  let seed = 1; // data that cannot be compressed
+  const next = () => ((seed = (seed * 48271) % 2147483647) % 16).toString(16);
+  const { page } = await design(`^FO1,1^GFA,8000,8000,20,${Array.from({ length: 16000 }, next).join('')}^FS`);
+  await button(page, 'Share').click();
+  await page.getByRole('menuitem', { name: 'Copy a link' }).click();
+  await expect(page.getByText('Some programs cut off links')).toBeVisible();
+
+  for (const hash of ['#zplz=abcd', `#zpl=${Buffer.from(' ').toString('base64')}`]) {
+    const other = await open(hash);
+    await expect(notice(other, 'The label in this link is damaged')).toBeVisible();
+  }
+});
+
+test('copies and saves the label as an image, turned like the view', async ({ design }) => {
+  const designer = await design(`${BOX}\n^FO120,110^GB20,20,20^FR^FS`);
+  const { page } = designer;
+  await designer.drawn(2);
+  await button(page, 'Turn the view').click();
+  await button(page, 'Share').click();
+  const { name, content } = await saved(page, () => page.getByRole('menuitem', { name: 'Save as PNG' }).click());
+  expect(name).toBe('Test.png');
+  const png = PNG.sync.read(content);
+  expect([png.width, png.height]).toEqual([300, 400]);
+  const isBlack = (x, y) => png.data[(y * 300 + x) * 4] === 0; // of the label, before it was turned
+  expect(isBlack(299 - 105, 105)).toBe(true);
+  expect(isBlack(299 - 115, 125)).toBe(false); // the reversed part
+  expect(isBlack(10, 10)).toBe(false);
+
+  await button(page, 'Share').click();
+  await page.getByRole('menuitem', { name: 'Copy as an image' }).click();
+  await expect(notice(page, 'Copied')).toBeVisible();
+  expect(await page.evaluate(() => window.copied[0].type)).toBe('image/png');
+  await button(page, 'Copy ZPL').click();
+  await expect.poll(() => page.evaluate(() => window.copied[1])).toContain(BOX);
+
+  await page.evaluate(() => {
+    navigator.clipboard.write = navigator.clipboard.writeText = () => Promise.reject(new Error('Not allowed'));
+  });
+  await button(page, 'Copy ZPL').click();
+  await expect(notice(page, 'Your browser does not allow copying on this page')).toBeVisible();
+  await button(page, 'Share').click();
+  await page.getByRole('menuitem', { name: 'Copy as an image' }).click();
+  await expect(notice(page, 'Save it as PNG instead')).toBeVisible();
+});
+
+test('the menu closes with Escape, Tab and a click elsewhere', async ({ design }) => {
+  const { page } = await design(BOX);
+  const menu = page.getByRole('menu');
+  for (const close of [
+    () => page.keyboard.press('Escape'),
+    () => page.keyboard.press('Tab'),
+    () => page.getByRole('heading', { name: 'On the label' }).click(),
+  ]) {
+    await button(page, 'Share').click();
+    await expect(menu).toBeVisible();
+    await close();
+    await expect(menu).toHaveCount(0);
+  }
+});
+
+test('keeps labels in tabs after a restart, and asks before changes are lost', async ({ design }) => {
+  const designer = await design(VARIABLE, 'First');
+  const { page, tabs } = designer;
+  await designer.variables.getByLabel('name').fill('Ann');
+  await page.getByLabel('ZPL file').setInputFiles([file('second.zpl', label(BOX))]);
+  await expect(tabs).toHaveText(['First', 'second']);
+  await tabs.first().click();
+  await designer.expectZpl(VARIABLE);
+  await page.waitForTimeout(400); // it is saved after a short pause
+  await page.reload();
+  await view(page, 'Designer').click();
+  await expect(tabs).toHaveText(['First', 'second']);
+  await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(designer.variables.getByLabel('name')).toHaveValue('Ann');
+
+  await button(page, 'Close First').click();
+  await button(page, 'Cancel').click();
+  await expect(tabs).toHaveCount(2);
+  await tabs.first().click({ button: 'middle' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Close without saving' }).click();
+  await expect(tabs).toHaveCount(0);
+  await designer.expectZpl(BOX);
+});
+
+test('keeps labels without a table that is too large, and starts anew from damaged ones', async ({ design }) => {
+  const designer = await design(VARIABLE);
+  const { page } = designer;
+  await page.evaluate(() => {
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'designs' && value.includes('Bob')) throw new DOMException('Full', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    };
+  });
+  await page.getByLabel('Table file').setInputFiles(file('people.csv', 'name\nBob'));
+  await expect(page.getByRole('dialog', { name: 'people.csv' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await designer.type('^XA^XZ');
+  await page.waitForTimeout(400);
+  await page.reload();
+  await view(page, 'Designer').click();
+  await designer.expectZpl('^XZ\n^XA^XZ');
+  await expect(button(designer.variables, 'Remove the table')).toHaveCount(0);
+
+  await page.evaluate(() => localStorage.setItem('designs', '{"tabs":'));
+  await page.reload();
+  await view(page, 'Designer').click();
+  await expect(designer.elements).toHaveCount(13);
+});
+
+test('takes over the label of version 6.9 and older', async ({ page }) => {
+  await page.evaluate((zpl) => {
+    localStorage.setItem('design', JSON.stringify({ name: 'Old one', zpl, values: { name: 'Ann' } }));
+  }, label(VARIABLE));
+  await page.reload();
+  await view(page, 'Designer').click();
+  const designer = new Designer(page);
+  await expect(designer.variables.getByLabel('name')).toHaveValue('Ann');
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Old one');
+  await designer.expectZpl(VARIABLE);
+});
+
+test('opens a second link in a tab of its own', async ({ design }) => {
+  const designer = await design(BOX, 'One');
+  await designer.page.evaluate((hash) => (location.hash = hash), linkTo(label(VARIABLE), 'Two'));
+  await expect(designer.tabs).toHaveText(['One', 'Two']);
+});
