@@ -167,6 +167,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: maven # Maven Central often refuses GitHub with "Too Many Requests"
       - uses: actions/setup-dotnet@v6
         if: matrix.folder == 'csharp'
         with:
