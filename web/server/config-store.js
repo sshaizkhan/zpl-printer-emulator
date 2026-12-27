@@ -1,9 +1,10 @@
 const fs = require('fs');
 const path = require('path');
-const { StoredFiles, defaults: coreDefaults } = require('../../core');
+const { StoredFiles, WaitingLabels, defaults: coreDefaults } = require('../../core');
 
 /**
- * Keeps the settings of every printer in a file, and what they have stored in a folder beside it.
+ * Keeps the settings of every printer in a file, and what they have stored and their waiting labels in folders
+ * beside it.
  * - defaults: other defaults than those of the core
  * - firstPrinter: settings of the printer that exists at the first start
  */
@@ -14,7 +15,13 @@ function createStore({ file, defaults: ownDefaults, firstPrinter }) {
   return {
     defaults,
     files: new StoredFiles(path.join(path.dirname(file), 'stored-files')),
+    waiting: new WaitingLabels(path.join(path.dirname(file), 'waiting-labels')),
     exists: () => fs.existsSync(file),
+
+    /** Resolves once everything is written. Wait for this before the program ends. */
+    async finish() {
+      await Promise.all([this.files.saving, this.waiting.saving]);
+    },
 
     /** There is always at least one printer. */
     load() {

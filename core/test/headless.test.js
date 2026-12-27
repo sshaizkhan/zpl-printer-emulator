@@ -34,6 +34,10 @@ async function start(t, folder, variables) {
     const [code] = await once(server, 'exit');
     assert.equal(code, 0);
   };
+  const kill = async () => {
+    server.kill('SIGKILL');
+    await once(server, 'exit');
+  };
   // Resolves to the reply, which ends with ETX
   const send = async (zpl) => {
     const sock = net.connect(port, '127.0.0.1', () => sock.write(zpl));
@@ -44,7 +48,7 @@ async function start(t, folder, variables) {
     }
     return reply;
   };
-  return { stop, send, output: () => output };
+  return { stop, kill, send, output: () => output };
 }
 
 const DIRECTORY = '^XA^HWE:*.*^XZ';
@@ -69,6 +73,35 @@ test('what is on drive E: survives a restart, and is saved before the end', { sk
   const third = await start(t, folder);
   assert.doesNotMatch(await third.send(DIRECTORY), /E:FORM/);
   await third.stop();
+});
+
+test('labels that wait are printed after a restart without the fault', async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-headless-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const labels = path.join(folder, 'labels');
+  const variables = { SAVE_LABELS: 'true', FILETYPE: '3', LABELS_PATH: labels };
+  const waiting = path.join(folder, 'config', 'waiting-labels', 'printer-1.json');
+  const until = async (isDone) => {
+    for (let i = 0; !isDone(); i++) {
+      assert.ok(i < 200, 'It took too long');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+
+  const first = await start(t, folder, { ...variables, ZPL_PAPER_OUT: 'true' });
+  await first.send('^XA^FO9,9^SN001,1,Y^FS^PQ3^XZ~HI');
+  await until(() => fs.existsSync(waiting));
+  await first.kill(); // like a crash
+  assert.equal(fs.existsSync(labels), false);
+
+  const second = await start(t, folder, variables);
+  await until(() => !fs.existsSync(waiting));
+  assert.match(second.output(), /^Labels from before the restart: 3$/m);
+  const texts = fs.readdirSync(labels).map((name) => fs.readFileSync(path.join(labels, name), 'utf8'));
+  assert.deepEqual(
+    texts.map((zpl) => /SN(\d+)/.exec(zpl)[1]),
+    ['001', '002', '003']
+  );
 });
 
 /** What the server writes until it ends, and its exit code. */

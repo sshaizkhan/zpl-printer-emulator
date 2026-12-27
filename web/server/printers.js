@@ -3,8 +3,8 @@ const { HostedPrinter } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
 
 /**
- * Every printer of the server. store keeps their settings and stored files, and broadcast(name, data) sends a
- * message to all web clients.
+ * Every printer of the server. store keeps their settings, stored files and waiting labels, and
+ * broadcast(name, data) sends a message to all web clients.
  */
 class Printers {
   constructor({ store, broadcast, labelaryUrl }) {
@@ -37,13 +37,15 @@ class Printers {
     this.list = this.list.filter((other) => other !== printer);
     printer.remove();
     this.store.files.remove(printerId);
+    this.store.waiting.remove(printerId);
     this._listChanged();
   }
 
-  /** Start the printers that were on when the server was stopped. */
+  /** Start the printers that were on when the server was stopped, and print what no fault holds any more. */
   startAll() {
     for (const { settings, virtual } of this.list) {
       if (settings.isOn) virtual.start();
+      virtual.update();
     }
   }
 
@@ -63,15 +65,17 @@ class Printers {
   }
 
   _host(settings) {
-    const { files, defaults } = this.store;
+    const { files, waiting, defaults } = this.store;
     const printer = new HostedPrinter(settings, {
       labelaryUrl: this.labelaryUrl,
       savePath: defaults.path,
       files: files.load(settings.id),
+      waiting: waiting.load(settings.id),
     });
     printer.on('message', this.broadcast);
     printer.on('settings-changed', () => this._save());
     printer.on('files-changed', () => files.save(settings.id, () => printer.storedFiles));
+    printer.on('waiting-changed', () => waiting.save(settings.id, () => printer.waitingLabels));
     this.list.push(printer);
     return printer;
   }

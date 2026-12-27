@@ -181,7 +181,7 @@ While a fault is set, the printer accepts labels but does not print them. `/api/
 
 `heldBy` lists the settings that stop the printer. Set each to `false` to print the waiting labels, or send `~JA` to discard them. `print` returns the same fields, and does not wait for a held label.
 
-Labels wait in memory, so they are lost on restart. Switching the TCP server off and on keeps them.
+Waiting labels survive a restart of the emulator, also in headless mode: they still wait if the fault is still set, and are printed otherwise. They are kept in the folder `waiting-labels` beside the settings file. If the emulator is killed while it prints them, the last label can be printed again.
 
 ## Connection faults
 
