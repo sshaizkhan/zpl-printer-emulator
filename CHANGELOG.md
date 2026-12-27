@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.11.1
 
 ### Fixed
 - Fields that are justified to the right, as in `^FT300,100,1` or with `^FWN,1`, end where a printer ends them. `^FT` ignored this for texts, barcodes and images, and `^FO` for barcodes, images and texts that are turned by 90 or 270 degrees.
