@@ -213,6 +213,23 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 
 To refuse connections, use `tcp/stop`.
 
+## A full printer
+
+A printer keeps a lot, but not everything, so that a test that goes wrong does not use up the memory. What does not fit is refused, and what it accepted before stays:
+
+| Setting | Limit | Default |
+|---|---|---|
+| `maxWaitingLabels` | Labels that wait, with all their copies | 100000 |
+| `maxPendingBytes` | Received ZPL that is not printed yet, in bytes: incomplete labels, delayed jobs and waiting labels | 100000000 |
+
+`0` is no limit. Each printer has its own limits. Small ones test what your application does when a printer is full:
+
+- **`print`** answers with 507 when labels were refused, and with their number in `refused`. The other labels of the request are accepted. A label with more copies than there is room for is refused as a whole.
+- **Over TCP**, a refused label is not printed. A connection that sends more than `maxPendingBytes` is reset, after its complete labels were taken. A real printer stops reading instead.
+- **Everywhere**, the reason is in `renderErrors`. `/api/status` has `"full": true` while no other label can wait, and `~HS` reports a full buffer. Commands such as `~HS`, `~JA` and `~PS` still work.
+
+Lower limits do not remove labels that wait already, also after a restart.
+
 ## Stored formats and graphics
 
 Formats stored with `^DF`, graphics stored with `~DG` or `~DY`, fonts stored with `~DU` or `~DY`, and labels saved as an image with `^IS` stay in the printer until they are deleted. Each printer has its own. Like on a real printer, a restart clears drive `R:`, which is used when the ZPL names none, and keeps what is on `E:`, `B:` and `A:`. Delete them all before a test that must not depend on an earlier one:
@@ -268,6 +285,7 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 | `sizeFromZpl` | `true` uses the size in the ZPL instead, see [Label size](#label-size) |
 | `keepTcpSocket` | Keep the connection open after a label |
 | `tcpDelay`, `tcpNoReply`, `tcpDropAfter` | Simulate a bad connection, see [Connection faults](#connection-faults) |
+| `maxWaitingLabels`, `maxPendingBytes` | What the printer keeps at most, see [A full printer](#a-full-printer) |
 | `model`, `firmware`, `serialNumber` | What the printer says it is. Without a serial number, one is made from the port |
 | `saveLabels`, `path`, `filetype` | Save labels to disk, with the next free number. Several printers can use one folder. File types: 1 = PNG, 2 = PDF, 3 = raw ZPL |
 

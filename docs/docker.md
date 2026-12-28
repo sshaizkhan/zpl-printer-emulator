@@ -107,6 +107,7 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `MODEL`, `FIRMWARE`, `SERIAL_NUMBER` - What the printer says it is
 - `ZPL_PAPER_OUT`, `ZPL_HEAD_OPEN`, `ZPL_RIBBON_OUT`, `ZPL_PRINTER_PAUSED`, `ZPL_HEAD_TOO_HOT` - Set to `true` to report that fault in `~HS` and hold every label
 - `TCP_DELAY`, `TCP_NO_REPLY`, `TCP_DROP_AFTER` - Simulate a bad connection, see [Connection faults](api.md#connection-faults)
+- `MAX_WAITING_LABELS`, `MAX_PENDING_BYTES` - What the printer keeps at most, see [A full printer](api.md#a-full-printer)
 - `CONFIG_DIR` - Where the settings, stored files and waiting labels are kept (default: `/app/config`)
 - `LABELARY_URL` - Render with a Labelary server, such as `https://api.labelary.com`, instead of offline
 

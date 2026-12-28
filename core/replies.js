@@ -33,7 +33,7 @@ function identity({ model, firmware, serialNumber, port }) {
 }
 
 // The three lines of ~HS, without framing. get reads an SGD setting.
-function hostStatus(configs, get, { labelLength, waiting, copiesLeft, graphics }) {
+function hostStatus(configs, get, { labelLength, waiting, isFull, copiesLeft, graphics }) {
   const flag = (key) => (isTruthy(configs[key]) ? '1' : '0');
   const digits = (value, length) => String(Math.min(value, 10 ** length - 1)).padStart(length, '0');
   const thermalTransfer = get('ezpl.print_method') === 'thermal trans' ? 1 : 0;
@@ -45,7 +45,7 @@ function hostStatus(configs, get, { labelLength, waiting, copiesLeft, graphics }
       flag('zplPrinterPaused'),
       digits(labelLength, 4), // label length
       digits(waiting, 3), // formats in the receive buffer
-      '0', // buffer full
+      isFull ? '1' : '0', // buffer full
       '0', // communication diagnostics mode
       '0', // partial format
       '000', // unused

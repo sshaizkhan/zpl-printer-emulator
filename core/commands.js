@@ -52,10 +52,10 @@ class ZplCommands {
   /**
    * Run one command. Returns { response } for a query, { message } for an action or a
    * command that is ignored, or null when the command is switched off.
-   * waiting is the number of formats that have not been printed yet, copiesLeft what is left
+   * waiting is the number of formats that have not been printed yet, isFull whether no more fit, copiesLeft what is left
    * of the one that is printing, and odometer what has been printed since the start.
    */
-  run(command, { waiting, copiesLeft, odometer, storage }) {
+  run(command, { waiting, isFull, copiesLeft, odometer, storage }) {
     const { configs, sgd } = this;
     const { dots } = this.media;
     const getSetting = (name) => sgd.get(name);
@@ -63,6 +63,7 @@ class ZplCommands {
       replies.hostStatus(configs, getSetting, {
         labelLength: dots.height,
         waiting,
+        isFull,
         copiesLeft,
         graphics: storage.graphics,
       });
