@@ -9,7 +9,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <PackageId>ZplPrinterClient</PackageId>
-    <Version>6.15.0</Version>
+    <Version>6.16.0</Version>
     <Description>Test what your application prints on Zebra printers, with ZPL Printer Emulator</Description>
     <Authors>Shahwaz Khan</Authors>
     <PackageLicenseExpression>ISC</PackageLicenseExpression>
