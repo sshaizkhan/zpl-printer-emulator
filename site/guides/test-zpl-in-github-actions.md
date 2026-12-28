@@ -68,7 +68,7 @@ A test can then ask what was printed. This waits for a label with a certain barc
 curl -s --fail-with-body 'http://localhost:4000/api/labels/wait?barcode=00000042'
 ```
 
-For JavaScript and Python there are clients that do more, such as comparing a label with a reference image. See [automated tests for label printing](../automated-label-tests/).
+For JavaScript, Python and .NET there are clients that do more, such as comparing a label with a reference image. See [automated tests for label printing](../automated-label-tests/).
 
 ## Keep the labels as images
 

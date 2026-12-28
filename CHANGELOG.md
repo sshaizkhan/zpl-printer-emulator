@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Limits for what a printer keeps: at most 100,000 waiting labels and 100 MB of ZPL that is not printed yet. More is refused with a reason, so a test that goes wrong no longer uses up the memory. Set lower limits to test [a full printer](docs/api.md#a-full-printer).
+- [Paper on a roll](docs/api.md#paper-on-a-roll): a printer can run out of labels in the middle of a job, and go on with a new roll.
+- [Print speed](docs/api.md#print-speed): labels can take as long as on a real printer. Each label has the times when it was received, started and finished.
+- [Peel-off and applicator](docs/api.md#peel-off-and-apply-labels): the next label can wait until one is taken, or for a start signal.
+- [Fault scenarios](docs/api.md#fault-scenarios): set and clear faults after an exact number of labels, or after a time.
+- [Printer profiles](docs/api.md#printer-profiles), with one that leaves `~HS` without an answer while it cannot print.
+- [Diagnostics](docs/api.md#diagnostics): see each connection, command, reply and label of a printer as it happens, and why a label waited or a reply is missing.
+- [Record and replay](docs/api.md#record-and-replay): record a session, and do the same with a new printer. It shows the first difference.
+- Tests can check what a scanner reads from a label. `matchBarcodes()` of the JavaScript client and `match_barcodes()` of the Python client read the barcodes in the finished image, and fail if one is covered, missing, there too often, or holds something else than expected. That includes an SSCC whose check digit the printer has replaced. `scan()` and `GET /api/labels/latest/scan` [list what was read](docs/api.md#read-the-barcodes).
+- The [accuracy page](https://sshaizkhan.github.io/zpl-printer-emulator/accuracy/) also compares what the barcodes hold, separately from how the labels look.
+- [Templates for GitLab CI](docs/gitlab-ci.md): one checks ZPL files and shows the mistakes in the merge request, and one gives the tests of a job a printer.
+- The Docker images also accept `in`, `cm` and `mm` for the variable `UNIT`.
+- [Fixtures](fixtures/README.md): labels with invented data and known results, to test a printer or a client with. A manifest lists how each looks, what its barcodes hold and what a scanner reads, also for labels that must fail.
+- An [example project in Go](examples/go) for the way from an ERP to the pallet: repeated shipments and paper that runs out do not print a label twice, and a person decides when a reply was lost.
+- The Python client has a [fixture for pytest](python-client/README.md#pytest), `pip install "zpl-printer-client[pytest]"`: `zpl_printer` is a printer for each test, also in parallel ones, and is removed however the test ends. It can use an existing printer instead when a container has fixed ports, and save the labels and the status of the printer when a test fails.
+- `host` of a printer in the Python client, to print to together with `port`.
+- A [client for Java](java-client/README.md): it waits for labels, reads their texts and barcodes, compares them with reference images and simulates faults. With [Testcontainers](java-client/README.md#testcontainers), it starts an emulator for each test on free ports. The [pallet labels in Java](examples/java) use it.
+- The GitHub Action has the output `java-client`, the folder to install the client from.
+- A [.NET client](dotnet-client/README.md) for automated tests, like those for JavaScript and Python. The GitHub Action has its folder in the output `dotnet-client`, and the [C# example](examples/csharp) uses it.
+
+### Changed
+- If you send ZPL with line breaks as `\n` to the HTTP API, add [`?escapes=true`](docs/api.md#send-zpl). Text that you paste in the web app is still converted.
+
+### Fixed
+- Printers that save labels to the same folder no longer overwrite each other's files.
+- When a printer that is on is changed to a port that is in use, it stays on at the old port with its old settings, and the API answers with 409. It was off, and the API said that all was well.
+- A label is not lost when its `^XA` arrives in two parts with a pause between them. The same goes for commands such as `~HS`. What is complete before such a part is printed at once.
+- `print` and `check` of the HTTP API, and the web app, take a backslash as it is, like the TCP port: `^FDRack\north^FS` was printed as `Rackorth`.
+- The check does not report the commands that Zebra's drivers send first (`CT~~CD,~CC^~CT~`) when they come between two labels.
+- The check reads what follows a binary image (`^GFB`), also when the image was read as text and has fewer characters than bytes. It took part of the next commands for the image.
+- The designer stays fast when the ZPL has hundreds of empty lines inside a command.
+- **Beautify** in the designer keeps `^CC`, `^CT` and `^CD` together with the new character, and the commands of the drivers between two labels. It put line breaks into them, which changed what they do.
+- `fields` of a label has the right type and text when commands such as `^BC`, `^FH` or `^FB` come before `^FO`. A barcode was listed as a text.
+- Barcodes and centred blocks of text (`^FB`) are also drawn like on a printer when `^FO` or `^FT` comes after their commands, as in `^B9N,50^FO50,50`. Some `^B9` were not printed at all, or had the wrong check digit.
+- Copies count with `^SF` also when it or `^FH` comes before `^FO`.
+- Settings such as `^PW`, `^CF` and `^CI28` before a `^FN` whose data is used in another field are no longer lost, and neither is a graphic without `^FS` before it.
+
 ## 6.14.0
 
 ### Added

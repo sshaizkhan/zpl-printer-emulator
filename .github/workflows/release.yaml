@@ -236,8 +236,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
 
-  # Both packages are published without a token: npm and PyPI trust this workflow. Set the variables
-  # PUBLISH_NPM and PUBLISH_PYPI of the repository to "true" once they do, see CONTRIBUTING.md.
+  # The packages for npm, PyPI and NuGet are published without a token: they trust this workflow. Set the variables
+  # PUBLISH_NPM, PUBLISH_PYPI and PUBLISH_NUGET of the repository to "true" once they do, see CONTRIBUTING.md.
   npm:
     name: JavaScript client for npm
     needs: [ version, release ]
@@ -319,6 +319,33 @@ jobs:
           MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+
+  nuget:
+    name: .NET client for NuGet
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet pack dotnet-client/src --output packages
+      - name: Get a key that is valid for an hour
+        if: github.event_name != 'pull_request' && vars.PUBLISH_NUGET == 'true'
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Publish it, unless this version is there already
+        if: github.event_name != 'pull_request' && vars.PUBLISH_NUGET == 'true'
+        run: dotnet nuget push packages/*.nupkg --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key "$KEY"
+        env:
+          KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
 
   badge:
     name: Show the version in the README

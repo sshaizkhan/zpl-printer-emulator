@@ -3,6 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The folder of the .NET client. The workflow uses the one that the action has. -->
+    <DotnetClient Condition="'$(DotnetClient)' == ''">../../../dotnet-client</DotnetClient>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -10,5 +12,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
     <Using Include="Xunit" />
     <ProjectReference Include="../src/SampleLabels.csproj" />
+    <ProjectReference Include="$(DotnetClient)/src/ZplPrinterClient.csproj" />
   </ItemGroup>
 </Project>

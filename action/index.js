@@ -68,7 +68,7 @@ async function startPrinter({ paper, port, apiPort }) {
 
 async function run() {
   const inputs = readInputs();
-  const clients = ['js-client', 'java-client', 'python-client'];
+  const clients = ['js-client', 'java-client', 'python-client', 'dotnet-client'];
   setOutputs(Object.fromEntries(clients.map((folder) => [folder, path.join(ROOT, folder)])));
   if (inputs.start) setOutputs(await startPrinter(inputs));
   if (!inputs.files.length) return;

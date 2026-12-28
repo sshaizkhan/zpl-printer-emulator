@@ -1,3 +1,5 @@
+using ZplPrinterClient;
+
 namespace SampleLabels.Tests;
 
 public sealed class SampleLabelTests(Emulator emulator) : IClassFixture<Emulator>, IAsyncLifetime
@@ -6,11 +8,12 @@ public sealed class SampleLabelTests(Emulator emulator) : IClassFixture<Emulator
         "S26-004711", "Zoë Lindström", new DateOnly(1984, 3, 9), new DateTime(2026, 11, 2, 8, 45, 0), "BLOOD COUNT", 1);
 
     private readonly LabelPrinter printer = new("localhost", emulator.Port);
+    private readonly ZplPrinter virtualPrinter = emulator.Printer;
 
     public async Task InitializeAsync()
     {
-        await emulator.ConfigureAsync(new { zplPaperOut = false, tcpDropAfter = 0 });
-        await emulator.ClearAsync();
+        await virtualPrinter.ClearFaultsAsync();
+        await virtualPrinter.ClearAsync();
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -22,37 +25,37 @@ public sealed class SampleLabelTests(Emulator emulator) : IClassFixture<Emulator
     public async Task The_label_looks_as_designed()
     {
         await PrintAsync(Blood);
-        var label = Assert.Single(await emulator.WaitForLabelsAsync(1));
-        await emulator.AssertLooksLikeAsync(label, "sample-label.png");
+        var label = Assert.Single(await virtualPrinter.WaitForLabelsAsync(1));
+        await label.MatchReferenceAsync("labels/sample-label.png");
     }
 
     [Fact]
     public async Task Every_tube_has_its_label_when_printing_is_reported_as_done()
     {
         await PrintAsync(Blood with { Tubes = 4 });
-        Assert.Equal(4, await emulator.CountLabelsAsync()); // without waiting
-        Assert.All(await emulator.WaitForLabelsAsync(4), label => Assert.Equal(["S26-004711"], label.Barcodes));
+        Assert.Equal(4, (await virtualPrinter.GetLabelsAsync()).Count); // without waiting
+        Assert.All(await virtualPrinter.WaitForLabelsAsync(4), label => Assert.Equal(["S26-004711"], label.Barcodes));
     }
 
     [Fact]
     public async Task Without_paper_the_labels_are_reported_as_missing_and_printed_later()
     {
-        await emulator.ConfigureAsync(new { zplPaperOut = true });
+        await virtualPrinter.SetFaultsAsync(new() { PaperOut = true });
         var error = await Assert.ThrowsAsync<PrinterException>(() => PrintAsync(Blood with { Tubes = 2 }, seconds: 0.3));
         Assert.Equal("Not everything is printed yet: no paper", error.Message);
-        Assert.Equal(0, await emulator.CountLabelsAsync());
+        Assert.Empty(await virtualPrinter.GetLabelsAsync());
 
-        await emulator.ConfigureAsync(new { zplPaperOut = false });
-        Assert.Equal(2, (await emulator.WaitForLabelsAsync(2)).Length);
+        await virtualPrinter.SetFaultsAsync(new() { PaperOut = false });
+        Assert.Equal(2, (await virtualPrinter.WaitForLabelsAsync(2)).Count);
     }
 
     [Fact]
     public async Task A_broken_connection_is_reported()
     {
-        await emulator.ConfigureAsync(new { tcpDropAfter = 100 });
+        await virtualPrinter.SetFaultsAsync(new() { DropAfter = 100 });
         var error = await Assert.ThrowsAsync<PrinterException>(() => PrintAsync(Blood));
         Assert.StartsWith("The connection to the printer failed", error.Message);
-        Assert.Equal(0, await emulator.CountLabelsAsync());
+        Assert.Empty(await virtualPrinter.GetLabelsAsync());
     }
 
     [Theory]
@@ -61,9 +64,9 @@ public sealed class SampleLabelTests(Emulator emulator) : IClassFixture<Emulator
     public async Task Names_are_printed_completely(string name)
     {
         await PrintAsync(Blood with { Patient = name });
-        var label = Assert.Single(await emulator.WaitForLabelsAsync(1));
+        var label = Assert.Single(await virtualPrinter.WaitForLabelsAsync(1));
         Assert.Contains(name, label.Texts);
-        Assert.Equal("", await emulator.CheckAsync(label.Zpl));
+        Assert.Empty(await virtualPrinter.CheckAsync(label.Zpl));
     }
 
     [Theory]

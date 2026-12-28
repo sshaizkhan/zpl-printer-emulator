@@ -66,7 +66,8 @@ The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the e
 | [JavaScript](js-client/README.md) | `npm install --save-dev zpl-printer-client` | Node.js 18 or later |
 | [Python](python-client/README.md) | `pip install zpl-printer-client` | Python 3.9 or later. Has a [fixture for pytest](python-client/README.md#pytest) |
 | [Java](java-client/README.md) | `io.github.sshaizkhan:zpl-printer-client` | Java 17 or later. Works with [Testcontainers](java-client/README.md#testcontainers) |
-| C#, PHP, Go and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
+| [.NET](dotnet-client/README.md) | `dotnet add package ZplPrinterClient` | .NET 8 or later |
+| PHP, Go and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
 
 The [JavaScript client](js-client/README.md) waits for a label, checks what a scanner reads from its barcodes, and compares it with a reference image:
 
@@ -84,6 +85,14 @@ print_order(42)
 label = printer.wait_for_label(text="Order 42")
 label.match_barcodes(["00000042"])
 label.match_reference("test/labels/order.png")
+```
+
+The [Java client](java-client/README.md) and the [.NET client](dotnet-client/README.md) work in the same way:
+
+```csharp
+await PrintOrderAsync(42);
+var label = await printer.WaitForLabelAsync(barcode: "00000042");
+await label.MatchReferenceAsync("labels/order.png");
 ```
 
 Any other language can use the HTTP API. Wait for a label with an expected barcode, and [read](docs/api.md#read-the-barcodes) the barcodes in its image:

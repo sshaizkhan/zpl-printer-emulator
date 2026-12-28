@@ -32,7 +32,8 @@ jobs:
           versions=$(for f in package.json core/package.json web/package.json web/server/package.json web/client/package.json js-client/package.json vscode/package.json; do
             node -p "require('./$f').version"
           done; sed -n 's/^version = "\(.*\)"/\1/p' python-client/pyproject.toml
-          sed -n 's/^  <version>\(.*\)<.*/\1/p' java-client/pom.xml)
+          sed -n 's/^  <version>\(.*\)<.*/\1/p' java-client/pom.xml
+          sed -n 's/.*<Version>\(.*\)<.*/\1/p' dotnet-client/src/ZplPrinterClient.csproj)
           versions=$(echo "$versions" | sort -u)
           echo "$versions"
           test "$(echo "$versions" | wc -l)" -eq 1
@@ -256,6 +257,36 @@ jobs:
       - name: Test it, and build what a release publishes
         run: mvn -B verify -Prelease -Dgpg.skip
         working-directory: java-client
+
+  dotnet:
+    name: .NET client
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: web/server
+      - name: Check the formatting
+        run: |
+          for project in dotnet-client/src dotnet-client/test examples/csharp/src examples/csharp/test; do
+            dotnet format whitespace "$project" --verify-no-changes
+          done
+      - name: Test it with .NET 8 and 10
+        run: dotnet test dotnet-client/test -warnaserror
+      - name: Make the package, and test that one instead
+        run: |
+          dotnet pack dotnet-client/src --output "$RUNNER_TEMP/packages" -p:Version=0.0.0-test
+          dotnet test dotnet-client/test -p:TestPackage=0.0.0-test "-p:RestoreAdditionalProjectSources=$RUNNER_TEMP/packages"
 
   platform:
     name: Tests and desktop app (${{ matrix.name }})
