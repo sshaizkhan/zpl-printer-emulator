@@ -395,6 +395,8 @@ test('^SF counts through the characters of its mask', async () => {
     '^FD05^SF,1': '05 05 05 05',
     '^FD_31^SFdd,1': '_31 _32 _33 _34',
     '^SFdd,1^FV08': '08 09 10 11',
+    '^SFdd,1^FT5,5^FD08': '08 09 10 11', // the commands of a field can come before its position
+    '^FH^FT5,5^FD_30_38^SFdd,1': '08 09 10 11',
     '^FH^FD0_38^SFdd,1': '08 09 10 11',
     '^FH$^FD8$C3$A9^SFd%,1%': '8é 9é 0é 1é',
     '^FH^FD_5E8^SFdd,1': '^8 ^9 ^0 ^1',
