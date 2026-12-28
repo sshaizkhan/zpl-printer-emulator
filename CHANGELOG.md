@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.13.1
 
 ### Fixed
 - Blocks of text with `^TB` are in the right place when they are turned or justified to the right with `^FT`. They were 100 dots or more away from it.
