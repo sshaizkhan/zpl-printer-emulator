@@ -51,6 +51,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | GET | `/api/printers/:printerId/labels` | Get labels for a printer, or only those that [match](#labels) |
 | GET | `/api/printers/:printerId/labels/wait` | [Wait](#wait-for-labels) until labels are printed |
 | GET | `/api/printers/:printerId/labels/:labelId/image.png` | Get a label as a PNG file |
+| GET | `/api/printers/:printerId/labels/:labelId/scan` | [Read](#read-the-barcodes) the barcodes in the image of a label |
 | POST | `/api/printers/:printerId/labels/:labelId/compare` | [Compare](#compare-with-a-reference-image) a label with a reference image |
 | DELETE | `/api/printers/:printerId/labels` | Clear all labels for a printer |
 | DELETE | `/api/printers/:printerId/labels/:labelId` | Remove one label |
@@ -139,13 +140,13 @@ Each label has an `id`, `zpl` (its source, including the stored formats and grap
 ```
 
 - `type` is `text` or the kind of barcode, such as `code128`, `ean13`, `qrcode` or `datamatrix`.
-- `data` is decoded from the ZPL, not scanned from the image. A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`) is listed.
+- `data` is decoded from the ZPL, not [read from the image](#read-the-barcodes). A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`) is listed.
 - `x` and `y` are the values of `^FO` or `^FT`, in dots.
 
 Two filters work for `labels` and `labels/wait`. A label must match both if both are given:
 
 - `text` - part of a text on the label, case-sensitive
-- `barcode` - the complete data of a barcode on the label
+- `barcode` - the complete data of a barcode on the label, as in `fields`. It also finds a label whose barcode is covered and cannot be read
 
 ### Wait for labels
 
@@ -162,6 +163,40 @@ After `timeout` milliseconds (default 10000, at most 60000) it returns 408 and w
 ```
 
 `printed` counts all labels, so `printed` above `found` means that labels arrived but did not match. `renderErrors` lists since the labels were last cleared what could not be rendered, and labels that miss their `^XA` or `^XZ`.
+
+### Read the barcodes
+
+`fields` says what the ZPL asks for. `scan` says what a barcode reader finds in the finished image. Use a label's `id`, or `latest` for the newest label:
+
+```bash
+curl -s localhost:4000/api/labels/latest/scan
+```
+
+```json
+{
+  "barcodes": [{ "type": "code128", "data": "(00)340123450000010016", "x": 30, "y": 250 }],
+  "unread": [{ "type": "qrcode", "data": "https://example.com", "reason": "unreadable" }]
+}
+```
+
+`barcodes` has everything that was read, also from images on the label. A barcode that is there twice is listed twice.
+
+- `type` has the names of `fields`.
+- `data` is what a scanner returns, with check digits. In GS1 barcodes, the application identifiers are in parentheses, such as `(00)`. UPC-E has the 12 digits of the UPC-A number that it stands for. Codabar has its start and stop letters.
+- `x` and `y` are about the left upper corner in the image, in dots.
+
+`unread` has the barcodes of the ZPL for which nothing was read, with `type` and `data` as in `fields`. `reason` is one of:
+
+- `unreadable` - something is over the barcode or too close to it, or it is white on black. [Check](#check-zpl) tells more.
+- `unsupported` - ZXing does not know this kind of barcode. The list is in [Check ZPL](#check-zpl).
+
+When the reader itself fails, the answer is 500, never an empty list.
+
+**Compare the data with your own.** With mode `D` of `^BC`, the printer calculates the check digit of an SSCC and replaces the one in the ZPL. If your application saved `340123450000010017` and prints `^FD(00)340123450000010017`, `fields` has this number, but the barcode holds `(00)340123450000010016`. Only `scan` shows it. A placeholder for the check digit, such as a `0`, is fine.
+
+**Look at the right label.** `labels/wait` also finds labels that were printed earlier, so clear the labels before each test, or give each test a printer of its own.
+
+This reads a perfect image in software. Whether a scanner can read the print depends on the printer, the paper and the scanner too, so test that with the real ones.
 
 ### Compare with a reference image
 

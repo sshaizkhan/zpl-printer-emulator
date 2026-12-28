@@ -186,6 +186,98 @@ test('a label is checked against a reference image', async (t) => {
   await assert.rejects((await printer.waitForLabel()).matchReference(file), /it is 609x203 pixels instead of 406x203/);
 });
 
+const PACK_42 = '^FO60,20^BY2^BCN,60,N^FDPACK-42^FS';
+const COVER = '^FO100,10^GB20,80,20^FS';
+const sscc = (code, y = 20) => `^FO20,${y}^BY2^BCN,60,N,N,N,D^FD(00)${code}^FS`;
+
+/** Prints fields, and resolves to a function that expects barcodes on the label. */
+async function printed(...content) {
+  await printer.print(`^XA${content.join('')}^XZ`);
+  const label = await printer.waitForLabel();
+  return (...expected) => label.matchBarcodes(expected);
+}
+
+test('a barcode that is covered does not match, although it is in the ZPL', async () => {
+  await (
+    await printed(PACK_42)
+  )('PACK-42');
+  const [readable] = await printer.labels();
+  const match = await printed(PACK_42, COVER);
+  await assert.rejects(match('PACK-42'), (err) => {
+    assert.ok(err instanceof ZplPrinterError);
+    assert.equal(
+      err.message,
+      [
+        'The barcodes on the label are not the expected ones',
+        'Expected: any "PACK-42"',
+        'Read from the image: none',
+        'In the ZPL: code128 "PACK-42"',
+        'Cannot be read: code128 "PACK-42"',
+      ].join('\n')
+    );
+    return true;
+  });
+  await assert.rejects(match(), /Expected: none/);
+
+  // The filter finds both labels, so an earlier one can hide that the new one is wrong
+  const labels = await printer.waitForLabels(2, { barcode: 'PACK-42' });
+  assert.equal(labels[0].id, readable.id);
+  await labels[0].matchBarcodes(['PACK-42']);
+  const { barcodes, unread } = await labels[1].scan();
+  assert.deepEqual([barcodes, unread], [[], [{ type: 'code128', data: 'PACK-42', reason: 'unreadable' }]]);
+});
+
+test('an SSCC is compared with the check digit that the printer makes', async () => {
+  const match = await printed(sscc('340123450000010017'));
+  await match('(00)340123450000010016');
+  await assert.rejects(match('(00)340123450000010017'), {
+    message: [
+      'The barcodes on the label are not the expected ones',
+      'Expected: any "(00)340123450000010017"',
+      'Read from the image: code128 "(00)340123450000010016"',
+      'In the ZPL: code128 "(00)340123450000010017"',
+    ].join('\n'),
+  });
+  // A 0 can stand for the check digit, and the first digits can be zeros
+  const two = await printed(sscc('340123450000010010'), sscc('000123450000010010', 110));
+  await two('(00)340123450000010016', '(00)000123450000010019');
+  assert.deepEqual((await printer.waitForLabel()).barcodes, ['(00)340123450000010010', '(00)000123450000010010']);
+});
+
+test('every barcode on a label must be expected, as often as it is there', async () => {
+  const match = await printed(PACK_42, '^FO60,110^BCN,60,N^FDPACK-42^FS', '^FO320,20^BQN,2,3^FDQA,PACK-42^FS');
+  const [code, qr] = ['code128', 'qrcode'].map((type) => ({ type, data: 'PACK-42' }));
+  await match(code, qr, code);
+  await match('PACK-42', 'PACK-42', qr);
+  for (const wrong of [
+    [code, qr],
+    [qr, qr, code],
+    [code, code, qr, code],
+    [code, code, 'PACK-43'],
+  ]) {
+    await assert.rejects(match(...wrong), /are not the expected ones/);
+  }
+});
+
+test('a kind of barcode that the reader does not know is only mentioned', async () => {
+  const match = await printed(PACK_42, '^FO20,110^B1N,N,50,N^FD123^FS');
+  await match('PACK-42');
+  await assert.rejects(match('PACK-42', '123'), /\nOf a kind that the reader does not know: code11 "123"$/);
+});
+
+test('a barcode reader that fails is not a label without barcodes', async (t) => {
+  await printer.print('^XA^FO20,20^A0N,40^FDText^FS^XZ');
+  const labels = await (await fetch(`${url}/api/labels`)).text();
+  const broken = http.createServer((req, res) => {
+    if (!req.url.endsWith('/scan')) res.end(labels);
+    else res.writeHead(500).end(JSON.stringify({ error: 'The barcode reader failed: Out of memory' }));
+  });
+  await new Promise((resolve) => broken.listen(0, '127.0.0.1', resolve));
+  t.after(() => broken.close());
+  const [label] = await new ZplPrinter(`http://127.0.0.1:${broken.address().port}`).labels();
+  await assert.rejects(label.matchBarcodes([]), { status: 500, message: 'The barcode reader failed: Out of memory' });
+});
+
 test('a printer of its own does not share labels or faults', async () => {
   const own = await ZplPrinter.create(url, {
     name: 'Own',

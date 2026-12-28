@@ -64,17 +64,17 @@ test('bars and squares that are very thin are mentioned', async () => {
 });
 
 test('the reader can be loaded again after that has failed', async (t) => {
-  const path = require.resolve('../check/scan');
+  const paths = [require.resolve('../check/scan'), require.resolve('../check/reader')];
   const zxing = require('../zxing');
   const { loadZxing } = zxing;
-  const loaded = require.cache[path];
+  const loaded = paths.map((path) => require.cache[path]);
   t.after(() => {
     zxing.loadZxing = loadZxing;
-    require.cache[path] = loaded;
+    paths.forEach((path, i) => (require.cache[path] = loaded[i]));
   });
   let calls = 0;
   zxing.loadZxing = () => (++calls === 1 ? Promise.reject(new Error('No connection')) : loadZxing());
-  delete require.cache[path];
+  for (const path of paths) delete require.cache[path];
   const { scanBarcodes } = require('../check/scan');
 
   const field = { tokens: [{ code: 'BC', parameters: 'N,80' }] };

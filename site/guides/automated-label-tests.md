@@ -27,7 +27,6 @@ It works with every test runner. This is the one of Node.js, and `printOrder()` 
 
 ```js
 const { test, before, beforeEach } = require('node:test');
-const assert = require('node:assert');
 const { ZplPrinter } = require('zpl-printer-client');
 const { printOrder } = require('./print-order');
 
@@ -44,8 +43,8 @@ beforeEach(async () => {
 
 test('the label has the number and the barcode of the order', async () => {
   await printOrder(42);
-  const label = await printer.waitForLabel({ barcode: '00000042' });
-  assert.ok(label.texts.includes('Order 42'));
+  const label = await printer.waitForLabel({ text: 'Order 42' });
+  await label.matchBarcodes(['00000042']);
 });
 
 test('the label looks as designed', async () => {
@@ -86,8 +85,8 @@ def printer():
 
 def test_the_label_has_the_number_and_the_barcode_of_the_order(printer):
     print_order(42)
-    label = printer.wait_for_label(barcode="00000042")
-    assert "Order 42" in label.texts
+    label = printer.wait_for_label(text="Order 42")
+    label.match_barcodes(["00000042"])
 
 
 def test_the_label_looks_as_designed(printer):
@@ -104,13 +103,27 @@ def test_the_label_is_printed_after_paper_is_refilled(printer):
 
 ## In any other language
 
-Use the HTTP API. This waits until a label with the barcode is printed, and returns its texts and barcodes as JSON:
+Use the HTTP API. The first command waits until a label with the barcode is printed, and returns its texts and barcodes as JSON. The second one reads the barcodes in the image of the newest label:
 
 ```bash
 curl -s --fail-with-body 'http://localhost:4000/api/labels/wait?barcode=00000042'
+curl -s --fail-with-body http://localhost:4000/api/labels/latest/scan
 ```
 
 There are complete projects in [Java](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/java), [C#](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/csharp) and [PHP](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/php).
+
+## What a scanner reads
+
+`waitForLabel({ barcode })` and `label.barcodes` look at the ZPL. That is not always what is on the label:
+
+- Something can be printed over the barcode, or too close to it.
+- The printer calculates check digits. With `^BC` in mode `D`, it replaces the last digit of an SSCC if it is wrong. The barcode is then readable, but holds another number than your application saved.
+
+`matchBarcodes()`, or `match_barcodes()` in Python, reads the barcodes in the finished image, and compares them with the ones that you expect. Take these from your application, not from the ZPL: `(00)340123450000010016` for an SSCC. The test fails if one is missing, cannot be read, holds something else, or is there too often.
+
+Labels stay in the printer until they are cleared, and a wait also finds the old ones. That is why the examples clear them before each test. Tests that run at the same time need a [printer of their own](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/js-client/README.md#tests-that-run-in-parallel).
+
+This reads a perfect image in software. Test with your printer and your scanner whether the print can be read.
 
 ## How reference images work
 

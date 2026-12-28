@@ -17,7 +17,7 @@ ROOT = Path(__file__).parents[2]
 if not os.environ.get("TEST_INSTALLED"):
     sys.path.insert(0, str(ROOT / "python-client"))
 
-from zpl_printer_client import Field, Status, ZplPrinter, ZplPrinterError  # noqa: E402
+from zpl_printer_client import Field, Status, UnreadBarcode, ZplPrinter, ZplPrinterError  # noqa: E402
 
 HOST = "127.0.0.1"
 PASSWORD = "pässword: 1 €"
@@ -179,6 +179,52 @@ class Client(unittest.TestCase):
         self.printer.print(order(2))
         with self.assertRaisesRegex(ZplPrinterError, "it is 609x203 pixels instead of 406x203"):
             self.printer.wait_for_label().match_reference(file)
+
+    def print_fields(self, *fields):
+        self.printer.print(f"^XA{''.join(fields)}^XZ")
+        return self.printer.wait_for_label()
+
+    def test_a_barcode_that_is_covered_does_not_match(self):
+        barcode = "^FO60,20^BY2^BCN,60,N^FDPACK-42^FS"
+        self.print_fields(barcode).match_barcodes(["PACK-42"])
+        covered = self.print_fields(barcode, "^FO100,10^GB20,80,20^FS")
+        self.assertEqual(covered.barcodes, ["PACK-42"])
+        self.assertEqual(covered.scan().unread, [UnreadBarcode("code128", "PACK-42", "unreadable")])
+        with self.assertRaises(ZplPrinterError) as raised:
+            covered.match_barcodes(["PACK-42"])
+        self.assertEqual(
+            str(raised.exception).splitlines(),
+            [
+                "The barcodes on the label are not the expected ones",
+                "Expected: any 'PACK-42'",
+                "Read from the image: none",
+                "In the ZPL: code128 'PACK-42'",
+                "Cannot be read: code128 'PACK-42'",
+            ],
+        )
+        with self.assertRaises(ZplPrinterError):
+            covered.match_barcodes([])
+
+    def test_an_sscc_is_compared_with_the_check_digit_that_the_printer_makes(self):
+        label = self.print_fields("^FO20,20^BY2^BCN,60,N,N,N,D^FD(00)340123450000010017^FS")
+        label.match_barcodes([("code128", "(00)340123450000010016")])
+        with self.assertRaisesRegex(
+            ZplPrinterError, r"Expected: any .*0017'\nRead from the image: code128 .*0016'\nIn the ZPL: code128 .*0017'"
+        ):
+            label.match_barcodes(["(00)340123450000010017"])
+
+    def test_every_barcode_must_be_expected_as_often_as_it_is_there(self):
+        label = self.print_fields(
+            "^FO60,20^BY2^BCN,60,N^FDPACK-42^FS^FO60,110^BCN,60,N^FDPACK-42^FS",
+            "^FO320,20^BQN,2,3^FDQA,PACK-42^FS^FO20,180^B1N,N,20,N^FD1^FS",
+        )
+        code, qr = ("code128", "PACK-42"), ("qrcode", "PACK-42")
+        self.assertEqual([(item.type, item.data) for item in label.scan().barcodes].count(code), 2)
+        label.match_barcodes([code, qr, code])
+        label.match_barcodes(["PACK-42", "PACK-42", qr])
+        for wrong in ([code, qr], [qr, qr, code], [code, code, qr, code], [code, code, "PACK-43"]):
+            with self.assertRaisesRegex(ZplPrinterError, "that the reader does not know: code11 '1'$"):
+                label.match_barcodes(wrong)
 
     def test_a_printer_of_its_own_does_not_share_labels_or_faults(self):
         with ZplPrinter.create(self.url, name="Own", host=HOST, port=free_port(), width=1) as own:

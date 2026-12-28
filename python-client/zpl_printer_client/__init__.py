@@ -7,6 +7,7 @@ import json
 import os
 import socket
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field, fields
 from datetime import datetime
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
@@ -14,7 +15,18 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
-__all__ = ["Comparison", "Field", "Label", "Problem", "Status", "ZplPrinter", "ZplPrinterError"]
+__all__ = [
+    "Barcode",
+    "Comparison",
+    "Field",
+    "Label",
+    "Problem",
+    "Scan",
+    "Status",
+    "UnreadBarcode",
+    "ZplPrinter",
+    "ZplPrinterError",
+]
 
 # The settings behind each fault. Some faults are reported by both ~HS and ~HQES.
 FAULTS = {
@@ -56,6 +68,38 @@ class Field:
     x: int
     """Position in dots, as in ^FO or ^FT"""
     y: int
+
+
+@dataclass(frozen=True)
+class Barcode:
+    """A barcode that was read from the image of a label."""
+
+    type: str
+    """With the names of Field, such as 'code128'"""
+    data: str
+    """What a scanner returns, with check digits. The application identifiers of GS1 are in parentheses."""
+    x: int
+    """About the left upper corner in the image, in dots"""
+    y: int
+
+
+@dataclass(frozen=True)
+class UnreadBarcode:
+    """A barcode of the ZPL that was not read from the image."""
+
+    type: str
+    data: str
+    """As in Field"""
+    reason: str
+    """'unreadable', or 'unsupported' when the reader does not know this kind of barcode"""
+
+
+@dataclass(frozen=True)
+class Scan:
+    """What a barcode reader finds in the image of a label, and the barcodes of the ZPL that it did not read."""
+
+    barcodes: list[Barcode]
+    unread: list[UnreadBarcode]
 
 
 @dataclass(frozen=True)
@@ -114,6 +158,50 @@ class Label:
     @property
     def barcodes(self) -> list[str]:
         return [item.data for item in self.fields if item.type != "text"]
+
+    def scan(self) -> Scan:
+        """What a barcode reader finds in the image. fields and barcodes are what the ZPL says."""
+        result = self._printer._request("GET", f"/labels/{quote(self.id, safe='')}/scan")
+        return Scan(
+            [_read(Barcode, item) for item in result["barcodes"]],
+            [_read(UnreadBarcode, item) for item in result["unread"]],
+        )
+
+    def match_barcodes(self, expected: Iterable[str | tuple[str, str]]) -> None:
+        """
+        Raise an error unless a barcode reader finds exactly these barcodes in the image, in any order. Each is its
+        data, or (type, data). A barcode of the ZPL that cannot be read is an error too, unless the reader does not
+        know its kind.
+        """
+        wanted = [("any", item) if isinstance(item, str) else item for item in expected]
+        result = self.scan()
+        read = [(item.type, item.data) for item in result.barcodes]
+        extra, missing = list(read), []
+        # Those with a type first, so that one without a type does not take their barcode
+        for kind, data in sorted(wanted, key=lambda item: item[0] == "any"):
+            found = next((item for item in extra if item[1] == data and kind in ("any", item[0])), None)
+            if found:
+                extra.remove(found)
+            else:
+                missing.append((kind, data))
+        unreadable, unsupported = (
+            [(item.type, item.data) for item in result.unread if item.reason == reason]
+            for reason in ("unreadable", "unsupported")
+        )
+        if not (missing or extra or unreadable):
+            return
+
+        lines = [
+            "The barcodes on the label are not the expected ones",
+            f"Expected: {_describe(wanted) or 'none'}",
+            f"Read from the image: {_describe(read) or 'none'}",
+            f"In the ZPL: {_describe((item.type, item.data) for item in self.fields if item.type != 'text') or 'none'}",
+        ]
+        if unreadable:
+            lines.append(f"Cannot be read: {_describe(unreadable)}")
+        if unsupported:
+            lines.append(f"Of a kind that the reader does not know: {_describe(unsupported)}")
+        raise ZplPrinterError("\n".join(lines), details=result)
 
     def compare(self, png: bytes, *, tolerance: float = 0) -> Comparison:
         """Compare with a PNG file. tolerance is the percentage of pixels that may differ."""
@@ -349,7 +437,7 @@ class ZplPrinter:
             printed = []
         lines.append("Printed:" if printed else "Nothing was printed")
         for label in printed:
-            content = ", ".join(f"{item.type} {item.data!r}" for item in label.fields)
+            content = _describe((item.type, item.data) for item in label.fields)
             lines.append(f"- {content or 'no text or barcode'}")
         return ZplPrinterError("\n".join(lines), error.status, details)
 
@@ -397,6 +485,10 @@ class ZplPrinter:
         if status >= 400:
             raise ZplPrinterError(answer.get("error") or f"{method} {path} returned {status}", status, answer)
         return answer
+
+
+def _describe(items: Iterable[tuple[str, str]]) -> str:
+    return ", ".join(f"{kind} {data!r}" for kind, data in items)
 
 
 def _encode(zpl: str | bytes) -> bytes:

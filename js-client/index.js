@@ -31,8 +31,8 @@ class ZplPrinterError extends Error {
 }
 
 const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64');
-const describe = ({ fields }) =>
-  fields.map(({ type, data }) => `${type} ${JSON.stringify(data)}`).join(', ') || 'no text or barcode';
+const list = (items) => items.map(({ type, data }) => `${type ?? 'any'} ${JSON.stringify(data)}`).join(', ');
+const describe = ({ fields }) => list(fields) || 'no text or barcode';
 
 function query(parameters) {
   const search = new URLSearchParams();
@@ -60,6 +60,43 @@ class Label {
 
   get barcodes() {
     return this.fields.filter(({ type }) => type !== 'text').map(({ data }) => data);
+  }
+
+  /** What a barcode reader finds in the image: { barcodes, unread }. */
+  scan() {
+    return this.printer._request('GET', `/labels/${this.id}/scan`);
+  }
+
+  /**
+   * Throws unless a barcode reader finds exactly these barcodes in the image, in any order. Each is its data, or
+   * { type, data }. A barcode of the ZPL that cannot be read is an error too, unless the reader does not know its kind.
+   */
+  async matchBarcodes(expected) {
+    const wanted = expected.map((item) => (typeof item === 'string' ? { data: item } : item));
+    const result = await this.scan();
+    const extra = [...result.barcodes];
+    // Those with a type first, so that one without a type does not take their barcode
+    const missing = [...wanted]
+      .sort((a, b) => !a.type - !b.type)
+      .filter(({ type, data }) => {
+        const index = extra.findIndex((found) => found.data === data && (!type || found.type === type));
+        if (index >= 0) extra.splice(index, 1);
+        return index < 0;
+      });
+    const [unreadable, unsupported] = ['unreadable', 'unsupported'].map((reason) =>
+      result.unread.filter((field) => field.reason === reason)
+    );
+    if (!missing.length && !extra.length && !unreadable.length) return;
+
+    const lines = [
+      'The barcodes on the label are not the expected ones',
+      `Expected: ${list(wanted) || 'none'}`,
+      `Read from the image: ${list(result.barcodes) || 'none'}`,
+      `In the ZPL: ${list(this.fields.filter(({ type }) => type !== 'text')) || 'none'}`,
+    ];
+    if (unreadable.length) lines.push(`Cannot be read: ${list(unreadable)}`);
+    if (unsupported.length) lines.push(`Of a kind that the reader does not know: ${list(unsupported)}`);
+    throw new ZplPrinterError(lines.join('\n'), { details: result });
   }
 
   // Compare with a PNG file. tolerance is the percentage of pixels that may differ.
