@@ -216,13 +216,18 @@ test('a fault holds labels until it is cleared through the API', async () => {
   await api('POST', '/api/config', { zplPaperOut: true });
   const held = { waiting: 1, heldBy: ['zplPaperOut'], reason: 'paper out' };
   assert.deepEqual((await api('POST', '/api/print', zpl, 'text/plain')).body, { success: true, response: '', ...held });
-  assert.deepEqual((await api('GET', '/api/status')).body, held);
+  assert.deepEqual((await api('GET', '/api/status')).body, { ...held, printing: false });
   assert.deepEqual(Object.values((await api('GET', '/api/printers')).body.printStatuses), [held]);
   assert.deepEqual(await printed(), []);
 
   await api('POST', '/api/config', { zplPaperOut: false });
   await wait(2 * RENDER_MS);
-  assert.deepEqual((await api('GET', '/api/status')).body, { waiting: 0, heldBy: [], reason: '' });
+  assert.deepEqual((await api('GET', '/api/status')).body, {
+    waiting: 0,
+    heldBy: [],
+    reason: '',
+    printing: false,
+  });
   assert.deepEqual(await printed(), [zpl]);
 });
 
@@ -321,6 +326,49 @@ test('a start signal that is sent twice does not start the label after it, also 
   assert.deepEqual([result.match, result.mismatch], [true, null]);
 });
 
+test('a label that is refused does not start the one that waits for a start signal', async (t) => {
+  t.after(async () => {
+    await api('POST', '/api/print', '~JA^XA^MMT^XZ', 'text/plain');
+    await api('POST', '/api/config', { labelSensor: false, maxWaitingLabels: 100000 });
+  });
+  await api('POST', '/api/config', { labelSensor: true, maxWaitingLabels: 1 });
+  await api('DELETE', '/api/labels');
+  await api('POST', '/api/print', '^XA^MMA^FO9,9^FDONE^FS^XZ', 'text/plain');
+  const { status, body } = await api('POST', '/api/print', '^XA^MMT^FO9,9^FDTWO^FS^XZ', 'text/plain');
+  assert.deepEqual([status, body.refused, body.waiting, body.heldBy], [507, 1, 1, ['noStartSignal']]);
+  assert.equal((await api('GET', '/api/labels/wait?timeout=300')).status, 408);
+  assert.equal((await api('POST', '/api/start-print')).status, 200);
+  await api('GET', '/api/labels/wait?text=ONE&timeout=5000');
+  assert.equal((await api('POST', '/api/start-print')).status, 409);
+  assert.equal((await api('GET', '/api/labels')).body.length, 1);
+});
+
+test('the status tells that a copy is on its way out, also after ~JA, and a recording can start then', async (t) => {
+  t.after(() => api('POST', '/api/config', { labelSensor: false, simulateSpeed: false, height: 1 }));
+  t.after(() => api('DELETE', '/api/recording'));
+  await api('POST', '/api/config', { labelSensor: true, simulateSpeed: true, height: 1 });
+  await api('DELETE', '/api/labels');
+  await api('POST', '/api/print', '^XA^MMA^PR2^FO9,9^FDactive^FS^XZ', 'text/plain');
+  const status = async () => {
+    const { waiting, printing } = (await api('GET', '/api/status')).body;
+    return [waiting, printing];
+  };
+  assert.deepEqual(await status(), [1, false]);
+  assert.equal((await api('POST', '/api/start-print')).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await api('POST', '/api/recording', { data: true });
+  assert.deepEqual(await status(), [1, true]);
+  await api('POST', '/api/print', '~JA', 'text/plain');
+  assert.deepEqual(await status(), [0, true]);
+  assert.equal((await api('GET', '/api/labels/wait?text=active&timeout=5000')).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(await status(), [0, false]);
+  const { body: recording } = await api('GET', '/api/recording');
+  assert.equal(recording.events.filter(({ type }) => type === 'printed').length, 1);
+  const { body: result } = await api('POST', '/api/replay?ignore=image', recording);
+  assert.deepEqual([result.match, result.mismatch], [true, null]);
+});
+
 test('a scenario opens the printer after three labels', async (t) => {
   t.after(() => api('POST', '/api/config', { zplHeadOpen: false }));
   assert.equal((await api('DELETE', '/api/labels')).status, 200);
@@ -347,7 +395,8 @@ test('labels take time with simulated speed', async (t) => {
     [queuedAt, startedAt, timestamp].map((time) => new Date(time).getTime())
   );
   assert.ok(first[2] - first[1] >= 195 && second[2] - second[1] >= 195, JSON.stringify({ first, second }));
-  assert.ok(second[1] >= first[2] - 5 && second[0] === first[0], JSON.stringify({ first, second }));
+  assert.ok(second[1] >= first[2] && second[0] === first[0], JSON.stringify({ first, second }));
+  assert.ok([first, second].every(([queued, started, finished]) => queued <= started && started <= finished));
 });
 
 test('a profile changes its settings, and those that are given count more', async (t) => {

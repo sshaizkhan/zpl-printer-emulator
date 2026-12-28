@@ -111,6 +111,7 @@ test('faults hold labels, and both status commands report them', async () => {
     waiting: 1,
     heldBy: ['zplPaperOut', 'hqesMediaOut'],
     reason: 'paper out',
+    printing: false,
   });
   await assert.rejects(
     printer.waitForLabel({ timeout: 50 }),

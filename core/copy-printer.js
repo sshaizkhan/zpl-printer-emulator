@@ -20,12 +20,16 @@ function writeNew(file, content) {
   }
 }
 
+const zplOf = ({ parts, perSerial }, copy) => advanceSerials(parts.join('\n'), Math.floor((copy - 1) / perSerial));
+
 /** The options are those of VirtualPrinter. */
 class CopyPrinter {
   constructor({ configs, clock, commands, events, display, labelaryUrl, render, savePath }) {
     Object.assign(this, { configs, clock, commands, events, display, labelaryUrl, savePath });
     this.renderer = render;
     this.odometer = { labels: 0, inches: 0 }; // printed since the start
+    this.active = null; // the copy that is being printed, see _begin()
+    this.resumed = null; // progress of the first copy, if an earlier printer had started it
     this.finishFeeding = null; // ends the wait for a label that comes out of the printer
     this.numberedFolder = null; // where the numbers of the files are known
     this.removed = false;
@@ -35,15 +39,32 @@ class CopyPrinter {
     return isTruthy(this.configs.simulateSpeed);
   }
 
+  /** Whether it is known what becomes of the active copy: it is out, or could not be rendered. */
+  get isDecided() {
+    return !!(this.active?.isOut || this.active?.hasFailed);
+  }
+
+  /** How far the active copy is, for another printer that goes on with it, or null. Times are in milliseconds. */
+  get progress() {
+    if (!this.active) return null;
+    const { started, feedEnd, ...others } = this.active;
+    const now = this.clock.now();
+    return { ...others, elapsed: now - started, left: feedEnd === null ? null : feedEnd - now };
+  }
+
   /** Print the next copy of a job. Resolves to the ID of the label, or to null if none came out. */
   async print(job) {
     await job.ready;
-    const zpl = advanceSerials(job.parts.join('\n'), Math.floor(job.printed / job.perSerial));
+    const zpl = zplOf(job, job.printed + 1);
     const labelId = await this._print(zpl, job).catch((err) => console.error('Print error:', err));
-    if (this.removed) return null;
-    this.odometer.labels++;
-    this.odometer.inches += labelSize(this.commands.media.settingsFor(job.media)).height;
-    return labelId ?? null;
+    this.active = null;
+    return this.removed ? null : (labelId ?? null);
+  }
+
+  /** Render again what an earlier printer had rendered for a job. size: that of its active copy */
+  async prepare(job, size) {
+    const settings = { ...this.commands.media.settingsFor(job.media), ...size };
+    await this._draw(job, zplOf(job, size ? job.printed + 1 : job.printed), settings, 'png').catch(() => {});
   }
 
   async render(zpl, settings, format, job) {
@@ -65,42 +86,80 @@ class CopyPrinter {
     this.finishFeeding?.();
   }
 
-  // job remembers what was rendered last, because most copies are the same
-  async _print(zpl, job) {
+  // The size, density and speed are those at the start, also if the settings change while the copy is on its way out
+  _begin(job) {
     const { media, sgd } = this.commands;
+    const before = this.resumed;
+    this.resumed = null;
+    const now = this.clock.now();
     const settings = media.settingsFor(job.media);
-    const size = labelSize(settings);
-    const speed = job.media.speed ?? sgd.get('media.speed'); // labels of an older version have none
-    const label = { id: randomUUID(), queued: job.queued, started: this.clock.now() };
-    const toRender = media.addPrintWidth(zpl, job.media);
-    const draw = async (format) => {
-      const { density, width, height, unit } = settings;
-      const key = JSON.stringify([zpl, density, width, height, unit]);
-      if (job.last?.key !== key) job.last = { key };
-      job.last[format] ??= await this.render(toRender, settings, format, job.received);
-      return job.last[format];
+    const { density, unit } = settings;
+    this.active = {
+      size: { density, unit, ...labelSize(settings) },
+      speed: job.media.speed ?? sgd.get('media.speed'), // labels of an older version have none
+      hasFailed: false,
+      isOut: false,
+      ...before,
+      started: now - (before?.elapsed ?? 0),
+      feedEnd: typeof before?.left === 'number' ? now + before.left : null,
     };
-
-    let image = null;
-    if (this.display) {
-      try {
-        image = await draw('png');
-      } catch (err) {
-        if (!this.removed) this.events.error(err, job.received);
-      }
-    }
-    await this._feed(size, speed, label.started);
-    if (this.removed) return null;
-    if (image || !this.display) this._tracePrinted(label, job, { zpl, image, ...size });
-    if (image) this.events.emit('label', { ...label, zpl: withoutFonts(zpl), image, ...size });
-    await this._saveLabel(zpl, image, settings, draw);
-    return image || !this.display ? label.id : null;
+    return { ...settings, ...this.active.size };
   }
 
-  // Resolves once a label is out of the printer that started at the given time
-  _feed({ height }, speed, started) {
-    const left = started + (height / speed) * 1000 - this.clock.now();
-    if (!this.isSlow || this.removed || !(left > 0)) return null;
+  async _print(zpl, job) {
+    const settings = this._begin(job);
+    const { active } = this;
+    const { width, height } = active.size;
+    const label = { id: randomUUID(), queued: job.queued, started: active.started };
+    if (active.isOut) return label.id; // an earlier printer has printed it, and was not done yet
+
+    let image = null;
+    if (this.display && !active.hasFailed) {
+      try {
+        image = await this._draw(job, zpl, settings, 'png');
+      } catch (err) {
+        active.hasFailed = true;
+        if (!this.removed) this.events.error(err, job.received, { label: job.label, copy: job.printed + 1 });
+      }
+    }
+    await this._feed(active);
+    if (this.removed) return null;
+    const isPrinted = !this.display || image !== null;
+    if (isPrinted) {
+      active.isOut = true;
+      this.odometer.labels++;
+      this.odometer.inches += height;
+      label.finished = this.clock.now(); // once, so that everybody tells the same time
+      this._tracePrinted(label, job, { zpl, image, width, height });
+    }
+    if (image) this.events.emit('label', { ...label, zpl: withoutFonts(zpl), image, width, height });
+    await this._saveLabel(zpl, image, settings, (format) => this._draw(job, zpl, settings, format));
+    return isPrinted ? label.id : null;
+  }
+
+  // job remembers what was rendered last, because most copies are the same
+  async _draw(job, zpl, settings, format) {
+    const { density, width, height, unit } = settings;
+    const key = JSON.stringify([zpl, density, width, height, unit]);
+    if (job.last?.key !== key) job.last = { key };
+    const { last } = job;
+    last[format] ??= await this.render(
+      this.commands.media.addPrintWidth(zpl, job.media),
+      settings,
+      format,
+      job.received
+    );
+    return last[format];
+  }
+
+  // Resolves once the label is out of the printer
+  _feed(active) {
+    const now = this.clock.now();
+    if (active.feedEnd === null && this.isSlow) {
+      active.feedEnd = active.started + (active.size.height / active.speed) * 1000;
+    }
+    const left = active.feedEnd - now;
+    if (active.feedEnd === null || this.removed || !(left > 0)) return null;
     return new Promise((resolve) => {
       const stopTimer = this.clock.after(left, resolve);
       this.finishFeeding = () => {
@@ -110,9 +169,9 @@ class CopyPrinter {
     });
   }
 
-  _tracePrinted({ id, queued, started }, { received: job, label, printed }, printout) {
+  _tracePrinted({ id, queued, started, finished }, { received: job, label, printed }, printout) {
     const waited = Math.round(started - queued);
-    const took = Math.round(this.clock.now() - started);
+    const took = Math.round(finished - started);
     this.events.trace('printed', { job, label, copy: printed + 1, id, waited, took, ...printout });
   }
 

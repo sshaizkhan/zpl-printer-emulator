@@ -57,6 +57,10 @@ const EVENTS = {
     details: `Copy ${copy}, waited ${seconds(waited)}, took ${seconds(took)}`,
     level: 'ok',
   }),
+  cancelled: ({ copies, active }) => ({
+    title: `Cancelled ${copies === 1 ? '1 copy' : `${copies} copies`}`,
+    details: active && 'The one that is on its way out is still printed',
+  }),
   error: ({ message }) => ({ title: 'Not printed', details: message, level: 'bad' }),
   status: ({ waiting, heldBy, labelsLeft }) => {
     const left = labelsLeft === undefined ? '' : `${labelsLeft} left on the roll`;

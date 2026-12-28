@@ -229,10 +229,12 @@ curl -X POST localhost:4000/api/print -H 'Content-Type: text/plain' -d '~HQSN'
 While a fault is set, the printer accepts labels but does not print them. `/api/status` returns:
 
 ```json
-{ "waiting": 2, "heldBy": ["zplPaperOut"], "reason": "paper out" }
+{ "waiting": 2, "heldBy": ["zplPaperOut"], "reason": "paper out", "printing": false }
 ```
 
-`heldBy` lists the settings that stop the printer. Set each to `false` to print the waiting labels, or send `~JA` to discard them. `print` returns the same fields, and does not wait for a held label.
+`heldBy` lists the settings that stop the printer. Set each to `false` to print the waiting labels, or send `~JA` to discard them. `print` returns the same fields except `printing`, and does not wait for a held label.
+
+`printing` tells whether a copy is being printed. `~JA` does not stop that one, and it no longer counts in `waiting`. So nothing comes out any more once `waiting` is 0 and `printing` is `false`.
 
 Waiting labels survive a restart of the emulator, also in headless mode: they still wait if the fault is still set, and are printed otherwise. They are kept in the folder `waiting-labels` beside the settings file. If the emulator is killed while it prints them, the last label can be printed again.
 
@@ -250,7 +252,7 @@ These settings simulate a bad connection. They are off by default, can be combin
 curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"tcpDelay":2000}'
 ```
 
-- **Delay:** jobs keep their order, and are handled even if the client disconnects meanwhile. A change also counts for jobs that are already delayed, so `0` handles them at once. Switching the TCP server off discards them.
+- **Delay:** jobs keep their order, and are handled even if the client disconnects meanwhile. A change also counts for jobs that are already delayed, so `0` handles them at once. Switching the TCP server off discards them. Data that does not fit into [a full printer](#a-full-printer) waits for the jobs that the same connection has sent before it, because one of them can be a `~JA`.
 - **No reply:** the replies are lost. They are not sent later.
 - **Drop:** what arrives after the cut is lost. Labels that are complete before it are printed, but replies that were not sent yet are lost. An incomplete label is not printed, and is listed in `renderErrors` if any of its fields had arrived. The next connection starts to count again, and one that is already open counts from when the setting is switched on.
 
@@ -273,7 +275,7 @@ Send `/api/roll` again for a new roll. Without `labels`, it has as many as the o
 Labels are printed as fast as they can be rendered. With the setting `simulateSpeed`, each copy takes as long as its length needs at the speed of the last `^PR` before the end of the label, or 4 inches per second:
 
 - A label is in the list, and its `label` event is sent, once it is all the way out of the printer. Rendering is part of that time. If it takes longer, the label takes longer too.
-- `queuedAt`, `startedAt` and `timestamp` of a label tell when it was received, started and finished. A label that waited over a restart counts as received then.
+- `queuedAt`, `startedAt` and `timestamp` of a label tell when it was received, started and finished. They are times of the same clock, so labels never seem to overlap. A label that waited over a restart counts as received then.
 - A copy that has started is finished, also when a fault is set or `~JA` cancels the others. Only a printer that is removed stops at once.
 - `print` does not wait for the labels, and commands such as `~HS` are answered meanwhile.
 
@@ -286,7 +288,9 @@ With the setting `labelSensor`, the print mode matters. It is set with `^MM` or 
 - **Peel-off (`^MMP`):** after each copy, the next one waits until somebody takes the label. `heldBy` has `labelNotTaken`, and `presented` in `/api/status` is the ID of the label. `POST /api/label-taken` takes it. Send `{"labelId":"..."}` to take only this one: a late answer for another label gets 409.
 - **Applicator (`^MMA`):** each copy waits for `POST /api/start-print`. `heldBy` has `noStartSignal`. A signal is for one copy, and one that comes while no label waits gets 409. A copy that is on its way out does not wait any more, so a signal during that time is for the next one, if there is one. `~JA` also cancels a signal that was sent for it.
 
-`~HS` always reports the print mode, and whether a label waits to be taken. `~JA` cancels what waits, but the label that is presented must still be taken. After a restart, no label is presented and no print mode is set.
+Each label keeps the mode that was set at its end. Another `^MM` later, alone or in another label, only counts for the labels after it: a label for the applicator still waits for its signal. A label that is refused because the printer is full changes no settings.
+
+`~HS` always reports the print mode, and whether a label waits to be taken. `~JA` cancels what waits, but the label that is presented must still be taken. After a restart, no label is presented and no print mode is set for new labels. Those that wait keep theirs.
 
 This follows the description in Zebra's guide. The signals of a real applicator port have more states.
 
@@ -350,6 +354,7 @@ curl -s localhost:4000/api/diagnostics
 - `connection`, `job` and `label` are numbers that show what belongs together. Without `connection`, it did not come over TCP.
 - `result` of a `reply` is `sending`, `suppressed` (`tcpNoReply`), `not connected` when the client was gone, or `returned` to the HTTP API. `reply-sent` means that the operating system has taken it. The client can still miss it.
 - `answered` is `false` for a command that this printer is set to ignore.
+- `cancelled` has how many `copies` a `~JA` has stopped, and `active`: the label and copy that still comes out, if one was being printed.
 - `printed` has how long the label `waited` and `took`, and `rendered` how long its image took, in milliseconds.
 - `?after=8` returns only newer events. `seq` goes on when the events are cleared.
 
@@ -390,7 +395,8 @@ curl -X POST 'localhost:4000/api/replay?ignore=image' -H 'Content-Type: applicat
 - **`ignore`** names what else may differ: `image`, `reply`, `error` or `status`. Images can change with an update of the emulator.
 - **The new printer is on its own.** It has no port, saves no files and changes no other printer. Recorded replies are only compared, and never sent to it. It renders offline.
 - **Times** are those of the recording, but nobody waits for them. What happens within a few milliseconds can come in another order than on the real clock.
-- **At its end**, a recording can miss what was not finished: a label that was still in the printer, or data that had just arrived. A replay may print that. Any other label that was not recorded is a difference, also in the last moment.
+- **At its start**, a recording has what waits, the copy that is being printed and a start signal that was sent for the next one. What came over TCP before and was not handled yet is missing: a label without its end, or what a `tcpDelay` holds. Start the recording before it is sent.
+- **At its end**, a recording can miss what was not finished: a label that was still in the printer, or data that had just arrived. A replay may print that. Any other label that was not recorded is a difference, also in the last moment. After `~JA`, only the copy that was being printed can still come out.
 - A recording ends at 4 MB of data or 20000 events. `GET /api/recording` also works while it goes on, and `DELETE` stops and removes it. It is lost on restart, and cannot start while a [scenario](#fault-scenarios) runs.
 
 ## A full printer

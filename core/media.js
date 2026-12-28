@@ -1,7 +1,7 @@
 /**
  * The size of the next label. It starts as the paper in the printer's settings. ZPL can change it with
  * ^PW (print width), ^LL (label length) and ^MN (kind of paper), until other ZPL or the settings do.
- * It also has the speed (^PR), because it counts for the labels that are sent after it.
+ * It also has the speed (^PR) and the print mode (^MM), because they count for the labels that are sent after them.
  */
 const { isTruthy } = require('./faults');
 const { dpi, inchesToDots, labelSize } = require('./render');
@@ -55,6 +55,7 @@ class Media {
       length,
       usesLength: lengthForAll || sgd.get('ezpl.media_type') === 'continuous',
       speed: Number(sgd.get('media.speed')),
+      mode: sgd.get('media.printmode'),
     };
   }
 

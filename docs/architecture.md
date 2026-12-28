@@ -64,9 +64,12 @@ stateDiagram-v2
 - **Only one copy is printed at a time.** Nothing stops it any more. A fault, `~JA` or a start signal during that time is about the copies after it.
 - **A presented label is already printed.** It has used paper and counts as printed. The next copy waits until somebody takes it.
 - **A copy that cannot be rendered is over.** It uses no paper, and nobody has to take it.
+- **Each label keeps its print mode**, as it keeps its size and speed. What other labels set later, or a refused one, does not change what it waits for.
+- **A copy counts once it is out.** Then `copy-printer.js` takes its time, the odometer goes on, and the `label` event follows. A copy that cannot be rendered never gets there.
 - **The copies of a label are only counted.** A label with `^PQ100000` is one entry in the queue.
 
 ## When you change it
 
 - Something new that holds labels belongs in `state` and `heldBy` of the engine. Something new that a user can do to the printer is a method of the engine that ends with `run()`, and a trace event that `replay.js` repeats.
+- What a printer must remember in the middle of a copy belongs in `snapshot` of `VirtualPrinter`. A recording starts with it, and a replay goes on from there.
 - Test it with `ManualClock`, so that the test does not depend on how fast the computer is. `core/test/print-engine.test.js` has the states, and one session that must be the same over HTTP, TCP and in a replay.

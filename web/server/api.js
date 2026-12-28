@@ -163,7 +163,7 @@ function createApi(printers, { labelaryUrl, login }) {
     return { success: true };
   });
 
-  route('get', '/status', ({ printStatus }) => printStatus);
+  route('get', '/status', ({ currentStatus }) => currentStatus);
 
   // What somebody does at a real printer
   route('post', '/roll', (printer, { body }) => {
