@@ -349,6 +349,69 @@ test('chooses a profile, and prints slowly', async ({ page, server }) => {
   expect([id, model, density, simulateSpeed]).toEqual(['generic-300dpi', 'MINE', '12', true]);
 });
 
+test('shows what happens at the printer, and records it for a replay', async ({ open, server }) => {
+  const page = await open('', { allowed: /Failed to load/ }); // when a recording is refused
+  const diagnostics = await openPanel(page, 'Diagnostics');
+  const events = diagnostics.getByRole('list', { name: 'Events' }).getByRole('listitem');
+  await printTo(server, '~HS');
+  await expect(events.filter({ hasText: 'Reply not sent' })).toContainText('The client has closed the connection');
+  await server.printer.configure({ zplPaperOut: true });
+  await printTo(server, label('One'));
+  await expect(events.filter({ hasText: 'Held: Paper Out' }).first()).toContainText('1 label waiting');
+  await server.printer.configure({ zplPaperOut: false });
+  await expect(events.filter({ hasText: 'Label 1 printed' })).toContainText('Copy 1, waited');
+  await expect(diagnostics).not.toContainText('^FDOne');
+
+  await diagnostics.getByRole('combobox', { name: 'Source' }).selectOption('Connection 1');
+  await expect(events.filter({ hasText: 'Label 1' })).toHaveCount(0);
+  await diagnostics.getByRole('combobox', { name: 'Source' }).selectOption('Connection 2');
+  await expect(events.filter({ hasText: 'Label 1 printed' })).toHaveCount(1);
+  await diagnostics.getByRole('combobox', { name: 'Source' }).selectOption('Everything');
+  await events.filter({ hasText: 'Label 1 printed' }).getByTitle('Only this job').click();
+  await expect(events.filter({ hasText: '~HS' })).toHaveCount(0);
+  await expect(events.filter({ hasText: 'Label 1 accepted' })).toHaveCount(1);
+  await button(diagnostics, 'Only job 2: show all').click();
+  await diagnostics.getByRole('textbox', { name: 'Search the events' }).fill('~hs');
+  await expect(events).toHaveCount(1);
+  await diagnostics.getByRole('textbox', { name: 'Search the events' }).fill('');
+
+  await button(diagnostics, 'Pause the list').click();
+  await printTo(server, label('Two'));
+  await expect(stripOf(page)).toHaveCount(2);
+  await expect(events.filter({ hasText: 'Label 2 printed' })).toHaveCount(0);
+  await button(diagnostics, 'Show new events').click();
+  await expect(events.filter({ hasText: 'Label 2 printed' })).toHaveCount(1);
+  await button(diagnostics, 'Clear the events').click();
+  await expect(diagnostics).toContainText('Print something');
+
+  // Without label data, a recording cannot be replayed
+  await button(diagnostics, 'Record').click();
+  await expect(diagnostics.getByRole('status')).toContainText('cannot be replayed');
+  const redacted = await saved(page, () => button(diagnostics, 'Stop and save').click());
+  expect(redacted.name).toBe('Printer-1-recording.json');
+  const replay = (content) =>
+    diagnostics.getByLabel('Replay a recording').setInputFiles(file('recording.json', content));
+  await replay(redacted.content);
+  await expect(notice(page, 'Not replayed: The recording has no label data')).toBeVisible();
+
+  await diagnostics.getByLabel('Include label data').check();
+  await expect.poll(() => server.printer.timeline.keepsData).toBe(true);
+  await button(diagnostics, 'Record').click();
+  await expect(diagnostics.getByRole('status')).toContainText('It contains all label data');
+  await printTo(server, `~HI${label('Three')}`);
+  await expect(diagnostics.locator('pre', { hasText: '^FDThree' })).toHaveCount(1);
+  await expect(stripOf(page)).toHaveCount(3);
+  const { content } = await saved(page, () => button(diagnostics, 'Stop and save').click());
+  await replay(content);
+  await expect(diagnostics).toContainText('The replay did the same');
+  const changed = JSON.parse(content);
+  changed.events.find(({ type }) => type === 'reply').data = Buffer.from('Other').toString('base64');
+  await replay(JSON.stringify(changed));
+  await expect(diagnostics.getByRole('alert')).toContainText('The replay differs at event');
+  await replay('Not JSON');
+  await expect(notice(page, 'Not replayed: This is not a recording')).toBeVisible();
+});
+
 test('keeps the theme, which first is that of the system', async ({ page }) => {
   const root = page.locator('html');
   await expect(root).not.toHaveClass(/dark/);

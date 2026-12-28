@@ -38,6 +38,18 @@ export const takeLabel = (printerId, labelId) => request('POST', `${printerPath(
 /** The start signal of an applicator. */
 export const startPrint = (printerId) => request('POST', `${printerPath(printerId)}/start-print`);
 
+/** What happened after an event: { data, recording, events }. */
+export const getDiagnostics = (printerId, after) =>
+  request('GET', `${printerPath(printerId)}/diagnostics?after=${after}`);
+export const clearDiagnostics = (printerId) => request('DELETE', `${printerPath(printerId)}/diagnostics`);
+/** Whether to keep received data and replies from now on. */
+export const keepData = (printerId, data) => request('POST', `${printerPath(printerId)}/diagnostics`, { data });
+export const startRecording = (printerId, data) => request('POST', `${printerPath(printerId)}/recording`, { data });
+export const getRecording = (printerId) => request('GET', `${printerPath(printerId)}/recording`);
+export const removeRecording = (printerId) => request('DELETE', `${printerPath(printerId)}/recording`);
+/** Do what was recorded with a new printer. Resolves to { match, mismatch, events }. */
+export const replay = (recording) => request('POST', '/replay', recording);
+
 /** Print ZPL. Resolves to the printer's reply, '' if there is none. */
 export const print = async (printerId, zpl) =>
   (await request('POST', `${printerPath(printerId)}/print`, zpl, 'text/plain')).response;

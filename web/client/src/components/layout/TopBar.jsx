@@ -1,4 +1,4 @@
-import { AlertTriangle, BookOpen, PenTool, SendHorizontal, Settings, Tag } from 'lucide-react';
+import { Activity, AlertTriangle, BookOpen, PenTool, SendHorizontal, Settings, Tag } from 'lucide-react';
 import * as api from '../../api';
 import { countFaults } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
@@ -43,6 +43,7 @@ export default function TopBar() {
             <span className="rounded-full bg-warn/20 px-1.5 text-xs tabular-nums text-warn">{faults}</span>
           )}
         </PanelButton>
+        <PanelButton panel="diagnostics" icon={Activity} label="Diagnostics" />
         <PanelButton panel="send" icon={SendHorizontal} label="Send ZPL" className="btn-tinted ml-1" />
       </div>
     </header>

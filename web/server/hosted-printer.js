@@ -1,5 +1,7 @@
 const { EventEmitter } = require('events');
 const {
+  Recorder,
+  Timeline,
   VirtualPrinter,
   defaults,
   describeFaults,
@@ -70,6 +72,8 @@ class HostedPrinter extends EventEmitter {
     this.renderErrors = []; // since the labels were last cleared
     this.lastChange = Promise.resolve(); // of the settings, see _inTurn()
     this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath, files, waiting });
+    this.timeline = new Timeline(this.virtual);
+    this.recorder = null; // the last one
     this._forwardEvents();
   }
 
@@ -166,6 +170,35 @@ class HostedPrinter extends EventEmitter {
 
   cancelScenario() {
     this.virtual.scenario?.cancel();
+  }
+
+  /** What happened, oldest first. after: only events with a higher seq. */
+  diagnostics(after) {
+    const { timeline, recorder } = this;
+    return {
+      printerId: this.id,
+      data: timeline.keepsData,
+      recording: recorder?.summary ?? null,
+      events: timeline.after(after),
+    };
+  }
+
+  /** Record what the printer receives and does, see core/recording.js. This replaces an earlier recording. */
+  startRecording({ redacted }) {
+    const isBusy = this.scenario?.state === 'running';
+    this._refuse(409, isBusy && 'A fault scenario is running. Start the recording first, and then the scenario');
+    this.recorder?.stop();
+    this.recorder = new Recorder(this.virtual, { redacted });
+  }
+
+  get recording() {
+    this._refuse(404, !this.recorder && 'There is no recording');
+    return this.recorder.recording;
+  }
+
+  removeRecording() {
+    this.recorder?.stop();
+    this.recorder = null;
   }
 
   /**

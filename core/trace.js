@@ -1,0 +1,36 @@
+/**
+ * What a printer tells with its event trace, for a timeline and for recordings. Each is { type, ... }:
+ *
+ * - started, stopped                         the TCP server
+ * - connected, disconnected                  { connection }, a number
+ * - received { connection, bytes, data }     as it arrives, before it is known where a job ends. Without a connection,
+ *                                            it did not come over TCP, and is a job by itself: { job, bytes, data }
+ * - job { job, connection, bytes }           the printer starts to handle what it has received
+ * - command { job, command, message }        answered is false for a command that asks something and gets no answer
+ * - reply { job, connection, bytes, data, result }
+ *     result: "sending", "returned" (not over TCP), "suppressed" (tcpNoReply) or "not connected" any more
+ * - reply-sent { connection, bytes, error }  the operating system has taken it, or why not. The client may still miss it
+ * - dropped { connection, bytes, reason }    the printer has reset the connection
+ * - queued { job, label, copies, bytes }     label is a number, for all copies
+ * - rendered { job, ms, error }              not for a copy that looks like the one before it
+ * - printed { job, label, copy, id, waited, took, zpl, image, width, height }   waited and took are in milliseconds
+ * - error { job, message }                   what could not be printed
+ * - status { waiting, heldBy, ... }          what stops the printer, or that it goes on
+ * - settings { by, changes }                 by: "user", "printer" or "scenario"
+ * - roll { labels }, label-taken { id }, start-print, scenario { scenario }
+ */
+const defaults = require('./defaults');
+
+// Those that change by themselves, belong to the computer, or have events of their own
+const UNTRACED = ['isOn', 'rollSize', 'labelsLeft', 'saveLabels', 'filetype', 'path', 'counter'];
+const SETTINGS = Object.keys(defaults).filter((key) => !UNTRACED.includes(key));
+
+const pickSettings = (configs) => Object.fromEntries(SETTINGS.map((key) => [key, configs[key] ?? defaults[key]]));
+
+/** Without the values of ! U1 setvar, which can be passwords, and without the data of a label. */
+function commandName(command) {
+  const [name] = /^! U1\s+\w+\s+"[^"]*"|^~HQ[A-Z]*|^[\^~]\w{2}/i.exec(command) ?? [];
+  return name ?? 'Other text';
+}
+
+module.exports = { SETTINGS, commandName, pickSettings };
