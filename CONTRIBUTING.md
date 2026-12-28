@@ -120,7 +120,7 @@ To try a change by hand, build it with `npm run build`, and open VS Code with it
 code --extensionDevelopmentPath="$PWD/vscode" examples/node/labels
 ```
 
-Every release has the `.vsix` file. It is also published on the Visual Studio Marketplace and on Open VSX once they trust the workflow `release.yaml` of this repository, and the repository variables `PUBLISH_VSCODE` and `PUBLISH_OPEN_VSX` are `true`. No token is needed. The trust is set there under "Trusted publishing" of the publisher, and under "Trusted publishers" of the user settings.
+Every release has the `.vsix` file. It is also published on the Visual Studio Marketplace and on Open VSX once they trust the workflow `release.yaml` of this repository, and the repository variables `PUBLISH_VSCODE` and `PUBLISH_OPEN_VSX` are `true`. No token is needed. The trust is set there under "Trusted publishing" of the publisher, and under "Trusted publishers" of the user settings. Open VSX accepts that only after the first version, which is published by hand with a token, and only from a verified owner of the namespace, see [its documentation](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing).
 
 ## Examples
 

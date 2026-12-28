@@ -75,7 +75,8 @@ const tests = {
     const change = new vscode.WorkspaceEdit();
     change.set(document.uri, edits);
     await workspace.applyEdit(change);
-    assert.equal(document.getText(), '^XA\n^FO20,20^GB99,^FS\n^XZ\n');
+    // New documents have the line breaks of the system
+    assert.equal(document.getText().replaceAll('\r\n', '\n'), '^XA\n^FO20,20^GB99,^FS\n^XZ\n');
   },
 
   async 'labels are saved as images'({ extension }) {
