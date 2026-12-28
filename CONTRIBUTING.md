@@ -42,6 +42,16 @@ python -m unittest discover -s python-client/test
 
 The tests of its pytest plugin are skipped unless you `pip install pytest pytest-xdist pytest-timeout`.
 
+And the Java client, which needs Java 17 and Maven. Its tests with Testcontainers only run with Docker and `ZPL_PRINTER_IMAGE`, the web image to test:
+
+```bash
+cd java-client && mvn test
+```
+
+```bash
+docker build -t zpl-printer-web . && cd java-client && ZPL_PRINTER_IMAGE=zpl-printer-web mvn test -Dtest=ZplPrinterContainerTest
+```
+
 The GitHub Action needs the first two above as well:
 
 ```bash
@@ -117,6 +127,21 @@ After a merge into `master`, the Online demo workflow publishes it. This needs "
 ## Publishing the clients
 
 Every release publishes `js-client` on npm and `python-client` on PyPI, with the version of the emulator. No token is needed: both sites trust the workflow `release.yaml` of this repository, which has to be set there once under "Trusted publisher". The repository variables `PUBLISH_NPM` and `PUBLISH_PYPI` turn it on with the value `true`.
+
+### Java client on Maven Central
+
+`java-client` is published there once the repository variable `PUBLISH_MAVEN` is `true`. Maven Central does not trust workflows, so this has to be set up first:
+
+1. Log in to [central.sonatype.com](https://central.sonatype.com) with the GitHub account `sshaizkhan`. This gives you the namespace `io.github.sshaizkhan`; check under "Namespaces" that it is verified.
+2. Generate a user token there, and save its two parts as the repository secrets `MAVEN_USERNAME` and `MAVEN_PASSWORD`.
+3. Make a key with `gpg --gen-key`, and publish it with `gpg --keyserver keyserver.ubuntu.com --send-keys <key ID>`.
+4. Save the output of `gpg --armor --export-secret-keys <key ID>` as the secret `MAVEN_GPG_KEY`, and its passphrase as `MAVEN_GPG_PASSPHRASE`.
+
+A published version cannot be changed or deleted. This builds the same files without signing or publishing them:
+
+```bash
+cd java-client && mvn verify -Prelease -Dgpg.skip -DskipTests
+```
 
 ## VS Code extension (`vscode/`)
 
@@ -222,7 +247,7 @@ yarn package && node scripts/smoke-desktop.js
 | `web/client/src/demo/` | What the online demo has in place of the server |
 | `desktop/` | Desktop app in Electron, which shows the web UI |
 | `desktop-server.js` | Headless mode |
-| `js-client/`, `python-client/` | JavaScript and Python client for automated tests |
+| `js-client/`, `python-client/`, `java-client/` | JavaScript, Python and Java client for automated tests |
 | `vscode/` | The VS Code extension. `src/language.mjs` knows the commands, `src/print.mjs` prints in a worker, and `media/` is the preview |
 | `action.yml`, `action/` | The GitHub Action. `gitlab.js` is the check for GitLab CI, which the Docker image of the web app has |
 | `templates/` | The templates for GitLab CI |

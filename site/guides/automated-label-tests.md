@@ -112,6 +112,8 @@ curl -s --fail-with-body 'http://localhost:4000/api/labels/wait?barcode=00000042
 curl -s --fail-with-body http://localhost:4000/api/labels/latest/scan
 ```
 
+The [Java client](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/java-client) works like the two above, and starts the emulator with Testcontainers.
+
 There are complete projects in [Java](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/java), [C#](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/csharp), [PHP](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/php) and [Go](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/go).
 
 ## What a scanner reads

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { findSection, nextVersion, setBadges, setVersion } from './version.mjs';
 
@@ -25,6 +26,20 @@ test('only the version of the package itself changes', () => {
 
   const project = (version) => `[project]\nname = "x"\nversion = "${version}"\npython-version = "6.0.0"\n`;
   assert.equal(setVersion(project('6.0.0'), '6.0.0', '6.0.1'), project('6.0.1'));
+
+  const pom = (version, plugin) =>
+    `<artifactId>x</artifactId>\n<version>${version}</version>\n<version>${plugin}</version>`;
+  assert.equal(setVersion(pom('6.0.0', '6.0.0'), '6.0.0', '6.0.1'), pom('6.0.1', '6.0.0'));
+});
+
+test('the Java client has the version of the emulator, also in its documentation and the example', () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  const { version } = JSON.parse(read('package.json'));
+  for (const file of ['java-client/pom.xml', 'java-client/README.md', 'examples/java/pom.xml']) {
+    const [, found] = read(file).match(/<artifactId>zpl-printer-client<\/artifactId>\s*<version>([^<]+)</);
+    assert.equal(found, version, file);
+    assert.notEqual(setVersion(read(file), version, '99.0.0'), read(file));
+  }
 });
 
 test('the badges in the README get the new version', () => {

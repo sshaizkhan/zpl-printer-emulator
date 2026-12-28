@@ -20,6 +20,8 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      - name: Install the client
+        run: mvn -B install -DskipTests -f "${{ steps.printer.outputs.java-client }}"
       - run: mvn -B test
 
       - name: Attach the labels to the run

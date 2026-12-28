@@ -282,6 +282,44 @@ jobs:
           packages-dir: python-client/dist
           skip-existing: true
 
+  # Needs the secrets that CONTRIBUTING.md lists, and the variable PUBLISH_MAVEN of the repository set to "true"
+  maven:
+    name: Java client for Maven Central
+    needs: [ version, release ]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: mvn -B verify -Prelease -Dgpg.skip -DskipTests
+        working-directory: java-client
+      - name: Add the key and the login
+        if: github.event_name != 'pull_request' && vars.PUBLISH_MAVEN == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+          gpg-private-key: ${{ secrets.MAVEN_GPG_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+      - name: Publish it, unless this version is there already
+        if: github.event_name != 'pull_request' && vars.PUBLISH_MAVEN == 'true'
+        run: |
+          curl -sfI "https://repo.maven.apache.org/maven2/io/github/sshaizkhan/zpl-printer-client/${TAG#v}/zpl-printer-client-${TAG#v}.pom" ||
+            mvn -B deploy -Prelease -DskipTests
+        working-directory: java-client
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+
   badge:
     name: Show the version in the README
     needs: [ release, npm, pypi, extension ] # there is a badge for each of them
