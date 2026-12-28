@@ -64,7 +64,7 @@ The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the e
 | Language | Install | Needs |
 |---|---|---|
 | [JavaScript](js-client/README.md) | `npm install --save-dev zpl-printer-client` | Node.js 18 or later |
-| [Python](python-client/README.md) | `pip install zpl-printer-client` | Python 3.9 or later |
+| [Python](python-client/README.md) | `pip install zpl-printer-client` | Python 3.9 or later. Has a [fixture for pytest](python-client/README.md#pytest) |
 | Java, C#, PHP, Go and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
 
 The [JavaScript client](js-client/README.md) waits for a label, checks what a scanner reads from its barcodes, and compares it with a reference image:

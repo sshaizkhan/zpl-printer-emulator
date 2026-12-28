@@ -13,12 +13,19 @@ requires-python = ">=3.9"
 authors = [{ name = "Shahwaz Khan" }]
 keywords = ["zpl", "zebra", "label", "printer", "emulator", "testing"]
 classifiers = [
+  "Framework :: Pytest",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
   "Topic :: Printing",
   "Topic :: Software Development :: Testing",
   "Typing :: Typed",
 ]
+
+[project.optional-dependencies]
+pytest = ["pytest>=7"]
+
+[project.entry-points.pytest11]
+zpl_printer_client = "zpl_printer_client.pytest_plugin"
 
 [project.urls]
 Repository = "https://github.com/sshaizkhan/zpl-printer-emulator"

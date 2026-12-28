@@ -4,8 +4,6 @@ import os
 import shutil
 import socket
 import struct
-import subprocess
-import sys
 import tempfile
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -13,49 +11,11 @@ from pathlib import Path
 from threading import Thread
 from unittest import mock
 
-ROOT = Path(__file__).parents[2]
-if not os.environ.get("TEST_INSTALLED"):
-    sys.path.insert(0, str(ROOT / "python-client"))
-
-from zpl_printer_client import Field, Status, UnreadBarcode, ZplPrinter, ZplPrinterError  # noqa: E402
-
-HOST = "127.0.0.1"
-PASSWORD = "pässword: 1 €"
+from emulator import HOST, PASSWORD, EmulatorTestCase, free_port, order, send_tcp
+from zpl_printer_client import Field, Status, UnreadBarcode, ZplPrinter, ZplPrinterError
 
 
-def order(number):
-    return f"^XA^FO20,20^A0N,40,40^FDOrder {number}^FS^FO20,80^BCN,60,N^FD{number}^FS^XZ"
-
-
-def free_port():
-    with socket.create_server((HOST, 0)) as server:
-        return server.getsockname()[1]
-
-
-def send_tcp(port, zpl):
-    """Returns the reply. The printer closes the connection when it has handled the job."""
-    with socket.create_connection((HOST, port), timeout=10) as client:
-        client.sendall(zpl.encode())
-        reply = b""
-        while data := client.recv(4096):
-            reply += data
-        return reply
-
-
-class Client(unittest.TestCase):
-    @classmethod
-    def start_server(cls, **variables):
-        folder = tempfile.mkdtemp(prefix="zpl-client-")
-        cls.addClassCleanup(shutil.rmtree, folder, ignore_errors=True)
-        port = free_port()
-        env = {**os.environ, "PORT": str(port), "CONFIG_DIR": folder, "PASSWORD": "", "LABELARY_URL": "", **variables}
-        server = subprocess.Popen(
-            ["node", str(ROOT / "web" / "server" / "index.js")], env=env, stdout=subprocess.DEVNULL
-        )
-        cls.addClassCleanup(server.wait)
-        cls.addClassCleanup(server.kill)
-        return f"http://{HOST}:{port}"
-
+class Client(EmulatorTestCase):
     @classmethod
     def setUpClass(cls):
         cls.url = cls.start_server()

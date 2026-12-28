@@ -101,6 +101,8 @@ def test_the_label_is_printed_after_paper_is_refilled(printer):
     printer.wait_for_label(text="Order 43")
 ```
 
+If your application can print to any port, use the fixture [`zpl_printer`](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/python-client/README.md#pytest) of the client instead. It gives each test a printer of its own, so tests can run in parallel.
+
 ## In any other language
 
 Use the HTTP API. The first command waits until a label with the barcode is printed, and returns its texts and barcodes as JSON. The second one reads the barcodes in the image of the newest label:

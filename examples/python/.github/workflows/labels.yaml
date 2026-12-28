@@ -22,8 +22,9 @@ jobs:
           unit: mm
           density: 12
 
-      - run: pip install "${{ steps.printer.outputs.python-client }}"
+      - run: pip install "${{ steps.printer.outputs.python-client }}[pytest]"
       - run: python -m unittest discover -s test
+      - run: python -m pytest test/pytest_shelf_labels.py
 
       - name: Print the whole price list
         run: python shelf_labels.py products.csv
