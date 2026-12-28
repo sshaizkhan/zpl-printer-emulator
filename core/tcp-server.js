@@ -73,7 +73,7 @@ class Connection {
     this.client = `${sock.remoteAddress}:${sock.remotePort}`;
     this.isKept = isTruthy(tcp.configs.keepTcpSocket);
     this.buffer = Buffer.alloc(0); // what is no job yet
-    this.held = Buffer.alloc(0); // what does not fit yet, see _hold()
+    this.isHeld = false; // whether that does not fit yet, see _hold()
     this.counted = 0; // bytes since tcpDropAfter was set
     this.stopTimer = () => {};
 
@@ -87,22 +87,21 @@ class Connection {
   }
 
   _receive(data) {
-    const { events } = this.tcp;
+    const { clock, events } = this.tcp;
     events.trace('received', { connection: this.number, bytes: data.length, data });
-    if (this.held.length) this._hold(data);
-    else this._accept(data);
+    const accepted = this.isHolding ? this._hold(data) : this._makeRoom(data);
+    if (accepted && this._add(accepted)) this.stopTimer = clock.after(IDLE_MS, () => this._onSilence());
   }
 
-  _accept(data) {
-    const { clock } = this.tcp;
-    const accepted = this._makeRoom(data);
-    if (accepted && this._add(accepted)) this.stopTimer = clock.after(IDLE_MS, () => this._onSilence());
+  /** Whether some of its data does not fit yet. What comes after that is held too, to keep the order. */
+  get isHolding() {
+    return this.isHeld || this.tcp.jobs.some((job) => job.connection === this && job.isHeld);
   }
 
   _closed() {
     const { events, inputs, sockets } = this.tcp;
     sockets.delete(this.sock);
-    if (!this.buffer.length && !this.held.length) inputs.delete(this);
+    if (!this.buffer.length) inputs.delete(this);
     events.trace('disconnected', { connection: this.number });
     events.emit('disconnected', this.client);
   }
@@ -123,12 +122,13 @@ class Connection {
   // Take the data out now: more may arrive while this job is rendering. hasMore: whether more follows, so that the
   // connection must stay open
   _takeJob(length = this.buffer.length, hasMore = false) {
-    const { tcp, sock } = this;
+    const { tcp, sock, isHeld } = this;
     const data = this.buffer.subarray(0, length);
     this.buffer = this.buffer.subarray(length);
-    if (sock.destroyed && !this.buffer.length && !this.held.length) tcp.inputs.delete(this);
+    if (!this.buffer.length) this.isHeld = false;
+    if (sock.destroyed && !this.buffer.length) tcp.inputs.delete(this);
     if (tcp.server !== this.server || !length) return;
-    tcp.addJob(this, data, this.isKept || hasMore || this.buffer.length > 0);
+    tcp.addJob(this, data, { isKept: this.isKept || hasMore || this.buffer.length > 0, isHeld });
   }
 
   // Returns false if this was where the connection drops
@@ -149,7 +149,7 @@ class Connection {
   }
 
   // Commands such as ~JA also come through when the printer is full, and first, because they can make room for the
-  // rest. Returns what is left, or null if the connection was reset or the rest must wait.
+  // rest. Returns what is left, or null if the connection was reset.
   _makeRoom(data) {
     const { capacity, prefixes } = this.tcp;
     if (capacity.fits(data.length)) return data;
@@ -164,41 +164,38 @@ class Connection {
       if (capacity.fits(rest.length)) return rest;
       data = rest;
     }
-    if (this.tcp.hasJobOf(this)) this._hold(data);
-    else this._refuse();
+    if (this.tcp.hasJobOf(this)) return this._hold(data);
+    this.refuse();
     return null;
   }
 
   // A tcpDelay holds jobs of this connection, such as a ~JA that makes room. So it is only known after them whether
-  // this fits. All connections together can hold as much as the printer keeps.
+  // this fits. It becomes a job as usual, which keeps its place among those of the others, see TcpServer._admit().
+  // All connections together can hold as much as the printer keeps. Returns null if the connection was reset.
   _hold(data) {
     const { capacity, heldBytes } = this.tcp;
-    if (heldBytes + data.length > capacity.maxBytes) {
-      this._refuse();
-      return;
+    if (!this.isHeld) this._takeJob(this._completeLength(), true); // these fit
+    const more = data.length + (this.isHeld ? 0 : this.buffer.length);
+    if (heldBytes + more > capacity.maxBytes) {
+      this.refuse();
+      return null;
     }
-    this.stopTimer(); // what is in the buffer goes on with this
-    this.held = Buffer.concat([this.held, data]);
+    this.isHeld = true;
+    return data;
   }
 
-  /** The jobs of this connection are handled. */
-  release() {
-    if (!this.held.length) return;
-    const data = this.held;
-    this.held = Buffer.alloc(0);
-    this._accept(data);
-  }
-
-  _refuse() {
-    const { capacity, events, inputs } = this.tcp;
+  /** Reset it because the printer is full. What it holds is lost, but not the labels that have fitted. */
+  refuse() {
+    const { tcp } = this;
     this.stopTimer();
     this._reset('full', this.buffer.length);
-    const reason = `because the printer is full: it keeps at most ${capacity.maxBytes} bytes`;
-    events.error(new Error(`The connection from ${this.client} was reset, ${reason}`));
-    this._takeJob(this._completeLength());
+    const reason = `because the printer is full: it keeps at most ${tcp.capacity.maxBytes} bytes`;
+    tcp.events.error(new Error(`The connection from ${this.client} was reset, ${reason}`));
+    if (!this.isHeld) this._takeJob(this._completeLength());
     this.buffer = Buffer.alloc(0);
-    this.held = Buffer.alloc(0);
-    inputs.delete(this);
+    this.isHeld = false;
+    tcp.dropHeldOf(this);
+    tcp.inputs.delete(this);
   }
 
   _reset(reason, bytes) {
@@ -219,7 +216,7 @@ class TcpServer {
     this.server = null;
     this.sockets = new Set();
     this.inputs = new Set(); // connections, also closed ones as long as they have data that is no job yet
-    this.jobs = []; // received and not handled yet: { connection, arrived, bytes, isControl, handle }
+    this.jobs = []; // received and not handled yet: { connection, arrived, bytes, isControl, isHeld, handle }
     this.stopTimer = null; // until the first of them is due, see tcpDelay
     this.connectionCount = 0; // since the start, for the numbers in trace events
   }
@@ -229,25 +226,36 @@ class TcpServer {
   }
 
   get pendingBytes() {
-    const jobs = this.jobs.reduce((sum, { bytes }) => sum + bytes, 0);
-    return [...this.inputs].reduce((sum, { buffer }) => sum + buffer.length, jobs);
+    return this._countBytes(false);
+  }
+
+  _countBytes(isHeld) {
+    const jobs = this.jobs.filter((job) => job.isHeld === isHeld).map(({ bytes }) => bytes);
+    const inputs = [...this.inputs].filter((input) => input.isHeld === isHeld).map(({ buffer }) => buffer.length);
+    return [...jobs, ...inputs].reduce((sum, bytes) => sum + bytes, 0);
   }
 
   /** How much of that is only commands that a full printer still handles. */
   get controlBytes() {
     const { prefixes } = this;
-    const waiting = this.jobs.filter((job) => job.isControl).map(({ bytes }) => bytes);
-    for (const { buffer } of this.inputs) if (isControl(buffer, prefixes)) waiting.push(buffer.length);
+    const waiting = this.jobs.filter((job) => job.isControl && !job.isHeld).map(({ bytes }) => bytes);
+    for (const { buffer, isHeld } of this.inputs) {
+      if (!isHeld && isControl(buffer, prefixes)) waiting.push(buffer.length);
+    }
     return waiting.reduce((sum, bytes) => sum + bytes, 0);
   }
 
   /** What connections hold besides, because it does not fit yet. */
   get heldBytes() {
-    return [...this.inputs].reduce((sum, { held }) => sum + held.length, 0);
+    return this._countBytes(true);
   }
 
   hasJobOf(connection) {
     return this.jobs.some((job) => job.connection === connection);
+  }
+
+  dropHeldOf(connection) {
+    this.jobs = this.jobs.filter((job) => job.connection !== connection || !job.isHeld);
   }
 
   /** Resolves to null once listening, or to an error message if the port could not be opened. */
@@ -318,16 +326,37 @@ class TcpServer {
     return new Connection(sock, ++this.connectionCount, this).number;
   }
 
-  addJob(connection, data, isKept) {
-    const handle = () => this._handle(connection, data, isKept || connection.held.length > 0);
+  // isKept: whether the connection stays open after it. isHeld: whether it is only known then if it fits.
+  addJob(connection, data, { isKept, isHeld }) {
+    const handle = (part = data, hasMore = false) =>
+      this._handle(connection, part, isKept || hasMore || connection.isHolding);
     this.jobs.push({
       connection,
       arrived: this.clock.now(),
       bytes: data.length,
       isControl: isControl(data, this.prefixes),
-      handle,
+      isHeld,
+      handle: isHeld ? () => this._admit(connection, data, handle) : () => handle(),
     });
     this.handleJobs();
+  }
+
+  // Everything that came before this job is handled, so now it fits or not. As in _makeRoom() of a connection, the
+  // commands at its start always do, and can make room for the rest.
+  _admit(connection, data, handle) {
+    const { capacity, prefixes } = this;
+    let rest = data;
+    while (!capacity.fits(rest.length)) {
+      const length = controlLength(rest, prefixes);
+      if (length === rest.length && capacity.fitsAsControl(length)) break;
+      if (!length || length === rest.length) {
+        connection.refuse();
+        return;
+      }
+      handle(rest.subarray(0, length), true);
+      rest = rest.subarray(length);
+    }
+    handle(rest);
   }
 
   /**
@@ -337,15 +366,14 @@ class TcpServer {
   handleJobs() {
     while (this.jobs.length) {
       this.stopTimer?.();
-      const passed = this.clock.now() - this.jobs[0].arrived;
-      const left = Number(this.configs.tcpDelay) - passed;
-      if (left > 0) {
-        this.stopTimer = this.clock.after(left, () => this.handleJobs(), { keepAlive: false });
+      // Not how much of the delay has passed: rounding could leave a rest that is too small to move the clock
+      const due = this.jobs[0].arrived + Number(this.configs.tcpDelay);
+      const now = this.clock.now();
+      if (due > now) {
+        this.stopTimer = this.clock.after(due - now, () => this.handleJobs(), { keepAlive: false });
         return;
       }
-      const { connection, handle } = this.jobs.shift();
-      handle(); // its commands count at once
-      if (!this.hasJobOf(connection)) connection.release();
+      this.jobs.shift().handle(); // its commands count at once
     }
   }
 

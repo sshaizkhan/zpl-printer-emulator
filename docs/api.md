@@ -252,7 +252,7 @@ These settings simulate a bad connection. They are off by default, can be combin
 curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"tcpDelay":2000}'
 ```
 
-- **Delay:** jobs keep their order, and are handled even if the client disconnects meanwhile. A change also counts for jobs that are already delayed, so `0` handles them at once. Switching the TCP server off discards them. Data that does not fit into [a full printer](#a-full-printer) waits for the jobs that the same connection has sent before it, because one of them can be a `~JA`.
+- **Delay:** jobs keep their order, and are handled even if the client disconnects meanwhile. A change also counts for jobs that are already delayed, so `0` handles them at once. Switching the TCP server off discards them. Data that does not fit into [a full printer](#a-full-printer) waits for the jobs that the same connection has sent before it, because one of them can be a `~JA`. It keeps its place in the order, so a later `~JA` of another connection also cancels it.
 - **No reply:** the replies are lost. They are not sent later.
 - **Drop:** what arrives after the cut is lost. Labels that are complete before it are printed, but replies that were not sent yet are lost. An incomplete label is not printed, and is listed in `renderErrors` if any of its fields had arrived. The next connection starts to count again, and one that is already open counts from when the setting is switched on.
 
@@ -413,7 +413,7 @@ A printer keeps a lot, but not everything, so that a test that goes wrong does n
 - **`print`** answers with 507 when labels were refused, and with their number in `refused`. The other labels of the request are accepted. A label with more copies than there is room for is refused as a whole.
 - **A refused label changes nothing.** What it has between `^XA` and `^XZ` does not count: no settings, no [prefixes](#prefixes), and no files that it stores or deletes. What was sent before its `^XA`, such as a `~DG`, and the other formats of the request do count. A format that prints nothing is never refused, so files can be managed and settings changed while the printer is full.
 - **Over TCP**, a refused label is not printed. A connection that sends more than `maxPendingBytes` is reset, after its complete labels were taken. A real printer stops reading instead.
-- **Everywhere**, the reason is in `renderErrors`. `/api/status` has `"full": true` while one of the limits is reached, and `~HS` reports a full buffer.
+- **Everywhere**, the reason is in `renderErrors`. `/api/status` has `"full": true` while one of the limits is reached, and `~HS` reports a full buffer. Received commands only count for that beyond 1024 bytes, because they take no room from labels before.
 - **Commands** such as `~HS`, `~PS` and `~JA` still work, also over TCP, with up to 1024 bytes more than the limit. If labels follow in the same data, the commands before them are handled first. After `~JA`, there is room for the labels. What comes after print data that does not fit is lost with the connection.
 
 Lower limits do not remove labels that wait already, also after a restart.
