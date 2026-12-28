@@ -1,9 +1,11 @@
 /**
- * Draws barcodes like a printer where Labelize does not: the text below or above some of them, the digits
- * below small EAN-13, EAN-8 and UPC-A, and the distances between the bars of POSTNET, PLANET and Plessey.
+ * Draws barcodes like a printer where Labelize does not: the text below or above some of them, the digits below small
+ * EAN-13, EAN-8 and UPC-A, the check digit of some UPC-E, and the distances between the bars of POSTNET, PLANET and
+ * Plessey.
  */
 const { fields } = require('./fields');
 const { columnsOf, combine, readInk, readRows, trim } = require('./raster');
+const { barsOf, checkDigitOf, codeOf, withDigits } = require('./upc-e');
 
 const MARGIN = 160; // dots, room for what is above and beside the bars
 const TEXT_ROOM = 80; // dots, more than the text of a barcode is high
@@ -14,6 +16,7 @@ const TEXT_PARAMETERS = {
   1: [3, 4], // Code 11
   5: [2, 3], // PLANET
   8: [2, 3], // EAN-8
+  9: [2, 3], // UPC-E
   A: [2, 3], // Code 93
   E: [2, 3], // EAN-13
   K: [3, 4], // Codabar
@@ -22,7 +25,7 @@ const TEXT_PARAMETERS = {
   U: [2, 3], // UPC-A
   Z: [2, 3], // postal
 };
-const HAS_TEXT = { 1: 'Y', 8: 'Y', A: 'Y', E: 'Y', K: 'Y', P: 'Y', S: 'Y', U: 'Y' }; // without the parameter
+const HAS_TEXT = { 1: 'Y', 8: 'Y', 9: 'Y', A: 'Y', E: 'Y', K: 'Y', P: 'Y', S: 'Y', U: 'Y' }; // without the parameter
 const IS_ABOVE = { S: 'Y' };
 
 // Where each digit below a barcode starts, in modules from the first bar, and all of them in groups of equal distance:
@@ -149,18 +152,19 @@ function drawBarcode({ type, values, field, ratio, draw }) {
   const isAbove = isYes(values[places[1]] ?? IS_ABOVE[type]);
   const isMail = type === 'Z' && values[4] === '3';
   const isPostal = type === 'Z' || type === '5';
+  if (type === '9') return drawUpcE();
   const isEan = type === 'E' || type === '8' || type === 'U';
   if (!hasText && !isPostal && type !== 'P') return null;
   if (isEan && isAbove) return null;
 
   // Upright, and with the text or without it
-  const drawWith = (shows, position = '0,0', before = '', above = values[places[1]]) => {
+  function drawWith(shows, position = '0,0', before = '', above = values[places[1]], zpl = field) {
     const upright = Array.from({ length: Math.max(values.length, places[0] + 1) }, (_, i) => values[i] ?? '');
     upright[0] = 'N';
     upright[places[0]] = shows;
     if (above) upright[places[1]] = above;
-    return draw(`^FO${position}${field.replace(/\^B([^Y])[^^~]*/i, `${before}^B$1${upright}`)}`);
-  };
+    return draw(`^FO${position}${zpl.replace(/\^B([^Y])[^^~]*/i, `${before}^B$1${upright}`)}`);
+  }
   const image = drawWith('N');
   let bars = readInk(image)?.rows;
   if (!bars) return null;
@@ -268,6 +272,48 @@ function drawBarcode({ type, values, field, ratio, draw }) {
     if (short < 0) return null;
     const pictures = [{ rows: bars, left: 0, top: 0 }, ...drawSmallDigits(short)];
     return { length: bars[0].length, thickness: short, picture: combine(pictures) };
+  }
+
+  // Labelize gives numbers that end with 4 the check digit of another number, which is also in the bars
+  function drawUpcE() {
+    const code = codeOf(field);
+    if (!code?.endsWith('4')) return null;
+    const drawCode = (number, shows, position) =>
+      drawWith(shows, position, '', values[places[1]], withDigits(field, number));
+    const bars = readInk(drawCode(code, 'N', '0,0'))?.rows;
+    if (!bars) return null;
+
+    const module = narrowest(columnsOf(bars));
+    const pattern = barsOf(code);
+    const [start, end] = [3 * module, (3 + pattern.length) * module];
+    const long = bars.findIndex((row) => !row.slice(start, end).includes(true));
+    const thickness = long < 0 ? bars.length : long;
+    const isBar = (x, y) => y >= 0 && y < thickness && x >= start && x < end;
+    const right = bars.map((row, y) =>
+      row.map((isBlack, x) => (isBar(x, y) ? pattern[Math.floor((x - start) / module)] === '1' : isBlack))
+    );
+    const pictures = [{ rows: right, left: 0, top: 0 }];
+    if (hasText) {
+      // The check digit is taken from a number that has the same
+      const numbers = Array.from({ length: 1000 }, (_, i) => `0${String(i).padStart(5, '0')}5`);
+      const sample = numbers.find((number) => checkDigitOf(number) === checkDigitOf(code));
+      const room = 14 * module; // for the digit at the left side
+      const textOf = (number, left) => {
+        const drawn = readRows(drawCode(number, 'Y', `${left},${MARGIN}`));
+        return drawn.map((row, y) => row.map((isBlack, x) => isBlack && !isBar(x - left, y - MARGIN)));
+      };
+      const [shifted, own, other] = [textOf(code, room), textOf(code, 0), textOf(sample, 0)];
+      const lastDigit = (rows) => columnsOf(rows.slice(0, MARGIN)).at(-1)?.start ?? 0;
+      const edge = isAbove ? Math.min(lastDigit(own), lastDigit(other)) : bars[0].length;
+      const text = trim(
+        own.map((row, y) => [
+          ...shifted[y].slice(0, room),
+          ...row.map((isBlack, x) => (x < edge || (isAbove && y >= MARGIN) ? isBlack : other[y][x])),
+        ])
+      );
+      pictures.push({ rows: text.rows, left: text.left - room, top: text.top - MARGIN });
+    }
+    return { length: bars[0].length, thickness, picture: combine(pictures) };
   }
 
   // The digits above the bars have the right shape, but Labelize squeezes those below. So these are taken from above.

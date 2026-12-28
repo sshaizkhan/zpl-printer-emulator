@@ -34,6 +34,21 @@ const BARCODES = {
   planet: ['^B5?,40,Y', '12345678901'],
 };
 
+// Labels that only some barcodes have
+const MORE = {
+  'upc-e': [
+    {
+      say: 'Numbers that are shortened in different ways.',
+      zpl: label(
+        ...['2300000451', '2310000451', '2345000007', '1234500006'].map(
+          (data, i) => `^FO${60 + (i % 2) * 300},${i < 2 ? 60 : 240}^BY2^B9N,80^FD${data}^FS`
+        )
+      ),
+      paper: PAPER,
+    },
+  ],
+};
+
 const draw = ([command, data], size, position, orientation = 'N') =>
   `^${position}^BY${size}${command.replace('?', orientation).replace('#', size)}^FD${data}^FS`;
 
@@ -87,5 +102,6 @@ export function variantsOf(id) {
       ]),
       paper,
     },
+    ...(MORE[id] ?? []),
   ];
 }

@@ -6,6 +6,7 @@ const { PNG } = require('pngjs');
 const { limitFonts } = require('./fonts');
 const { readLabelize } = require('./labelize');
 const { placeFields } = require('./typeset');
+const { shortenUpcE } = require('./upc-e');
 
 const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
 const PRINTS_NOTHING = 'This ZPL prints nothing'; // the message of an error
@@ -45,12 +46,7 @@ function loadLabelize() {
 }
 
 function forLabelize(zpl) {
-  return zpl
-    .replace(
-      // UPC-E with 10 digits, which has no number system. Printers use 0.
-      /(\^B9[^^~]*(?:\^(?!F[DSV]|B|XZ)[^^~]*)*\^F[DV])[\r\n]*(\d{10})(?=[\r\n]*\^)/gi,
-      '$10$2'
-    )
+  return shortenUpcE(zpl)
     .replace(/\^IS[^^~]*/gi, '') // it prints no label with it
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }

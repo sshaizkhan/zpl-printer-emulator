@@ -94,6 +94,7 @@ test('data that does not suit its field is found', async () => {
   );
   await assertFound(inLabel('^FO9,9^B3N^FDabc^FS'), /Code 39 has no character "a"/);
   await assertFound(inLabel('^FO9,9^B2N,50^FD123^FS'), /^info \^FD .*adds a 0/);
+  await assertFound(inLabel('^FO50,9^B9N,50^FD12345678901^FS'), /^warning \^FD .*first 10 digits/);
   await assertFound(inLabel('^FO9,9^BQN,2,3^FDhttp://a^FS'), /QR code must start with/);
   await assertFound(inLabel('^FO9,9^FH^FD_ZZ^FS'), /two hexadecimal digits must follow _/);
   await assertFound(inLabel('^FO9,9^FDé^FS^FO9,50^FDü^FS'), /Put \^CI28 before it/); // told once

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `^B9` shortens long numbers like a printer. When the manufacturer code ends in 000, 100 or 200, such as in `2300000451`, the barcode was that of another product.
+- `^B9` has the right check digit when the short number ends in 4, such as `234574` or `2345000007`. Scanners could not read the barcode.
+- `^B9` also prints numbers of other lengths than 6, 7, 10, 11 or 12 digits, as a printer does. They were an error. Of more than 10 digits it only uses the first 10, and the check warns about it.
+
+### Changed
+- If your tests compare labels with reference images, the UPC-E barcodes above look different. Look at the differences and save the images again.
+
 ## 6.13.1
 
 ### Fixed
