@@ -812,6 +812,12 @@ test('the texts and barcodes of a label are listed', () => {
     ['text', 'no end'],
     ['text', 'next'],
   ]);
+  // The commands of a field can also come before its position
+  assert.deepEqual(fields('^XA^BY2^BCN,50^FO1,2^FD12^FS^FH^FT3,4^FD_41^FS^FB99,2^FO5,6^FDa\\&b^FS^XZ'), [
+    { type: 'code128', data: '12', x: 1, y: 2 },
+    { type: 'text', data: 'A', x: 3, y: 4 },
+    { type: 'text', data: 'a\nb', x: 5, y: 6 },
+  ]);
 });
 
 // The size of each label in dots, and what the printer tells
