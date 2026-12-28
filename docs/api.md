@@ -44,6 +44,9 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | POST | `/api/printers/:printerId/label-taken` | [Take the label](#peel-off-and-apply-labels) that peels off |
 | POST | `/api/printers/:printerId/start-print` | Send the [start signal](#peel-off-and-apply-labels) of an applicator |
 | GET, POST, DELETE | `/api/printers/:printerId/scenario` | See, start or cancel a [fault scenario](#fault-scenarios) |
+| GET, POST, DELETE | `/api/printers/:printerId/diagnostics` | See [what happened](#diagnostics), keep the data too, or clear it |
+| POST, GET, DELETE | `/api/printers/:printerId/recording` | Start, get or remove a [recording](#record-and-replay) |
+| POST | `/api/replay` | [Replay](#record-and-replay) a recording with a new printer |
 | GET | `/api/profiles` | List the [printer profiles](#printer-profiles) |
 | GET | `/api/printers/:printerId/labels` | Get labels for a printer, or only those that [match](#labels) |
 | GET | `/api/printers/:printerId/labels/wait` | [Wait](#wait-for-labels) until labels are printed |
@@ -52,7 +55,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | DELETE | `/api/printers/:printerId/labels` | Clear all labels for a printer |
 | DELETE | `/api/printers/:printerId/labels/:labelId` | Remove one label |
 
-The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/files`, `/api/status`, `/api/roll`, `/api/label-taken`, `/api/start-print`, `/api/scenario` and `/api/labels`, including everything below `labels`.
+The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/files`, `/api/status`, `/api/roll`, `/api/label-taken`, `/api/start-print`, `/api/scenario`, `/api/diagnostics`, `/api/recording` and `/api/labels`, including everything below `labels`.
 
 Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
 
@@ -287,6 +290,72 @@ Printers differ in what they say and when they answer. The setting `profile` cho
 Choosing a profile changes the settings that it has: `model`, `firmware` and `density`. Those that are sent with it count more, and all of them can be changed later. Labels that already wait are printed with the new density. A serial number is never part of a profile.
 
 `verified` tells whether a profile was compared with a real printer. None was so far. To add one, see [`core/profiles.js`](../core/profiles.js), add it to [`core/profiles.json`](../core/profiles.json) with its `source`, and increase `revision` when you change one. Only set `verified` if `source` links to the replies of the printer, with its model and firmware.
+
+## Diagnostics
+
+Each printer remembers its last 1000 events: connections, received data, commands, replies, labels, faults and errors. The web app shows them under **Diagnostics**.
+
+```bash
+curl -s localhost:4000/api/diagnostics
+```
+
+```json
+{
+  "printerId": "printer-1",
+  "data": false,
+  "recording": null,
+  "events": [
+    { "seq": 7, "time": "2026-12-28T06:14:22.120Z", "type": "job", "job": 3, "connection": 2, "bytes": 5 },
+    { "seq": 8, "time": "2026-12-28T06:14:22.121Z", "type": "reply", "job": 3, "connection": 2, "bytes": 82, "result": "sending" },
+    { "seq": 9, "time": "2026-12-28T06:14:22.122Z", "type": "reply-sent", "job": 3, "connection": 2, "bytes": 82 }
+  ]
+}
+```
+
+- `connection`, `job` and `label` are numbers that show what belongs together. Without `connection`, it did not come over TCP.
+- `result` of a `reply` is `sending`, `suppressed` (`tcpNoReply`), `not connected` when the client was gone, or `returned` to the HTTP API. `reply-sent` means that the operating system has taken it. The client can still miss it.
+- `answered` is `false` for a command that this printer is set to ignore.
+- `printed` has how long the label `waited` and `took`, and `rendered` how long its image took, in milliseconds.
+- `?after=8` returns only newer events. `seq` goes on when the events are cleared.
+
+[`core/trace.js`](../core/trace.js) lists all types. Label data, replies and values of `! U1 setvar` are left out, although error messages can quote a label. `POST /api/diagnostics` with `{"data":true}` also keeps the first 2000 characters of what is received and answered, from then on.
+
+## Record and replay
+
+A recording has everything that a printer received and did, with the times. A replay does the same with a new printer, and shows the first difference. This way, a problem from the field becomes a test:
+
+```bash
+curl -X POST localhost:4000/api/recording -H 'Content-Type: application/json' -d '{"data":true}'
+```
+
+```bash
+curl -s localhost:4000/api/recording -o recording.json
+```
+
+```bash
+curl -X POST 'localhost:4000/api/replay?ignore=image' -H 'Content-Type: application/json' --data-binary @recording.json
+```
+
+```json
+{
+  "match": false,
+  "events": 12,
+  "mismatch": {
+    "event": 31,
+    "type": "reply",
+    "at": 2204.5,
+    "expected": { "result": "sending", "reply": "..." },
+    "actual": { "result": "suppressed", "reply": "..." }
+  }
+}
+```
+
+- **With `"data": true`, a recording contains all labels, replies, stored files and the serial number.** Only share it if they may be seen. Without it, they are left out. Such a recording shows what happened and when, but cannot be replayed.
+- **What is compared:** replies for each connection, printed labels, errors, connections that the printer has reset, and what stopped it. `event` is the number `n` in the recording, or `null` for something that was not recorded. The IDs of labels may differ.
+- **`ignore`** names what else may differ: `image`, `reply`, `error` or `status`. Images can change with an update of the emulator.
+- **The new printer is on its own.** It has no port, saves no files and changes no other printer. Recorded replies are only compared, and never sent to it. It renders offline.
+- **Times** are those of the recording, but nobody waits for them. What happens within a few milliseconds can come in another order than on the real clock.
+- A recording ends at 4 MB of data or 20000 events. `GET /api/recording` also works while it goes on, and `DELETE` stops and removes it. It is lost on restart, and cannot start while a [scenario](#fault-scenarios) runs.
 
 ## A full printer
 

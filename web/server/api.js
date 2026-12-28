@@ -1,5 +1,5 @@
 const express = require('express');
-const { describeCommands, profiles } = require('../../core');
+const { describeCommands, findRecordingProblem, profiles, replay } = require('../../core');
 const { comparePng } = require('./compare');
 const { MAX_LABELS } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
@@ -9,6 +9,7 @@ const MAX_WAIT_MS = 60000;
 const DEFAULT_WAIT_MS = 10000;
 const MAX_BODY = '10mb';
 const MAX_PIECES = 500;
+const IGNORABLE = ['image', 'status', 'error', 'reply'];
 const MAX_DOTS = 24000; // 1 m at 600 dpi
 
 const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64');
@@ -75,6 +76,16 @@ function compareLabel(label, reference, query) {
   } catch (err) {
     throw new HttpError(400, err.message);
   }
+}
+
+function replayRecording(recording, query) {
+  const problem = findRecordingProblem(recording);
+  if (problem) throw new HttpError(400, problem);
+  const ignore = query.ignore ? String(query.ignore).split(',') : [];
+  if (!ignore.every((name) => IGNORABLE.includes(name))) {
+    throw new HttpError(400, `ignore can have ${IGNORABLE.join(', ')}`);
+  }
+  return replay(recording, { ignore });
 }
 
 /** The routes of the HTTP API, see docs/api.md. */
@@ -177,6 +188,32 @@ function createApi(printers, { labelaryUrl, login }) {
     printer.cancelScenario();
     return printer.scenario;
   });
+
+  route('get', '/diagnostics', (printer, { query }) =>
+    printer.diagnostics(wholeNumber(query, 'after', 0, 0, Number.MAX_SAFE_INTEGER))
+  );
+  route('post', '/diagnostics', (printer, { body }) => {
+    printer.timeline.keepsData = body?.data === true;
+    return { success: true, data: printer.timeline.keepsData };
+  });
+  route('delete', '/diagnostics', (printer) => {
+    printer.timeline.clear();
+    return { success: true };
+  });
+  route('post', '/recording', (printer, { body }) => {
+    printer.startRecording({ redacted: body?.data !== true });
+    return printer.recorder.summary;
+  });
+  route('get', '/recording', (printer) => printer.recording);
+  route('delete', '/recording', (printer) => {
+    printer.removeRecording();
+    return { success: true };
+  });
+  // With a new printer, so it needs none of the others
+  api.post(
+    '/replay',
+    answer(({ body, query }) => replayRecording(body, query))
+  );
 
   // ?escapes=true: the ZPL is copied from source code, with line breaks as \n
   const escapesOf = ({ escapes }) => ({ escapes: escapes === 'true' });

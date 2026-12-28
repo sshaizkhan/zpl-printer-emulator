@@ -4,6 +4,7 @@ import ExamplesTab from './components/examples/ExamplesTab';
 import LoginPage from './components/layout/LoginPage';
 import Sidebar from './components/layout/Sidebar';
 import TopBar from './components/layout/TopBar';
+import DiagnosticsPanel from './components/panels/DiagnosticsPanel';
 import FaultsPanel from './components/panels/FaultsPanel';
 import SendPanel from './components/panels/SendPanel';
 import SettingsPanel from './components/panels/SettingsPanel';
@@ -17,7 +18,7 @@ import { useServerState } from './socket';
 import { useActivePrinter, useStore } from './store';
 
 const TABS = { labels: LabelsTab, designer: DesignerTab, examples: ExamplesTab };
-const PANELS = { send: SendPanel, faults: FaultsPanel, settings: SettingsPanel };
+const PANELS = { send: SendPanel, faults: FaultsPanel, settings: SettingsPanel, diagnostics: DiagnosticsPanel };
 
 export default function App() {
   useServerState();

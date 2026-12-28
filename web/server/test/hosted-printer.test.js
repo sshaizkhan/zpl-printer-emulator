@@ -56,3 +56,19 @@ test('changes that are sent at the same time are made one after the other', asyn
   await assert.rejects(starting, /removed/);
   assert.equal(printer.virtual.running, false);
 });
+
+test('a recording waits for the scenario to end, and a new one replaces it', async () => {
+  const printer = new HostedPrinter({ ...defaults, id: 'printer-1', name: 'One' }, {});
+  assert.throws(() => printer.recording, { status: 404 });
+  printer.runScenario({ version: 1, steps: [{ printed: 1, set: { zplPaperOut: true } }] });
+  assert.throws(() => printer.startRecording({ redacted: true }), { status: 409 });
+  printer.cancelScenario();
+  printer.startRecording({ redacted: true });
+  await printer.print('~HI');
+  assert.equal(printer.diagnostics(0).recording.running, true);
+  assert.ok(printer.recording.events.length);
+  printer.startRecording({ redacted: false });
+  assert.deepEqual([printer.recording.redacted, printer.recording.events.length], [false, 0]);
+  printer.removeRecording();
+  assert.equal(printer.diagnostics(0).recording, null);
+});

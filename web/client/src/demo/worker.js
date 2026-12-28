@@ -1,7 +1,7 @@
 // Runs the printers of the web server in the browser, for the online demo
 import './globals';
 import { renderPreview } from '../../../server/preview';
-import { describeCommands } from '../../../../core';
+import { describeCommands, findRecordingProblem, replay } from '../../../../core';
 import { Printers } from '../../../server/printers';
 import store from './store';
 
@@ -46,6 +46,19 @@ const api = {
   refill: (printerId, labels) => printers.get(printerId).refill(labels),
   takeLabel: (printerId, labelId) => printers.get(printerId).takeLabel(labelId),
   startPrint: (printerId) => printers.get(printerId).startPrint(),
+  getDiagnostics: (printerId, after) => printers.get(printerId).diagnostics(after),
+  clearDiagnostics: (printerId) => printers.get(printerId).timeline.clear(),
+  keepData: (printerId, data) => {
+    printers.get(printerId).timeline.keepsData = data;
+  },
+  startRecording: (printerId, data) => printers.get(printerId).startRecording({ redacted: !data }),
+  getRecording: (printerId) => printers.get(printerId).recording,
+  removeRecording: (printerId) => printers.get(printerId).removeRecording(),
+  replay: (recording) => {
+    const problem = findRecordingProblem(recording);
+    if (problem) throw new Error(problem);
+    return replay(recording);
+  },
   print: (printerId, zpl) => printers.get(printerId).print(zpl),
   check: (printerId, zpl) => printers.get(printerId).check(zpl),
   listCommands: () => describeCommands(),

@@ -557,6 +557,30 @@ test('a printer that cannot move to another address stays where it is', async (t
   assert.equal((await api('POST', '/api/tcp/start')).status, 200);
 });
 
+test('what happened can be read, recorded and replayed', async () => {
+  await api('DELETE', '/api/diagnostics');
+  await api('POST', '/api/recording', { data: true });
+  await api('POST', '/api/print', '~HI', 'text/plain');
+  const { body } = await api('GET', '/api/diagnostics');
+  const reply = body.events.find(({ type }) => type === 'reply');
+  assert.equal(reply.result, 'returned');
+  assert.equal(reply.data, undefined);
+  assert.equal((await api('GET', `/api/diagnostics?after=${reply.seq}`)).body.events.length, 0);
+  assert.equal((await api('GET', '/api/diagnostics?after=x')).status, 400);
+  assert.equal((await api('POST', '/api/diagnostics', { data: true })).body.data, true);
+  await api('POST', '/api/print', '~HQSN', 'text/plain');
+  assert.match(JSON.stringify((await api('GET', '/api/diagnostics')).body.events), /SERIAL NUMBER/);
+  await api('POST', '/api/diagnostics', { data: false });
+
+  const recording = (await api('GET', '/api/recording')).body;
+  await api('DELETE', '/api/recording');
+  assert.equal((await api('GET', '/api/recording')).status, 404);
+  const replayed = await api('POST', '/api/replay?ignore=image,status', recording);
+  assert.deepEqual(replayed, { status: 200, body: { match: true, mismatch: null, events: 2 } });
+  assert.equal((await api('POST', '/api/replay?ignore=x', recording)).status, 400);
+  assert.equal((await api('POST', '/api/replay', { version: 1 })).status, 400);
+});
+
 test('a client may give up while it waits for a label', async () => {
   await assert.rejects(fetch(`${base}/api/labels/wait?text=never`, { signal: AbortSignal.timeout(100) }), /timeout/);
   assert.equal((await api('GET', '/api/labels')).status, 200);

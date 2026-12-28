@@ -6,6 +6,9 @@ const { fields } = require('./fields');
 const { ManualClock } = require('./clock');
 const { findProfile, profiles } = require('./profiles');
 const { findProblem } = require('./scenario');
+const { Recorder } = require('./recording');
+const { findRecordingProblem, replay } = require('./replay');
+const { Timeline } = require('./timeline');
 const { newPrinter, unescapeZpl } = require('./helpers');
 const { render } = require('./render');
 const { StoredFiles } = require('./stored-files');
@@ -13,7 +16,9 @@ const { WaitingLabels } = require('./waiting-labels');
 const defaults = require('./defaults');
 
 module.exports = {
+  Recorder,
   StoredFiles,
+  Timeline,
   ManualClock,
   VirtualPrinter,
   WaitingLabels,
@@ -21,6 +26,7 @@ module.exports = {
   describeCommands,
   findProblem,
   findProfile,
+  findRecordingProblem,
   profiles,
   describeFaults,
   errorStatus,
@@ -29,5 +35,6 @@ module.exports = {
   newPrinter,
   readEnvironment,
   render,
+  replay,
   unescapeZpl,
 };

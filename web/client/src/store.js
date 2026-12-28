@@ -64,7 +64,7 @@ export const useStore = create((set, get) => ({
   activePrinterId: null,
   activeTab: linkedExample() ? 'examples' : 'labels', // or designer
   exampleId: linkedExample() ?? EXAMPLES[0].id,
-  openPanel: null, // send, faults or settings
+  openPanel: null, // send, faults, settings or diagnostics
   zpl: '', // what the user is about to send
   darkMode: initialDarkMode(),
   tornAt: savedTornAt(), // by printer ID: labels up to this timestamp do not hang out of the printer any more
