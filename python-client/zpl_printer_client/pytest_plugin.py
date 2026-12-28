@@ -22,6 +22,8 @@ DEFAULT_URL = "http://127.0.0.1:4000"
 CONNECTION_FAULTS = {"tcpDelay": 0, "tcpNoReply": False, "tcpDropAfter": 0}
 # The settings in status.json. Others can tell about the machine, such as path.
 SHOWN_SETTINGS = ["width", "height", "unit", "density", "sizeFromZpl", "keepTcpSocket", "isOn", *CONNECTION_FAULTS]
+# These can hold a label or slow it down, and are put back afterwards. Labels that nobody has waited for are not saved.
+WHILE_EMPTYING = {"labelSensor": False, "simulateSpeed": False, "saveLabels": False}
 EMPTY_TIMEOUT = 30  # seconds until the labels that wait in an existing printer must be gone
 
 PRINTER = pytest.StashKey[ZplPrinter]()  # of the running test
@@ -117,6 +119,7 @@ def _create(emulator: ZplPrinter, settings: dict[str, Any]) -> Iterator[ZplPrint
 @contextmanager
 def _attach(printer: ZplPrinter, settings: dict[str, Any]) -> Iterator[ZplPrinter]:
     before = {name: value for name, value in printer.config().items() if not _is_fault(name)}
+    roll = {"labels": before["rollSize"], "left": before["labelsLeft"]}  # configure() leaves it as it is
     try:
         _empty(printer)
         printer.configure(**{**before, **settings})
@@ -124,6 +127,7 @@ def _attach(printer: ZplPrinter, settings: dict[str, Any]) -> Iterator[ZplPrinte
         yield printer
     finally:
         _empty(printer)
+        printer._request("POST", "/roll", roll)
         printer.configure(**before)
         if before["isOn"]:
             printer.start()
@@ -135,20 +139,28 @@ def _is_fault(setting: str) -> bool:
 
 def _empty(printer: ZplPrinter) -> None:
     """
-    Remove labels, waiting jobs and faults, and stop the printer. The waiting labels are printed and then removed.
-    ~JA would leave the one that is just being printed, and is not known after a ^CT.
+    Remove labels, waiting jobs and faults, stop the printer, and put in an endless roll. The caller sets
+    WHILE_EMPTYING again. The waiting labels are
+    printed and then removed. ~JA would leave the one that is just being printed, and is not known after a ^CT.
     """
     printer.stop()  # also discards what a delay holds
-    faults = {name: False for name in printer.config() if _is_fault(name)}
+    printer._request("DELETE", "/scenario")  # it could still set a fault
+    settings: dict[str, Any] = {name: False for name in printer.config() if _is_fault(name)}
+    settings.update({**CONNECTION_FAULTS, **WHILE_EMPTYING})
+    printer.configure(**settings)
+    printer._request("POST", "/roll", {"labels": None})  # without paper, the waiting labels would stay
     end = time.monotonic() + EMPTY_TIMEOUT
     while True:
-        printer.configure(**{**faults, **CONNECTION_FAULTS, "saveLabels": False})  # again, because ^PQ can pause
+        printer.configure(**settings)  # again, because ^PQ can pause
         waiting = printer.status().waiting
         if not waiting:
             break
         if time.monotonic() >= end:
             raise ZplPrinterError(f"{waiting} labels of an earlier test still wait after {EMPTY_TIMEOUT} s")
         time.sleep(0.02)
+    printer.configure(labelSensor=True)  # only shows now whether a label is still to be taken
+    if "labelNotTaken" in printer.status().held_by:
+        printer._request("POST", "/label-taken")
     printer.clear()
 
 

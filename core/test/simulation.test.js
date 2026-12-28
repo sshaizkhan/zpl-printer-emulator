@@ -2,6 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { ManualClock, VirtualPrinter, defaults, findProblem } = require('..');
+const { PrintQueue } = require('../print-queue');
 
 const IMAGE = Buffer.from('image');
 const label = (text, copies = 1, commands = '') => `^XA${commands}^FO9,9^FD${text}^FS^PQ${copies}^XZ`;
@@ -294,4 +295,149 @@ test('wrong scenarios are refused with the reason', () => {
   }
   assert.equal(findProblem(HEAD_OPEN), null);
   assert.equal(findProblem(step({ after: 0, set: { tcpNoReply: true, tcpDropAfter: 5 } })), null);
+});
+
+const APPLICATOR = { simulateSpeed: true, labelSensor: true, height: '4' }; // a second for each label
+const HELD = { heldBy: ['noStartSignal'] };
+const NO_LABEL_WAITS = 'No label waits for a start signal';
+
+test('a start signal during a feed does not count for a label that comes later', async () => {
+  const { printer, advance, texts } = create(APPLICATOR);
+  await printer.receive(`^XA^MMA^XZ${label('ONE')}`);
+  assert.equal(printer.startPrint(), null);
+  await advance(250);
+  assert.deepEqual(printer.status, { waiting: 1, heldBy: [] });
+  assert.equal(printer.startPrint(), NO_LABEL_WAITS);
+  await advance(1000);
+  assert.deepEqual(texts(), ['ONE']);
+
+  await printer.receive(label('TWO'));
+  await advance(1250);
+  assert.deepEqual(printer.status, { waiting: 1, ...HELD });
+  assert.equal(printer.startPrint(), null);
+  await advance(5000);
+  assert.deepEqual(texts(), ['ONE', 'TWO']);
+});
+
+test('a start signal during a feed is for the next copy, and only one is', async () => {
+  const { printer, advance, texts } = create(APPLICATOR);
+  await printer.receive(`^XA^MMA^XZ${label('A', 2)}${label('B')}`);
+  assert.equal(printer.startPrint(), null);
+  await advance(250);
+  for (const [fed, printed] of [
+    ['A', []],
+    ['A', ['A']],
+  ]) {
+    assert.deepEqual(texts(), printed, `while ${fed} is fed`);
+    assert.equal(printer.startPrint(), null); // for the one after it
+    assert.equal(printer.startPrint(), NO_LABEL_WAITS);
+    await advance(1000);
+  }
+  assert.deepEqual([texts(), printer.status], [['A', 'A'], { waiting: 1, heldBy: [] }]);
+  assert.equal(printer.startPrint(), NO_LABEL_WAITS); // the last one is fed
+  await advance(5000);
+  assert.deepEqual(texts(), ['A', 'A', 'B']);
+});
+
+test('cancelling takes back a start signal, and the copy that is fed is finished', async () => {
+  const { printer, advance, texts } = create(APPLICATOR);
+  await printer.receive(`^XA^MMA^XZ${label('A', 3)}`);
+  assert.equal(printer.startPrint(), null);
+  await advance(250);
+  assert.equal(printer.startPrint(), null); // for the second copy
+  await printer.receive('~JA');
+  assert.deepEqual([printer.status, printer.pendingBytes], [{ waiting: 0, heldBy: [] }, 0]);
+  assert.equal(printer.startPrint(), NO_LABEL_WAITS);
+
+  // One that comes during the feed needs a signal of its own, and can have it already
+  await printer.receive(label('B') + label('C'));
+  assert.deepEqual(printer.status, { waiting: 2, ...HELD });
+  await advance(2000);
+  assert.deepEqual([texts(), printer.status], [['A'], { waiting: 2, ...HELD }]);
+  assert.equal(printer.startPrint(), null);
+  await advance(3000);
+  assert.deepEqual([texts(), printer.status], [['A', 'B'], { waiting: 1, ...HELD }]);
+});
+
+test('a fault during a feed holds the next copy, and keeps its start signal', async () => {
+  const { printer, advance, change, texts } = create(APPLICATOR);
+  await printer.receive(`^XA^MMA^XZ${label('A', 2)}`);
+  printer.startPrint();
+  await advance(250);
+  printer.startPrint();
+  change({ zplHeadOpen: true });
+  await advance(3000);
+  assert.deepEqual([texts(), printer.status], [['A'], { waiting: 1, heldBy: ['zplHeadOpen'] }]);
+  change({ zplHeadOpen: false });
+  await advance(3000);
+  assert.deepEqual([texts(), printer.status], [['A', 'A'], { waiting: 0, heldBy: [] }]);
+});
+
+test('serial numbers, paper and what is saved go on together with each copy', async () => {
+  const { printer, advance } = create({ simulateSpeed: true, height: '4' });
+  const zpl = '^XA^FO9,9^SN007,1,Y^FS^PQ3^XZ';
+  printer.refill(2);
+  await printer.receive(zpl);
+  const states = [];
+  for (const ms of [0, 500, 500, 500, 500, 500]) {
+    await advance(ms);
+    const { waiting, labelsLeft } = printer.status;
+    states.push([printer.printed.length, waiting, labelsLeft, printer.waitingLabels[0].printed, printer.pendingBytes]);
+  }
+  assert.deepEqual(states, [
+    [0, 3, 2, 0, zpl.length],
+    [0, 3, 2, 0, zpl.length], // a copy that is on its way out is printed again after a restart
+    [1, 2, 1, 1, zpl.length],
+    [1, 2, 1, 1, zpl.length],
+    [2, 1, 0, 2, zpl.length],
+    [2, 1, 0, 2, zpl.length],
+  ]);
+
+  const next = create({ simulateSpeed: true, height: '4', labelsLeft: 1 }, { waiting: printer.waitingLabels });
+  assert.deepEqual([next.printer.status.waiting, next.printer.pendingBytes], [1, zpl.length]);
+  next.printer.update();
+  await next.advance(2000);
+  assert.deepEqual(next.texts(), ['009']);
+  assert.deepEqual([next.printer.waitingLabels, next.printer.pendingBytes], [[], 0]);
+});
+
+test('a copy that cannot be rendered is over, without paper', async () => {
+  let renders = 0;
+  const render = async () => {
+    if (++renders === 1) throw new Error('No image');
+    return IMAGE;
+  };
+  const { printer, advance, texts } = create(APPLICATOR, { render });
+  const errors = [];
+  printer.on('render-error', ({ message }) => errors.push(message));
+  printer.refill(5);
+  await printer.receive(`^XA^MMA^XZ${label('A')}${label('B')}`);
+  printer.startPrint();
+  await advance(3000);
+  assert.deepEqual(errors, ['No image']);
+  assert.deepEqual([texts(), printer.status], [[], { waiting: 1, ...HELD, labelsLeft: 5 }]);
+  assert.equal(printer.pendingBytes, label('B').length);
+  printer.startPrint();
+  await advance(3000);
+  assert.deepEqual([texts(), printer.status], [['B'], { waiting: 0, heldBy: [], labelsLeft: 4 }]);
+});
+
+test('only one copy is active, and it is over once', () => {
+  const queue = new PrintQueue([{ copies: 2, printed: 0, bytes: 10 }]);
+  queue.add({ copies: 1, printed: 0, bytes: 5 });
+  const [first, second] = queue.jobs;
+  assert.deepEqual([queue.copies, queue.hasNext, queue.copiesLeft, queue.bytes], [3, true, 0, 15]);
+  assert.equal(queue.begin(), first);
+  assert.throws(() => queue.begin(), /being printed/);
+  assert.equal(queue.finish(), true);
+  queue.begin();
+  assert.equal(queue.finish(), true);
+  assert.deepEqual([queue.first, queue.copies, queue.bytes], [second, 1, 5]);
+  queue.begin();
+  assert.deepEqual([queue.copies, queue.hasNext, queue.copiesLeft], [1, false, 1]);
+  assert.deepEqual(queue.cancel(), [second]);
+  queue.add({ copies: 1, printed: 0, bytes: 7 });
+  assert.deepEqual([queue.copies, queue.hasNext, queue.copiesLeft], [1, true, 0]);
+  assert.equal(queue.finish(), false); // it was cancelled
+  assert.deepEqual([queue.copies, queue.bytes, queue.active], [1, 7, null]);
 });

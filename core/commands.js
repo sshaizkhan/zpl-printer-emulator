@@ -8,18 +8,14 @@ const { isSilent } = require('./profiles');
 const replies = require('./replies');
 const { SgdSettings } = require('./sgd');
 
-const COMMANDS = new RegExp(
-  '(' +
-    [
-      '~HQ[A-Z]{0,2}',
-      '~(?:HS|HI|HM|WC|WD|JA|PP|PS)',
-      '\\^HH',
-      '\\^HW[^~^]*',
-      '! U1\\s+(?:getvar|setvar|do)\\s+"[^"\\r\\n]*"(?:[ \\t]+"[^"\\r\\n]*")?(?:\\r?\\n|\\s)?',
-    ].join('|') +
-    ')',
-  'i'
-);
+const CONTROL = [
+  '~HQ[A-Z]{0,2}',
+  '~(?:HS|HI|HM|WC|WD|JA|PP|PS)',
+  '! U1\\s+(?:getvar|setvar|do)\\s+"[^"\\r\\n]*"(?:[ \\t]+"[^"\\r\\n]*")?(?:\\r?\\n|\\s)?',
+];
+const COMMANDS = new RegExp(`(${[...CONTROL, '\\^HH', '\\^HW[^~^]*'].join('|')})`, 'i');
+/** Those at the start of ZPL that are not part of a label. It always matches. */
+const CONTROL_COMMANDS = new RegExp(`^(?:\\s|${CONTROL.join('|')})*`, 'i');
 
 // These Set-Get-Do commands are the same as a tilde command
 const SGD_ALIASES = new Map([
@@ -108,4 +104,4 @@ class ZplCommands {
   }
 }
 
-module.exports = { ZplCommands };
+module.exports = { CONTROL_COMMANDS, ZplCommands };

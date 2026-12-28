@@ -271,6 +271,68 @@ def test_clean(zpl_printer):
         # Only the labels that were printed as usual are saved, not those that waited
         self.assertEqual(len(list(saved.iterdir())), 3)
 
+    def test_an_existing_printer_has_paper_for_each_test_and_gets_its_roll_back(self):
+        self.addCleanup(self.first.configure, labelSensor=False, simulateSpeed=False)
+        self.addCleanup(self.first._request, "POST", "/roll", {"labels": None})
+        tests = """
+def refill(printer, labels):
+    printer._request("POST", "/roll", {"labels": labels})
+
+def assert_ready(printer):
+    assert (printer.status().waiting, printer.status().held_by) == (0, [])
+    assert printer.config()["labelsLeft"] is None
+    printer.print(order(1))
+    printer.wait_for_label()
+
+def test_uses_the_last_label(zpl_printer):
+    assert_ready(zpl_printer)
+    refill(zpl_printer, 1)
+    zpl_printer.print(order(2))
+    assert zpl_printer.status().held_by == ["labelsLeft"]
+
+def test_fails_with_labels_that_wait_for_paper(zpl_printer):
+    assert_ready(zpl_printer)
+    refill(zpl_printer, 1)
+    zpl_printer.print(order(2) + order(3) + order(4))
+    assert zpl_printer.status().waiting == 2
+    assert False
+
+@pytest.mark.zpl_printer(labelSensor=True)
+def test_waits_for_a_start_signal(zpl_printer):
+    assert_ready(zpl_printer)
+    zpl_printer.print("^XA^MMA^XZ" + order(2))
+    assert zpl_printer.status().held_by == ["noStartSignal"]
+
+@pytest.mark.zpl_printer(labelSensor=True)
+def test_waits_until_a_label_is_taken(zpl_printer):
+    zpl_printer.print("^XA^MMT^XZ")
+    assert_ready(zpl_printer)
+    zpl_printer.print("^XA^MMP^XZ" + order(2) + order(3))
+    assert zpl_printer.status().held_by == ["labelNotTaken"]
+
+@pytest.mark.zpl_printer(labelSensor=True)
+def test_leaves_a_scenario(zpl_printer):
+    assert zpl_printer.status().held_by == []
+    zpl_printer.print("^XA^MMT^XZ")
+    assert_ready(zpl_printer)
+    zpl_printer._request(
+        "POST", "/scenario", {"version": 1, "steps": [{"printed": 1, "set": {"zplHeadOpen": True}}]}
+    )
+
+def test_is_clean_at_the_end(zpl_printer):
+    assert_ready(zpl_printer)
+    assert_ready(zpl_printer)
+"""
+        for roll in ({"labels": None}, {"labels": 5}, {"labels": 500, "left": 2}, {"labels": 3, "left": 0}):
+            with self.subTest(roll):
+                self.first._request("POST", "/roll", roll)
+                before = self.first.config()
+                outcomes, output = self.pytest(tests, "--zpl-attach=printer-1", "--timeout=20")
+                self.assertEqual(outcomes, {"failed": 1, "passed": 5}, output)
+                self.assertEqual(self.first.config(), before)
+                self.assertEqual(before["labelsLeft"], roll.get("left", roll["labels"]))
+                self.assertEqual((self.first.labels(), self.first.status().waiting), ([], 0))
+
     def test_the_port_outside_of_a_container_can_be_given(self):
         (self.folder / "pytest.ini").write_text("[pytest]\nzpl_attach = printer-1\nzpl_port = 19100\n")
         tests = "def test_port(zpl_printer):\n    assert zpl_printer.port == 19100"

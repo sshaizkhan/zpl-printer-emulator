@@ -58,7 +58,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 
 The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/files`, `/api/status`, `/api/roll`, `/api/label-taken`, `/api/start-print`, `/api/scenario`, `/api/diagnostics`, `/api/recording` and `/api/labels`, including everything below `labels`.
 
-Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
+Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. Connections stay open too, and what they have sent is printed. A move to an address that works is like switching the printer off and on: it closes connections, and discards what it has received over TCP and not handled yet. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
 
 ## Send ZPL
 
@@ -266,7 +266,7 @@ curl -X POST localhost:4000/api/roll -H 'Content-Type: application/json' -d '{"l
 
 Each printed copy takes one label. After the last one the printer is out of paper: the other labels wait, `heldBy` has `labelsLeft`, and `~HS` and `~HQES` report it. `/api/status` has the number in `labelsLeft`.
 
-Send `/api/roll` again for a new roll. Without `labels`, it has as many as the one before, and `null` is endless again. That does not clear other faults. A restart does not add paper: `labelsLeft` and the waiting labels are kept, and a batch goes on where it stopped. Settings that are sent to `/api/config` do not change the roll either.
+Send `/api/roll` again for a new roll. Without `labels`, it has as many as the one before, and `null` is endless again. `left` puts in one that was used, as in `{"labels":500,"left":20}`. That does not clear other faults. A restart does not add paper: `labelsLeft` and the waiting labels are kept, and a batch goes on where it stopped. Settings that are sent to `/api/config` do not change the roll either.
 
 ## Print speed
 
@@ -284,7 +284,7 @@ It takes no time to feed back paper, to cut, or to change the speed.
 With the setting `labelSensor`, the print mode matters. It is set with `^MM` or `media.printmode`, and starts as tear-off, where nothing waits.
 
 - **Peel-off (`^MMP`):** after each copy, the next one waits until somebody takes the label. `heldBy` has `labelNotTaken`, and `presented` in `/api/status` is the ID of the label. `POST /api/label-taken` takes it. Send `{"labelId":"..."}` to take only this one: a late answer for another label gets 409.
-- **Applicator (`^MMA`):** each copy waits for `POST /api/start-print`. `heldBy` has `noStartSignal`. A signal is for one copy, and one that comes while no label waits gets 409.
+- **Applicator (`^MMA`):** each copy waits for `POST /api/start-print`. `heldBy` has `noStartSignal`. A signal is for one copy, and one that comes while no label waits gets 409. A copy that is on its way out does not wait any more, so a signal during that time is for the next one, if there is one. `~JA` also cancels a signal that was sent for it.
 
 `~HS` always reports the print mode, and whether a label waits to be taken. `~JA` cancels what waits, but the label that is presented must still be taken. After a restart, no label is presented and no print mode is set.
 
@@ -307,7 +307,7 @@ curl -X POST localhost:4000/api/scenario -H 'Content-Type: application/json' -d 
 - The steps run once, in their order. Each counts from the step before it, and the first one from the start.
 - `printed` is a number of printed copies. The change is made before the next copy starts. `after` is a time in milliseconds, up to an hour.
 - `set` has any of the [simulated faults](#settings), `tcpDelay`, `tcpNoReply` and `tcpDropAfter`.
-- `GET /api/scenario` shows which steps are done. `DELETE` cancels the rest, and leaves the faults as they are. Send it again to start from the first step.
+- `GET /api/scenario` shows which steps are done. `DELETE` cancels the rest, and leaves the faults as they are. A [recording](#record-and-replay) has that too. Send it again to start from the first step.
 - Faults can still be changed otherwise. That does not stop the scenario, and the last change counts.
 
 Each printer has its own scenario. It does not survive a restart, but the faults do.
@@ -390,6 +390,7 @@ curl -X POST 'localhost:4000/api/replay?ignore=image' -H 'Content-Type: applicat
 - **`ignore`** names what else may differ: `image`, `reply`, `error` or `status`. Images can change with an update of the emulator.
 - **The new printer is on its own.** It has no port, saves no files and changes no other printer. Recorded replies are only compared, and never sent to it. It renders offline.
 - **Times** are those of the recording, but nobody waits for them. What happens within a few milliseconds can come in another order than on the real clock.
+- **At its end**, a recording can miss what was not finished: a label that was still in the printer, or data that had just arrived. A replay may print that. Any other label that was not recorded is a difference, also in the last moment.
 - A recording ends at 4 MB of data or 20000 events. `GET /api/recording` also works while it goes on, and `DELETE` stops and removes it. It is lost on restart, and cannot start while a [scenario](#fault-scenarios) runs.
 
 ## A full printer
@@ -399,13 +400,14 @@ A printer keeps a lot, but not everything, so that a test that goes wrong does n
 | Setting | Limit | Default |
 |---|---|---|
 | `maxWaitingLabels` | Labels that wait, with all their copies | 100000 |
-| `maxPendingBytes` | Received ZPL that is not printed yet, in bytes: incomplete labels, delayed jobs and waiting labels | 100000000 |
+| `maxPendingBytes` | Received ZPL that is not printed yet, in bytes of UTF-8: incomplete labels, delayed jobs and waiting labels | 100000000 |
 
 `0` is no limit. Each printer has its own limits. Small ones test what your application does when a printer is full:
 
 - **`print`** answers with 507 when labels were refused, and with their number in `refused`. The other labels of the request are accepted. A label with more copies than there is room for is refused as a whole.
 - **Over TCP**, a refused label is not printed. A connection that sends more than `maxPendingBytes` is reset, after its complete labels were taken. A real printer stops reading instead.
-- **Everywhere**, the reason is in `renderErrors`. `/api/status` has `"full": true` while no other label can wait, and `~HS` reports a full buffer. Commands such as `~HS`, `~JA` and `~PS` still work.
+- **Everywhere**, the reason is in `renderErrors`. `/api/status` has `"full": true` while one of the limits is reached, and `~HS` reports a full buffer.
+- **Commands** such as `~HS`, `~PS` and `~JA` still work, also over TCP, with up to 1024 bytes more than the limit. If labels follow in the same data, the commands before them are handled first. After `~JA`, there is room for the labels. What comes after print data that does not fit is lost with the connection.
 
 Lower limits do not remove labels that wait already, also after a restart.
 

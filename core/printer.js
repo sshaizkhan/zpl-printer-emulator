@@ -5,13 +5,14 @@ const { randomUUID } = require('crypto');
 const path = require('path');
 const { check } = require('./check');
 const { realClock } = require('./clock');
-const { ZplCommands } = require('./commands');
+const { CONTROL_COMMANDS, ZplCommands } = require('./commands');
 const { MAX_COPIES, advanceSerials, printQuantity } = require('./copies');
 const { heldBy, isTruthy } = require('./faults');
 const { splitFormats } = require('./formats');
 const { imageSource, toGraphic } = require('./images');
 const { LabelSensor } = require('./label-sensor');
 const { drawPiece } = require('./pieces');
+const { PrintQueue } = require('./print-queue');
 const { labelSize, render: renderHere } = require('./render');
 const { Scenario } = require('./scenario');
 const { Storage, partsOf, withoutFonts } = require('./storage');
@@ -23,6 +24,8 @@ const HTTP_POST = /^POST [^\r\n]* HTTP\/[\d.]+\r\n(?:[^\r\n]+\r\n)*\r\n/;
 const ONLY_PREFIXES = /^(?=.*C[CDT])(?:\s|\^X[AZ]|[\^~]C(?:C\^|T~|D,))*$/is; // told when they change
 // Commands that can go on: ~HQ is part of ~HQES, and a character follows ^CC
 const PARTIAL_COMMAND = /[\^~](?:[A-Z]?|HQ[A-Z]?|C[CTD])$/i;
+const PARTIAL_CONTROL = /^(?:~[A-Z]?|![^^~]*)$/i; // the start of one of CONTROL_COMMANDS
+const CONTROL_BYTES = 1024; // more than maxPendingBytes, only for these commands
 const REFUSED = 'refused';
 const EXTENSIONS = { 1: 'png', 2: 'pdf', 3: 'raw' };
 
@@ -39,8 +42,6 @@ function decodeBase64(text) {
 
 const lastOf = (zpl, command) => Math.max(zpl.lastIndexOf(command), zpl.lastIndexOf(command.toLowerCase()));
 
-const countCopies = (sum, { copies, printed }) => sum + copies - printed;
-
 // Whether ZPL stops in the middle of a label
 const isUnfinished = (zpl) => lastOf(zpl, '^XA') > lastOf(zpl, '^XZ');
 
@@ -54,6 +55,36 @@ function completeLength(data, prefixes) {
   else end = PARTIAL_COMMAND.exec(zpl)?.index ?? end;
   if (end < zpl.length && text.startsWith('POST ')) return 0; // the header belongs to the whole body
   return toOriginal(end);
+}
+
+// How many bytes are commands that a full printer still handles, up to the first other data
+function controlLength(data, prefixes) {
+  const text = data.subarray(0, CONTROL_BYTES).toString('latin1');
+  const { zpl, toOriginal } = prefixes.clone().normalize(text);
+  const [{ length }] = CONTROL_COMMANDS.exec(zpl);
+  return length === zpl.length || PARTIAL_CONTROL.test(zpl.slice(length)) ? text.length : toOriginal(length);
+}
+
+// Resolves to null once the server listens, or to the error
+function listen(server, { host, port }) {
+  return new Promise((resolve) => {
+    const settle = (err) => {
+      server.off('listening', onListening);
+      server.off('error', settle);
+      server.off('close', onClose);
+      resolve(err);
+    };
+    const onListening = () => settle(null);
+    const onClose = () => settle(new Error('Stopped before it was listening'));
+    server.on('listening', onListening);
+    server.on('error', settle);
+    server.on('close', onClose);
+    try {
+      server.listen(parseInt(port, 10), host);
+    } catch (err) {
+      settle(err); // e.g. port out of range
+    }
+  });
 }
 
 // Returns false if the file exists: other printers can save to the same folder
@@ -96,7 +127,7 @@ function httpResponse(status, body) {
  * arrives over TCP, not receive().
  *
  * What does not fit within maxPendingBytes and maxWaitingLabels is refused with a render-error: a label, or
- * a TCP connection that sends too much. What was accepted before stays.
+ * a TCP connection that sends too much. What was accepted before stays. Commands such as ~HS, ~PS and ~JA still work.
  *
  * Options:
  * - display      false to skip rendering unless a label is saved as PNG or PDF
@@ -146,14 +177,15 @@ class VirtualPrinter extends EventEmitter {
     this.stopTcpTimer = null; // until the first of them is due, see tcpDelay
     this.storage = new Storage(files, () => this.removed || this.emit('files-changed'));
     // Labels that are not printed yet, see _addLabels()
-    this.waiting = waiting.map((label) => ({
-      ...label,
-      bytes: label.parts.at(-1).length,
-      queued: this.clock.now(),
-      ready: Promise.resolve(),
-      settle: () => {},
-    }));
-    this.waitingBytes = this.waiting.reduce((sum, { bytes }) => sum + bytes, 0); // without what they recall
+    this.queue = new PrintQueue(
+      waiting.map((label) => ({
+        ...label,
+        bytes: Buffer.byteLength(label.parts.at(-1)),
+        queued: this.clock.now(),
+        ready: Promise.resolve(),
+        settle: () => {},
+      }))
+    );
     this.waitingSaved = waiting.length > 0; // whether waitingLabels had labels when they were last announced
     this.waitingChanged = false; // since then
     this.printing = null; // promise while labels are being printed
@@ -185,7 +217,7 @@ class VirtualPrinter extends EventEmitter {
   // Labels to print after a restart: { parts, media, copies, pauseEvery, perSerial, printed }. The last of the parts
   // is the label, and those before it are the graphics and fonts that it recalls.
   get waitingLabels() {
-    return this.waiting
+    return this.queue.jobs
       .filter(({ parts }) => parts)
       .map(({ parts, media, copies, pauseEvery, perSerial, printed }) => ({
         parts,
@@ -249,15 +281,15 @@ class VirtualPrinter extends EventEmitter {
 
   // What stops the printer, e.g. ['zplPaperOut']
   get heldBy() {
-    return [...heldBy(this.configs), ...this.sensor.heldBy(this.waiting.length > 0)];
+    return [...heldBy(this.configs), ...this.sensor.heldBy(this.queue.hasNext)];
   }
 
   // full is only there if it is true, labelsLeft unless the roll is endless, and presented while a label can be taken
   get status() {
-    const { waiting, isFull, sensor } = this;
+    const { queue, isFull, sensor } = this;
     const { labelsLeft } = this.configs;
     return {
-      waiting: waiting.reduce(countCopies, 0),
+      waiting: queue.copies,
       heldBy: this.heldBy,
       ...(isFull && { full: true }),
       ...(isSet(labelsLeft) && { labelsLeft: Number(labelsLeft) }),
@@ -266,45 +298,91 @@ class VirtualPrinter extends EventEmitter {
   }
 
   get isFull() {
-    return this.waiting.reduce(countCopies, 0) >= limitOf(this.configs.maxWaitingLabels);
+    const { maxWaitingLabels, maxPendingBytes } = this.configs;
+    return this.queue.copies >= limitOf(maxWaitingLabels) || this.pendingBytes >= limitOf(maxPendingBytes);
   }
 
   // Of ZPL that is not printed yet
   get pendingBytes() {
     const sum = (list, bytesOf) => [...list].reduce((total, item) => total + bytesOf(item), 0);
-    return (
-      this.waitingBytes + sum(this.tcpJobs, ({ bytes }) => bytes) + sum(this.inputs, ({ buffer }) => buffer.length)
-    );
+    return this.queue.bytes + sum(this.tcpJobs, ({ bytes }) => bytes) + sum(this.inputs, ({ buffer }) => buffer.length);
   }
 
   // Resolves to null once listening, or to an error message if the port could not be opened
-  start() {
-    if (this.server) return Promise.resolve(null);
-    if (this.removed) return Promise.resolve('The printer was removed');
-    const server = net.createServer((sock) => this._handleSocket(sock, server));
+  async start() {
+    if (this.server) return null;
+    if (this.removed) return 'The printer was removed';
+    const server = this._createServer();
     this.server = server;
+    const error = await listen(server, this.configs);
+    if (error) {
+      if (this.server !== server) return error.message; // stopped meanwhile
+      this.server = null;
+      this.emit('server-error', error);
+      return error.message;
+    }
+    this._started();
+    return null;
+  }
 
-    return new Promise((resolve) => {
-      const fail = (err) => {
-        if (this.server === server) this.server = null;
-        this.emit('server-error', err);
-        resolve(err.message);
-      };
-      server.on('error', fail);
-      server.on('close', () => resolve('Stopped before it was listening'));
-      server.on('listening', () => {
-        this._trace('started');
-        this.emit('started');
-        resolve(null);
-      });
-      try {
-        server.listen(parseInt(this.configs.port, 10), this.configs.host);
-      } catch (err) {
-        fail(err); // e.g. port out of range
-      }
+  _createServer() {
+    const server = net.createServer((sock) => this._handleSocket(sock, server));
+    return server;
+  }
+
+  _watch(server) {
+    server.on('error', (err) => {
+      if (this.server === server) this.server = null;
+      this.emit('server-error', err);
     });
   }
 
+  _started() {
+    this._watch(this.server);
+    this._trace('started');
+    this.emit('started');
+  }
+
+  /**
+   * Listen at another { host, port }, and change the settings to it. Resolves to { error, isOff }: error is null, or
+   * why the new address does not work. Then nothing has changed: connections stay open, and what they have sent is
+   * printed. Otherwise the printer is switched off and on, with what stop() discards.
+   *
+   * Another host at the same port can only be tried while nobody listens at the old address. If another program takes
+   * it meanwhile, the printer is off, and isOff tells why.
+   */
+  async move({ host, port }) {
+    const { server } = this;
+    const before = { host: this.configs.host, port: this.configs.port };
+    const next = this._createServer();
+    const isSamePort = Number(port) === Number(before.port);
+    if (isSamePort) {
+      server.close(); // its connections stay
+      server.removeAllListeners('error');
+    }
+    const error = await listen(next, { host, port });
+    if (this.server !== server) {
+      next.close();
+      return { error: 'The printer was stopped' };
+    }
+    if (!error) {
+      this.stop();
+      Object.assign(this.configs, { host, port });
+      this.server = next;
+      this._started();
+      return { error: null };
+    }
+    let errorBefore = null;
+    if (isSamePort) {
+      errorBefore = await listen(server, before);
+      if (errorBefore) this.stop();
+      else this._watch(server);
+    }
+    this.emit('server-error', error);
+    return { error: error.message, isOff: errorBefore?.message };
+  }
+
+  // Switches the printer off, with what it has received over TCP and not handled yet. Labels that wait stay.
   stop() {
     if (!this.server) return;
     this.server.close();
@@ -390,10 +468,10 @@ class VirtualPrinter extends EventEmitter {
     return check(zpl, { configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
   }
 
-  /** A new roll of paper. null is an endless one, and no number the same as before. */
-  refill(labels = this.configs.rollSize) {
-    Object.assign(this.configs, { rollSize: labels, labelsLeft: labels });
-    this._trace('roll', { labels });
+  /** A new roll of paper. null is an endless one, and no number the same as before. left: for one that was used. */
+  refill(labels = this.configs.rollSize, left = labels) {
+    Object.assign(this.configs, { rollSize: labels, labelsLeft: left });
+    this._trace('roll', { labels, left });
     this._configChanged();
     this._continuePrinting();
   }
@@ -410,7 +488,7 @@ class VirtualPrinter extends EventEmitter {
 
   /** The start signal of an applicator, for one label. Returns why it does not count, or null. */
   startPrint() {
-    const problem = this.sensor.start(this.waiting.length > 0);
+    const problem = this.sensor.start(this.queue.hasNext);
     if (problem) return problem;
     this._trace('start-print');
     this._continuePrinting();
@@ -431,6 +509,13 @@ class VirtualPrinter extends EventEmitter {
         this.update();
       },
     });
+  }
+
+  /** Cancel the steps that are left. What the others have changed stays. */
+  cancelScenario() {
+    if (this.scenario?.state !== 'running') return;
+    this.scenario.cancel();
+    this._trace('scenario-cancelled');
   }
 
   /** What is stored on the drives: [{ name: 'E:LOGO.GRF', size }], with the size in bytes. */
@@ -471,20 +556,20 @@ class VirtualPrinter extends EventEmitter {
 
   // Labels that are printed right away are not worth saving
   _announceWaiting() {
-    const isHeld = this.waiting.length > 0 && (this._isSlow || this.heldBy.length > 0);
+    const hasLabels = this.queue.jobs.length > 0;
+    const isHeld = hasLabels && (this._isSlow || this.heldBy.length > 0);
     if (this.removed || !this.waitingChanged || !(isHeld || this.waitingSaved)) return;
     this.waitingChanged = false;
-    this.waitingSaved = this.waiting.length > 0;
+    this.waitingSaved = hasLabels;
     this.emit('waiting-changed');
   }
 
   _runCommand(command, job) {
     const wasPaused = this.configs.zplPrinterPaused;
-    const [first] = this.waiting;
     const result = this.commands.run(command, {
-      waiting: this.waiting.length,
+      waiting: this.queue.jobs.length,
       isFull: this.isFull,
-      copiesLeft: first?.isStarted ? first.copies - first.printed : 0,
+      copiesLeft: this.queue.copiesLeft,
       isPresented: !!this.sensor.presented,
       odometer: this.odometer,
       storage: this.storage,
@@ -520,15 +605,16 @@ class VirtualPrinter extends EventEmitter {
           const message = `Only ${MAX_COPIES} of ${requested} copies are printed`;
           this._tell({ command: '^PQ', message }, received);
         }
-        const problem = this._noRoomFor(quantity.copies, zpl.length);
+        const bytes = Buffer.byteLength(zpl);
+        const problem = this._noRoomFor(quantity.copies, bytes);
         if (problem) {
           this._reportError(new Error(`A label is not printed, because the printer is full: ${problem}`), received);
           labels.push(REFUSED);
           continue;
         }
         const label = ++this.labelCount;
-        const job = { media, ...quantity, printed: 0, queued: this.clock.now(), received, label };
-        this._trace('queued', { job: received, label, copies: quantity.copies, bytes: zpl.length });
+        const job = { media, ...quantity, bytes, printed: 0, queued: this.clock.now(), received, label };
+        this._trace('queued', { job: received, label, copies: quantity.copies, bytes });
         labels.push(new Promise((settle) => (job.settle = settle)));
         if (this._isSlow) job.settle();
         job.ready = parts.then((ready) => {
@@ -536,9 +622,7 @@ class VirtualPrinter extends EventEmitter {
           this.waitingChanged = true;
           this._announceWaiting();
         });
-        this.waiting.push(job);
-        this.waitingBytes += zpl.length;
-        job.bytes = zpl.length;
+        this.queue.add(job);
       } else if (changes.length) {
         for (const change of changes) this._tell(change, received);
       } else if (zpl && !messages.length && !errors.length && !images.length && !ONLY_PREFIXES.test(zpl)) {
@@ -551,7 +635,7 @@ class VirtualPrinter extends EventEmitter {
   // Returns null if a label fits
   _noRoomFor(copies, bytes) {
     const maxLabels = limitOf(this.configs.maxWaitingLabels);
-    const { waiting } = this.status;
+    const waiting = this.queue.copies;
     if (waiting + copies > maxLabels) return `${waiting} of at most ${maxLabels} labels wait, and it has ${copies}`;
     const maxBytes = limitOf(this.configs.maxPendingBytes);
     if (this.pendingBytes + bytes > maxBytes) return `it keeps at most ${maxBytes} bytes, and the label has ${bytes}`;
@@ -585,8 +669,7 @@ class VirtualPrinter extends EventEmitter {
   }
 
   _cancelWaiting() {
-    for (const { settle } of this.waiting.splice(0)) settle();
-    this.waitingBytes = 0;
+    for (const { settle } of this.queue.cancel()) settle();
     this.sensor.endStart(); // it was for a label that is gone
     this.waitingChanged = true;
     this._announceWaiting();
@@ -595,9 +678,9 @@ class VirtualPrinter extends EventEmitter {
   // One label at a time, so they keep their arrival order
   async _printWaiting() {
     await null; // let update() store the promise first
-    while (this.waiting.length && !this.heldBy.length) {
-      const job = this.waiting[0];
-      job.isStarted = true;
+    const { queue } = this;
+    while (queue.first && !this.heldBy.length) {
+      const job = queue.begin();
       this.sensor.endStart();
       await job.ready;
       const zpl = advanceSerials(job.parts.join('\n'), Math.floor(job.printed / job.perSerial));
@@ -605,13 +688,11 @@ class VirtualPrinter extends EventEmitter {
       if (this.removed) break;
       this.odometer.labels++;
       this.odometer.inches += labelSize(this.commands.media.settingsFor(job.media)).height;
-      job.printed++;
+      const isWanted = queue.finish();
       if (labelId) this._labelPrinted(labelId);
       this.waitingChanged = true;
-      if (this.waiting[0] !== job) continue; // cancelled meanwhile
+      if (!isWanted) continue; // cancelled meanwhile
       if (job.printed === job.copies) {
-        this.waiting.shift();
-        this.waitingBytes -= job.bytes;
         job.settle();
       } else if (job.pauseEvery && job.printed % job.pauseEvery === 0) {
         this.configs.zplPrinterPaused = true;
@@ -622,7 +703,7 @@ class VirtualPrinter extends EventEmitter {
       this._announceWaiting();
     }
     this.printing = null;
-    for (const { settle } of this.waiting) settle(); // held
+    for (const { settle } of queue.jobs) settle(); // held
     this._announceWaiting();
     this._reportStatus();
   }
@@ -752,13 +833,14 @@ class VirtualPrinter extends EventEmitter {
     let stopTimer = () => {};
     let counted = 0; // bytes since tcpDropAfter was set
 
-    const takeJob = (length = input.buffer.length) => {
+    // hasMore: whether more follows, so that the connection must stay open
+    const takeJob = (length = input.buffer.length, hasMore = false) => {
       // Take the data out now: more may arrive while this job is rendering
       const job = input.buffer.subarray(0, length);
       input.buffer = input.buffer.subarray(length);
       if (sock.destroyed && !input.buffer.length) this.inputs.delete(input);
       if (this.server !== server || !length) return;
-      const keepOpen = keepConnection || input.buffer.length > 0;
+      const keepOpen = keepConnection || hasMore || input.buffer.length > 0;
       const handle = () => this._handleJob(sock, job, keepOpen, connection);
       this.tcpJobs.push({ arrived: this.clock.now(), bytes: job.length, handle });
       this._handleTcpJobs();
@@ -776,33 +858,54 @@ class VirtualPrinter extends EventEmitter {
     this._trace('connected', { connection });
     this.emit('connected', client);
 
-    sock.on('data', (data) => {
-      this._trace('received', { connection, bytes: data.length, data });
+    const resetFull = (maxBytes) => {
+      stopTimer();
+      reset('full', input.buffer.length);
+      const message = `The connection from ${client} was reset, because the printer is full: it keeps at most ${maxBytes} bytes`;
+      this._reportError(new Error(message));
+      takeJob(completeBytes());
+      input.buffer = Buffer.alloc(0);
+      this.inputs.delete(input);
+    };
+    // Commands such as ~JA also come through when the printer is full, and first, because they can make room for the
+    // rest. Returns what is left, or null if the connection was reset.
+    const makeRoom = (data) => {
       const maxBytes = limitOf(this.configs.maxPendingBytes);
-      if (this.pendingBytes + data.length > maxBytes) {
-        stopTimer();
-        reset('full', input.buffer.length);
-        const message = `The connection from ${client} was reset, because the printer is full: it keeps at most ${maxBytes} bytes`;
-        this._reportError(new Error(message));
-        takeJob(completeBytes());
-        input.buffer = Buffer.alloc(0);
-        this.inputs.delete(input);
-        return;
+      const fits = (limit) => this.pendingBytes + data.length <= limit;
+      if (fits(maxBytes)) return data;
+      const received = Buffer.concat([input.buffer, data]);
+      const length = controlLength(received, this.commands.prefixes);
+      if (length === received.length && fits(maxBytes + CONTROL_BYTES)) return data;
+      const missing = Math.max(length - input.buffer.length, 0);
+      if (length > 0 && length < received.length) {
+        if (missing && !add(data.subarray(0, missing))) return null;
+        takeJob(length, true);
+        data = data.subarray(missing);
+        if (fits(maxBytes)) return data;
       }
+      resetFull(maxBytes);
+      return null;
+    };
+    // Returns false if this was where the connection drops
+    const add = (data) => {
       const limit = Number(this.configs.tcpDropAfter);
       const room = limit > 0 ? Math.max(limit - counted, 0) : Infinity;
       counted = limit > 0 ? counted + data.length : 0;
       input.buffer = Buffer.concat([input.buffer, data.subarray(0, room)]);
       this.emit('received', { client, bytes: input.buffer.length });
       stopTimer();
-      if (data.length >= room) {
-        // What came before the cut has reached the printer, so its complete labels are printed
-        reset('tcpDropAfter', limit);
-        this.emit('dropped', { client, bytes: limit });
-        takeJob();
-        return;
-      }
-      stopTimer = this.clock.after(IDLE_MS, onSilence);
+      if (data.length < room) return true;
+      // What came before the cut has reached the printer, so its complete labels are printed
+      reset('tcpDropAfter', limit);
+      this.emit('dropped', { client, bytes: limit });
+      takeJob();
+      return false;
+    };
+
+    sock.on('data', (data) => {
+      this._trace('received', { connection, bytes: data.length, data });
+      const accepted = makeRoom(data);
+      if (accepted && add(accepted)) stopTimer = this.clock.after(IDLE_MS, onSilence);
     });
     sock.on('close', () => {
       this.sockets.delete(sock);

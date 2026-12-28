@@ -142,9 +142,10 @@ class HostedPrinter extends EventEmitter {
     this._announceSettings();
   }
 
-  /** A new roll of paper. null is an endless one, and undefined one of the same size as before. */
-  refill(labels) {
-    this.virtual.refill(labels === null ? null : parseWhole('labels', labels ?? this.settings.rollSize, MAX_ROLL));
+  /** A new roll of paper. null is an endless one, and undefined one of the same size as before. left: if it was used. */
+  refill(labels, left) {
+    const size = labels === null ? null : parseWhole('labels', labels ?? this.settings.rollSize, MAX_ROLL);
+    this.virtual.refill(size, left === undefined || size === null ? size : parseWhole('left', left, size));
   }
 
   /** Take the label that peels off. With an ID, only this one. */
@@ -169,7 +170,7 @@ class HostedPrinter extends EventEmitter {
   }
 
   cancelScenario() {
-    this.virtual.scenario?.cancel();
+    this.virtual.cancelScenario();
   }
 
   /** What happened, oldest first. after: only events with a higher seq. */
@@ -275,16 +276,11 @@ class HostedPrinter extends EventEmitter {
 
   // Listen at another address, or still at the old one if that fails
   async _move(address) {
-    const { host, port } = this.settings;
-    this.virtual.stop();
-    Object.assign(this.settings, address);
-    const error = await this.virtual.start();
+    const { error, isOff } = await this.virtual.move(address);
     if (!error) return;
-    Object.assign(this.settings, { host, port });
-    const errorBefore = await this.virtual.start();
-    if (!errorBefore) throw new HttpError(409, error);
+    if (!isOff) throw new HttpError(409, error);
     this._saveSettings({ isOn: false });
-    throw new HttpError(409, `${error}. The printer is off, because its old address failed too: ${errorBefore}`);
+    throw new HttpError(409, `${error}. The printer is off, because its old address failed too: ${isOff}`);
   }
 
   _saveSettings(changes) {
