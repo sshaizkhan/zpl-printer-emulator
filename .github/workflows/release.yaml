@@ -3,8 +3,8 @@ name: Release
 # After every merge into master:
 # - A version without a tag is released: all checks, the installers, the tag and the release.
 #   Windows apps then update themselves to it.
-# - Unreleased entries in the changelog set the next version, in a commit on master. It is released
-#   by a run of its own.
+# - Unreleased entries in the changelog set the next version, in a pull request that the workflow merges
+#   itself. It is released by a run of its own.
 # The README shows a version once it is released, and the Docker images follow the release too.
 # A pull request that changes how the installers are made builds them too, but publishes nothing.
 on:
@@ -355,6 +355,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
       - name: Update the badges on master
@@ -364,8 +365,9 @@ jobs:
             git reset --quiet --hard FETCH_HEAD
             node scripts/version.mjs --badges
             if git diff --quiet; then exit; fi
-            sha=$(bash scripts/commit-changes.sh "Show the released version in the README")
-            if gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/master" --silent -f "sha=$sha"; then exit; fi
+            result=0
+            bash scripts/merge-changes.sh "Show the released version in the README" || result=$?
+            if [ "$result" != 2 ]; then exit "$result"; fi
           done
           echo "::error::The badges of the README were not updated"
           exit 1
@@ -381,6 +383,7 @@ jobs:
     permissions:
       actions: write
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -392,17 +395,11 @@ jobs:
             echo "There is nothing to release"
             exit
           fi
-          sha=$(bash scripts/commit-changes.sh "Set the version to $version")
-          # This does nothing if master has moved on. Then the run for the newer commit does all of it.
-          if ! gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/master" --silent -f "sha=$sha"; then
-            if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" != "$(git rev-parse HEAD)" ]; then
-              echo "There is a newer commit on master"
-              exit
-            fi
-            echo "::error::Version $version was not set. Workflows must be allowed to push to master: in Settings, Branches, master, turn off 'Require a pull request before merging'"
-            exit 1
-          fi
+          result=0
+          bash scripts/merge-changes.sh "Set the version to $version" || result=$?
+          if [ "$result" = 2 ]; then exit; fi # the run for the newer commit does all of it
+          if [ "$result" != 0 ]; then exit "$result"; fi
           gh workflow run release.yaml --ref master
-          gh workflow run pages.yaml --ref master # the push of this job does not start it, and it shows the version
+          gh workflow run pages.yaml --ref master # the merge of this job does not start it, and it shows the version
         env:
           GH_TOKEN: ${{ github.token }}
