@@ -1,0 +1,64 @@
+{
+  "name": "ZPL",
+  "scopeName": "source.zpl",
+  "patterns": [
+    {
+      "name": "comment.block.zpl",
+      "begin": "(?i)\\^FX",
+      "end": "(?=\\^)"
+    },
+    {
+      "begin": "(?i)\\^F[DV]",
+      "beginCaptures": { "0": { "name": "keyword.other.field-data.zpl" } },
+      "end": "(?=\\^)",
+      "contentName": "string.unquoted.zpl",
+      "patterns": [{ "include": "#variable" }]
+    },
+    {
+      "name": "keyword.control.label.zpl",
+      "match": "(?i)\\^X[AZ]"
+    },
+    {
+      "match": "(?i)(! ?U1?) +(getvar|setvar|do)\\b((?: *\"[^\"]*\")*)",
+      "captures": {
+        "1": { "name": "keyword.control.sgd.zpl" },
+        "2": { "name": "keyword.other.sgd.zpl" },
+        "3": { "name": "string.quoted.double.zpl" }
+      }
+    },
+    {
+      "match": "(?i)(\\^A)(@|[A-Z0-9])?([NRIB])?",
+      "captures": {
+        "1": { "name": "keyword.other.command.zpl" },
+        "2": { "name": "constant.language.font.zpl" },
+        "3": { "name": "constant.language.orientation.zpl" }
+      }
+    },
+    {
+      "match": "(?i)(\\^(?:B(?!Y)[A-Z0-9]))([NRIB])?",
+      "captures": {
+        "1": { "name": "entity.name.function.barcode.zpl" },
+        "2": { "name": "constant.language.orientation.zpl" }
+      }
+    },
+    {
+      "name": "keyword.other.command.zpl",
+      "match": "(?i)[\\^~][A-Z][A-Z0-9]"
+    },
+    { "include": "#variable" },
+    {
+      "name": "constant.numeric.zpl",
+      "match": "(?<![A-Za-z0-9])-?\\d+(?:\\.\\d+)?(?![A-Za-z0-9])|(?<=[\\^~][A-Za-z][A-Za-z0-9])-?\\d+(?:\\.\\d+)?(?![A-Za-z0-9])"
+    },
+    {
+      "name": "punctuation.separator.zpl",
+      "match": ","
+    }
+  ],
+  "repository": {
+    "variable": {
+      "name": "variable.other.zpl",
+      "match": "\\{\\{[^{}]*\\}\\}"
+    }
+  }
+}

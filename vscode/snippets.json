@@ -1,0 +1,42 @@
+{
+  "Label": {
+    "prefix": "label",
+    "description": "A label with a text",
+    "body": ["^XA", "^CI28", "^FO${1:50},${2:50}^A0N,${3:50}^FD${4:Text}^FS", "$0", "^XZ"]
+  },
+  "Text": {
+    "prefix": "text",
+    "description": "A text",
+    "body": "^FO${1:50},${2:50}^A0N,${3:40}^FD${4:Text}^FS"
+  },
+  "Block of text": {
+    "prefix": "block",
+    "description": "A text that is broken into lines",
+    "body": "^FO${1:50},${2:50}^A0N,${3:30}^FB${4:700},${5:4},0,${6|L,C,R,J|}^FD${7:Text}^FS"
+  },
+  "Code 128": {
+    "prefix": "code128",
+    "description": "A Code 128 barcode",
+    "body": "^FO${1:50},${2:50}^BY${3:3}^BCN,${4:100},Y,N,N^FD${5:12345678}^FS"
+  },
+  "QR code": {
+    "prefix": "qr",
+    "description": "A QR code",
+    "body": "^FO${1:50},${2:50}^BQN,2,${3:6}^FDMA,${4:https://example.com}^FS"
+  },
+  "Data Matrix": {
+    "prefix": "datamatrix",
+    "description": "A Data Matrix code",
+    "body": "^FO${1:50},${2:50}^BXN,${3:6},200^FD${4:12345678}^FS"
+  },
+  "Box": {
+    "prefix": "box",
+    "description": "A box or a line",
+    "body": "^FO${1:50},${2:50}^GB${3:700},${4:200},${5:4}^FS"
+  },
+  "Comment": {
+    "prefix": "comment",
+    "description": "A text that is not printed",
+    "body": "^FX ${1:Comment} ^FS"
+  }
+}

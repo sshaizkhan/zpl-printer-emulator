@@ -29,7 +29,7 @@ jobs:
         uses: docker://rhysd/actionlint:1.7.9
       - name: Check that all packages have the same version
         run: |
-          versions=$(for f in package.json core/package.json web/package.json web/server/package.json web/client/package.json js-client/package.json; do
+          versions=$(for f in package.json core/package.json web/package.json web/server/package.json web/client/package.json js-client/package.json vscode/package.json; do
             node -p "require('./$f').version"
           done; sed -n 's/^version = "\(.*\)"/\1/p' python-client/pyproject.toml)
           versions=$(echo "$versions" | sort -u)
@@ -244,6 +244,40 @@ jobs:
         run: yarn package
       - name: Start the packaged app and print a label
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node scripts/smoke-desktop.js
+
+  extension:
+    name: VS Code extension (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: Linux, oldest VS Code
+            os: ubuntu-latest
+            version: 1.90.0 # engines.vscode in vscode/package.json
+          - name: Windows
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: vscode
+      - run: npm run package
+        working-directory: vscode
+      - run: npm test
+        working-directory: vscode
+      - name: Run it in VS Code
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run test:vscode
+        working-directory: vscode
+        env:
+          VSCODE_VERSION: ${{ matrix.version }}
 
   docker:
     name: ${{ matrix.name }}

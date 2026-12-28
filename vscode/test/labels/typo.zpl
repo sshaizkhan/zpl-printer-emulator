@@ -1,0 +1,4 @@
+^XA
+^FO20,20^A0N,40^FDTypo^FS
+^QQ
+^XZ

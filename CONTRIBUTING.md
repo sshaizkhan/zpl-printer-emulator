@@ -100,6 +100,28 @@ After a merge into `master`, the Online demo workflow publishes it. This needs "
 
 Every release publishes `js-client` on npm and `python-client` on PyPI, with the version of the emulator. No token is needed: both sites trust the workflow `release.yaml` of this repository, which has to be set there once under "Trusted publisher". The repository variables `PUBLISH_NPM` and `PUBLISH_PYPI` turn it on with the value `true`.
 
+## VS Code extension (`vscode/`)
+
+It has its own packages, and bundles the printer of `core/`:
+
+```bash
+(cd core && npm ci) && (cd vscode && npm ci && npm run package)
+```
+
+This writes `vscode/dist/zpl-printer.vsix`. The first command tests the bundle, and the second one runs the extension in VS Code, which it downloads:
+
+```bash
+cd vscode && npm test && npm run test:vscode
+```
+
+To try a change by hand, build it with `npm run build`, and open VS Code with it:
+
+```bash
+code --extensionDevelopmentPath="$PWD/vscode" examples/node/labels
+```
+
+Every release has the `.vsix` file. It is also published on the Visual Studio Marketplace and on Open VSX once they trust the workflow `release.yaml` of this repository, and the repository variables `PUBLISH_VSCODE` and `PUBLISH_OPEN_VSX` are `true`. No token is needed. The trust is set there under "Trusted publishing" of the publisher, and under "Trusted publishers" of the user settings. Open VSX accepts that only after the first version, which is published by hand with a token, and only from a verified owner of the namespace, see [its documentation](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing).
+
 ## Examples
 
 The examples of the web app are in `web/client/src/examples`. This writes `docs/examples.md` and `docs/examples/` from them:
@@ -182,6 +204,7 @@ yarn package && node scripts/smoke-desktop.js
 | `desktop/` | Desktop app in Electron, which shows the web UI |
 | `desktop-server.js` | Headless mode |
 | `js-client/`, `python-client/` | JavaScript and Python client for automated tests |
+| `vscode/` | The VS Code extension. `src/language.mjs` knows the commands, `src/print.mjs` prints in a worker, and `media/` is the preview |
 | `action.yml`, `action/` | The GitHub Action |
 | `site/` | The guides and the accuracy page |
 | `examples/` | Example projects. CI runs their tests with the action |
