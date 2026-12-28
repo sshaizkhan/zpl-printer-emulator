@@ -1,0 +1,77 @@
+# Gives a job of GitLab CI a printer as a service, see docs/gitlab-ci.md
+spec:
+  inputs:
+    width:
+      description: Width of the labels
+      type: number
+      default: 4
+    height:
+      description: Height of the labels
+      type: number
+      default: 6
+    unit:
+      description: Unit of the width and height
+      options: [in, cm, mm]
+      default: in
+    density:
+      description: Dots per mm. 6 is 152 dpi, 8 is 203 dpi, 12 is 300 dpi and 24 is 600 dpi
+      type: number
+      options: [6, 8, 12, 24]
+      default: 8
+    timeout:
+      description: How many seconds to wait for the printer
+      type: number
+      default: 60
+    alias:
+      description: Host name of the printer
+      default: zpl-printer
+    image:
+      description: Docker image of the emulator
+      default: ghcr.io/sshaizkhan/zpl-printer-emulator:6
+    job:
+      description: Name of the hidden job that others extend
+      default: .zpl-printer
+---
+"$[[ inputs.job ]]":
+  services:
+    - name: $[[ inputs.image ]]
+      alias: $[[ inputs.alias ]]
+      variables:
+        WIDTH: "$[[ inputs.width ]]"
+        HEIGHT: "$[[ inputs.height ]]"
+        UNIT: $[[ inputs.unit ]]
+        DENSITY: "$[[ inputs.density ]]"
+        # A service also gets the variables of the job, and these are not meant for it
+        PORT: "4000"
+        PASSWORD: ""
+  variables:
+    ZPL_PRINTER_HOST: $[[ inputs.alias ]]
+    ZPL_PRINTER_URL: http://$[[ inputs.alias ]]:4000
+    ZPL_PRINTER_TIMEOUT: "$[[ inputs.timeout ]]"
+  before_script:
+    - |
+      # Wait with what the image of the job has. The printer is not behind a proxy.
+      for zpl_tool in curl wget node python3 none; do
+        if command -v "$zpl_tool" >/dev/null; then break; fi
+      done
+      zpl_ask() {
+        case "$zpl_tool" in
+          curl) http_proxy= curl -fsS -m 5 -o /dev/null "$1" ;;
+          wget) http_proxy= wget -T 5 -O /dev/null "$1" ;;
+          node) node -e 'require("http").get(process.argv[1], (reply) => process.exit(reply.statusCode === 200 ? 0 : 1)).setTimeout(5000, () => process.exit(1))' "$1" ;;
+          python3) http_proxy= python3 -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=5)' "$1" ;;
+          none) echo "Not waiting for the printer: the image has no curl, wget, node or python3" ;;
+        esac
+      }
+      zpl_end=$(($(date +%s) + ZPL_PRINTER_TIMEOUT))
+      until zpl_output=$(zpl_ask "$ZPL_PRINTER_URL/api/health" 2>&1); do
+        if [ "$(date +%s)" -ge "$zpl_end" ]; then
+          echo "$zpl_output"
+          echo "The printer did not answer at $ZPL_PRINTER_URL within $ZPL_PRINTER_TIMEOUT seconds."
+          echo "Look for a warning about the service above. The variable CI_DEBUG_SERVICES with the value \"true\" shows its log."
+          exit 1
+        fi
+        sleep 1
+      done
+      if [ "$zpl_tool" = none ]; then echo "$zpl_output"; fi
+      echo "Printer: $ZPL_PRINTER_HOST:9100, HTTP API: $ZPL_PRINTER_URL"

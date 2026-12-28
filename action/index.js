@@ -4,35 +4,19 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
-const { VirtualPrinter, defaults } = require('../core');
 const { ZplPrinter } = require('../js-client');
-const { findFiles } = require('./find-files');
+const { checkFiles, isFailure, oneOf, readCheckInputs, readInput } = require('./check');
 const { annotation, countProblems, describeCounts, summary } = require('./report');
 
 const ROOT = path.join(__dirname, '..');
-const UNITS = { in: '1', cm: '2', mm: '3' };
 const { env } = process;
 
-function readInput(name, isValid, expected) {
-  const value = (env[`INPUT_${name.toUpperCase().replace(/-/g, '_')}`] ?? '').trim();
-  if (!isValid(value)) throw new Error(`${name} must be ${expected}, not "${value}"`);
-  return value;
-}
-const oneOf = (name, values) => readInput(name, (value) => values.includes(value), values.join(', '));
-const size = (name) => readInput(name, (value) => Number(value) > 0, 'a number above 0');
 const port = (name) =>
   readInput(name, (value) => /^\d+$/.test(value) && value > 0 && value < 65536, 'a port from 1 to 65535');
 
 function readInputs() {
   return {
-    files: (env.INPUT_FILES ?? '').split('\n').flatMap((line) => line.trim() || []),
-    failOn: oneOf('fail-on', ['error', 'warning', 'never']),
-    paper: {
-      width: size('width'),
-      height: size('height'),
-      unit: UNITS[oneOf('unit', Object.keys(UNITS))],
-      density: oneOf('density', ['6', '8', '12', '24']),
-    },
+    ...readCheckInputs(),
     start: oneOf('start', ['true', 'false']) === 'true',
     port: port('port'),
     apiPort: port('api-port'),
@@ -42,22 +26,6 @@ function readInputs() {
 function setOutputs(outputs) {
   const lines = Object.entries(outputs).map(([name, value]) => `${name}=${value}\n`);
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, lines.join(''));
-}
-
-async function checkFiles(patterns, paper) {
-  const folder = env.GITHUB_WORKSPACE || process.cwd();
-  const files = findFiles(folder, patterns);
-  const problems = [];
-  for (const file of files) {
-    // Each file gets a new printer, without what other files have stored or set
-    const printer = new VirtualPrinter({ ...defaults, ...paper });
-    const found = await printer.check(fs.readFileSync(path.join(folder, file), 'utf8'));
-    problems.push(...found.map((problem) => ({ file, ...problem })));
-  }
-  for (const problem of problems) console.log(annotation(problem));
-  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, summary(files, problems));
-  console.log(describeCounts(files, problems));
-  return countProblems(problems);
 }
 
 async function checkIsFree(port) {
@@ -104,10 +72,12 @@ async function run() {
   if (inputs.start) setOutputs(await startPrinter(inputs));
   if (!inputs.files.length) return;
 
-  const { errors, warnings } = await checkFiles(inputs.files, inputs.paper);
-  setOutputs({ errors, warnings });
-  const isFailure = { error: errors, warning: errors + warnings, never: 0 }[inputs.failOn] > 0;
-  if (isFailure) process.exitCode = 1;
+  const { files, problems } = await checkFiles(env.GITHUB_WORKSPACE || process.cwd(), inputs.files, inputs.paper);
+  for (const problem of problems) console.log(annotation(problem));
+  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, summary(files, problems));
+  console.log(describeCounts(files, problems));
+  setOutputs(countProblems(problems));
+  if (isFailure(problems, inputs.failOn)) process.exitCode = 1;
 }
 
 // process.exit() is not used here: Node.js 24 sometimes hangs in it while V8 compiles code in the background

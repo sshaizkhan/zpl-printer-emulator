@@ -28,6 +28,8 @@ COPY web/server/package.json web/server/package-lock.json ./
 RUN npm ci --omit=dev
 COPY web/server/ ./
 COPY --from=frontend /app/web/client/dist /app/web/client/dist
+# The check for GitLab CI, see templates/
+COPY action/ /app/action/
 
 FROM node:24-alpine AS web-app
 COPY --from=web-files /app /app

@@ -1,4 +1,6 @@
-/** Shows problems in the format of GitHub Actions. */
+/** Shows problems in the formats of GitHub Actions and GitLab CI. */
+const { createHash } = require('crypto');
+
 const LEVELS = { error: 'error', warning: 'warning', info: 'notice' };
 
 // https://docs.github.com/actions/reference/workflow-commands-for-github-actions
@@ -39,4 +41,27 @@ function summary(files, problems) {
   return `${lines.join('\n')}\n`;
 }
 
-module.exports = { annotation, countProblems, describeCounts, summary };
+/** A line for the log of a GitLab job. */
+const logLine = ({ file, severity, line, column, ...problem }) =>
+  `${severity}: ${file}:${line}:${column}: ${describe(problem).replace(/\s+/g, ' ')}`;
+
+/** The report that GitLab shows in a merge request: https://docs.gitlab.com/ci/testing/code_quality/ */
+function codeQuality(problems) {
+  const severities = { error: 'major', warning: 'minor', info: 'info' };
+  const seen = {};
+  return problems.map(({ file, severity, line, ...problem }) => {
+    const description = describe(problem);
+    // Without the line, so that a problem is not a new one when it moves
+    const key = JSON.stringify([file, description]);
+    seen[key] = (seen[key] ?? 0) + 1;
+    return {
+      description,
+      check_name: 'ZPL',
+      fingerprint: createHash('sha256').update(`${key}${seen[key]}`).digest('hex'),
+      severity: severities[severity],
+      location: { path: file, lines: { begin: line } },
+    };
+  });
+}
+
+module.exports = { annotation, codeQuality, countProblems, describeCounts, logLine, summary };

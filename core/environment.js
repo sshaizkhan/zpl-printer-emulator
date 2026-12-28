@@ -37,6 +37,8 @@ const VARIABLES = {
   ZPL_REWIND_FAULT: 'zplRewindFault',
 };
 
+const UNITS = { in: '1', cm: '2', mm: '3' };
+
 // A switch only changes with "true" or "false", any other setting unless it is empty
 function readVariable(value, defaultValue) {
   if (typeof defaultValue === 'boolean') return defaultValue ? value !== 'false' : value === 'true';
@@ -52,7 +54,8 @@ function readEnvironment(env, settings) {
     result[setting] = readVariable(env[name], settings[setting]);
   }
   if (env.ROLL_SIZE) result.labelsLeft = result.rollSize;
+  result.unit = UNITS[result.unit] ?? result.unit;
   return result;
 }
 
-module.exports = { readEnvironment };
+module.exports = { UNITS, readEnvironment };

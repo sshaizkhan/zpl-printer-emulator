@@ -61,7 +61,7 @@ test:
     - npm test # prints to zpl-printer:9100, and reads labels from http://zpl-printer:4000
 ```
 
-On GitHub, use the [action](github-action.md), which also checks ZPL files.
+The [templates for GitLab CI](gitlab-ci.md) also wait for the printer and check ZPL files. On GitHub, use the [action](github-action.md).
 
 ## Build the images yourself
 
@@ -102,7 +102,7 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `DENSITY` - Dots per mm: 6, 8, 12 or 24 (default: 8)
 - `WIDTH` - Label width (default: 4)
 - `HEIGHT` - Label height (default: 6)
-- `UNIT` - Unit of the width and height: 1 = inches, 2 = cm, 3 = mm, 4 = pixels (default: 1)
+- `UNIT` - Unit of the width and height: 1 or `in`, 2 or `cm`, 3 or `mm`, 4 = pixels (default: 1)
 - `SIZE_FROM_ZPL` - Use the size in `^PW` and `^LL` instead, if the ZPL has one (default: false)
 - `PROFILE` - How a kind of printer behaves, see [Printer profiles](api.md#printer-profiles) (default: `generic`)
 - `ROLL_SIZE` - Labels on the roll, see [Paper on a roll](api.md#paper-on-a-roll) (default: endless)

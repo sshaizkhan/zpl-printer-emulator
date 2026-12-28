@@ -160,6 +160,8 @@ The [GitHub Action](docs/github-action.md) shows mistakes in ZPL files at their 
 - run: npm test # can print to localhost:9100
 ```
 
+On GitLab, use the [templates for GitLab CI](docs/gitlab-ci.md).
+
 Complete projects to copy from: [shipping labels in Node.js](examples/node), [shelf labels in Python](examples/python), [pallet labels in Java](examples/java), [laboratory labels in C#](examples/csharp) and [food labels in PHP](examples/php).
 
 ### Guides

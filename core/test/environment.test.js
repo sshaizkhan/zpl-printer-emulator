@@ -9,3 +9,8 @@ test('environment variables replace settings', () => {
   );
   assert.deepEqual(settings, { ...defaults, width: '50', unit: '3', isOn: true, keepTcpSocket: false });
 });
+
+test('the unit can have its name', () => {
+  assert.equal(readEnvironment({ UNIT: 'mm' }, defaults).unit, '3');
+  assert.equal(readEnvironment({}, defaults).unit, '1');
+});

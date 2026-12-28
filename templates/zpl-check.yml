@@ -1,0 +1,53 @@
+# Checks ZPL files in GitLab CI, see docs/gitlab-ci.md
+spec:
+  inputs:
+    files:
+      description: ZPL files to check, one pattern per line, such as labels/**/*.zpl
+    fail-on:
+      description: What fails the job. "warning" also means errors
+      options: [error, warning, never]
+      default: error
+    width:
+      description: Width of the labels
+      type: number
+      default: 4
+    height:
+      description: Height of the labels
+      type: number
+      default: 6
+    unit:
+      description: Unit of the width and height
+      options: [in, cm, mm]
+      default: in
+    density:
+      description: Dots per mm. 6 is 152 dpi, 8 is 203 dpi, 12 is 300 dpi and 24 is 600 dpi
+      type: number
+      options: [6, 8, 12, 24]
+      default: 8
+    image:
+      description: Docker image of the emulator
+      default: ghcr.io/sshaizkhan/zpl-printer-emulator:6
+    job:
+      description: Name of the job
+      default: zpl-check
+    stage:
+      description: Stage of the job
+      default: test
+---
+"$[[ inputs.job ]]":
+  stage: $[[ inputs.stage ]]
+  image: $[[ inputs.image ]]
+  variables:
+    INPUT_FILES: "$[[ inputs.files ]]"
+    INPUT_FAIL_ON: $[[ inputs.fail-on ]]
+    INPUT_WIDTH: "$[[ inputs.width ]]"
+    INPUT_HEIGHT: "$[[ inputs.height ]]"
+    INPUT_UNIT: $[[ inputs.unit ]]
+    INPUT_DENSITY: "$[[ inputs.density ]]"
+  script:
+    - node /app/action/gitlab.js
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      codequality: gl-code-quality-report.json
