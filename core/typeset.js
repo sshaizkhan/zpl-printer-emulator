@@ -7,7 +7,7 @@ const { toGraphicField, turnRows } = require('./raster');
 
 const SMALLEST = { GB: 1, GC: 3, GD: 3, GE: 3 }; // dots
 const SETUP = '\\^(MU|LH|FW|BY|CF|CI|CW|FE|PA)([^^~]*)';
-const FIELD = '\\^(F[OT])([^^~]*)((?:(?!\\^(?:FS|FO|FT|XZ))[^])*)'; // without the ^FS that ends it
+const FIELD = '\\^(F[OT])([^^~]*)([^^]*(?:\\^(?!FS|FO|FT|XZ)[^^]*)*)'; // without the ^FS that ends it
 const BARCODE = /\^B([^Y])([^^~]*)/i;
 // The parameter of a barcode that prints its text
 const TEXT_PARAMETER = {
