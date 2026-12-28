@@ -5,7 +5,8 @@ const { HttpError } = require('./http-error');
 
 const MAX_LABELS = 50;
 const MAX_DELAY_MS = 60000;
-const MAX_DROP_AFTER = 100000000;
+const MAX_BYTES = 100000000;
+const MAX_WAITING_LABELS = 1000000;
 
 // The server keeps these itself; clients must not overwrite them with stale copies
 const SERVER_MANAGED = ['isOn', 'counter'];
@@ -30,7 +31,9 @@ function parseWhole(name, value, max) {
 const PARSERS = {
   port: parsePort,
   tcpDelay: (value) => parseWhole('tcpDelay', value, MAX_DELAY_MS),
-  tcpDropAfter: (value) => parseWhole('tcpDropAfter', value, MAX_DROP_AFTER),
+  tcpDropAfter: (value) => parseWhole('tcpDropAfter', value, MAX_BYTES),
+  maxPendingBytes: (value) => parseWhole('maxPendingBytes', value, MAX_BYTES),
+  maxWaitingLabels: (value) => parseWhole('maxWaitingLabels', value, MAX_WAITING_LABELS),
 };
 
 /**
@@ -74,8 +77,8 @@ class HostedPrinter extends EventEmitter {
 
   // Whether the printer prints, or which faults hold its labels
   get printStatus() {
-    const { waiting, heldBy } = this.virtual.status;
-    return { waiting, heldBy, reason: describeFaults(heldBy) };
+    const { waiting, heldBy, ...others } = this.virtual.status;
+    return { waiting, heldBy, reason: describeFaults(heldBy), ...others };
   }
 
   start() {
@@ -126,7 +129,13 @@ class HostedPrinter extends EventEmitter {
    */
   async print(zpl, { escapes = false } = {}) {
     let response = '';
-    await this.virtual.receive(escapes ? unescapeZpl(zpl) : zpl, (reply) => (response = reply.toString()));
+    const refused = await this.virtual.receive(escapes ? unescapeZpl(zpl) : zpl, (reply) => {
+      response = reply.toString();
+    });
+    if (refused) {
+      const message = `The printer is full, and has refused ${refused} ${refused === 1 ? 'label' : 'labels'}`;
+      throw new HttpError(507, message, { refused, response, ...this.printStatus });
+    }
     return response;
   }
 

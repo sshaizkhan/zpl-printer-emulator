@@ -12,6 +12,8 @@ const VARIABLES = {
   TCP_DELAY: 'tcpDelay',
   TCP_NO_REPLY: 'tcpNoReply',
   TCP_DROP_AFTER: 'tcpDropAfter',
+  MAX_PENDING_BYTES: 'maxPendingBytes',
+  MAX_WAITING_LABELS: 'maxWaitingLabels',
   SAVE_LABELS: 'saveLabels',
   FILETYPE: 'filetype',
   LABELS_PATH: 'path',

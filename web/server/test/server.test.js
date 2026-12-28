@@ -226,6 +226,35 @@ test('a fault holds labels until it is cleared through the API', async () => {
   assert.deepEqual(await printed(), [zpl]);
 });
 
+test('a printer that is full refuses labels, and still answers', async (t) => {
+  assert.equal((await api('POST', '/api/config', { maxWaitingLabels: 'many' })).status, 400);
+  await api('POST', '/api/config', { zplPaperOut: true, maxWaitingLabels: 1 });
+  t.after(async () => {
+    await api('POST', '/api/print', '~JA', 'text/plain');
+    await api('POST', '/api/config', { zplPaperOut: false, maxWaitingLabels: 100000 });
+  });
+  const zpl = '^XA^FDone^FS^XZ';
+  assert.equal((await api('POST', '/api/print', zpl, 'text/plain')).status, 200);
+  const { status, body } = await api('POST', '/api/print', `~HI${zpl}${zpl}`, 'text/plain');
+  assert.equal(status, 507);
+  assert.match(body.response, /ZPL-EMULATOR/);
+  assert.deepEqual(
+    { ...body, response: '' },
+    {
+      error: 'The printer is full, and has refused 2 labels',
+      refused: 2,
+      response: '',
+      waiting: 1,
+      heldBy: ['zplPaperOut'],
+      reason: 'paper out',
+      full: true,
+    }
+  );
+  assert.equal((await api('GET', '/api/status')).body.full, true);
+  const { body: timedOut } = await api('GET', '/api/labels/wait?timeout=0');
+  assert.match(timedOut.renderErrors[0], /the printer is full: 1 of at most 1 labels wait/);
+});
+
 test('connection faults are checked, and only affect TCP clients', async (t) => {
   const off = { tcpDelay: 0, tcpNoReply: false, tcpDropAfter: 0 };
   t.after(() => api('POST', '/api/config', off));

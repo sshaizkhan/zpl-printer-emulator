@@ -13,6 +13,9 @@ module.exports = Object.freeze({
   tcpDelay: 0, // ms before the printer handles what it received
   tcpNoReply: false,
   tcpDropAfter: 0, // bytes before a connection is reset, 0 = never
+  // What the printer keeps at most, 0 = no limit
+  maxPendingBytes: 100000000, // received over TCP and not handled yet, and the ZPL of waiting labels
+  maxWaitingLabels: 100000, // with all their copies
   // What the printer says it is
   model: 'ZPL-EMULATOR',
   firmware: 'V5.0.0',
