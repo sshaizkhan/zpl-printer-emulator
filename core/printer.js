@@ -192,7 +192,7 @@ class VirtualPrinter extends EventEmitter {
 
   // What stops the printer, e.g. ['zplPaperOut']
   get heldBy() {
-    return [...heldBy(this.configs), ...this.sensor.heldBy];
+    return [...heldBy(this.configs), ...this.sensor.heldBy(this.waiting.length > 0)];
   }
 
   // full is only there if it is true, labelsLeft unless the roll is endless, and presented while a label can be taken

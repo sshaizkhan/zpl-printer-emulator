@@ -23,10 +23,10 @@ class LabelSensor {
     return this.isOn() && PEEL_MODES.includes(this.getMode());
   }
 
-  /** What the next label waits for: [], or a list with one name for heldBy. */
-  get heldBy() {
+  /** What stops the printer: [], or a list with one name. Without a label, an applicator has nothing to start. */
+  heldBy(isWaiting) {
     if (this.presented) return [WAITS.taken];
-    return this.isOn() && this.getMode() === 'applicator' && !this.started ? [WAITS.start] : [];
+    return isWaiting && this.isOn() && this.getMode() === 'applicator' && !this.started ? [WAITS.start] : [];
   }
 
   /** Each signal is for one label. */
@@ -48,7 +48,7 @@ class LabelSensor {
   }
 
   start(isWaiting) {
-    if (!isWaiting || !this.heldBy.includes(WAITS.start)) return 'No label waits for a start signal';
+    if (!this.heldBy(isWaiting).includes(WAITS.start)) return 'No label waits for a start signal';
     this.started = true;
     return null;
   }

@@ -104,6 +104,10 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `HEIGHT` - Label height (default: 6)
 - `UNIT` - Unit of the width and height: 1 = inches, 2 = cm, 3 = mm, 4 = pixels (default: 1)
 - `SIZE_FROM_ZPL` - Use the size in `^PW` and `^LL` instead, if the ZPL has one (default: false)
+- `PROFILE` - How a kind of printer behaves, see [Printer profiles](api.md#printer-profiles) (default: `generic`)
+- `ROLL_SIZE` - Labels on the roll, see [Paper on a roll](api.md#paper-on-a-roll) (default: endless)
+- `SIMULATE_SPEED` - Set to `true` to print as slowly as a real printer, see [Print speed](api.md#print-speed)
+- `LABEL_SENSOR` - Set to `true` to wait until labels are taken, see [Peel off and apply labels](api.md#peel-off-and-apply-labels)
 - `MODEL`, `FIRMWARE`, `SERIAL_NUMBER` - What the printer says it is
 - `ZPL_PAPER_OUT`, `ZPL_HEAD_OPEN`, `ZPL_RIBBON_OUT`, `ZPL_PRINTER_PAUSED`, `ZPL_HEAD_TOO_HOT` - Set to `true` to report that fault in `~HS` and hold every label
 - `TCP_DELAY`, `TCP_NO_REPLY`, `TCP_DROP_AFTER` - Simulate a bad connection, see [Connection faults](api.md#connection-faults)

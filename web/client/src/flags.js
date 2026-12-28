@@ -9,7 +9,8 @@ export const isTruthy = (value) => [1, '1', true, 'true'].includes(value);
 /** The lines of the ~HQES reply for these settings. */
 export function errorStatus(settings) {
   const line = (label, flags) => {
-    const active = flags.filter(({ key, bit }) => bit !== undefined && isTruthy(settings[key]));
+    const isActive = (key) => isTruthy(settings[key]) || (key === 'hqesMediaOut' && settings.labelsLeft === 0);
+    const active = flags.filter(({ key, bit }) => bit !== undefined && isActive(key));
     const mask = active.reduce((sum, { bit }) => sum + 2 ** bit, 0);
     return `${label.padEnd(16)}${mask ? 1 : 0} 00000000 ${mask.toString(16).toUpperCase().padStart(8, '0')}`;
   };

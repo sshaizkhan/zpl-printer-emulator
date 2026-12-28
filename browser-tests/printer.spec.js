@@ -302,6 +302,53 @@ test('simulates faults, and prints what waited once they are gone', async ({ pag
   await expect(faults).toHaveCount(0);
 });
 
+test('prints until the roll is empty, and waits for each label that peels off', async ({ page, server }) => {
+  const faults = await openPanel(page, 'Faults');
+  const roll = faults.getByLabel('Labels left on the roll');
+  await expect(roll).toHaveValue('');
+  await roll.fill('2');
+  await roll.press('Enter');
+  await expect(display(page)).toContainText('2 left on the roll');
+  await printTo(server, label('One').repeat(3));
+  await expect(display(page)).toContainText('Not printing: paper out');
+  await expect(display(page)).toContainText('1 label waiting');
+  await expect(roll).toHaveValue('0');
+  await expect(faults.locator('.reply')).toContainText('ERRORS:         1 00000000 00000001');
+  await button(page, 'New roll').click();
+  await expect(stripOf(page)).toHaveCount(3);
+  await expect(display(page)).toContainText('1 left on the roll');
+  await roll.fill('');
+  await roll.press('Enter');
+  await expect(display(page)).not.toContainText('on the roll');
+
+  await faults.getByLabel('Wait until each label is taken').check();
+  await expect.poll(() => String(server.printer.settings.labelSensor)).toBe('true');
+  await printTo(server, `^XA^MMP^XZ${label('Two').repeat(2)}`);
+  await expect(display(page)).toContainText('Not printing: label not taken');
+  await button(page, 'Take the label').click();
+  await expect(stripOf(page)).toHaveCount(5);
+  await button(page, 'Take the label').click();
+  await expect(display(page)).toContainText('Ready');
+  await printTo(server, `^XA^MMA^XZ${label('Three')}`);
+  await button(page, 'Start signal').click();
+  await expect(stripOf(page)).toHaveCount(6);
+});
+
+test('chooses a profile, and prints slowly', async ({ page, server }) => {
+  const form = await openPanel(page, 'Settings');
+  const profile = form.getByRole('combobox', { name: 'Profile' });
+  await expect(profile).toHaveValue('generic');
+  await profile.selectOption('Generic printer, 300 dpi');
+  await expect(form.getByLabel('Model')).toHaveValue('ZPL-EMULATOR-300dpi');
+  await expect(form.getByRole('combobox', { name: 'Print density' })).toHaveValue('12');
+  await form.getByLabel('Model').fill('MINE');
+  await form.getByLabel('Print as slowly as a real printer').check();
+  await button(form, 'Save changes').click();
+  await expect(form).toHaveCount(0);
+  const { profile: id, model, density, simulateSpeed } = server.printer.settings;
+  expect([id, model, density, simulateSpeed]).toEqual(['generic-300dpi', 'MINE', '12', true]);
+});
+
 test('keeps the theme, which first is that of the system', async ({ page }) => {
   const root = page.locator('html');
   await expect(root).not.toHaveClass(/dark/);

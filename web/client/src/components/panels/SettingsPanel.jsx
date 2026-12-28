@@ -1,3 +1,4 @@
+import profiles from '@core/profiles.json';
 import { isTruthy } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
 import { useStore } from '../../store';
@@ -17,6 +18,7 @@ const UNITS = [
   ['3', 'millimeters (mm)'],
   ['4', 'pixels (px)'],
 ];
+const PROFILES = profiles.map(({ id, name }) => [id, name]);
 const FILE_TYPES = [
   ['1', 'PNG'],
   ['2', 'PDF'],
@@ -34,6 +36,11 @@ export default function SettingsPanel() {
   });
   const select = (key) => ({ value: settings[key], onChange: (value) => change(key, value) });
   const checkbox = (key) => ({ checked: isTruthy(settings[key]), onChange: (checked) => change(key, checked) });
+  const profile = profiles.find(({ id }) => id === settings.profile) ?? profiles[0];
+  const selectProfile = (id) => {
+    change('profile', id);
+    for (const [key, value] of Object.entries(profiles.find((other) => other.id === id).settings)) change(key, value);
+  };
   const saveLabels = isTruthy(settings.saveLabels);
 
   // Only the desktop app can do this, see desktop/preload.js
@@ -58,6 +65,13 @@ export default function SettingsPanel() {
       <Section title="Printer">
         <Field label="Name" className="col-span-2">
           <Input {...input('name')} required />
+        </Field>
+        <Field label="Profile" className="col-span-2">
+          <Select value={profile.id} onChange={selectProfile} options={PROFILES} />
+          <span className="mt-1 block text-xs text-muted">
+            Revision {profile.revision},{' '}
+            {profile.verified ? 'compared with a real printer' : 'not compared with a real printer'}
+          </span>
         </Field>
         <Field label="Model">
           <Input {...input('model')} placeholder="ZPL-EMULATOR" />
@@ -85,6 +99,7 @@ export default function SettingsPanel() {
         </Field>
         <div className="col-span-2">
           <Checkbox {...checkbox('sizeFromZpl')}>Use the size in the ZPL (^PW and ^LL) if it has one</Checkbox>
+          <Checkbox {...checkbox('simulateSpeed')}>Print as slowly as a real printer, at the speed of ^PR</Checkbox>
         </div>
       </Section>
 

@@ -119,7 +119,17 @@ export class ZplPrinter {
   /** Wait until a label matches, and return the newest that does */
   waitForLabel(options?: WaitOptions): Promise<Label>;
   /** How many labels a fault holds, and which */
-  status(): Promise<{ waiting: number; heldBy: string[]; reason: string }>;
+  status(): Promise<{
+    waiting: number;
+    heldBy: string[];
+    reason: string;
+    /** Whether no other label can wait */
+    full?: true;
+    /** On the roll, if it is not endless */
+    labelsLeft?: number;
+    /** The ID of the label that waits to be taken */
+    presented?: string;
+  }>;
   /** Set or clear faults. Faults that are not named stay as they are. */
   setFaults(faults: Faults): Promise<void>;
   /** Clear every fault. Labels that were held are printed. */

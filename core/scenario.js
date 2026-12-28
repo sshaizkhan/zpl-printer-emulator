@@ -88,7 +88,10 @@ class Scenario {
     const { state, steps, doneAt } = this;
     return {
       state,
-      steps: steps.map((step, i) => ({ ...step, doneAt: i < doneAt.length ? new Date(doneAt[i]).toISOString() : null })),
+      steps: steps.map((step, i) => ({
+        ...step,
+        doneAt: i < doneAt.length ? new Date(doneAt[i]).toISOString() : null,
+      })),
     };
   }
 

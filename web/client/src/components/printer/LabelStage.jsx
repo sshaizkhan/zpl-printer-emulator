@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Code, Copy, Download, PenTool, Scissors, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { describeLabelSize } from '@core/label-size.mjs';
-import { configurePrinter, print, removeLabel, startPrinter } from '../../api';
+import { configurePrinter, print, refill, removeLabel, startPrint, startPrinter, takeLabel } from '../../api';
 import { copyText } from '../../clipboard';
 import { useDesign } from '../../design';
 import { isTruthy } from '../../flags';
@@ -10,6 +10,8 @@ import { SHIPPING_LABEL } from '../../samples';
 import { attempt, useActivePrinter, useStore } from '../../store';
 import LabelStrip, { Paper } from './LabelStrip';
 
+// What ends each reason that is not a fault. The other ones are settings.
+const CONTINUE = { labelsLeft: 'New roll', labelNotTaken: 'Take the label', noStartSignal: 'Start signal' };
 const PRINTING = { waiting: 0, heldBy: [], reason: '' };
 
 /**
@@ -126,16 +128,20 @@ function describePaper(printer) {
 
 function PrinterFront({ printer, printing }) {
   const running = useStore((state) => state.tcpStatuses[printer.id]?.running);
-  const { waiting, heldBy, reason } = useStore((state) => state.printStatuses[printer.id] ?? PRINTING);
+  const status = useStore((state) => state.printStatuses[printer.id] ?? PRINTING);
+  const { waiting, heldBy, reason, labelsLeft, presented } = status;
   const loading = useStore((state) => state.loading);
   const held = heldBy.length > 0;
   const busy = printing || loading;
 
-  const clearFaults = () =>
-    attempt(
-      () => configurePrinter(printer.id, Object.fromEntries(heldBy.map((key) => [key, false]))),
-      'Faults not cleared'
-    );
+  const continuePrinting = () =>
+    attempt(async () => {
+      if (heldBy.includes('labelNotTaken')) await takeLabel(printer.id, presented);
+      if (heldBy.includes('noStartSignal')) await startPrint(printer.id);
+      if (heldBy.includes('labelsLeft')) await refill(printer.id);
+      const faults = heldBy.filter((key) => !CONTINUE[key]);
+      if (faults.length) await configurePrinter(printer.id, Object.fromEntries(faults.map((key) => [key, false])));
+    }, 'The printer cannot continue');
 
   return (
     <div className="printer">
@@ -155,14 +161,15 @@ function PrinterFront({ printer, printing }) {
           </p>
           <p className="text-xs text-muted">
             {held ? `${waiting} label${waiting === 1 ? '' : 's'} waiting` : describePaper(printer)}
+            {labelsLeft > 0 && `, ${labelsLeft} left on the roll`}
           </p>
         </div>
         {held && (
           <button
-            onClick={clearFaults}
+            onClick={continuePrinting}
             className="flex-none rounded-md bg-warn px-2.5 py-1.5 font-sans font-medium text-black"
           >
-            Clear and print
+            {(heldBy.length === 1 && CONTINUE[heldBy[0]]) || 'Clear and print'}
           </button>
         )}
       </div>

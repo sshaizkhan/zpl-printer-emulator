@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { configurePrinter } from '../../api';
+import { configurePrinter, refill } from '../../api';
 import { errors, errorStatus, isTruthy, status, warnings } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
 import { attempt, useActivePrinter, useStore } from '../../store';
@@ -45,6 +45,23 @@ export default function FaultsPanel() {
         </section>
       ))}
 
+      <section>
+        <h3 className="mb-1.5 font-medium">Paper and labels</h3>
+        <Field label="Labels left on the roll">
+          <AmountInput
+            value={printer.labelsLeft}
+            none={null}
+            placeholder="Endless"
+            onChange={(labels) => attempt(() => refill(printer.id, labels), 'Roll not changed')}
+          />
+        </Field>
+        <div className="mt-1.5">
+          <Checkbox checked={isTruthy(printer.labelSensor)} onChange={(checked) => change('labelSensor', checked)}>
+            Wait until each label is taken after ^MMP, and for a start signal after ^MMA
+          </Checkbox>
+        </div>
+      </section>
+
       {!IS_DEMO && (
         <section>
           <h3 className="mb-1.5 flex items-baseline justify-between font-medium">
@@ -82,21 +99,22 @@ export default function FaultsPanel() {
   );
 }
 
-/** Applies a number when the user is done, because half of it would already be another fault. 0 is off. */
-function AmountInput({ value, onChange }) {
+/** Applies a number when the user is done, because half of it would already be another one. none is for no number. */
+function AmountInput({ value, none = 0, placeholder = 'Off', onChange }) {
   const [draft, setDraft] = useState(null);
+  const shown = value === none ? '' : String(value ?? '');
 
   const apply = () => {
     setDraft(null);
-    if (draft !== null && Number(draft) !== Number(value)) onChange(draft || 0);
+    if (draft !== null && draft !== shown) onChange(draft || none);
   };
 
   return (
     <Input
       type="number"
       min="0"
-      placeholder="Off"
-      value={draft ?? (value || '')}
+      placeholder={placeholder}
+      value={draft ?? shown}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={apply}
       onKeyDown={(event) => event.key === 'Enter' && apply()}
