@@ -13,7 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-blue" alt="License: ISC"></a>
 </p>
 
-**ZPL Printer Emulator is a free, open source virtual Zebra printer.** It listens on TCP port 9100, renders the ZPL II labels it receives, and answers printer commands such as `~HS`, `^HH` and `! U1 getvar`. Use it to develop and test label printing without a printer, by hand or in CI.
+**ZPL Printer Emulator is a free, open source virtual Zebra printer.** It listens on TCP port 9100, renders the ZPL II labels it receives, and answers printer commands such as `~HS`, `^HH` and `! U1 getvar`. Use it to develop and test label printing without a printer, by hand or in CI. When a label is missing or a reply does not come, its [Diagnostics](#see-why-a-label-did-not-print) show why.
 
 **[Try it in the browser](https://sshaizkhan.github.io/zpl-printer-emulator/)**, without installing anything. The online demo is the real emulator, but your own programs cannot print to it. For that, [start it on your machine](#quick-start), or [use it in your tests and in CI](#use-it-in-automated-tests).
 
@@ -29,6 +29,25 @@
 - **It scales.** Run several printers at once, each with its own port, label size and density.
 
 It runs as a web app, as a desktop app for Windows, macOS and Linux, in [VS Code](#preview-labels-in-vs-code), or headless in Docker.
+
+## See why a label did not print
+
+**Diagnostics** show everything that happens between your application and the printer: each connection, the ZPL that arrived, every command and reply, and each label. This answers the questions that a real printer leaves open:
+
+- **Did my label arrive?** See the bytes that were received, and what the printer made of them.
+- **Why does it not print?** The label is held, with the reason, such as paper out. Later you see how long it waited.
+- **Did the printer answer?** See the exact reply to `~HS`, and whether it was sent.
+
+![Diagnostics: a label is printed, the next one is held because the paper is out, ~HS is answered, and the label prints with new paper. The session is saved as a file and replayed. A printer that sends no replies shows the first difference](docs/images/diagnostics.gif)
+
+**Record a problem once, and replay it at any time.** Press **Record**, let your application print, and save the session as a file. Add it to a bug report, or replay it later: a new printer gets the same data, and the first difference is shown. In automated tests, record with the API and keep the file when a test fails:
+
+```bash
+curl -X POST localhost:4000/api/recording -H 'Content-Type: application/json' -d '{"data":true}'
+npm test || { curl -s localhost:4000/api/recording -o recording.json; false; }
+```
+
+With `"data":true`, the file contains the labels and replies, which a replay needs. Only share it if they may be seen. See [Diagnostics](docs/api.md#diagnostics) and [Record and replay](docs/api.md#record-and-replay) in the API reference.
 
 ## How it works
 
