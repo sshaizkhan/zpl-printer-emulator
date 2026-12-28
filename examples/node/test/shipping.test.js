@@ -56,7 +56,13 @@ test('every parcel gets a label with a code of its own', async () => {
     ['1/3', '2/3', '3/3']
   );
   assert.equal(new Set(body.parcels).size, 3);
-  labels.forEach((label, index) => assert.ok(label.barcodes.some((data) => data.includes(body.parcels[index]))));
+  // What a scanner reads must be the number that the shop has saved, with its check digit
+  for (const [index, sscc] of body.parcels.entries()) {
+    await labels[index].matchBarcodes([
+      { type: 'code128', data: `(00)${sscc}` },
+      { type: 'qrcode', data: `https://track.example.com/${sscc}` },
+    ]);
+  }
 });
 
 test('a customer cannot break the label', async () => {
