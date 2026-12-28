@@ -1,7 +1,7 @@
 // Usage:
 //   node scripts/version.mjs --bump   sets the next version, if CHANGELOG.md has unreleased entries, and prints it
 //   node scripts/version.mjs --notes  prints the changelog of the current version, for its release
-//   node scripts/version.mjs --badge  shows the current version in the README, once it is released
+//   node scripts/version.mjs --badges shows the current version in the README, once it is published
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -41,11 +41,13 @@ export function setVersion(text, from, to, count = 1) {
   return changed;
 }
 
-/** Set the version of the badge in the README. Its address changes, so nobody gets an old image from a cache. */
-export function setBadge(readme, version) {
-  const badge = /(img\.shields\.io\/badge\/release-v)[\d.]+(?=-)/;
-  if (!badge.test(readme)) throw new Error('The README has no release badge');
-  return readme.replace(badge, `$1${version}`);
+/** Set the version of the badges in the README. Their address changes, so nobody gets an old image from a cache. */
+export function setBadges(readme, version) {
+  return ['release', 'npm', 'PyPI'].reduce((text, name) => {
+    const badge = new RegExp(`(img\\.shields\\.io/badge/${name}-v)[\\d.]+(?=-)`);
+    if (!badge.test(text)) throw new Error(`The README has no ${name} badge`);
+    return text.replace(badge, `$1${version}`);
+  }, readme);
 }
 
 function bump() {
@@ -72,14 +74,14 @@ function printNotes() {
   console.log(notes.replace(/\]\((?!https?:)/g, `](${REPOSITORY}/blob/v${version}/`));
 }
 
-function updateBadge() {
+function updateBadges() {
   const { version } = JSON.parse(read('package.json'));
-  write('README.md', setBadge(read('README.md'), version));
+  write('README.md', setBadges(read('README.md'), version));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv[2] === '--bump') bump();
   else if (process.argv[2] === '--notes') printNotes();
-  else if (process.argv[2] === '--badge') updateBadge();
-  else throw new Error('Use --bump, --notes or --badge');
+  else if (process.argv[2] === '--badges') updateBadges();
+  else throw new Error('Use --bump, --notes or --badges');
 }

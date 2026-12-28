@@ -7,6 +7,8 @@
 <p align="center">
   <a href="https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml"><img src="https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml/badge.svg?branch=master" alt="CI"></a>
   <a href="https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest"><img src="https://img.shields.io/badge/release-v6.13.0-blue" alt="Latest release"></a>
+  <a href="https://www.npmjs.com/package/zpl-printer-client"><img src="https://img.shields.io/badge/npm-v6.13.0-blue" alt="JavaScript client on npm"></a>
+  <a href="https://pypi.org/project/zpl-printer-client/"><img src="https://img.shields.io/badge/PyPI-v6.13.0-blue" alt="Python client on PyPI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-blue" alt="License: ISC"></a>
 </p>
 
@@ -94,6 +96,12 @@ A label is everything from `^XA` to `^XZ`, if it has something to print. Each co
 Other commands, and formats that only change settings such as `^XA^MNW^JUS^XZ`, are ignored and print nothing. Fields outside `^XA` and `^XZ` are reported as an error, so that a mistake in your ZPL does not go unnoticed.
 
 ## Use it in automated tests
+
+| Language | Install | Needs |
+|---|---|---|
+| [JavaScript](js-client/README.md) | `npm install --save-dev zpl-printer-client` | Node.js 18 or later |
+| [Python](python-client/README.md) | `pip install zpl-printer-client` | Python 3.9 or later |
+| Java, C#, PHP and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
 
 The [JavaScript client](js-client/README.md) waits for a label, reads its texts and barcodes, and compares it with a reference image:
 

@@ -221,25 +221,25 @@ jobs:
 
   badge:
     name: Show the version in the README
-    needs: release
-    if: ${{ !cancelled() && needs.release.result == 'success' && github.event_name != 'pull_request' }}
+    needs: [ release, npm, pypi ] # there is a badge for each of them
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.npm.result == 'success' && needs.pypi.result == 'success' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - name: Update the badge on master
+      - name: Update the badges on master
         run: |
           for _ in 1 2 3; do # master can move on meanwhile
             git fetch --quiet --depth 1 origin master
             git reset --quiet --hard FETCH_HEAD
-            node scripts/version.mjs --badge
+            node scripts/version.mjs --badges
             if git diff --quiet; then exit; fi
             sha=$(bash scripts/commit-changes.sh "Show the released version in the README")
             if gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/master" --silent -f "sha=$sha"; then exit; fi
           done
-          echo "::error::The badge of the README was not updated"
+          echo "::error::The badges of the README were not updated"
           exit 1
         env:
           GH_TOKEN: ${{ github.token }}
@@ -256,7 +256,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: master # it can have a new badge since this run was started
+          ref: master # it can have new badges since this run was started
       - name: Set the version on master, and release it
         run: |
           version=$(node scripts/version.mjs --bump)

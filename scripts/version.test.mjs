@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findSection, nextVersion, setBadge, setVersion } from './version.mjs';
+import { findSection, nextVersion, setBadges, setVersion } from './version.mjs';
 
 test('the changelog decides the next version', () => {
   assert.equal(nextVersion('6.1.2', '### Fixed\n- A bug.'), '6.1.3');
@@ -27,8 +27,11 @@ test('only the version of the package itself changes', () => {
   assert.equal(setVersion(project('6.0.0'), '6.0.0', '6.0.1'), project('6.0.1'));
 });
 
-test('the badge in the README gets the new version', () => {
-  const badge = (version) => `<img src="https://img.shields.io/badge/release-v${version}-blue" alt="Latest release">`;
-  assert.equal(setBadge(badge('6.2.0'), '6.10.1'), badge('6.10.1'));
-  assert.throws(() => setBadge('No badge', '6.10.1'));
+test('the badges in the README get the new version', () => {
+  const badges = (version) =>
+    ['release', 'npm', 'PyPI']
+      .map((name) => `<img src="https://img.shields.io/badge/${name}-v${version}-blue" alt="${name}">`)
+      .join('\n');
+  assert.equal(setBadges(badges('6.2.0'), '6.10.1'), badges('6.10.1'));
+  assert.throws(() => setBadges(badges('6.2.0').replace('/npm-', '/other-'), '6.10.1'), /no npm badge/);
 });
