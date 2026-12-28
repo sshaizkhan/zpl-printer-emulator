@@ -113,11 +113,11 @@ For files with different label sizes, use the action once for each size, with `s
 | `js-client`, `python-client` | Folders of the JavaScript and the Python client |
 | `pid` | Process ID of the emulator, to stop it earlier |
 
-`v6` is always the latest version 6. An update can change how labels are rendered, so use a complete version such as `v6.4.0` if your tests compare images.
+`v6` is always the latest version 6. An update can change how labels are rendered, so use a complete version such as `v6.14.0` if your tests compare images. See [Choose when to update](versions.md).
 
 ## Example projects
 
-These are small but complete applications. Copy one to start:
+These are small but complete applications. Copy one to start. Their workflows use `@v6`; [set a complete version](versions.md) in yours, because the tests compare images.
 
 | | |
 |---|---|

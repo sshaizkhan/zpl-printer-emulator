@@ -162,6 +162,8 @@ The [GitHub Action](docs/github-action.md) shows mistakes in ZPL files at their 
 
 On GitLab, use the [templates for GitLab CI](docs/gitlab-ci.md).
 
+If your tests compare images, use a complete version such as `@v6.14.0`. This way, you [choose when to update](docs/versions.md).
+
 Complete projects to copy from: [shipping labels in Node.js](examples/node), [shelf labels in Python](examples/python), [pallet labels in Java](examples/java), [laboratory labels in C#](examples/csharp), [food labels in PHP](examples/php) and [pallet dispatch without duplicates in Go](examples/go).
 
 ### Guides
