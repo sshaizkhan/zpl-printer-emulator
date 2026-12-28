@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.13.2
 
 ### Fixed
 - `^B9` shortens long numbers like a printer. When the manufacturer code ends in 000, 100 or 200, such as in `2300000451`, the barcode was that of another product.
