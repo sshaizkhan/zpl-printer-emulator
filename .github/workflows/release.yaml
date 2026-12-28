@@ -1,16 +1,17 @@
 name: Release
 
-# After every merge into master:
-# - A version without a tag is released: all checks, the installers, the tag and the release.
-#   Windows apps then update themselves to it.
-# - Unreleased entries in the changelog set the next version, in a pull request that the workflow merges
-#   itself. It is released by a run of its own.
+# Every Tuesday, and at once with "Run workflow" for an urgent correction: unreleased entries in the changelog set the
+# next version, in a pull request that the workflow merges itself. It is released by a run of its own.
+# That run, or the next merge into master if it failed, releases a version without a tag: all checks, the installers,
+# the tag and the release. Windows apps then update themselves to it. Other merges only collect entries.
 # The README shows a version once it is released, and the Docker images follow the release too.
 # A pull request that changes how the installers are made builds them too, but publishes nothing.
 on:
   push:
     branches: [ master ]
-  workflow_dispatch: # by the last job, because a commit of a workflow starts no other one
+  schedule:
+    - cron: "17 14 * * 2" # in UTC. Early in the week, so that there is time for corrections
+  workflow_dispatch: # also by the last job, because a commit of a workflow starts no other one
   pull_request:
     paths:
       - .github/workflows/release.yaml
@@ -438,8 +439,8 @@ jobs:
 
   next-version:
     name: Set the next version
-    needs: [ version, release, badge ]
-    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.version.outputs.is-new == 'false' || needs.release.result == 'success') }}
+    needs: version
+    if: needs.version.outputs.is-new == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -449,19 +450,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: master # it can have new badges since this run was started
+          ref: master # there can be newer commits since this run was started
       - name: Set the version on master, and release it
         run: |
-          version=$(node scripts/version.mjs --bump)
-          if [ -z "$version" ]; then
-            echo "There is nothing to release"
-            exit
-          fi
-          result=0
-          bash scripts/merge-changes.sh "Set the version to $version" || result=$?
-          if [ "$result" = 2 ]; then exit; fi # the run for the newer commit does all of it
-          if [ "$result" != 0 ]; then exit "$result"; fi
-          gh workflow run release.yaml --ref master
-          gh workflow run pages.yaml --ref master # the merge of this job does not start it, and it shows the version
+          for _ in 1 2 3; do # master can move on meanwhile
+            git fetch --quiet --depth 1 origin master
+            git reset --quiet --hard FETCH_HEAD
+            version=$(node scripts/version.mjs --bump)
+            if [ -z "$version" ]; then
+              echo "There is nothing to release"
+              exit
+            fi
+            result=0
+            bash scripts/merge-changes.sh "Set the version to $version" || result=$?
+            if [ "$result" = 0 ]; then
+              gh workflow run release.yaml --ref master
+              gh workflow run pages.yaml --ref master # the merge of this job does not start it, and it shows the version
+              exit
+            fi
+            if [ "$result" != 2 ]; then exit "$result"; fi
+          done
+          echo "::error::The version was not set. Run this workflow again"
+          exit 1
         env:
           GH_TOKEN: ${{ github.token }}

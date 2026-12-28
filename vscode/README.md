@@ -4,6 +4,10 @@ See your Zebra ZPL II labels in VS Code while you type, and find mistakes before
 
 ![The ZPL of a shipping label with the label beside it: a mistake is underlined and corrected, and a text is added](https://raw.githubusercontent.com/sshaizkhan/zpl-printer-emulator/master/docs/images/vscode.gif)
 
+## Install
+
+Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer). It is not on Open VSX, which VSCodium and some other editors use. For these, download the `.vsix` file of the [latest release](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest) and choose "Install from VSIX..." in the menu of the Extensions view. Such an installation does not update itself.
+
 ## What it does
 
 - **Preview:** open a `.zpl` file and click the preview button at the top right, or press `Ctrl+K V` (`Cmd+K V` on a Mac). The label follows every change. Files with several labels, stored formats, graphics and serial numbers work too.
