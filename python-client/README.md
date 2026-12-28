@@ -14,48 +14,33 @@ pip install "git+https://github.com/sshaizkhan/zpl-printer-emulator#subdirectory
 
 ## Example
 
-It works with any test runner. This is [pytest](https://pytest.org):
+It works with any test runner. For [pytest](https://pytest.org) there is a [fixture](#pytest), `pip install "zpl-printer-client[pytest]"`:
 
 ```python
 import pytest
-from zpl_printer_client import ZplPrinter
 from my_application import print_order
 
 
-@pytest.fixture(scope="session")
-def shared_printer():
-    ZplPrinter("http://localhost:4000").ready()  # waits until the emulator has started
-    with ZplPrinter.create("http://localhost:4000", width=4, height=6) as printer:
-        yield printer
+def test_an_order_label_has_its_number_and_barcode(zpl_printer):
+    print_order(42, host=zpl_printer.host, port=zpl_printer.port)
 
-
-@pytest.fixture
-def printer(shared_printer):
-    shared_printer.clear_faults()
-    shared_printer.clear()
-    return shared_printer
-
-
-def test_an_order_label_has_its_number_and_barcode(printer):
-    print_order(42, host="localhost", port=printer.port)
-
-    label = printer.wait_for_label(barcode="00000042")
+    label = zpl_printer.wait_for_label(barcode="00000042")
     assert "Order 42" in label.texts
     label.match_reference("tests/labels/order.png")
 
 
-def test_the_label_is_printed_after_paper_is_refilled(printer):
-    printer.set_faults(paper_out=True)
-    print_order(43, host="localhost", port=printer.port)
+def test_the_label_is_printed_after_paper_is_refilled(zpl_printer):
+    zpl_printer.set_faults(paper_out=True)
+    print_order(43, host=zpl_printer.host, port=zpl_printer.port)
 
-    printer.set_faults(paper_out=False)
-    printer.wait_for_label(text="Order 43")
+    zpl_printer.set_faults(paper_out=False)
+    zpl_printer.wait_for_label(text="Order 43")
 
 
-def test_an_order_fails_when_the_connection_breaks(printer):
-    printer.set_faults(drop_after=20)
+def test_an_order_fails_when_the_connection_breaks(zpl_printer):
+    zpl_printer.set_faults(drop_after=20)
     with pytest.raises(ConnectionError):
-        print_order(44, host="localhost", port=printer.port)
+        print_order(44, host=zpl_printer.host, port=zpl_printer.port)
 ```
 
 If no label arrives, the error tells why:
@@ -67,7 +52,62 @@ Printed:
 - text 'Order 42', code128 '42'
 ```
 
+Without pytest, make the printer yourself:
+
+```python
+from zpl_printer_client import ZplPrinter
+
+with ZplPrinter.create("http://localhost:4000", width=4, height=6) as printer:
+    print_order(42, host=printer.host, port=printer.port)
+    printer.wait_for_label(text="Order 42")
+```
+
 `ZplPrinter.create()` adds a printer with its own TCP port and labels, so tests that run in parallel do not see each other's labels. It is removed at the end of the `with` statement. If the emulator runs in Docker without host networking, publish the ports of these printers too. They count up from 9100. To use the first printer of the emulator instead, write `ZplPrinter("http://localhost:4000")`.
+
+## pytest
+
+The fixture `zpl_printer` is a `ZplPrinter` of its own for each test, also with [pytest-xdist](https://pypi.org/project/pytest-xdist/). It is removed after the test, however that ends. The marker `zpl_printer` changes its [settings](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/api.md#settings), for a test, a class or a module:
+
+```python
+@pytest.mark.zpl_printer(width=50, height=30, unit="3", density="12")
+def test_a_shelf_label(zpl_printer): ...
+```
+
+| Option | In `pytest.ini` | Meaning |
+|---|---|---|
+| `--zpl-url=URL` | `zpl_url` | Address of the emulator. Without it, the environment variable `ZPL_PRINTER_URL` or `http://127.0.0.1:4000` |
+| `--zpl-attach=ID` | `zpl_attach` | Use an [existing printer](#fixed-ports) |
+| `--zpl-port=PORT` | `zpl_port` | Its port outside of the container |
+| `--zpl-artifacts=FOLDER` | `zpl_artifacts` | Save what was printed [when a test fails](#when-a-test-fails) |
+| `--zpl-artifacts-zpl` | | Save the ZPL too |
+
+The password is only read from the environment variable `ZPL_PRINTER_PASSWORD`, so that it is not in a file or a log.
+
+The printer stays if pytest itself is killed. [pytest-timeout](https://pypi.org/project/pytest-timeout/) does that with its method `thread`, which is the only one on Windows. Such a printer has the name of its test, and does not disturb other tests. Remove it in the web app.
+
+### Fixed ports
+
+In Docker without host networking, your tests only reach the ports that you publish. There are two ways:
+
+- **Publish a port for each printer.** New printers take the first free port from 9100, and the first printer of the emulator has 9100. This is enough for up to four parallel tests:
+
+  ```bash
+  docker run -d -p 4000:4000 -p 9100-9104:9100-9104 ghcr.io/sshaizkhan/zpl-printer-emulator
+  ```
+
+- **Use the printer that is there.** With only port 9100 published, run `pytest --zpl-attach=printer-1`, which is the first printer. The IDs of others are in the answer of `/api/printers`. If the port has another number outside, such as with `-p 19100:9100`, add `--zpl-port=19100`.
+
+An existing printer is never removed. Its labels, waiting jobs and faults are, before and after each test, so do not use one with labels that you need. Its settings are put back after the test. What your application has stored in it (`^DF`, `~DG`) and settings that it sent as ZPL, such as `^PW`, stay. Parallel tests cannot share it, so they fail with `-n 2` or more.
+
+### When a test fails
+
+`--zpl-artifacts=FOLDER` saves these files in a folder for each failed test:
+
+- `label-1.png` and so on: the labels, oldest first
+- `diff.png`: the differences, if the label did not match its reference image
+- `status.json`: how many labels were printed or wait, the faults, and the size and connection settings. It has no texts or barcodes of the labels, and no ZPL
+
+The images show what is on the labels, so think of personal data before you publish them.
 
 ## Barcodes
 
@@ -143,7 +183,7 @@ Every time is in seconds.
 | `wait_for_labels(count, text=..., barcode=..., timeout=10)` | Wait for several labels |
 | `set_faults(...)`, `clear_faults()` | Simulate `paused`, `paper_out`, `head_open`, `ribbon_out`, `head_too_hot`, `motor_too_hot`, `cutter_fault`, `paper_jam` or `rewind_fault`, or a [bad connection](#bad-connections) |
 | `status()` | See how many labels a fault holds |
-| `port` | The TCP port to print to |
+| `host`, `port` | The address to print to. `host` is the one in the URL of the emulator |
 | `config()`, `configure(...)` | Read or change the [settings](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/api.md#settings), such as `width=2` |
 | `start()`, `stop()` | Switch the TCP port on or off |
 | `ZplPrinter.create(url, ...)`, `remove()` | Add and remove a printer |

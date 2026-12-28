@@ -10,6 +10,7 @@ Prints price labels for a supermarket shelf from a price list. It only needs Pyt
 | [`products.csv`](products.csv) | The price list |
 | [`shelf_labels.py`](shelf_labels.py) | Checks the barcodes, and fills in a layout for each product with `^XF` and `^FN` |
 | [`test/test_shelf_labels.py`](test/test_shelf_labels.py) | Tests with a virtual printer |
+| [`test/pytest_shelf_labels.py`](test/pytest_shelf_labels.py) | Some of them with [pytest](../../python-client/README.md#pytest) |
 | [`.github/workflows/labels.yaml`](.github/workflows/labels.yaml) | Checks the layouts, runs the tests and attaches the labels on GitHub |
 
 ## Try it
@@ -32,6 +33,16 @@ The emulator must be running. The tests add a printer of their own:
 
 ```bash
 python -m unittest discover -s test
+```
+
+Or with pytest, which adds a printer for each test:
+
+```bash
+pip install "../../python-client[pytest]"
+```
+
+```bash
+python -m pytest test/pytest_shelf_labels.py
 ```
 
 After you change a layout, look at the new labels and accept them:

@@ -7,6 +7,7 @@ out/
 __pycache__/
 .mypy_cache/
 .ruff_cache/
+.pytest_cache/
 *.actual.png
 *.diff.png
 .DS_Store

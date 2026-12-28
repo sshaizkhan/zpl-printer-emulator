@@ -40,6 +40,8 @@ So is the Python client:
 python -m unittest discover -s python-client/test
 ```
 
+The tests of its pytest plugin are skipped unless you `pip install pytest pytest-xdist pytest-timeout`.
+
 The GitHub Action needs the first two above as well:
 
 ```bash

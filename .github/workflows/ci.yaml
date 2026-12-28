@@ -127,8 +127,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
-      - run: pip install "${{ steps.printer.outputs.python-client }}"
+      - run: pip install "${{ steps.printer.outputs.python-client }}[pytest]"
       - run: python -m unittest discover -s test
+        working-directory: examples/python
+      - run: python -m pytest test/pytest_shelf_labels.py
         working-directory: examples/python
       - name: Print to the port of the action, and find the label in its folder
         shell: bash
@@ -207,8 +209,17 @@ jobs:
         working-directory: web/server
       - name: Install it as a package
         run: pip install ./python-client
-      - name: Test the installed package
+      - name: Test the installed package, without pytest
         run: python -m unittest discover -s python-client/test
+        env:
+          TEST_INSTALLED: 1
+      - name: Install the wheel with the pytest plugin
+        run: |
+          pip wheel --no-deps -w dist ./python-client
+          pip install --force-reinstall "$(ls "$PWD"/dist/*.whl)[pytest]" pytest-xdist pytest-timeout
+          pytest --help | grep -e --zpl-url
+      - name: Test the pytest plugin
+        run: python python-client/test/test_pytest_plugin.py
         env:
           TEST_INSTALLED: 1
       - name: Lint and check the types

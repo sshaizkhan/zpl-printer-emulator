@@ -300,6 +300,11 @@ class ZplPrinter:
             self.remove()
 
     @property
+    def host(self) -> str:
+        """The host to print to: the one in the address of the emulator."""
+        return urlsplit(self.url).hostname or ""
+
+    @property
     def port(self) -> int:
         """The TCP port to print to."""
         return int(self.config()["port"])
