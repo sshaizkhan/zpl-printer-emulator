@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.14.0
 
 ### Added
 - An [extension for VS Code](vscode/README.md): it shows the labels of a `.zpl` file while you type, marks mistakes, and lists and explains the commands. It works offline. Install the `.vsix` file of the release.
