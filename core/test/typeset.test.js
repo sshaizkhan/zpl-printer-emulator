@@ -90,6 +90,42 @@ test('barcodes and images that are justified to the right end at x', async () =>
   const image = '^GFA,8,8,1,FF818181818181FF^FS';
   await assertSame(`^FT300,300,1${image}`, `^FT292,300${image}`);
   await assertSame(`^FO300,300,1${image}`, `^FO292,300${image}`);
+  await assertSame(`^FT4,300,1${image}`, `^FT0,300${image}`); // it stays on the label
+  await assertSame(`^FO4,300,1${image}`, `^FO0,300${image}`);
+});
+
+test('a barcode that is read from outside the label is cut off, and others stay on it', async () => {
+  // As measured with Labelary
+  for (const [code, height] of [
+    ['^BY2^BC#,60,N^FD1234', 60],
+    ['^BY2^B1#,N,60,Y^FD1234', 79],
+    ['^BY2^BZ#,40,Y^FD12345', 59],
+  ]) {
+    const field = (turn) => `^FO20,100,1${code.replace('#', turn)}^FS`;
+    const long = code.includes('BC') ? 158 : code.includes('B1') ? 154 : 157; // dots
+    await assertInk(field('N'), [0, 100, long - 1, null], 0);
+    await assertInk(field('R'), [0, 100, 19, 99 + long], 0);
+    await assertInk(field('I'), [null, null, 19, 159 - (code.includes('BZ') ? 20 : 0)], 0);
+    await assertInk(field('B'), [0, 100, height, 99 + long], 1);
+  }
+  await assertInk('^FT200,50,1^BY2^BCR,60,N^FD1234^FS', [200, 0, 259, 157], 0);
+});
+
+test('text blocks, and texts from top to bottom, are turned and justified like on a printer', async () => {
+  const paper = { ...defaults, width: '4', height: '4' };
+  // As measured with Labelary
+  for (const [zpl, expected] of [
+    ['^FT400,400^A0R,40^TBR,200,100^FDTest abc defg^FS', [413, 401, 499, 532]],
+    ['^FT400,400,1^A0R,40^TBR,200,100^FDTest abc defg^FS', [413, 266, 499, 397]],
+    ['^FT400,400,1^A0I,40^TBI,200,100^FDTest abc defg^FS', [402, 413, 533, 499]],
+    ['^FT400,400^A0B,40^TBB,200,100^FDTest abc defg^FS', [300, 267, 386, 398]],
+    ['^FT400,400,1^A0N,40^FPV^FDTe^FS', [361, 370, 378, 440]],
+    ['^FO400,300,1^A0I,40^FPV^FDTe^FS', [451, 309, 468, 379]],
+    ['^FO400,300,1^A0B,40^FB300,3,5^FDTest abc defg hij klmn^FS', [310, 333, 384, 598]],
+    ['^FO400,300,1^A0B,40^FB300,3,0,C^FDTest abc defg hij klmn^FS', [320, 324, 389, 589]],
+  ]) {
+    await assertInk(zpl, expected, 2, paper);
+  }
 });
 
 test('a turned field that is justified to the right ends at its position', async () => {
@@ -149,10 +185,10 @@ async function assertInk(zpl, expected, tolerance = 3, paper) {
 
 test('^FT is the bottom of the short bars of EAN and UPC', async () => {
   for (const [code, long] of Object.entries({
-    'E#,60,N^FD123456789012': 12,
-    'E#,60,Y^FD123456789012': 12,
-    '8#,60,N^FD1234567': 12,
-    'U#,60,N^FD12345678901': 12,
+    'E#,60,N^FD123456789012': 13,
+    'E#,60,Y^FD123456789012': 13,
+    '8#,60,N^FD1234567': 13,
+    'U#,60,N^FD12345678901': 13,
     '9#,60,N^FD1230000045': 13,
   })) {
     const [upright, up] = ['N', 'B'].map((turn) => `^BY2^B${code.replace('#', turn)}^FS`);
