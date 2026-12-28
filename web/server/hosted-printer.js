@@ -51,6 +51,7 @@ class HostedPrinter extends EventEmitter {
     this.settings = settings;
     this.labels = []; // newest first
     this.renderErrors = []; // since the labels were last cleared
+    this.lastChange = Promise.resolve(); // of the settings, see _inTurn()
     this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath, files, waiting });
     this._forwardEvents();
   }
@@ -77,15 +78,19 @@ class HostedPrinter extends EventEmitter {
     return { waiting, heldBy, reason: describeFaults(heldBy) };
   }
 
-  async start() {
-    const error = await this.virtual.start();
-    if (error) throw new HttpError(409, error);
-    this._saveSettings({ isOn: true });
+  start() {
+    return this._inTurn(async () => {
+      const error = await this.virtual.start();
+      if (error) throw new HttpError(409, error);
+      this._saveSettings({ isOn: true });
+    });
   }
 
   stop() {
-    this.virtual.stop();
-    this._saveSettings({ isOn: false });
+    return this._inTurn(() => {
+      this.virtual.stop();
+      this._saveSettings({ isOn: false });
+    });
   }
 
   remove() {
@@ -93,7 +98,10 @@ class HostedPrinter extends EventEmitter {
     this.emit('removed');
   }
 
-  /** Change settings. Others than those a client may change are ignored. */
+  /**
+   * Change settings. Others than those a client may change are ignored. Changes nothing if the printer is on and
+   * cannot listen at its new address.
+   */
   async configure(changes) {
     const settings = Object.fromEntries(
       CONFIGURABLE.filter((key) => changes?.[key] !== undefined).map((key) => [
@@ -101,26 +109,31 @@ class HostedPrinter extends EventEmitter {
         PARSERS[key] ? PARSERS[key](changes[key]) : changes[key],
       ])
     );
-    const { host, port } = this.settings;
-    this._saveSettings(settings);
-    if (this.virtual.running && (host !== this.settings.host || port !== this.settings.port)) {
-      this.virtual.stop();
-      await this.virtual.start();
-    }
+    await this._inTurn(async () => {
+      const { host, port } = { ...this.settings, ...settings };
+      if (this.virtual.running && (host !== this.settings.host || port !== this.settings.port)) {
+        await this._move({ host, port });
+      }
+      this._saveSettings(settings);
+    });
     this.virtual.update();
     this._announceSettings();
   }
 
-  /** Print ZPL. Resolves to the printer's reply once every label is printed or held. */
-  async print(zpl) {
+  /**
+   * Print ZPL. Resolves to the printer's reply once every label is printed or held.
+   * escapes: whether \n, \r, \t and \b are control characters, as in source code
+   */
+  async print(zpl, { escapes = false } = {}) {
     let response = '';
-    await this.virtual.receive(unescapeZpl(zpl), (reply) => (response = reply.toString()));
+    await this.virtual.receive(escapes ? unescapeZpl(zpl) : zpl, (reply) => (response = reply.toString()));
     return response;
   }
 
-  /** Find mistakes in ZPL without printing it. Positions are those in the given text. */
-  check(zpl) {
-    return this.virtual.check(zpl.replace(/\\[ntrb]/g, '\r\r')); // see unescapeZpl(), but of the same length
+  /** Find mistakes in ZPL without printing it. Positions are those in the given text. escapes: see print() */
+  check(zpl, { escapes = false } = {}) {
+    // Like unescapeZpl(), but of the same length
+    return this.virtual.check(escapes ? zpl.replace(/\\[ntrb]/g, '\r\r') : zpl);
   }
 
   get files() {
@@ -160,6 +173,27 @@ class HostedPrinter extends EventEmitter {
     this.renderErrors = [];
     this._message('labels-cleared');
     return removed;
+  }
+
+  // One after the other, because opening a port takes time
+  _inTurn(change) {
+    const result = this.lastChange.then(change);
+    this.lastChange = result.catch(() => {});
+    return result;
+  }
+
+  // Listen at another address, or still at the old one if that fails
+  async _move(address) {
+    const { host, port } = this.settings;
+    this.virtual.stop();
+    Object.assign(this.settings, address);
+    const error = await this.virtual.start();
+    if (!error) return;
+    Object.assign(this.settings, { host, port });
+    const errorBefore = await this.virtual.start();
+    if (!errorBefore) throw new HttpError(409, error);
+    this._saveSettings({ isOn: false });
+    throw new HttpError(409, `${error}. The printer is off, because its old address failed too: ${errorBefore}`);
   }
 
   _saveSettings(changes) {

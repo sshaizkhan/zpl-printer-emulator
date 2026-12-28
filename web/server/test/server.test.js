@@ -2,6 +2,7 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
+const { once } = require('node:events');
 const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
@@ -188,6 +189,24 @@ test('saving settings from a stale form keeps the counter and on/off state', asy
   assert.equal((await api('GET', '/api/config')).body.isOn, true);
 });
 
+test('ZPL is printed as it is over HTTP too, unless its escapes are asked for', async () => {
+  const zpl = '^XA^FDRack\\north\\top\\red\\bin^FS\n^FH^FD_5Cn^FS^XZ';
+  const sock = await connect();
+  sock.write(zpl);
+  await api('GET', '/api/labels/wait');
+  sock.destroy();
+  await api('POST', '/api/print', zpl, 'text/plain');
+  const [http, tcp] = (await api('GET', '/api/labels')).body;
+  for (const key of ['zpl', 'fields', 'image']) assert.deepEqual(http[key], tcp[key]);
+  assert.deepEqual(
+    http.fields.map(({ data }) => data),
+    ['Rack\\north\\top\\red\\bin', '\\n']
+  );
+
+  await api('POST', '/api/print?escapes=true', '^XA\\r\\n^FDA\\tB\\b^FS^XZ', 'text/plain');
+  assert.equal((await printed()).at(-1), '^XA\r\n^FDA\tB\b^FS^XZ');
+});
+
 test('printing without a text body is a client error', async () => {
   assert.equal((await api('POST', '/api/print', 'a=1', 'application/x-www-form-urlencoded')).status, 400);
 });
@@ -356,7 +375,8 @@ test('a single label can be removed', async () => {
 test('ZPL can be checked without printing it', async () => {
   const check = async (zpl) => api('POST', '/api/check', zpl, 'text/plain');
   const zpl = '^XA\\n^FO50,50^QQ^FDx^FS\n^XZ';
-  const { status, body } = await check(zpl);
+  assert.equal((await check(zpl)).body.problems.length, 2); // the text \\n too
+  const { status, body } = await api('POST', '/api/check?escapes=true', zpl, 'text/plain');
   assert.equal(status, 200);
   assert.deepEqual(
     body.problems.map(({ command, line, start, end }) => [command, line, zpl.slice(start, end)]),
@@ -397,6 +417,37 @@ test('a printer that is on moves to its new port', async () => {
     new Promise((resolve, reject) => net.connect(before, '127.0.0.1').on('connect', resolve).on('error', reject)),
     /ECONNREFUSED/
   );
+});
+
+test('a printer that cannot move to another address stays where it is', async (t) => {
+  const busy = net.createServer();
+  const port = String(await listen(busy));
+  t.after(() => busy.close());
+  const before = (await api('GET', '/api/config')).body;
+  const saved = () => JSON.parse(fs.readFileSync(path.join(configDir, 'config.json'), 'utf8')).printers[0];
+
+  for (const address of [{ port }, { host: '192.0.2.1' }]) {
+    const { status, body } = await api('POST', '/api/config', { ...address, name: 'Moved' });
+    assert.equal(status, 409);
+    assert.match(body.error, /EADDRINUSE|EADDRNOTAVAIL/);
+    assert.deepEqual((await api('GET', '/api/config')).body, before);
+    assert.deepEqual(saved(), before);
+    const { tcpStatuses } = (await api('GET', '/api/printers')).body;
+    assert.deepEqual(tcpStatuses[before.id], { running: true, host: before.host, port: before.port });
+    const sock = await connect();
+    sock.write('^XA^FDstill here^FS^XZ~HS');
+    await once(sock, 'data');
+    assert.match(sock.received, /^\x02030,/);
+    sock.destroy();
+  }
+  assert.equal((await api('GET', '/api/labels/wait?count=2&text=still')).status, 200);
+
+  // While it is off, the address is only checked when it starts
+  await api('POST', '/api/tcp/stop');
+  assert.equal((await api('POST', '/api/config', { port })).status, 200);
+  assert.equal((await api('POST', '/api/tcp/start')).status, 409);
+  await api('POST', '/api/config', { port: before.port });
+  assert.equal((await api('POST', '/api/tcp/start')).status, 200);
 });
 
 test('a client may give up while it waits for a label', async () => {

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { FileUp, SendHorizontal } from 'lucide-react';
 import { print } from '../../api';
+import { unescapeLines } from '../../clipboard';
 import { HELLO_WORLD, SHIPPING_LABEL } from '../../samples';
 import { attempt, useActivePrinter, useStore } from '../../store';
 import { useCheck } from '../../useCheck';
@@ -42,6 +43,15 @@ export default function SendPanel() {
     target.value = ''; // so that the same file can be loaded again
   };
 
+  const paste = (event) => {
+    const text = event.clipboardData.getData('text');
+    const unescaped = unescapeLines(text);
+    if (unescaped === text) return;
+    event.preventDefault();
+    // The browser inserts it, so that Ctrl + Z works
+    document.execCommand('insertText', false, unescaped);
+  };
+
   const sendOnCtrlEnter = (event) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) send();
   };
@@ -79,6 +89,7 @@ export default function SendPanel() {
           aria-label="ZPL"
           value={zpl}
           onChange={(event) => setZpl(event.target.value)}
+          onPaste={paste}
           onKeyDown={sendOnCtrlEnter}
           className="field flex-1"
           placeholder={'Labels and commands, such as\n^XA^FO50,50^A0N,60^FDHello^FS^XZ\n~HS'}
