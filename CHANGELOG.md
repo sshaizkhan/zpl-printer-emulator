@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.15.0
 
 ### Added
 - Limits for what a printer keeps: at most 100,000 waiting labels and 100 MB of ZPL that is not printed yet. More is refused with a reason, so a test that goes wrong no longer uses up the memory. Set lower limits to test [a full printer](docs/api.md#a-full-printer).

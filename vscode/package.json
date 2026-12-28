@@ -1,7 +1,7 @@
 {
   "name": "zpl-printer",
   "displayName": "ZPL Label Preview",
-  "version": "6.14.0",
+  "version": "6.15.0",
   "description": "Preview Zebra ZPL II labels while you type, and find mistakes before a printer does. Works offline.",
   "publisher": "sshaizkhan",
   "license": "ISC",
