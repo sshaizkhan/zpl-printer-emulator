@@ -11,6 +11,7 @@ out
 docs
 action.yml
 examples
+fixtures
 site
 templates
 vscode

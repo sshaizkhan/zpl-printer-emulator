@@ -1,0 +1,20 @@
+{
+  "shipment": "SHP-1001",
+  "pallets": [
+    {
+      "gtin": "14012345678908",
+      "product": "Tomato soup 400 ml",
+      "batch": "L2611-A",
+      "bestBefore": "2028-05-31",
+      "cases": 84
+    },
+    {
+      "gtin": "14012345678908",
+      "product": "Tomato soup 400 ml",
+      "batch": "L2611-B",
+      "bestBefore": "2028-06-30",
+      "cases": 84
+    },
+    { "gtin": "04012345678901", "product": "Pea soup 400 ml", "batch": "0007", "bestBefore": "2028-01-31", "cases": 7 }
+  ]
+}

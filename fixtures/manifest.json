@@ -1,0 +1,646 @@
+{
+  "format": 1,
+  "cases": [
+    {
+      "id": "gs1-pallet",
+      "proves": "A pallet label has the SSCC, the GTIN and the batch that the application gave it.",
+      "zpl": "examples/java/labels/pallet-label.zpl",
+      "printer": {
+        "width": "4",
+        "height": "6"
+      },
+      "values": {
+        "sender": "Nordsee Foods GmbH, Bremen",
+        "product": "Tomato soup 400 ml",
+        "sscc": "340123450000050012",
+        "gtin": "14012345678908",
+        "batch": "L2611-A",
+        "bestBefore": "2028-05-31",
+        "bestBeforeCode": "280531",
+        "cases": "84",
+        "casesCode": "84"
+      },
+      "expected": {
+        "labels": [
+          {
+            "texts": ["{{product}}", "{{batch}}", "{{sscc}}"],
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "(02){{gtin}}(15){{bestBeforeCode}}(37){{casesCode}}",
+                "decoded": "Code128 (02){{gtin}}(15){{bestBeforeCode}}(37){{casesCode}}"
+              },
+              {
+                "type": "code128",
+                "data": "(10){{batch}}",
+                "decoded": "Code128 (10){{batch}}"
+              },
+              {
+                "type": "code128",
+                "data": "(00){{sscc}}",
+                "decoded": "Code128 (00){{sscc}}"
+              }
+            ],
+            "reference": "examples/java/src/test/labels/pallet-label.png"
+          }
+        ]
+      },
+      "baseline": "The reference image of examples/java, rendered by the emulator."
+    },
+    {
+      "id": "gs1-leading-zeros",
+      "proves": "Zeros at the start of an SSCC and a GTIN, and a zero before an odd number of cases, are in the barcode.",
+      "zpl": "examples/java/labels/pallet-label.zpl",
+      "printer": {
+        "width": "4",
+        "height": "6"
+      },
+      "values": {
+        "sender": "Nordsee Foods GmbH, Bremen",
+        "product": "Pea soup 400 ml",
+        "sscc": "001234560000000018",
+        "gtin": "04012345678901",
+        "batch": "0007",
+        "bestBefore": "2028-01-02",
+        "bestBeforeCode": "280102",
+        "cases": "7",
+        "casesCode": "07"
+      },
+      "expected": {
+        "labels": [
+          {
+            "texts": ["{{gtin}}", "{{batch}}", "{{sscc}}"],
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "(02){{gtin}}(15){{bestBeforeCode}}(37){{casesCode}}",
+                "decoded": "Code128 (02){{gtin}}(15){{bestBeforeCode}}(37){{casesCode}}"
+              },
+              {
+                "type": "code128",
+                "data": "(10){{batch}}",
+                "decoded": "Code128 (10){{batch}}"
+              },
+              {
+                "type": "code128",
+                "data": "(00){{sscc}}",
+                "decoded": "Code128 (00){{sscc}}"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": "The data follows from the values. The layout is that of gs1-pallet, so there is no image."
+    },
+    {
+      "id": "gs1-wrong-check-digit",
+      "proves": "An SSCC with a wrong check digit is not the one in the barcode.",
+      "reason": "^BC in mode D calculates the check digit itself. The application recorded 340123450000010017, and a scanner reads 340123450000010016.",
+      "zpl": "examples/node/labels/shipping-label.zpl",
+      "printer": {
+        "width": "4",
+        "height": "6"
+      },
+      "values": {
+        "sender.name": "Blue Kettle Coffee",
+        "sender.street": "Harbour Street 12",
+        "sender.city": "20457 Hamburg",
+        "recipient.name": "Zoë Lindström",
+        "recipient.street": "Kungsgatan 44, 3rd floor",
+        "recipient.city": "411 15 Göteborg",
+        "recipient.country": "SWEDEN",
+        "parcel.number": "1",
+        "parcel.count": "1",
+        "parcel.weight": "2.4",
+        "order": "BK-10482",
+        "trackingUrl": "https://track.example.com/340123450000010017",
+        "sscc": "340123450000010017"
+      },
+      "expected": {
+        "labels": [
+          {
+            "barcodes": [
+              {
+                "type": "qrcode",
+                "data": "{{trackingUrl}}",
+                "decoded": "QRCode {{trackingUrl}}"
+              },
+              {
+                "type": "code128",
+                "data": "(00){{sscc}}",
+                "decoded": "Code128 (00)340123450000010016"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": "The check digit of 34012345000001001 is 6 by the rule of GS1.",
+      "limitations": ["The check of the emulator does not warn about it."]
+    },
+    {
+      "id": "shipping-label",
+      "proves": "A shipping label has both the tracking address in its QR Code and the SSCC in its Code 128.",
+      "zpl": "examples/node/labels/shipping-label.zpl",
+      "printer": {
+        "width": "4",
+        "height": "6"
+      },
+      "values": {
+        "sender.name": "Blue Kettle Coffee",
+        "sender.street": "Harbour Street 12",
+        "sender.city": "20457 Hamburg",
+        "recipient.name": "Zoë Lindström",
+        "recipient.street": "Kungsgatan 44, 3rd floor",
+        "recipient.city": "411 15 Göteborg",
+        "recipient.country": "SWEDEN",
+        "parcel.number": "1",
+        "parcel.count": "1",
+        "parcel.weight": "2.4",
+        "order": "BK-10482",
+        "trackingUrl": "https://track.example.com/340123450000010016",
+        "sscc": "340123450000010016"
+      },
+      "expected": {
+        "labels": [
+          {
+            "texts": ["{{recipient.name}}", "{{recipient.city}}", "{{order}}"],
+            "barcodes": [
+              {
+                "type": "qrcode",
+                "data": "{{trackingUrl}}",
+                "decoded": "QRCode {{trackingUrl}}"
+              },
+              {
+                "type": "code128",
+                "data": "(00){{sscc}}",
+                "decoded": "Code128 (00){{sscc}}"
+              }
+            ],
+            "reference": "examples/node/test/labels/shipping-label.png"
+          }
+        ]
+      },
+      "baseline": "The reference image of examples/node, rendered by the emulator."
+    },
+    {
+      "id": "international-address",
+      "proves": "An address in UTF-8 with Czech and Polish letters is printed completely, and fits.",
+      "zpl": "examples/node/labels/shipping-label.zpl",
+      "printer": {
+        "width": "4",
+        "height": "6"
+      },
+      "values": {
+        "sender.name": "Žluťoučký kůň s.r.o.",
+        "sender.street": "Dlouhá třída 12",
+        "sender.city": "602 00 Brno",
+        "recipient.name": "Łucja Świętosława Brzęczyszczykiewicz-Gżegżółka",
+        "recipient.street": "ul. Źródlana 7, piętro 3",
+        "recipient.city": "90-001 Łódź",
+        "recipient.country": "POLSKA",
+        "parcel.number": "2",
+        "parcel.count": "3",
+        "parcel.weight": "11.0",
+        "order": "BK-10483",
+        "trackingUrl": "https://track.example.com/340123450000010023",
+        "sscc": "340123450000010023"
+      },
+      "expected": {
+        "labels": [
+          {
+            "texts": ["{{sender.name}}", "{{recipient.name}}", "{{recipient.street}}", "{{recipient.city}}"],
+            "barcodes": [
+              {
+                "type": "qrcode",
+                "data": "{{trackingUrl}}",
+                "decoded": "QRCode {{trackingUrl}}"
+              },
+              {
+                "type": "code128",
+                "data": "(00){{sscc}}",
+                "decoded": "Code128 (00){{sscc}}"
+              }
+            ],
+            "reference": "fixtures/labels/international-address.png"
+          }
+        ]
+      },
+      "baseline": "Rendered by the emulator. The texts on the image were read and are those of the values.",
+      "limitations": ["Font 0 of a printer can lack letters that the font of the emulator has."]
+    },
+    {
+      "id": "letters-not-in-font",
+      "proves": "Greek and Cyrillic letters are in the ZPL but not on the label.",
+      "zpl": "examples/node/labels/shipping-label.zpl",
+      "printer": {
+        "width": "4",
+        "height": "6"
+      },
+      "values": {
+        "sender.name": "Žluťoučký kůň s.r.o.",
+        "sender.street": "Dlouhá třída 12",
+        "sender.city": "602 00 Brno",
+        "recipient.name": "Παράδειγμα Α.Ε.",
+        "recipient.street": "улица Примерная 5",
+        "recipient.city": "546 24 Θεσσαλονίκη",
+        "recipient.country": "GREECE",
+        "parcel.number": "2",
+        "parcel.count": "3",
+        "parcel.weight": "11.0",
+        "order": "BK-10485",
+        "trackingUrl": "https://track.example.com/340123450000010047",
+        "sscc": "340123450000010047"
+      },
+      "expected": {
+        "labels": [
+          {
+            "texts": ["{{sender.name}}", "{{recipient.name}}", "{{recipient.street}}", "{{recipient.city}}"],
+            "barcodes": [
+              {
+                "type": "qrcode",
+                "data": "{{trackingUrl}}",
+                "decoded": "QRCode {{trackingUrl}}"
+              },
+              {
+                "type": "code128",
+                "data": "(00){{sscc}}",
+                "decoded": "Code128 (00){{sscc}}"
+              }
+            ],
+            "reference": "fixtures/labels/letters-not-in-font.png"
+          }
+        ]
+      },
+      "baseline": "Rendered by the emulator. It shows what the emulator does, not what the label should look like.",
+      "limitations": [
+        "The check of the emulator does not warn about it.",
+        "A printer can have these letters in font 0, or needs a font that is stored with ~DY."
+      ],
+      "reason": "The font of the emulator for ^A0 does not have these letters, and leaves them out. Only the image shows it."
+    },
+    {
+      "id": "address-too-long",
+      "proves": "A name that needs more lines than its field has is found before it is printed.",
+      "reason": "The field of the name has two lines (^FB732,2). A printer prints the rest over the second one.",
+      "zpl": "examples/node/labels/shipping-label.zpl",
+      "printer": {
+        "width": "4",
+        "height": "6"
+      },
+      "values": {
+        "sender.name": "Blue Kettle Coffee",
+        "sender.street": "Harbour Street 12",
+        "sender.city": "20457 Hamburg",
+        "recipient.name": "Internationale Forschungsgesellschaft für Meereskunde, Abteilung für Tiefseebiologie und Probenlagerung",
+        "recipient.street": "Kungsgatan 44, 3rd floor",
+        "recipient.city": "411 15 Göteborg",
+        "recipient.country": "SWEDEN",
+        "parcel.number": "1",
+        "parcel.count": "1",
+        "parcel.weight": "2.4",
+        "order": "BK-10482",
+        "trackingUrl": "https://track.example.com/340123450000010016",
+        "sscc": "340123450000010016"
+      },
+      "expected": {
+        "problems": [
+          "warning ^FD The text does not fit in the 2 lines of ^FB, so printers print the rest over the last line"
+        ],
+        "labels": [
+          {
+            "texts": ["{{recipient.name}}"],
+            "barcodes": [
+              {
+                "type": "qrcode",
+                "data": "{{trackingUrl}}",
+                "decoded": "QRCode {{trackingUrl}}"
+              },
+              {
+                "type": "code128",
+                "data": "(00){{sscc}}",
+                "decoded": "Code128 (00){{sscc}}"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": "The number of lines, counted on the label. Only the name differs from shipping-label."
+    },
+    {
+      "id": "line-beside-barcode",
+      "proves": "A line with enough room beside a barcode does not disturb it. This is the control of line-over-barcode.",
+      "zpl": "fixtures/labels/line-near-barcode.zpl",
+      "printer": {
+        "width": "4",
+        "height": "2"
+      },
+      "values": {
+        "code": "PACK-42",
+        "lineX": "100"
+      },
+      "expected": {
+        "labels": [
+          {
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "{{code}}",
+                "decoded": "Code128 {{code}}"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": "The barcode has 80 dots free beside it, and Code 128 needs 20."
+    },
+    {
+      "id": "line-over-barcode",
+      "proves": "A barcode that is covered by a line is reported, although its data is in the ZPL.",
+      "reason": "The line covers bars, so the reader finds nothing.",
+      "zpl": "fixtures/labels/line-near-barcode.zpl",
+      "printer": {
+        "width": "4",
+        "height": "2"
+      },
+      "values": {
+        "code": "PACK-42",
+        "lineX": "260"
+      },
+      "expected": {
+        "problems": ["warning ^BC A scanner cannot read it, because something is printed over it"],
+        "labels": [
+          {
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "{{code}}",
+                "decoded": null
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": "Only lineX differs from line-beside-barcode."
+    },
+    {
+      "id": "stored-format-serial",
+      "proves": "A label that recalls a stored format prints three copies, each with the next number.",
+      "zpl": "fixtures/labels/bins.zpl",
+      "setup": ["fixtures/labels/bin-format.zpl"],
+      "printer": {
+        "width": "4",
+        "height": "2"
+      },
+      "values": {
+        "zone": "Zone C, café supplies",
+        "firstBin": "BIN-0099"
+      },
+      "expected": {
+        "labels": [
+          {
+            "texts": ["{{zone}}", "BIN-0099"],
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "BIN-0099",
+                "decoded": "Code128 BIN-0099"
+              }
+            ],
+            "reference": "fixtures/labels/bins.png"
+          },
+          {
+            "texts": ["{{zone}}", "BIN-0100"],
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "BIN-0100",
+                "decoded": "Code128 BIN-0100"
+              }
+            ]
+          },
+          {
+            "texts": ["{{zone}}", "BIN-0101"],
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "BIN-0101",
+                "decoded": "Code128 BIN-0101"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": "The numbers follow from ^SN and ^PQ. The image is rendered by the emulator."
+    },
+    {
+      "id": "stored-format-missing",
+      "proves": "A label that is sent before its stored format has nothing on it, and the reason is reported.",
+      "reason": "The setup of stored-format-serial is left out. The copies come out empty, as on a printer.",
+      "zpl": "fixtures/labels/bins.zpl",
+      "printer": {
+        "width": "4",
+        "height": "2"
+      },
+      "values": {
+        "zone": "Zone C, café supplies",
+        "firstBin": "BIN-0099"
+      },
+      "expected": {
+        "problems": ["error ^XF The format E:BIN.ZPL is not stored"],
+        "errors": ["The format E:BIN.ZPL is not stored"],
+        "labels": [{}, {}, {}]
+      },
+      "baseline": "The only difference from stored-format-serial is the missing setup."
+    },
+    {
+      "id": "paper-out",
+      "proves": "Without paper, the copies wait, and ~HS reports paper out and a waiting format. With new paper, each is printed once, in order.",
+      "zpl": "fixtures/labels/bins.zpl",
+      "setup": ["fixtures/labels/bin-format.zpl"],
+      "printer": {
+        "width": "4",
+        "height": "2",
+        "zplPaperOut": true
+      },
+      "values": {
+        "zone": "Zone C, café supplies",
+        "firstBin": "BIN-0099"
+      },
+      "query": "~HS",
+      "expected": {
+        "held": {
+          "waiting": 3,
+          "heldBy": ["zplPaperOut"]
+        },
+        "reply": "\u0002030,1,0,0406,001,0,0,0,000,0,0,0\u0003\r\n\u0002001,0,0,0,1,2,0,0,00000000,1,000\u0003\r\n\u00020000,0\u0003\r\n",
+        "labels": [
+          {
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "BIN-0099",
+                "decoded": "Code128 BIN-0099"
+              }
+            ]
+          },
+          {
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "BIN-0100",
+                "decoded": "Code128 BIN-0100"
+              }
+            ]
+          },
+          {
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "BIN-0101",
+                "decoded": "Code128 BIN-0101"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": "The layout of the reply is that of Zebra's programming guide, with paper out (1) and one format in the buffer (001).",
+      "limitations": ["The reply has not been compared with a printer. Some real ones do not answer during a fault."]
+    },
+    {
+      "id": "laboratory-label",
+      "proves": "The small Data Matrix of a tube has the number of the sample.",
+      "zpl": "examples/csharp/labels/sample-label.zpl",
+      "printer": {
+        "density": "12",
+        "width": "50",
+        "height": "25",
+        "unit": "3"
+      },
+      "values": {
+        "id": "S26-004711",
+        "patient": "Zoë Lindström",
+        "born": "1984-03-09",
+        "taken": "2026-11-02 08:45",
+        "test": "BLOOD COUNT",
+        "copies": "1"
+      },
+      "expected": {
+        "labels": [
+          {
+            "texts": ["{{id}}", "{{patient}}"],
+            "barcodes": [
+              {
+                "type": "datamatrix",
+                "data": "{{id}}",
+                "decoded": "DataMatrix {{id}}"
+              }
+            ],
+            "reference": "examples/csharp/test/labels/sample-label.png"
+          }
+        ]
+      },
+      "baseline": "The reference image of examples/csharp, rendered by the emulator."
+    },
+    {
+      "id": "symbologies",
+      "proves": "Ten barcodes on one label are all readable, and have the data and the check digits that they should.",
+      "zpl": "core/test/labels/barcodes.zpl",
+      "printer": {
+        "width": "4",
+        "height": "2"
+      },
+      "expected": {
+        "labels": [
+          {
+            "barcodes": [
+              {
+                "type": "code128",
+                "data": "12345678",
+                "decoded": "Code128 12345678"
+              },
+              {
+                "type": "code128",
+                "data": "(00)340123450000010016",
+                "decoded": "Code128 (00)340123450000010016"
+              },
+              {
+                "type": "code39",
+                "data": "CODE 39",
+                "decoded": "Code39 CODE 39"
+              },
+              {
+                "type": "ean13",
+                "data": "400638133393",
+                "decoded": "EAN13 4006381333931"
+              },
+              {
+                "type": "qrcode",
+                "data": "https://example.com/123",
+                "decoded": "QRCode https://example.com/123"
+              },
+              {
+                "type": "datamatrix",
+                "data": "Data Matrix",
+                "decoded": "DataMatrix Data Matrix"
+              },
+              {
+                "type": "pdf417",
+                "data": "PDF417 text",
+                "decoded": "PDF417 PDF417 text"
+              },
+              {
+                "type": "aztec",
+                "data": "Aztec",
+                "decoded": "Aztec Aztec"
+              },
+              {
+                "type": "gs1databar",
+                "data": "0123456789012",
+                "decoded": "DataBarOmni (01)01234567890128"
+              },
+              {
+                "type": "code128",
+                "data": "123",
+                "decoded": "Code128 123"
+              }
+            ],
+            "reference": "core/test/labels/barcodes.png"
+          }
+        ]
+      },
+      "baseline": "The reference image of core/test, rendered by the emulator. The check digits of EAN-13 and GS1 DataBar follow from GS1's rule."
+    },
+    {
+      "id": "unsupported-barcode",
+      "proves": "A barcode that the reader does not know is reported as unsupported, and not as read.",
+      "zpl": "fixtures/labels/unsupported.zpl",
+      "printer": {
+        "width": "4",
+        "height": "2"
+      },
+      "values": {
+        "bin": "123456"
+      },
+      "expected": {
+        "labels": [
+          {
+            "barcodes": [
+              {
+                "type": "msi",
+                "data": "{{bin}}",
+                "decoded": "unsupported"
+              },
+              {
+                "type": "code128",
+                "data": "{{bin}}",
+                "decoded": "Code128 {{bin}}"
+              }
+            ]
+          }
+        ]
+      },
+      "baseline": "ZXing does not read MSI, see docs/api.md.",
+      "limitations": ["Only the ZPL of the MSI barcode is checked, not its bars."]
+    }
+  ]
+}

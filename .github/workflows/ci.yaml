@@ -84,6 +84,8 @@ jobs:
       - run: npm test
         working-directory: js-client
       - run: node --test action/test/action.test.js
+      - name: Print the fixtures
+        run: node fixtures/run.mjs && node --test fixtures/run.test.mjs
 
   action:
     name: GitHub Action and examples (${{ matrix.name }})
@@ -156,6 +158,9 @@ jobs:
           - name: PHP
             folder: php
             test: composer install && composer test
+          - name: Go
+            folder: go
+            test: go vet . && go test .
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -172,6 +177,11 @@ jobs:
         if: matrix.folder == 'csharp'
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-go@v6
+        if: matrix.folder == 'go'
+        with:
+          go-version-file: examples/go/go.mod
+          cache-dependency-path: examples/go/go.sum
       - run: ${{ matrix.test }}
         working-directory: examples/${{ matrix.folder }}
 
