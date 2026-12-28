@@ -7,7 +7,7 @@ The images run on Intel and ARM machines, need no internet access, and are publi
 | `ghcr.io/sshaizkhan/zpl-printer-emulator` | Web UI, HTTP API and any number of printers |
 | `ghcr.io/sshaizkhan/zpl-printer-emulator:headless` | One printer without a UI or API, which can save labels to disk |
 
-Without a tag you get the latest version. Use a tag such as `6` or `6.5.0`, or `6-headless` and `6.5.0-headless`, to stay with one. An update can change how labels are rendered, so use a complete version if your tests compare images.
+Without a tag you get the latest version. Use a tag such as `6` or `6.14.0`, or `6-headless` and `6.14.0-headless`, to stay with one. An update can change how labels are rendered, so use a complete version if your tests compare images. See [Choose when to update](versions.md), also for digests.
 
 ## Web UI and API
 

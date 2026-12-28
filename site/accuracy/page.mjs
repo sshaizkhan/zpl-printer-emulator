@@ -150,7 +150,9 @@ ${Object.entries(DATA)
   <li><strong>Labelary is not a real printer either.</strong> The labels have not been compared with ones from a real
     printer. If yours prints something else, please
     <a href="https://github.com/sshaizkhan/zpl-printer-emulator/issues/new/choose">open an issue</a> with the ZPL and a
-    photo.</li>
+    photo. You can also
+    <a href="https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/printer-comparison.md">print and measure
+    our test labels</a>.</li>
 </ul>
 
 <h2 id="commands">All commands</h2>

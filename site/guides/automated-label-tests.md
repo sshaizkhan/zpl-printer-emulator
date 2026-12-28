@@ -129,7 +129,7 @@ This reads a perfect image in software. Test with your printer and your scanner 
 
 The first run saves the label as an image. Look at it, and commit it. Later runs fail if the label looks different, and save an image that shows where. After a change that you want, run the tests with `UPDATE_LABELS=1`.
 
-An update of the emulator can change how labels are rendered. Use a fixed version, such as `ghcr.io/sshaizkhan/zpl-printer-emulator:6.12.2`, to choose when that happens.
+An update of the emulator can change how labels are rendered. Use a fixed version, such as `ghcr.io/sshaizkhan/zpl-printer-emulator:6.14.0`, to [choose when that happens](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/versions.md).
 
 After an update, a test can fail although your label is still right. Versions 6.12.1 and 6.12.2 changed these on purpose, to match Labelary:
 

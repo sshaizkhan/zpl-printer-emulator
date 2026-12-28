@@ -2,6 +2,8 @@
 
 Bug reports and pull requests are welcome. For a rendering or printing bug, include the ZPL you sent.
 
+If you have a Zebra printer, [compare it with the emulator](docs/printer-comparison.md). This needs no programming.
+
 You need Node.js 20 or later.
 
 ## Web app (`web/`)

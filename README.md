@@ -15,7 +15,7 @@
 
 **ZPL Printer Emulator is a free, open source virtual Zebra printer.** It listens on TCP port 9100, renders the ZPL II labels it receives, and answers printer commands such as `~HS`, `^HH` and `! U1 getvar`. Use it to develop and test label printing without a printer, by hand or in CI.
 
-**[Try it in the browser](https://sshaizkhan.github.io/zpl-printer-emulator/)**, without installing anything. The online demo is the real emulator, but your own programs cannot print to it.
+**[Try it in the browser](https://sshaizkhan.github.io/zpl-printer-emulator/)**, without installing anything. The online demo is the real emulator, but your own programs cannot print to it. For that, [start it on your machine](#quick-start), or [use it in your tests and in CI](#use-it-in-automated-tests).
 
 ![Demo: a label sent to port 9100 appears in the web app, ~HS returns the printer status, with paper out a label waits until paper is loaded, and the strip of labels is torn off](docs/images/demo.gif)
 
@@ -52,6 +52,93 @@ echo '^XA^FO50,50^A0N,60,60^FDHello^FS^XZ' | nc -w 1 localhost 9100
 - **Desktop app:** the same interface in a window of its own, without the HTTP API. Download the installer for Windows, macOS or Linux from the [latest release](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest).
 - **Other label sizes, Compose, GitLab CI and headless mode:** see [Docker](docs/docker.md).
 - **Without Docker:** see [Contributing](CONTRIBUTING.md).
+
+## Preview labels in VS Code
+
+The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the editor while you type, marks mistakes, and explains each command. It renders on your machine, like the emulator. [Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer).
+
+![VS Code with the ZPL of a shipping label, and the label beside it: a mistake is underlined and corrected, and a text is added](docs/images/vscode.gif)
+
+## Use it in automated tests
+
+| Language | Install | Needs |
+|---|---|---|
+| [JavaScript](js-client/README.md) | `npm install --save-dev zpl-printer-client` | Node.js 18 or later |
+| [Python](python-client/README.md) | `pip install zpl-printer-client` | Python 3.9 or later |
+| Java, C#, PHP, Go and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
+
+The [JavaScript client](js-client/README.md) waits for a label, checks what a scanner reads from its barcodes, and compares it with a reference image:
+
+```js
+await printOrder(42);
+const label = await printer.waitForLabel({ text: 'Order 42' });
+await label.matchBarcodes(['00000042']);
+await label.matchReference('test/labels/order.png');
+```
+
+The [Python client](python-client/README.md) does the same:
+
+```python
+print_order(42)
+label = printer.wait_for_label(text="Order 42")
+label.match_barcodes(["00000042"])
+label.match_reference("test/labels/order.png")
+```
+
+Any other language can use the HTTP API. Wait for a label with an expected barcode, and [read](docs/api.md#read-the-barcodes) the barcodes in its image:
+
+```bash
+curl -s --fail-with-body 'localhost:4000/api/labels/wait?barcode=00000042'
+curl -s --fail-with-body localhost:4000/api/labels/latest/scan
+```
+
+Find mistakes in ZPL before a printer does, such as unknown commands or fields that are cut off. This also reads the barcodes in the image of the label, while waiting for a barcode looks at the data in the ZPL:
+
+```bash
+curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @label.zpl
+```
+
+Simulate a fault, and check how your application reacts. The label waits in the printer until there is paper again:
+
+```bash
+curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"zplPaperOut":true}'
+echo '^XA^FO50,50^A0N,60,60^FDOrder 43^FS^XZ' | nc -w 1 localhost 9100
+curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"zplPaperOut":false}'
+curl -s --fail-with-body 'localhost:4000/api/labels/wait?text=Order+43'
+```
+
+The [API reference](docs/api.md) lists every endpoint, setting and fault.
+
+### On GitHub
+
+The [GitHub Action](docs/github-action.md) shows mistakes in ZPL files at their line in a pull request, and gives your tests a printer:
+
+```yaml
+- uses: sshaizkhan/zpl-printer-emulator@v6
+  with:
+    files: labels/**/*.zpl
+- run: npm test # can print to localhost:9100
+```
+
+On GitLab, use the [templates for GitLab CI](docs/gitlab-ci.md).
+
+If your tests compare images, use a complete version such as `@v6.14.0`. This way, you [choose when to update](docs/versions.md).
+
+Complete projects to copy from: [shipping labels in Node.js](examples/node), [shelf labels in Python](examples/python), [pallet labels in Java](examples/java), [laboratory labels in C#](examples/csharp), [food labels in PHP](examples/php) and [pallet dispatch without duplicates in Go](examples/go).
+
+### Guides
+
+[GitHub Actions](https://sshaizkhan.github.io/zpl-printer-emulator/guides/test-zpl-in-github-actions/) · [Simulate paper out](https://sshaizkhan.github.io/zpl-printer-emulator/guides/simulate-paper-out/) · [Test without a printer](https://sshaizkhan.github.io/zpl-printer-emulator/guides/virtual-zebra-printer/) · [The reply to `~HS`](https://sshaizkhan.github.io/zpl-printer-emulator/guides/host-status-reply/) · [Convert ZPL to PNG](https://sshaizkhan.github.io/zpl-printer-emulator/guides/zpl-to-png/) · [Automated tests](https://sshaizkhan.github.io/zpl-printer-emulator/guides/automated-label-tests/)
+
+## Design labels and simulate faults
+
+The designer opens any ZPL file, and changes only the commands of what you move or edit. Texts can have variables such as `{{name}}` for your application to fill in, and a CSV file with values shows whether every row fits. It also makes stored formats (`^DF`) with numbered fields (`^FN`), and shows what to send to print them.
+
+The ZPL beside it completes commands, explains their parameters and underlines mistakes. Labels can be shared as a [link](docs/api.md#links-with-a-label) that contains them.
+
+| Label designer that works on the ZPL itself | Simulated faults |
+|---|---|
+| ![The label designer: elements to add, a shipping label with rulers and a selected barcode, its properties, and the ZPL with the same barcode marked beside an explanation of its command](docs/images/designer.png) | ![The web app with paper out: the printer holds a label, and the Faults panel shows the resulting ~HQES reply](docs/images/faults.png) |
 
 ## Supported ZPL II commands
 
@@ -96,91 +183,9 @@ A label is everything from `^XA` to `^XZ`, if it has something to print. Each co
 
 Other commands, and formats that only change settings such as `^XA^MNW^JUS^XZ`, are ignored and print nothing. Fields outside `^XA` and `^XZ` are reported as an error, so that a mistake in your ZPL does not go unnoticed.
 
-## Preview labels in VS Code
-
-The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the editor while you type, marks mistakes, and explains each command. It renders on your machine, like the emulator. [Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer).
-
-![VS Code with the ZPL of a shipping label, and the label beside it: a mistake is underlined and corrected, and a text is added](docs/images/vscode.gif)
-
-## Use it in automated tests
-
-| Language | Install | Needs |
-|---|---|---|
-| [JavaScript](js-client/README.md) | `npm install --save-dev zpl-printer-client` | Node.js 18 or later |
-| [Python](python-client/README.md) | `pip install zpl-printer-client` | Python 3.9 or later |
-| Java, C#, PHP, Go and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
-
-The [JavaScript client](js-client/README.md) waits for a label, checks what a scanner reads from its barcodes, and compares it with a reference image:
-
-```js
-await printOrder(42);
-const label = await printer.waitForLabel({ text: 'Order 42' });
-await label.matchBarcodes(['00000042']);
-await label.matchReference('test/labels/order.png');
-```
-
-The [Python client](python-client/README.md) does the same:
-
-```python
-print_order(42)
-label = printer.wait_for_label(text="Order 42")
-label.match_barcodes(["00000042"])
-label.match_reference("test/labels/order.png")
-```
-
-Any other language can use the HTTP API. Wait for a label with an expected barcode, and [read](docs/api.md#read-the-barcodes) the barcodes in its image:
-
-```bash
-curl -s --fail-with-body 'localhost:4000/api/labels/wait?barcode=00000042'
-curl -s --fail-with-body localhost:4000/api/labels/latest/scan
-```
-
-Find mistakes in ZPL before a printer does, such as unknown commands or fields that are cut off. The web app also shows them while you type:
-
-```bash
-curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @label.zpl
-```
-
-Simulate a fault, and check how your application reacts:
-
-```bash
-curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{"zplPaperOut":true}'
-```
-
-The [API reference](docs/api.md) lists every endpoint, setting and fault.
-
-### On GitHub
-
-The [GitHub Action](docs/github-action.md) shows mistakes in ZPL files at their line in a pull request, and gives your tests a printer:
-
-```yaml
-- uses: sshaizkhan/zpl-printer-emulator@v6
-  with:
-    files: labels/**/*.zpl
-- run: npm test # can print to localhost:9100
-```
-
-On GitLab, use the [templates for GitLab CI](docs/gitlab-ci.md).
-
-Complete projects to copy from: [shipping labels in Node.js](examples/node), [shelf labels in Python](examples/python), [pallet labels in Java](examples/java), [laboratory labels in C#](examples/csharp), [food labels in PHP](examples/php) and [pallet dispatch without duplicates in Go](examples/go).
-
-### Guides
-
-[GitHub Actions](https://sshaizkhan.github.io/zpl-printer-emulator/guides/test-zpl-in-github-actions/) · [Simulate paper out](https://sshaizkhan.github.io/zpl-printer-emulator/guides/simulate-paper-out/) · [Test without a printer](https://sshaizkhan.github.io/zpl-printer-emulator/guides/virtual-zebra-printer/) · [The reply to `~HS`](https://sshaizkhan.github.io/zpl-printer-emulator/guides/host-status-reply/) · [Convert ZPL to PNG](https://sshaizkhan.github.io/zpl-printer-emulator/guides/zpl-to-png/) · [Automated tests](https://sshaizkhan.github.io/zpl-printer-emulator/guides/automated-label-tests/)
-
-## Design labels and simulate faults
-
-The designer opens any ZPL file, and changes only the commands of what you move or edit. Texts can have variables such as `{{name}}` for your application to fill in, and a CSV file with values shows whether every row fits. It also makes stored formats (`^DF`) with numbered fields (`^FN`), and shows what to send to print them.
-
-The ZPL beside it completes commands, explains their parameters and underlines mistakes. Labels can be shared as a [link](docs/api.md#links-with-a-label) that contains them.
-
-| Label designer that works on the ZPL itself | Simulated faults |
-|---|---|
-| ![The label designer: elements to add, a shipping label with rulers and a selected barcode, its properties, and the ZPL with the same barcode marked beside an explanation of its command](docs/images/designer.png) | ![The web app with paper out: the printer holds a label, and the Faults panel shows the resulting ~HQES reply](docs/images/faults.png) |
-
 ## Limitations
 
-- **Rendering is close to a real printer, not identical.** Text uses substitute fonts unless you store your own. The [accuracy page](https://sshaizkhan.github.io/zpl-printer-emulator/accuracy/) shows every label command beside the same label from Labelary. To compare your own labels with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
+- **Rendering is close to a real printer, not identical.** Text uses substitute fonts unless you store your own. The [accuracy page](https://sshaizkhan.github.io/zpl-printer-emulator/accuracy/) shows every label command beside the same label from Labelary. Labels of a real printer are not compared yet: [help if you have one](docs/printer-comparison.md). To compare your own labels with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web app and its API have no login by default.** Set a [password](docs/api.md#password) to share them on a network. Printing to the TCP port never needs one, as on a real printer.
 - **Printed labels are kept in memory**, so the web app starts empty after a restart. To keep them, save them as files.
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open. The [profile](docs/api.md#printer-profiles) `silent-status` does that.
