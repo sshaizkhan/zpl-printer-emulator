@@ -208,10 +208,33 @@ jobs:
         if: github.event_name != 'pull_request' && vars.PUBLISH_VSCODE == 'true'
         run: npx vsce publish --oidc --skip-duplicate --packagePath dist/zpl-printer.vsix
         working-directory: vscode
-      - name: Publish it on Open VSX
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && vars.PUBLISH_OPEN_VSX == 'true' }}
-        run: npx ovsx publish --trusted-publishing --skip-duplicate --packagePath dist/zpl-printer.vsix
+
+  # A job of its own: a problem there does not keep the README from showing the version
+  open-vsx:
+    name: VS Code extension on Open VSX
+    needs: [ version, extension ]
+    if: ${{ !cancelled() && needs.extension.result == 'success' && github.event_name != 'pull_request' && vars.PUBLISH_OPEN_VSX == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci
         working-directory: vscode
+      - name: Publish the file of the release
+        run: |
+          gh release download "$TAG" --pattern "zpl-printer-vscode-${TAG#v}.vsix" --output extension.vsix
+          npx ovsx publish --trusted-publishing --skip-duplicate --packagePath extension.vsix
+        working-directory: vscode
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
 
   # Both packages are published without a token: npm and PyPI trust this workflow. Set the variables
   # PUBLISH_NPM and PUBLISH_PYPI of the repository to "true" once they do, see CONTRIBUTING.md.
@@ -261,8 +284,8 @@ jobs:
 
   badge:
     name: Show the version in the README
-    needs: [ release, npm, pypi ] # there is a badge for each of them
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.npm.result == 'success' && needs.pypi.result == 'success' && github.event_name != 'pull_request' }}
+    needs: [ release, npm, pypi, extension ] # there is a badge for each of them
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.npm.result == 'success' && needs.pypi.result == 'success' && needs.extension.result == 'success' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

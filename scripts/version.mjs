@@ -43,7 +43,7 @@ export function setVersion(text, from, to, count = 1) {
 
 /** Set the version of the badges in the README. Their address changes, so nobody gets an old image from a cache. */
 export function setBadges(readme, version) {
-  return ['release', 'npm', 'PyPI'].reduce((text, name) => {
+  return ['release', 'npm', 'PyPI', 'VS%20Code'].reduce((text, name) => {
     const badge = new RegExp(`(img\\.shields\\.io/badge/${name}-v)[\\d.]+(?=-)`);
     if (!badge.test(text)) throw new Error(`The README has no ${name} badge`);
     return text.replace(badge, `$1${version}`);

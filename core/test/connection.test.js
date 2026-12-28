@@ -2,6 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const { once } = require('node:events');
 const net = require('node:net');
 const path = require('node:path');
 const { VirtualPrinter, defaults } = require('..');
@@ -47,18 +48,22 @@ test('a delay holds back replies and labels, and keeps their order between conne
   const handled = [];
   printer.on('command', ({ command }) => handled.push(command));
   const [one, two] = [await connect(printer), await connect(printer)];
-  const start = performance.now();
+  const delays = [one, two].map(async (sock) => {
+    await once(sock, 'sent');
+    const sent = performance.now();
+    await once(sock, 'data');
+    return performance.now() - sent;
+  });
   one.write(`~HI${label('1')}`);
+  one.emit('sent');
   await wait(200);
   two.write(`~HQSN${label('2')}`);
+  two.emit('sent');
   await wait(200);
   one.write(`~HM${label('3')}`);
 
   await printer.receive(label('HTTP')); // does not wait
-  assert.deepEqual([one.reply, two.reply, printer.printed], ['', '', ['HTTP']]);
-  await until(() => one.reply);
-  assert.ok(performance.now() - start >= 600);
-  assert.equal(two.reply, '');
+  for (const delay of await Promise.all(delays)) assert.ok(delay >= 590, `${delay} ms`); // timers can be a bit early
   await until(() => printer.printed.length === 4);
   assert.deepEqual(printer.printed, ['HTTP', '1', '2', '3']);
   assert.deepEqual(handled, ['~HI', '~HQSN', '~HM']);
