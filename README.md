@@ -9,6 +9,7 @@
   <a href="https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest"><img src="https://img.shields.io/badge/release-v6.14.0-blue" alt="Latest release"></a>
   <a href="https://www.npmjs.com/package/zpl-printer-client"><img src="https://img.shields.io/badge/npm-v6.14.0-blue" alt="JavaScript client on npm"></a>
   <a href="https://pypi.org/project/zpl-printer-client/"><img src="https://img.shields.io/badge/PyPI-v6.14.0-blue" alt="Python client on PyPI"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer"><img src="https://img.shields.io/badge/VS%20Code-v6.14.0-blue" alt="Extension on the Visual Studio Marketplace"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-blue" alt="License: ISC"></a>
 </p>
 
@@ -97,7 +98,7 @@ Other commands, and formats that only change settings such as `^XA^MNW^JUS^XZ`, 
 
 ## Preview labels in VS Code
 
-The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the editor while you type, marks mistakes, and explains each command. It renders on your machine, like the emulator.
+The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the editor while you type, marks mistakes, and explains each command. It renders on your machine, like the emulator. [Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer).
 
 ![VS Code with the ZPL of a shipping label, and the label beside it: a mistake is underlined and corrected, and a text is added](docs/images/vscode.gif)
 

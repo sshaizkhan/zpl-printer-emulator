@@ -29,7 +29,7 @@ test('only the version of the package itself changes', () => {
 
 test('the badges in the README get the new version', () => {
   const badges = (version) =>
-    ['release', 'npm', 'PyPI']
+    ['release', 'npm', 'PyPI', 'VS%20Code']
       .map((name) => `<img src="https://img.shields.io/badge/${name}-v${version}-blue" alt="${name}">`)
       .join('\n');
   assert.equal(setBadges(badges('6.2.0'), '6.10.1'), badges('6.10.1'));
