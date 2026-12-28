@@ -46,7 +46,7 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - name: Test the version script, and that the desktop app takes over old settings
-        run: node --test scripts/version.test.mjs scripts/merge-changes.test.mjs desktop/old-settings.test.js
+        run: node --test scripts/version.test.mjs scripts/merge-changes.test.mjs scripts/release-report.test.mjs desktop/old-settings.test.js
       - name: Lint
         run: yarn lint
       - name: Check the formatting

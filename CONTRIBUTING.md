@@ -304,5 +304,6 @@ Everything else happens by itself. After a merge into `master` with such entries
 - A merge without entries releases nothing. To release several changes together, add their entries with the last one.
 - If a check or an installer fails, nothing is published: re-run the failed job.
 - A release does not wait for the macOS workflow, because GitHub often has no free Mac.
+- The page of the run shows a table with each channel, such as npm or NuGet: whether it is turned on, whether its job has published the version, and whether everybody can get exactly that version. The job **Report where the version is available** fails if a channel that is turned on was left out. "Not visible yet" is no failure, because a registry can take longer. Run the workflow **Check a release** to look again. It publishes nothing.
 
 The rules for `master` can require a pull request and signed commits, but no approval, because nobody approves these pull requests. "Allow GitHub Actions to create and approve pull requests" has to be on in Settings, Actions, General.

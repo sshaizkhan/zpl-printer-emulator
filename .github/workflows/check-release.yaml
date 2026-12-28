@@ -1,0 +1,25 @@
+name: Check a release
+
+# Shows where a version is available, on the page of the run. It publishes nothing, so it can run as often as needed,
+# such as when a registry took longer to show a version than the Release workflow waited.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Such as 6.15.0. Without one, the current version
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Report where the version is available
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/release-report.mjs --check "${VERSION:-$(node -p "require('./package.json').version")}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARS: ${{ toJSON(vars) }}
+          VERSION: ${{ inputs.version }}
