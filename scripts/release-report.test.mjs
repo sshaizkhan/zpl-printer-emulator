@@ -27,16 +27,28 @@ const ANSWERS = [
 ];
 const everything = async (url) => (ANSWERS.find(([part]) => url.includes(part))?.[1] ?? notFound)();
 const nothing = async (url) => (url.includes('/token') ? json({ token: 'x' }) : notFound());
-const once = { intervalMs: 1 };
+
+/** A time that only moves while waitFor() waits: { now, pause, waits }. */
+function createTime() {
+  let time = 1000;
+  const waits = [];
+  const pause = async (ms) => {
+    waits.push(ms);
+    time += ms;
+  };
+  return { now: () => time, pause, waits };
+}
 
 /** The state of npm after a run. */
 function afterRun({ result = 'success', published = 'success', fetchUrl = everything, vars, isNew = true, ...others }) {
+  const { now, pause } = others.time ?? createTime();
   return inspect(channelOf('npm'), VERSION, {
     vars: vars ?? { PUBLISH_NPM: 'true' },
     run: { needs: { npm: { result, outputs: { published } } }, isNew, found: [], ...others.run },
     fetchUrl,
-    waitMs: 20,
-    ...once,
+    waitMs: 60000,
+    now,
+    pause,
   });
 }
 
@@ -70,14 +82,35 @@ test('what this run has published is verified, and what was there before is told
 test('a version that shows up later is waited for, but not forever', async () => {
   let calls = 0;
   const late = async (url) => (++calls < 3 ? notFound() : everything(url));
-  assert.equal((await afterRun({ fetchUrl: late })).state, 'verified');
-  assert.equal(calls, 3);
+  const time = createTime();
+  assert.equal((await afterRun({ fetchUrl: late, time })).state, 'verified');
+  assert.deepEqual([calls, time.waits], [3, [15000, 15000]]);
 
-  const { state, isFound } = await afterRun({ fetchUrl: nothing });
+  const forever = createTime();
+  const { state, isFound } = await afterRun({ fetchUrl: nothing, time: forever });
   assert.deepEqual([state, isFound], ['pending', false]);
+  assert.deepEqual(forever.waits, [15000, 15000, 15000, 15000]); // a minute
   const broken = await afterRun({ fetchUrl: async () => new Response(null, { status: 503 }) });
   assert.deepEqual([broken.state, broken.isFound], ['pending', null]);
   assert.match(broken.details, /HTTP 503/);
+});
+
+test('the last look is at the end of the time, and none comes after it', async () => {
+  const looks = async (waitMs) => {
+    const { now, pause } = createTime();
+    const start = now();
+    const times = [];
+    const fetchUrl = async () => {
+      times.push(now() - start);
+      throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
+    };
+    const found = await waitFor(channelOf('npm'), VERSION, { fetchUrl, waitMs, intervalMs: 10, now, pause });
+    assert.deepEqual(found, { isFound: false, problem: 'ECONNRESET' });
+    return times;
+  };
+  assert.deepEqual(await looks(0), [0]);
+  assert.deepEqual(await looks(19), [0, 10]);
+  assert.deepEqual(await looks(20), [0, 10, 20]);
 });
 
 test('a channel that is turned off is no problem, also when its package was built', async () => {
