@@ -2,15 +2,10 @@
  * Reads the labels in ZPL for the designer. The ZPL itself is the design: a field knows where it stands in the
  * text, so that a change only touches the commands that it is about.
  */
+import { CONTENT, SETUP, tokenize as readTokens } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
 
-// The tokens of core/check/tokens.js, which browsers cannot import
-const TOKENS = /CT~~CD,~CC\^~CT~|\^F[DVX][^^]*|[\^~][^^~]*/gi;
-const NAME = /^[\^~](A@|A|[A-Z][A-Z0-9])/i;
-const CONTENT = /^(?:F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF)$/; // makes a field print something
 const RECALLS = /^(?:XG|IM|IL)$/;
-/** Settings that also count for the fields after them. */
-export const SETUP = /^(?:BY|CF|CI|CW|FE|FW|LH|LR|MU|PA)$/;
 const BETWEEN = /^(?:FX|DF|LL|LS|LT|MC|MD|MM|MN|MT|PM|PO|PQ|PR|PW|JM|JU|JZ|SD|PH|PP|PF|PS|LF|HT|FL|SE)$/;
 const BARCODE = /^B(?!Y)[A-Z0-9]$/;
 const FONT = /^(?:A@|CW)$/;
@@ -30,26 +25,18 @@ const SHAPES = {
 };
 const WITH_COLOR = { GB: 3, GC: 2, GD: 3, GE: 3 }; // the parameter that can be W for white
 
-/** Each token is { code, name, parameters, text, start, end }, where text ends without line breaks. */
+/** The commands: { code, name, parameters, text, start, end }. They end before a line break, but with their spaces. */
 export function tokenize(zpl) {
-  const tokens = [];
-  TOKENS.lastIndex = 0;
-  for (let match = TOKENS.exec(zpl); match; match = TOKENS.exec(zpl)) {
-    let [text] = match;
-    const start = match.index;
-    // Binary images can contain anything, their length is given
-    const [header, bytes] = /^\^GF[BC],(\d+),[^,]*,[^,]*,/i.exec(text) ?? [];
-    if (header) {
-      text = zpl.slice(start, start + header.length + Number(bytes));
-      TOKENS.lastIndex = start + text.length;
-    }
-    const code = NAME.exec(text)?.[1].toUpperCase();
-    if (!code) continue;
-    text = text.replace(/[\r\n]+\s*$/, '');
-    const name = text[0] + code;
-    tokens.push({ code, name, text, start, end: start + text.length, parameters: text.slice(name.length) });
+  const commands = readTokens(zpl).filter(({ code }) => code);
+  for (const token of commands) {
+    const { length } = token.text.trimEnd();
+    const lineEnd = token.text.slice(length).search(/[\r\n]/);
+    if (lineEnd < 0) continue;
+    token.text = token.text.slice(0, length + lineEnd);
+    token.end = token.start + token.text.length;
+    token.parameters = token.text.slice(token.name.length);
   }
-  return tokens;
+  return commands;
 }
 
 /** The parameters of a token, or of the last one with this code. */

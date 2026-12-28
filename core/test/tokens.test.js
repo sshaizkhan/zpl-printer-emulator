@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 const { VirtualPrinter, defaults } = require('..');
+const { tokenize: tokenizeForCheck } = require('../check/tokens');
 const { groupFields, tokenize } = require('../tokens');
 
 const LABELS = path.join(__dirname, 'labels');
@@ -43,6 +44,12 @@ for (const [name, zpl] of Object.entries(SAMPLES)) {
     assert.equal(end, zpl.length);
     assert.equal(texts(zpl).join(''), zpl);
   });
+
+  test(`the designer and the check find the same commands: ${name}`, async () => {
+    const { tokenize: tokenizeForDesigner } = await import('../designer/parse.mjs');
+    const starts = (tokens) => tokens.filter(({ code }) => code).map(({ code, start }) => [code, start]);
+    assert.deepEqual(starts(tokenizeForDesigner(zpl)), starts(tokenizeForCheck(zpl)));
+  });
 }
 
 test('names have capital letters, and parameters keep their spaces', () => {
@@ -81,8 +88,29 @@ test('fields end at ^FS, or at the next position after something to print', () =
   assert.deepEqual(texts('^FO1,1^FDa~FO2,2^FS'), ['^FO1,1^FDa~FO2,2^FS']);
 });
 
+test('commands of the designer end before a line break, also after many of them', async () => {
+  const { tokenize: tokenizeForDesigner } = await import('../designer/parse.mjs');
+  const data = `a${'\n'.repeat(20000)}b`; // with an expression that goes back at each of them, this takes minutes
+  assert.deepEqual(
+    tokenizeForDesigner(`^FD${data}  \r\n \n^FS`).map(({ parameters, end }) => [parameters, end]),
+    [
+      [`${data}  `, data.length + 5],
+      ['', data.length + 12],
+    ]
+  );
+});
+
 test('the commands of drivers can come before each label', async () => {
   const printer = new VirtualPrinter({ ...defaults });
   const label = `${DRIVER_PREFIX}\n^XA^FO50,50^A0N,30^FDa^FS^XZ\n`;
   assert.deepEqual(await printer.check(label + label), []);
+});
+
+test('changes of the prefixes stay as they are in tidy ZPL', async () => {
+  const { beautify } = await import('../designer/format.mjs');
+  assert.equal(
+    beautify(`^XA^FD1^FS^XZ\n${DRIVER_PREFIX}^XA^FD2^FS^XZ`),
+    `^XA\n^FD1^FS\n^XZ\n${DRIVER_PREFIX}\n^XA\n^FD2^FS\n^XZ\n`
+  );
+  assert.equal(beautify('^CC^^XA^FD1^FS^XZ'), '^CC^\n^XA\n^FD1^FS\n^XZ\n');
 });
