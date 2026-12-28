@@ -6,10 +6,10 @@
 
 <p align="center">
   <a href="https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml"><img src="https://github.com/sshaizkhan/zpl-printer-emulator/actions/workflows/ci.yaml/badge.svg?branch=master" alt="CI"></a>
-  <a href="https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest"><img src="https://img.shields.io/badge/release-v6.15.0-blue" alt="Latest release"></a>
-  <a href="https://www.npmjs.com/package/zpl-printer-client"><img src="https://img.shields.io/badge/npm-v6.15.0-blue" alt="JavaScript client on npm"></a>
-  <a href="https://pypi.org/project/zpl-printer-client/"><img src="https://img.shields.io/badge/PyPI-v6.15.0-blue" alt="Python client on PyPI"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer"><img src="https://img.shields.io/badge/VS%20Code-v6.15.0-blue" alt="Extension on the Visual Studio Marketplace"></a>
+  <a href="https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest"><img src="https://img.shields.io/badge/release-v6.16.0-blue" alt="Latest release"></a>
+  <a href="https://www.npmjs.com/package/zpl-printer-client"><img src="https://img.shields.io/badge/npm-v6.16.0-blue" alt="JavaScript client on npm"></a>
+  <a href="https://pypi.org/project/zpl-printer-client/"><img src="https://img.shields.io/badge/PyPI-v6.16.0-blue" alt="Python client on PyPI"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer"><img src="https://img.shields.io/badge/VS%20Code-v6.16.0-blue" alt="Extension on the Visual Studio Marketplace"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-blue" alt="License: ISC"></a>
 </p>
 
