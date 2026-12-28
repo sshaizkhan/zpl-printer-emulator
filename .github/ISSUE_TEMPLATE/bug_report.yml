@@ -1,0 +1,62 @@
+name: Bug report
+description: Something prints, renders or replies incorrectly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Replace the data of real customers with test data first, also inside barcodes and QR Codes. Issues are public.
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is wrong?
+      options:
+        - A label looks different from what a printer prints
+        - A reply to a command, such as ~HS
+        - The check of the ZPL
+        - The web interface or the designer
+        - Installing or starting it
+        - The GitHub Action
+        - The JavaScript or Python client
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: How do you run it?
+      options:
+        - Docker
+        - Docker, headless
+        - Desktop app
+        - Online demo
+        - GitHub Action
+        - From the source code
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The web and desktop app show it at the bottom left. Add the operating system or browser if it matters.
+      placeholder: 6.13.0, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: zpl
+    attributes:
+      label: ZPL that shows the problem
+      description: The shorter, the better. Leave it empty if the problem has nothing to do with a label.
+      render: text
+  - type: input
+    id: size
+    attributes:
+      label: Label size and density
+      placeholder: 4 x 6 in, 203 dpi (8 dots per mm)
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened, and what did you expect?
+      description: Drag images into this field. If you compare with a real printer or another viewer, name it.
+    validations:
+      required: true
