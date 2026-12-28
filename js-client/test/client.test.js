@@ -56,6 +56,14 @@ async function sendTcp(to, zpl) {
   await new Promise((resolve, reject) => sock.once('close', resolve).once('error', reject));
 }
 
+test('ZPL is printed and checked as it is', async () => {
+  const zpl = '^XA^FO20,20^A0N,40,40^FDRack\\north\\top^FS^XZ';
+  await printer.print(zpl);
+  const label = await printer.waitForLabel();
+  assert.deepEqual([label.zpl, label.texts], [zpl, ['Rack\\north\\top']]);
+  assert.deepEqual(await printer.check(zpl), []);
+});
+
 test('labels sent over TCP can be awaited and read', async () => {
   const waiting = printer.waitForLabels(2, { text: 'Order' });
   // The connection stays open until the job is taken

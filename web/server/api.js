@@ -147,19 +147,22 @@ function createApi(printers, { labelaryUrl, login }) {
     await printer.start();
     return { success: true };
   });
-  route('post', '/tcp/stop', (printer) => {
-    printer.stop();
+  route('post', '/tcp/stop', async (printer) => {
+    await printer.stop();
     return { success: true };
   });
 
   route('get', '/status', ({ printStatus }) => printStatus);
-  route('post', '/print', async (printer, { body }) => {
-    const response = await printer.print(requireText(body, 'No ZPL data provided (send it as text/plain)'));
+  // ?escapes=true: the ZPL is copied from source code, with line breaks as \n
+  const escapesOf = ({ escapes }) => ({ escapes: escapes === 'true' });
+  route('post', '/print', async (printer, { body, query }) => {
+    const zpl = requireText(body, 'No ZPL data provided (send it as text/plain)');
+    const response = await printer.print(zpl, escapesOf(query));
     return { success: true, response, ...printer.printStatus };
   });
 
-  route('post', '/check', async (printer, { body }) => ({
-    problems: await printer.check(requireText(body, 'No ZPL data provided (send it as text/plain)')),
+  route('post', '/check', async (printer, { body, query }) => ({
+    problems: await printer.check(requireText(body, 'No ZPL data provided (send it as text/plain)'), escapesOf(query)),
   }));
 
   route('get', '/files', (printer) => printer.files);

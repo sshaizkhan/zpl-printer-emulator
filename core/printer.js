@@ -13,9 +13,11 @@ const { labelSize, render: renderHere } = require('./render');
 const { Storage, partsOf, withoutFonts } = require('./storage');
 
 const IDLE_MS = 100; // silence that marks the end of a job
-const UNFINISHED_MS = 3000; // the same, while a label has not reached its ^XZ
+const UNFINISHED_MS = 3000; // the same, for a label without its ^XZ or a part of a command
 const HTTP_POST = /^POST [^\r\n]* HTTP\/[\d.]+\r\n(?:[^\r\n]+\r\n)*\r\n/;
 const ONLY_PREFIXES = /^(?=.*C[CDT])(?:\s|\^X[AZ]|[\^~]C(?:C\^|T~|D,))*$/is; // told when they change
+// Commands that can go on: ~HQ is part of ~HQES, and a character follows ^CC
+const PARTIAL_COMMAND = /[\^~](?:[A-Z]?|HQ[A-Z]?|C[CTD])$/i;
 const EXTENSIONS = { 1: 'png', 2: 'pdf', 3: 'raw' };
 
 // Returns the decoded text, or null when the input is not strictly base64.
@@ -29,10 +31,32 @@ function decodeBase64(text) {
   return Buffer.from(compact, 'base64').toString('utf8');
 }
 
-// Whether data stops in the middle of a label
-function isUnfinished(data) {
-  const last = (command) => Math.max(data.lastIndexOf(command), data.lastIndexOf(command.toLowerCase()));
-  return last('^XA') > last('^XZ');
+const lastOf = (zpl, command) => Math.max(zpl.lastIndexOf(command), zpl.lastIndexOf(command.toLowerCase()));
+
+// Whether ZPL stops in the middle of a label
+const isUnfinished = (zpl) => lastOf(zpl, '^XA') > lastOf(zpl, '^XZ');
+
+// How many bytes of the received data can be handled: what follows is a label or a command that has not arrived
+// completely. As latin1, each byte is one character, also when the data ends within a character of UTF-8.
+function completeLength(data, prefixes) {
+  const text = data.toString('latin1');
+  const { zpl, toOriginal } = prefixes.clone().normalize(text);
+  let end = zpl.length;
+  if (isUnfinished(zpl)) end = lastOf(zpl, '^XA');
+  else end = PARTIAL_COMMAND.exec(zpl)?.index ?? end;
+  if (end < zpl.length && text.startsWith('POST ')) return 0; // the header belongs to the whole body
+  return toOriginal(end);
+}
+
+// Returns false if the file exists: other printers can save to the same folder
+function writeNew(file, content) {
+  try {
+    fs.writeFileSync(file, content, { flag: 'wx' });
+    return true;
+  } catch (err) {
+    if (err.code === 'EEXIST') return false;
+    throw err;
+  }
 }
 
 const shorten = (zpl) => (zpl.length > 40 ? `${zpl.slice(0, 40)}...` : zpl);
@@ -135,6 +159,7 @@ class VirtualPrinter extends EventEmitter {
   // Resolves to null once listening, or to an error message if the port could not be opened
   start() {
     if (this.server) return Promise.resolve(null);
+    if (this.removed) return Promise.resolve('The printer was removed');
     const server = net.createServer((sock) => this._handleSocket(sock, server));
     this.server = server;
 
@@ -433,9 +458,12 @@ class VirtualPrinter extends EventEmitter {
       }
       this.numberedFolder = folder;
     }
-    const fileName = `LBL${String(last + 1).padStart(6, '0')}.${extension}`;
-    fs.writeFileSync(path.join(folder, fileName), content);
-    this.configs.counter = last + 1;
+    let fileName;
+    do {
+      last++;
+      fileName = `LBL${String(last).padStart(6, '0')}.${extension}`;
+    } while (!writeNew(path.join(folder, fileName), content));
+    this.configs.counter = last;
     this.emit('config-changed');
     this.emit('saved', { fileName, folder });
   }
@@ -447,13 +475,20 @@ class VirtualPrinter extends EventEmitter {
     let timer = null;
     let counted = 0; // bytes since tcpDropAfter was set
 
-    const takeJob = () => {
+    const takeJob = (length = buffer.length) => {
       // Take the data out now: more may arrive while this job is rendering
-      const job = buffer;
-      buffer = Buffer.alloc(0);
-      if (this.server !== server) return;
-      this.tcpJobs.push({ arrived: performance.now(), handle: () => this._handleJob(sock, job, keepConnection) });
+      const job = buffer.subarray(0, length);
+      buffer = buffer.subarray(length);
+      if (this.server !== server || !length) return;
+      const keepOpen = keepConnection || buffer.length > 0;
+      this.tcpJobs.push({ arrived: performance.now(), handle: () => this._handleJob(sock, job, keepOpen) });
       this._handleTcpJobs();
+    };
+    const onSilence = () => {
+      const length = completeLength(buffer, this.commands.prefixes);
+      // First, because the job can close the connection
+      if (length < buffer.length) timer = setTimeout(takeJob, UNFINISHED_MS - IDLE_MS);
+      takeJob(length);
     };
 
     this.sockets.add(sock);
@@ -473,8 +508,7 @@ class VirtualPrinter extends EventEmitter {
         takeJob();
         return;
       }
-      const { zpl } = this.commands.prefixes.clone().normalize(buffer.toString('utf8'));
-      timer = setTimeout(takeJob, isUnfinished(zpl) ? UNFINISHED_MS : IDLE_MS);
+      timer = setTimeout(onSilence, IDLE_MS);
     });
     sock.on('close', () => {
       this.sockets.delete(sock);

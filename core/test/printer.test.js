@@ -509,6 +509,59 @@ test('saved labels continue after existing files', async () => {
   assert.equal(printer.configs.counter, 9);
 });
 
+for (const [filetype, extension] of [
+  ['1', 'png'],
+  ['2', 'pdf'],
+  ['3', 'raw'],
+]) {
+  test(`printers that save ${extension} files to one folder keep each other's labels`, async () => {
+    const create = () => createPrinter({ saveLabels: true, path: folder, filetype }, { display: false });
+    const printers = [create(), create()];
+    for (const text of ['A1', 'B1', 'A2', 'B2']) {
+      await printers[text[0] === 'A' ? 0 : 1].receive(`^XA^FO50,50^A0N,50^FD${text}^FS^XZ`);
+    }
+    const names = [1, 2, 3, 4].map((number) => `LBL00000${number}.${extension}`);
+    assert.deepEqual(fs.readdirSync(folder), names);
+    const contents = names.map((name) => fs.readFileSync(path.join(folder, name), 'latin1'));
+    assert.equal(new Set(contents).size, 4);
+    if (extension === 'raw')
+      assert.deepEqual(
+        contents.map((zpl) => /FD(..)/.exec(zpl)[1]),
+        ['A1', 'B1', 'A2', 'B2']
+      );
+    assert.deepEqual(
+      printers.map(({ log }) => log.map(([event, { fileName }]) => [event, fileName])),
+      [
+        [
+          ['saved', names[0]],
+          ['saved', names[2]],
+        ],
+        [
+          ['saved', names[1]],
+          ['saved', names[3]],
+        ],
+      ]
+    );
+    assert.deepEqual(
+      printers.map(({ configs }) => configs.counter),
+      [3, 4]
+    );
+  });
+}
+
+test('a label that cannot be written is reported, and is not counted', async (t) => {
+  const printer = createPrinter({ saveLabels: true, path: folder, counter: 4 }, { display: false });
+  t.mock.method(fs, 'writeFileSync', () => {
+    throw Object.assign(new Error('no space left'), { code: 'ENOSPC' });
+  });
+  await printer.receive(LABEL);
+  assert.deepEqual(
+    printer.log.map(([event, { message }]) => [event, message]),
+    [['save-error', 'no space left']]
+  );
+  assert.equal(printer.configs.counter, 4);
+});
+
 test('saving without a folder is reported', async () => {
   const printer = createPrinter({ saveLabels: true, path: null }, { display: false });
   await printer.receive(LABEL);

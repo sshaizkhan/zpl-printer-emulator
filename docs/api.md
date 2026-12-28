@@ -49,7 +49,13 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 
 The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/files`, `/api/status` and `/api/labels`, including everything below `labels`.
 
-Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
+Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
+
+## Send ZPL
+
+`print` and `check` take the ZPL as it is, like the TCP port, so `^FDRack\north^FS` prints the backslash. For ZPL that is copied from source code, with line breaks as `\n`, add `?escapes=true`: `\n`, `\r`, `\t` and `\b` are then control characters, everywhere in the ZPL. Up to version 6.14 they always were.
+
+Text that is pasted in the web app is only changed where `\n` or `\r` is before a command or at the end.
 
 ## Check ZPL
 
@@ -263,7 +269,7 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 | `keepTcpSocket` | Keep the connection open after a label |
 | `tcpDelay`, `tcpNoReply`, `tcpDropAfter` | Simulate a bad connection, see [Connection faults](#connection-faults) |
 | `model`, `firmware`, `serialNumber` | What the printer says it is. Without a serial number, one is made from the port |
-| `saveLabels`, `path`, `filetype` | Save labels to disk. File types: 1 = PNG, 2 = PDF, 3 = raw ZPL |
+| `saveLabels`, `path`, `filetype` | Save labels to disk, with the next free number. Several printers can use one folder. File types: 1 = PNG, 2 = PDF, 3 = raw ZPL |
 
 Simulated faults are `true` or `false`:
 

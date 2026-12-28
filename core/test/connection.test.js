@@ -121,6 +121,133 @@ test('a delay does not keep the process alive', () => {
   assert.equal(spawnSync(process.execPath, ['-e', script], { timeout: 10000 }).status, 0);
 });
 
+// Timers that only run when tick() moves the clock. Those of Node.js 18 are not finished.
+function holdTimers(t) {
+  const timers = new Map();
+  let [now, lastId] = [0, 0];
+  const set = t.mock.method(
+    globalThis,
+    'setTimeout',
+    (run, ms) => timers.set(++lastId, { run, at: now + ms }) && lastId
+  );
+  const clear = t.mock.method(globalThis, 'clearTimeout', (id) => timers.delete(id));
+  return {
+    tick(ms) {
+      const end = now + ms;
+      for (;;) {
+        const [id, next] = [...timers].sort(([, one], [, two]) => one.at - two.at)[0] ?? [];
+        if (!next || next.at > end) break;
+        timers.delete(id);
+        now = next.at;
+        next.run();
+      }
+      now = end;
+    },
+    release() {
+      set.mock.restore();
+      clear.mock.restore();
+    },
+  };
+}
+
+// Sends the parts with pauses that last as long as the clock says, and returns what is printed
+async function sendSlowly(t, printer, sock, parts, pause) {
+  const timers = holdTimers(t);
+  for (const [i, part] of parts.entries()) {
+    const received = once(printer, 'received');
+    sock.write(part);
+    await received;
+    if (i < parts.length - 1) timers.tick(pause);
+  }
+  const printed = [printer.printed.slice()];
+  const label = once(printer, 'label');
+  timers.tick(100);
+  await label;
+  timers.release();
+  return [...printed, printer.printed];
+}
+
+test('a label can be cut anywhere, with a pause that is shorter than 3 seconds', { timeout: 20000 }, async (t) => {
+  const zpl = Buffer.from(label('Käse'));
+  const printer = await startPrinter(t);
+  const sock = await connect(printer);
+  const cuts = [1, 2, 3, zpl.indexOf('ä') + 1, zpl.length - 3, zpl.length - 2, zpl.length - 1];
+  for (const cut of cuts) {
+    printer.printed = [];
+    const printed = await sendSlowly(t, printer, sock, [zpl.subarray(0, cut), zpl.subarray(cut)], 2900);
+    assert.deepEqual(printed, [[], ['Käse']], `cut after ${cut} bytes`);
+  }
+  assert.deepEqual(printer.errors, []);
+});
+
+test('what is complete is printed at once, and the rest waits for its end', async (t) => {
+  const printer = await startPrinter(t, { keepTcpSocket: false });
+  for (const cut of [1, 2, 20]) {
+    const sock = await connect(printer);
+    printer.printed = [];
+    const parts = [label('1') + label('2') + label('3').slice(0, cut), label('3').slice(cut)];
+    const first = new Promise((resolve) => {
+      printer.on('label', () => printer.printed.length === 2 && resolve());
+    });
+    sock.write(parts[0]);
+    await first;
+    assert.deepEqual(printer.printed, ['1', '2']);
+    sock.write(parts[1]);
+    await once(sock, 'close'); // only after the last label
+    assert.deepEqual(printer.printed, ['1', '2', '3']);
+  }
+  assert.deepEqual(printer.errors, []);
+});
+
+test('commands with other prefixes and queries can be cut too', { timeout: 20000 }, async (t) => {
+  const printer = await startPrinter(t);
+  const sock = await connect(printer);
+  const reply = async (parts) => {
+    const timers = holdTimers(t);
+    sock.reply = '';
+    for (const part of parts) {
+      const received = once(printer, 'received');
+      sock.write(part);
+      await received;
+      timers.tick(200);
+    }
+    timers.release();
+    await until(() => sock.reply);
+    return sock.reply;
+  };
+  for (const parts of [['~', 'HS'], ['~H', 'S'], ['~HS']]) assert.match(await reply(parts), /^\x02030,/);
+  assert.match(await reply(['~HQ', 'SN']), /^\x02SERIAL NUMBER/);
+
+  await printer.receive('^XA^CC/^XZ');
+  const zpl = label('1').replaceAll('^', '/');
+  for (const cut of [1, 2]) {
+    printer.printed = [];
+    const [, printed] = await sendSlowly(t, printer, sock, [zpl.slice(0, cut), zpl.slice(cut)], 2900);
+    assert.equal(printed.length, 1);
+  }
+  assert.deepEqual(printer.errors, []);
+});
+
+test('a part of a command that never goes on does not reach another connection', async (t) => {
+  const printer = await startPrinter(t);
+  const [one, two] = [await connect(printer), await connect(printer)];
+  one.write(`${label('1')}^X`);
+  await until(() => printer.printed.length === 1);
+  one.destroy();
+  two.write(label('2'));
+  await until(() => printer.printed.length === 2);
+  assert.deepEqual(printer.printed, ['1', '2']);
+
+  const three = await connect(printer);
+  three.write('^X');
+  await once(printer, 'received');
+  printer.stop();
+  await printer.start();
+  (await connect(printer)).write(label('3'));
+  await until(() => printer.printed.length === 3);
+  assert.deepEqual(printer.errors, []);
+});
+
 test('without replies, labels are printed and the connection stays open', async (t) => {
   const printer = await startPrinter(t, { tcpNoReply: 'true' });
   const [sock, post] = [await connect(printer), await connect(printer)];

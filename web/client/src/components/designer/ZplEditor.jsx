@@ -16,6 +16,7 @@ import {
   ViewPlugin,
 } from '@codemirror/view';
 import { tokenize, variablesOf } from '@core/designer/parse.mjs';
+import { unescapeLines } from '../../clipboard';
 
 // What people type most comes first
 const COMMON = ['^XA', '^XZ', '^FO', '^FD', '^FS', '^A', '^BC', '^BQ', '^BY', '^CF', '^FB', '^GB', '^PQ'];
@@ -195,6 +196,7 @@ export default forwardRef(function ZplEditor(props, ref) {
         search({ top: true }),
         EditorState.tabSize.of(2),
         EditorView.lineWrapping,
+        EditorView.clipboardInputFilter.of(unescapeLines),
         EditorView.contentAttributes.of({ 'aria-label': 'ZPL of the label', spellcheck: 'false' }),
         autocompletion({ override: [(context) => complete(context, current.current)], icons: false }),
         keymap.of([...completionKeymap, ...foldKeymap, ...searchKeymap, ...lintKeymap, ...defaultKeymap]),

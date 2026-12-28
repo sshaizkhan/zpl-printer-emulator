@@ -67,6 +67,13 @@ class Client(unittest.TestCase):
         self.printer.clear_faults()
         self.printer.clear()
 
+    def test_zpl_is_printed_and_checked_as_it_is(self):
+        zpl = r"^XA^FO20,20^A0N,40,40^FDRack\north\top^FS^XZ"
+        self.printer.print(zpl)
+        label = self.printer.wait_for_label()
+        self.assertEqual((label.zpl, label.texts), (zpl, [r"Rack\north\top"]))
+        self.assertEqual(self.printer.check(zpl), [])
+
     def test_labels_sent_over_tcp_can_be_awaited_and_read(self):
         send_tcp(self.printer.port, order(1) + order(2))
         labels = self.printer.wait_for_labels(2, text="Order")
