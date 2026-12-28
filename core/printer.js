@@ -1,15 +1,19 @@
 const { EventEmitter } = require('events');
 const fs = require('fs');
 const net = require('net');
+const { randomUUID } = require('crypto');
 const path = require('path');
 const { check } = require('./check');
+const { realClock } = require('./clock');
 const { ZplCommands } = require('./commands');
 const { MAX_COPIES, advanceSerials, printQuantity } = require('./copies');
 const { heldBy, isTruthy } = require('./faults');
 const { splitFormats } = require('./formats');
 const { imageSource, toGraphic } = require('./images');
+const { LabelSensor } = require('./label-sensor');
 const { drawPiece } = require('./pieces');
 const { labelSize, render: renderHere } = require('./render');
+const { Scenario } = require('./scenario');
 const { Storage, partsOf, withoutFonts } = require('./storage');
 
 const IDLE_MS = 100; // silence that marks the end of a job
@@ -65,6 +69,8 @@ function writeNew(file, content) {
 // The amount if a limit is set, and more than that otherwise
 const limitOf = (value) => (Number(value) > 0 ? Number(value) : Infinity);
 
+const isSet = (value) => value !== null && value !== undefined;
+
 const shorten = (zpl) => (zpl.length > 40 ? `${zpl.slice(0, 40)}...` : zpl);
 
 function httpResponse(status, body) {
@@ -77,9 +83,13 @@ function httpResponse(status, body) {
  *
  * configs is the live settings object (see defaults.js). The printer reads it when it
  * needs a setting, so change it in place, then call update(). The printer itself changes
- * `counter` and `zplPrinterPaused`, and then emits `config-changed`.
+ * `counter`, `zplPrinterPaused` and `labelsLeft`, and then emits `config-changed`.
  *
- * While a fault such as paper out is set, labels wait. They print once every fault is cleared.
+ * While a fault such as paper out is set, labels wait. They print once every fault is cleared. They also wait
+ * for a new roll, see refill(), and with labelSensor for takeLabel() or startPrint().
+ *
+ * With simulateSpeed, a copy is only printed once it is all the way out of the printer. One that has started is
+ * finished, whatever stops the printer meanwhile.
  *
  * tcpDelay, tcpNoReply and tcpDropAfter simulate a bad connection. They only affect data that
  * arrives over TCP, not receive().
@@ -93,6 +103,7 @@ function httpResponse(status, body) {
  * - render       replaces render() from render.js, to render in another process
  * - savePath     folder for saved labels when the settings name none
  * - files        what is on its drives at the start: storedFiles of an earlier printer
+ * - clock        the time, see clock.js
  * - waiting      labels that it prints first: waitingLabels of an earlier printer. Call update() to start.
  *
  * Events:
@@ -102,17 +113,21 @@ function httpResponse(status, body) {
  * - command ({ command, message, response })
  *   Also for files that are stored or deleted, and for ZPL that prints nothing: only
  *   ^XA...^XZ with something to print is a label
- * - label ({ zpl, image, width, height }) for each copy, render-error (Error)
+ * - label ({ id, zpl, image, width, height, queued, started }) when a copy is printed, render-error (Error)
+ *   queued and started are times in milliseconds. A label that waited over a restart was queued then.
  *   zpl also contains the stored formats and graphics that the label recalls, but no fonts, and has the usual
  *   prefixes
- * - status ({ waiting, heldBy, full }) when printing stops or resumes, and for each label held
+ * - status ({ waiting, heldBy, full, labelsLeft, presented }) when printing stops or resumes, and for each label held
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed
  * - files-changed: save storedFiles to give them to the printer after a restart
  * - waiting-changed: the same for waitingLabels. Not for labels that are printed right away.
  */
 class VirtualPrinter extends EventEmitter {
-  constructor(configs, { display = true, labelaryUrl, render = renderHere, savePath, files, waiting = [] } = {}) {
+  constructor(
+    configs,
+    { display = true, labelaryUrl, render = renderHere, savePath, files, clock, waiting = [] } = {}
+  ) {
     super();
     this.configs = configs;
     this.commands = new ZplCommands(configs);
@@ -120,16 +135,18 @@ class VirtualPrinter extends EventEmitter {
     this.labelaryUrl = labelaryUrl;
     this.render = render;
     this.savePath = savePath;
+    this.clock = clock ?? realClock;
     this.server = null;
     this.sockets = new Set();
     this.inputs = new Set(); // { buffer } with what arrived and is no job yet, for each connection
     this.tcpJobs = []; // received over TCP and not handled yet: { arrived, bytes, handle }
-    this.tcpTimer = null; // until the first of them is due, see tcpDelay
+    this.stopTcpTimer = null; // until the first of them is due, see tcpDelay
     this.storage = new Storage(files, () => this.removed || this.emit('files-changed'));
     // Labels that are not printed yet, see _addLabels()
     this.waiting = waiting.map((label) => ({
       ...label,
       bytes: label.parts.at(-1).length,
+      queued: this.clock.now(),
       ready: Promise.resolve(),
       settle: () => {},
     }));
@@ -138,6 +155,13 @@ class VirtualPrinter extends EventEmitter {
     this.waitingChanged = false; // since then
     this.odometer = { labels: 0, inches: 0 }; // printed since the start
     this.printing = null; // promise while labels are being printed
+    this.finishFeeding = null; // ends the wait for a label that comes out of the printer
+    const { sgd } = this.commands;
+    this.sensor = new LabelSensor(
+      () => isTruthy(configs.labelSensor),
+      () => sgd.get('media.printmode')
+    );
+    this.scenario = null; // the last one, see runScenario()
     this.lastStatus = JSON.stringify({ waiting: 0, heldBy: [] });
     this.removed = false;
   }
@@ -166,10 +190,22 @@ class VirtualPrinter extends EventEmitter {
       }));
   }
 
-  // heldBy lists the settings that stop the printer, e.g. ['zplPaperOut']. full is only there if it is true.
+  // What stops the printer, e.g. ['zplPaperOut']
+  get heldBy() {
+    return [...heldBy(this.configs), ...this.sensor.heldBy];
+  }
+
+  // full is only there if it is true, labelsLeft unless the roll is endless, and presented while a label can be taken
   get status() {
-    const { waiting, isFull } = this;
-    return { waiting: waiting.reduce(countCopies, 0), heldBy: heldBy(this.configs), ...(isFull && { full: true }) };
+    const { waiting, isFull, sensor } = this;
+    const { labelsLeft } = this.configs;
+    return {
+      waiting: waiting.reduce(countCopies, 0),
+      heldBy: this.heldBy,
+      ...(isFull && { full: true }),
+      ...(isSet(labelsLeft) && { labelsLeft: Number(labelsLeft) }),
+      ...(sensor.presented && { presented: sensor.presented }),
+    };
   }
 
   get isFull() {
@@ -217,7 +253,7 @@ class VirtualPrinter extends EventEmitter {
     this.server = null;
     // A printer that is off must not keep printing
     for (const sock of this.sockets) sock.destroy();
-    clearTimeout(this.tcpTimer);
+    this.stopTcpTimer?.();
     this.tcpJobs = [];
     this.inputs.clear();
     this.emit('stopped');
@@ -227,13 +263,15 @@ class VirtualPrinter extends EventEmitter {
   remove() {
     this.stop();
     this.removed = true;
+    this.scenario?.cancel();
     this._cancelWaiting();
+    this.finishFeeding?.();
   }
 
   /**
    * Handle one job. Replies go through onResponse right away, so that a status query
    * never waits for a label to render. Resolves once every label is printed or held, to how many were refused
-   * because the printer is full.
+   * because the printer is full. With simulateSpeed, it does not wait until they are printed.
    */
   async receive(data, onResponse = () => {}) {
     const { prefixes } = this.commands;
@@ -282,6 +320,42 @@ class VirtualPrinter extends EventEmitter {
     return check(zpl, { configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
   }
 
+  /** A new roll of paper. null is an endless one, and no number the same as before. */
+  refill(labels = this.configs.rollSize) {
+    Object.assign(this.configs, { rollSize: labels, labelsLeft: labels });
+    this.emit('config-changed');
+    this._continuePrinting();
+  }
+
+  /** Take the label that peels off, so that the next one can print. Returns why that is not possible, or null. */
+  takeLabel(labelId) {
+    const problem = this.sensor.take(labelId);
+    if (!problem) this._continuePrinting();
+    return problem;
+  }
+
+  /** The start signal of an applicator, for one label. Returns why it does not count, or null. */
+  startPrint() {
+    const problem = this.sensor.start(this.waiting.length > 0);
+    if (!problem) this._continuePrinting();
+    return problem;
+  }
+
+  /** Change faults at exact points from now on. See scenario.js for what it consists of, and for findProblem(). */
+  runScenario(scenario) {
+    this.scenario?.cancel();
+    this.scenario = new Scenario(scenario, {
+      clock: this.clock,
+      change: (settings) => {
+        Object.assign(this.configs, settings);
+        const changes = Object.entries(settings).map(([key, value]) => `${key} = ${value}`);
+        this.emit('command', { command: 'Scenario', message: changes.join(', ') });
+        this.emit('config-changed');
+        this.update();
+      },
+    });
+  }
+
   /** What is stored on the drives: [{ name: 'E:LOGO.GRF', size }], with the size in bytes. */
   get files() {
     return [...this.storage.files].map(([name, { size }]) => ({ name, size }));
@@ -313,9 +387,13 @@ class VirtualPrinter extends EventEmitter {
     this._reportStatus();
   }
 
+  get _isSlow() {
+    return isTruthy(this.configs.simulateSpeed);
+  }
+
   // Labels that are printed right away are not worth saving
   _announceWaiting() {
-    const isHeld = this.waiting.length > 0 && heldBy(this.configs).length > 0;
+    const isHeld = this.waiting.length > 0 && (this._isSlow || this.heldBy.length > 0);
     if (this.removed || !this.waitingChanged || !(isHeld || this.waitingSaved)) return;
     this.waitingChanged = false;
     this.waitingSaved = this.waiting.length > 0;
@@ -328,7 +406,8 @@ class VirtualPrinter extends EventEmitter {
     const result = this.commands.run(command, {
       waiting: this.waiting.length,
       isFull: this.isFull,
-      copiesLeft: first?.printed ? first.copies - first.printed : 0,
+      copiesLeft: first?.isStarted ? first.copies - first.printed : 0,
+      isPresented: !!this.sensor.presented,
       odometer: this.odometer,
       storage: this.storage,
     });
@@ -366,8 +445,9 @@ class VirtualPrinter extends EventEmitter {
           labels.push(REFUSED);
           continue;
         }
-        const job = { media, ...quantity, printed: 0 };
+        const job = { media, ...quantity, printed: 0, queued: this.clock.now() };
         labels.push(new Promise((settle) => (job.settle = settle)));
+        if (this._isSlow) job.settle();
         job.ready = parts.then((ready) => {
           job.parts = ready;
           this.waitingChanged = true;
@@ -414,6 +494,7 @@ class VirtualPrinter extends EventEmitter {
   _cancelWaiting() {
     for (const { settle } of this.waiting.splice(0)) settle();
     this.waitingBytes = 0;
+    this.sensor.endStart(); // it was for a label that is gone
     this.waitingChanged = true;
     this._announceWaiting();
   }
@@ -421,14 +502,18 @@ class VirtualPrinter extends EventEmitter {
   // One label at a time, so they keep their arrival order
   async _printWaiting() {
     await null; // let update() store the promise first
-    while (this.waiting.length && !heldBy(this.configs).length) {
+    while (this.waiting.length && !this.heldBy.length) {
       const job = this.waiting[0];
+      job.isStarted = true;
+      this.sensor.endStart();
       await job.ready;
       const zpl = advanceSerials(job.parts.join('\n'), Math.floor(job.printed / job.perSerial));
-      await this._printLabel(zpl, job).catch((err) => console.error('Print error:', err));
+      const labelId = await this._printLabel(zpl, job).catch((err) => console.error('Print error:', err));
+      if (this.removed) break;
       this.odometer.labels++;
       this.odometer.inches += labelSize(this.commands.media.settingsFor(job.media)).height;
       job.printed++;
+      if (labelId) this._labelPrinted(labelId);
       this.waitingChanged = true;
       if (this.waiting[0] !== job) continue; // cancelled meanwhile
       if (job.printed === job.copies) {
@@ -438,7 +523,7 @@ class VirtualPrinter extends EventEmitter {
       } else if (job.pauseEvery && job.printed % job.pauseEvery === 0) {
         this.configs.zplPrinterPaused = true;
         this.emit('config-changed');
-      } else {
+      } else if (!this._isSlow) {
         await new Promise(setImmediate); // so that ~JA can stop many copies
       }
       this._announceWaiting();
@@ -447,6 +532,30 @@ class VirtualPrinter extends EventEmitter {
     for (const { settle } of this.waiting) settle(); // held
     this._announceWaiting();
     this._reportStatus();
+  }
+
+  // Before the next one starts
+  _labelPrinted(labelId) {
+    this.sensor.printed(labelId);
+    if (isSet(this.configs.labelsLeft)) {
+      this.configs.labelsLeft = Math.max(this.configs.labelsLeft - 1, 0);
+      this.emit('config-changed');
+    }
+    this.scenario?.printed();
+    this._reportStatus();
+  }
+
+  // Resolves once a label is out of the printer that started at the given time
+  _feed({ height }, speed, started) {
+    const left = started + (height / speed) * 1000 - this.clock.now();
+    if (!this._isSlow || this.removed || !(left > 0)) return null;
+    return new Promise((resolve) => {
+      const stopTimer = this.clock.after(left, resolve);
+      this.finishFeeding = () => {
+        stopTimer();
+        resolve();
+      };
+    });
   }
 
   // Labels on their way to print are not reported, only those that are held
@@ -459,10 +568,14 @@ class VirtualPrinter extends EventEmitter {
     this.emit('status', status);
   }
 
-  // job remembers what was rendered last, because most copies are the same
+  // Resolves to the ID of the label, or to nothing if it was not printed. job remembers what was rendered last,
+  // because most copies are the same.
   async _printLabel(zpl, job) {
-    const { media } = this.commands;
+    const { media, sgd } = this.commands;
     const settings = media.settingsFor(job.media);
+    const size = labelSize(settings);
+    const speed = job.media.speed ?? sgd.get('media.speed'); // labels of an older version have none
+    const label = { id: randomUUID(), queued: job.queued, started: this.clock.now() };
     const toRender = media.addPrintWidth(zpl, job.media);
     const draw = async (format) => {
       const { density, width, height, unit } = settings;
@@ -479,10 +592,16 @@ class VirtualPrinter extends EventEmitter {
       } catch (err) {
         if (!this.removed) this.emit('render-error', err);
       }
-      if (this.removed) return;
-      if (image) this.emit('label', { zpl: withoutFonts(zpl), image, ...labelSize(settings) });
     }
+    await this._feed(size, speed, label.started);
+    if (this.removed) return null;
+    if (image) this.emit('label', { ...label, zpl: withoutFonts(zpl), image, ...size });
+    await this._saveLabel(zpl, image, settings, draw);
+    return image || !this.display ? label.id : null;
+  }
 
+  // image is null if it could not be rendered, or was not needed until now
+  async _saveLabel(zpl, image, settings, draw) {
     const extension = EXTENSIONS[settings.filetype];
     if (!isTruthy(settings.saveLabels) || !extension) return;
     if (this.display && !image && extension !== 'raw') return; // already reported
@@ -524,7 +643,7 @@ class VirtualPrinter extends EventEmitter {
     const client = `${sock.remoteAddress}:${sock.remotePort}`;
     const keepConnection = isTruthy(this.configs.keepTcpSocket);
     const input = { buffer: Buffer.alloc(0) };
-    let timer = null;
+    let stopTimer = () => {};
     let counted = 0; // bytes since tcpDropAfter was set
 
     const takeJob = (length = input.buffer.length) => {
@@ -535,14 +654,14 @@ class VirtualPrinter extends EventEmitter {
       if (this.server !== server || !length) return;
       const keepOpen = keepConnection || input.buffer.length > 0;
       const handle = () => this._handleJob(sock, job, keepOpen);
-      this.tcpJobs.push({ arrived: performance.now(), bytes: job.length, handle });
+      this.tcpJobs.push({ arrived: this.clock.now(), bytes: job.length, handle });
       this._handleTcpJobs();
     };
     const completeBytes = () => completeLength(input.buffer, this.commands.prefixes);
     const onSilence = () => {
       const length = completeBytes();
       // First, because the job can close the connection
-      if (length < input.buffer.length) timer = setTimeout(takeJob, UNFINISHED_MS - IDLE_MS);
+      if (length < input.buffer.length) stopTimer = this.clock.after(UNFINISHED_MS - IDLE_MS, () => takeJob());
       takeJob(length);
     };
 
@@ -553,7 +672,7 @@ class VirtualPrinter extends EventEmitter {
     sock.on('data', (data) => {
       const maxBytes = limitOf(this.configs.maxPendingBytes);
       if (this.pendingBytes + data.length > maxBytes) {
-        clearTimeout(timer);
+        stopTimer();
         sock.resetAndDestroy();
         const message = `The connection from ${client} was reset, because the printer is full: it keeps at most ${maxBytes} bytes`;
         this.emit('render-error', new Error(message));
@@ -567,7 +686,7 @@ class VirtualPrinter extends EventEmitter {
       counted = limit > 0 ? counted + data.length : 0;
       input.buffer = Buffer.concat([input.buffer, data.subarray(0, room)]);
       this.emit('received', { client, bytes: input.buffer.length });
-      clearTimeout(timer);
+      stopTimer();
       if (data.length >= room) {
         // What came before the cut has reached the printer, so its complete labels are printed
         sock.resetAndDestroy();
@@ -575,7 +694,7 @@ class VirtualPrinter extends EventEmitter {
         takeJob();
         return;
       }
-      timer = setTimeout(onSilence, IDLE_MS);
+      stopTimer = this.clock.after(IDLE_MS, onSilence);
     });
     sock.on('close', () => {
       this.sockets.delete(sock);
@@ -588,12 +707,12 @@ class VirtualPrinter extends EventEmitter {
   // In the order of arrival, also between connections. The delay is read each time, so that
   // changing it also counts for what is already waiting.
   _handleTcpJobs() {
-    clearTimeout(this.tcpTimer);
+    this.stopTcpTimer?.();
     while (this.tcpJobs.length) {
-      const passed = performance.now() - this.tcpJobs[0].arrived;
+      const passed = this.clock.now() - this.tcpJobs[0].arrived;
       const left = Number(this.configs.tcpDelay) - passed;
       if (left > 0) {
-        this.tcpTimer = setTimeout(() => this._handleTcpJobs(), left).unref();
+        this.stopTcpTimer = this.clock.after(left, () => this._handleTcpJobs(), { keepAlive: false });
         return;
       }
       this.tcpJobs.shift().handle();

@@ -255,6 +255,84 @@ test('a printer that is full refuses labels, and still answers', async (t) => {
   assert.match(timedOut.renderErrors[0], /the printer is full: 1 of at most 1 labels wait/);
 });
 
+test('a printer runs out of labels, and prints on with a new roll', async (t) => {
+  t.after(() => api('POST', '/api/roll', { labels: null }));
+  const zpl = '^XA^FDroll^FS^PQ3^XZ';
+  const { body: filled } = await api('POST', '/api/roll', { labels: 2 });
+  assert.deepEqual(filled, { success: true, waiting: 0, heldBy: [], reason: '', labelsLeft: 2 });
+  const { body: held } = await api('POST', '/api/print', zpl, 'text/plain');
+  assert.deepEqual([held.waiting, held.reason, held.labelsLeft], [1, 'paper out', 0]);
+  // Settings that are saved later do not add paper
+  const { body: saved } = await api('POST', '/api/config', { labelsLeft: 99, rollSize: 99 });
+  assert.deepEqual([saved.configs.labelsLeft, saved.configs.rollSize], [0, 2]);
+  for (const labels of ['x', -1, 1.5]) assert.equal((await api('POST', '/api/roll', { labels })).status, 400);
+  await api('POST', '/api/roll'); // the same size again
+  await api('GET', '/api/labels/wait?count=3&timeout=5000');
+  assert.equal((await api('GET', '/api/status')).body.labelsLeft, 1);
+  await api('POST', '/api/roll', { labels: null });
+  assert.equal((await api('POST', '/api/roll')).status, 400);
+});
+
+test('labels wait for a hand and for an applicator', async (t) => {
+  await api('POST', '/api/config', { labelSensor: true });
+  t.after(async () => {
+    await api('POST', '/api/print', '~JA^XA^MMT^XZ', 'text/plain');
+    await api('POST', '/api/config', { labelSensor: false });
+  });
+  await api('POST', '/api/print', '^XA^MMP^FDpeel^FS^PQ2^XZ', 'text/plain');
+  const { body: status } = await api('GET', '/api/status');
+  assert.deepEqual([status.waiting, status.reason], [1, 'label not taken']);
+  assert.equal(status.presented, (await api('GET', '/api/labels')).body[0].id);
+  assert.equal((await api('POST', '/api/label-taken', { labelId: 'other' })).status, 409);
+  assert.equal((await api('POST', '/api/label-taken', { labelId: status.presented })).status, 200);
+  assert.equal((await api('POST', '/api/start-print')).status, 409);
+  await api('POST', '/api/print', '~JA^XA^MMA^FDapply^FS^XZ', 'text/plain');
+  assert.equal((await api('GET', '/api/status')).body.reason, 'no start signal');
+  assert.equal((await api('POST', '/api/start-print')).status, 200);
+  await api('GET', '/api/labels/wait?text=apply&timeout=5000');
+});
+
+test('a scenario opens the printer after three labels', async (t) => {
+  t.after(() => api('POST', '/api/config', { zplHeadOpen: false }));
+  assert.equal((await api('DELETE', '/api/labels')).status, 200);
+  const steps = [
+    { printed: 3, set: { zplHeadOpen: true } },
+    { after: 60000, set: { zplHeadOpen: false } },
+  ];
+  assert.equal((await api('POST', '/api/scenario', { version: 1, steps: [{}] })).status, 400);
+  const { body: started } = await api('POST', '/api/scenario', { version: 1, steps });
+  assert.deepEqual(started, { state: 'running', steps: steps.map((step) => ({ ...step, doneAt: null })) });
+  const { body: held } = await api('POST', '/api/print', '^XA^FDfive^FS^PQ5^XZ', 'text/plain');
+  assert.deepEqual([held.waiting, held.reason], [2, 'head open']);
+  assert.ok((await api('GET', '/api/scenario')).body.steps[0].doneAt);
+  assert.equal((await api('DELETE', '/api/scenario')).body.state, 'cancelled');
+});
+
+test('labels take time with simulated speed', async (t) => {
+  t.after(() => api('POST', '/api/config', { simulateSpeed: false, height: '6' }));
+  await api('POST', '/api/config', { simulateSpeed: true, height: '1' });
+  const { body: sent } = await api('POST', '/api/print', '^XA^PR5^FDslow^FS^PQ2^XZ', 'text/plain');
+  assert.equal(sent.waiting, 2);
+  const { body: labels } = await api('GET', '/api/labels/wait?text=slow&count=2&timeout=5000');
+  const [second, first] = labels.map(({ queuedAt, startedAt, timestamp }) =>
+    [queuedAt, startedAt, timestamp].map((time) => new Date(time).getTime())
+  );
+  assert.ok(first[2] - first[1] >= 195 && second[2] - second[1] >= 195, JSON.stringify({ first, second }));
+  assert.ok(second[1] >= first[2] - 5 && second[0] === first[0], JSON.stringify({ first, second }));
+});
+
+test('a profile changes its settings, and those that are given count more', async (t) => {
+  t.after(() => api('POST', '/api/config', { profile: 'generic' }));
+  const { body: profiles } = await api('GET', '/api/profiles');
+  assert.ok(profiles.some(({ id }) => id === 'silent-status'));
+  assert.equal((await api('POST', '/api/config', { profile: 'none' })).status, 400);
+  const { body } = await api('POST', '/api/config', { profile: 'generic-300dpi', model: 'MINE' });
+  const { profile, density, model } = body.configs;
+  assert.deepEqual([profile, density, model], ['generic-300dpi', '12', 'MINE']);
+  const { body: later } = await api('POST', '/api/config', { density: '8' });
+  assert.deepEqual([later.configs.profile, later.configs.density], ['generic-300dpi', '8']);
+});
+
 test('connection faults are checked, and only affect TCP clients', async (t) => {
   const off = { tcpDelay: 0, tcpNoReply: false, tcpDropAfter: 0 };
   t.after(() => api('POST', '/api/config', off));

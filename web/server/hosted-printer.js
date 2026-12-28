@@ -1,15 +1,23 @@
-const { randomUUID } = require('crypto');
 const { EventEmitter } = require('events');
-const { VirtualPrinter, defaults, describeFaults, fields, unescapeZpl } = require('../../core');
+const {
+  VirtualPrinter,
+  defaults,
+  describeFaults,
+  fields,
+  findProblem,
+  findProfile,
+  unescapeZpl,
+} = require('../../core');
 const { HttpError } = require('./http-error');
 
 const MAX_LABELS = 50;
 const MAX_DELAY_MS = 60000;
 const MAX_BYTES = 100000000;
 const MAX_WAITING_LABELS = 1000000;
+const MAX_ROLL = 1000000;
 
 // The server keeps these itself; clients must not overwrite them with stale copies
-const SERVER_MANAGED = ['isOn', 'counter'];
+const SERVER_MANAGED = ['isOn', 'counter', 'rollSize', 'labelsLeft'];
 const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_MANAGED.includes(key))];
 
 function parsePort(value) {
@@ -27,9 +35,15 @@ function parseWhole(name, value, max) {
   return number;
 }
 
+function parseProfile(id) {
+  if (!findProfile(id)) throw new HttpError(400, `There is no profile "${id}"`);
+  return id;
+}
+
 // Only these have to be valid for the printer to work
 const PARSERS = {
   port: parsePort,
+  profile: parseProfile,
   tcpDelay: (value) => parseWhole('tcpDelay', value, MAX_DELAY_MS),
   tcpDropAfter: (value) => parseWhole('tcpDropAfter', value, MAX_BYTES),
   maxPendingBytes: (value) => parseWhole('maxPendingBytes', value, MAX_BYTES),
@@ -103,11 +117,12 @@ class HostedPrinter extends EventEmitter {
 
   /**
    * Change settings. Others than those a client may change are ignored. Changes nothing if the printer is on and
-   * cannot listen at its new address.
+   * cannot listen at its new address. A profile also changes the settings that it has, unless they are given.
    */
   async configure(changes) {
+    changes = { ...findProfile(changes?.profile)?.settings, ...changes };
     const settings = Object.fromEntries(
-      CONFIGURABLE.filter((key) => changes?.[key] !== undefined).map((key) => [
+      CONFIGURABLE.filter((key) => changes[key] !== undefined).map((key) => [
         key,
         PARSERS[key] ? PARSERS[key](changes[key]) : changes[key],
       ])
@@ -123,8 +138,38 @@ class HostedPrinter extends EventEmitter {
     this._announceSettings();
   }
 
+  /** A new roll of paper. null is an endless one, and undefined one of the same size as before. */
+  refill(labels) {
+    this.virtual.refill(labels === null ? null : parseWhole('labels', labels ?? this.settings.rollSize, MAX_ROLL));
+  }
+
+  /** Take the label that peels off. With an ID, only this one. */
+  takeLabel(labelId) {
+    this._refuse(409, this.virtual.takeLabel(labelId));
+  }
+
+  /** The start signal of an applicator, for one label. */
+  startPrint() {
+    this._refuse(409, this.virtual.startPrint());
+  }
+
+  /** Change faults at exact points of the next labels, see core/scenario.js. It starts from the first step. */
+  runScenario(scenario) {
+    this._refuse(400, findProblem(scenario));
+    this.virtual.runScenario(scenario);
+  }
+
+  /** { state, steps } of the last scenario, or null. */
+  get scenario() {
+    return this.virtual.scenario?.summary ?? null;
+  }
+
+  cancelScenario() {
+    this.virtual.scenario?.cancel();
+  }
+
   /**
-   * Print ZPL. Resolves to the printer's reply once every label is printed or held.
+   * Print ZPL. Resolves to the printer's reply once every label is printed or held, or at once with simulateSpeed.
    * escapes: whether \n, \r, \t and \b are control characters, as in source code
    */
   async print(zpl, { escapes = false } = {}) {
@@ -184,6 +229,10 @@ class HostedPrinter extends EventEmitter {
     return removed;
   }
 
+  _refuse(status, problem) {
+    if (problem) throw new HttpError(status, problem);
+  }
+
   // One after the other, because opening a port takes time
   _inTurn(change) {
     const result = this.lastChange.then(change);
@@ -222,13 +271,15 @@ class HostedPrinter extends EventEmitter {
     this._message('notification', { text, type, timestamp: Date.now() });
   }
 
-  _addLabel({ zpl, image, width, height }) {
+  _addLabel({ id, zpl, image, width, height, queued, started }) {
     const label = {
-      id: randomUUID(),
+      id,
       image: `data:image/png;base64,${image.toString('base64')}`,
       zpl,
       fields: fields(zpl),
       timestamp: new Date().toISOString(),
+      queuedAt: new Date(queued).toISOString(),
+      startedAt: new Date(started).toISOString(),
       width,
       height,
       printerId: this.id,

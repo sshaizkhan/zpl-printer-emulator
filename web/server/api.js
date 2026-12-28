@@ -1,5 +1,5 @@
 const express = require('express');
-const { describeCommands } = require('../../core');
+const { describeCommands, profiles } = require('../../core');
 const { comparePng } = require('./compare');
 const { MAX_LABELS } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
@@ -153,6 +153,31 @@ function createApi(printers, { labelaryUrl, login }) {
   });
 
   route('get', '/status', ({ printStatus }) => printStatus);
+
+  // What somebody does at a real printer
+  route('post', '/roll', (printer, { body }) => {
+    printer.refill(body?.labels);
+    return { success: true, ...printer.printStatus };
+  });
+  route('post', '/label-taken', (printer, { body }) => {
+    printer.takeLabel(body?.labelId);
+    return { success: true, ...printer.printStatus };
+  });
+  route('post', '/start-print', (printer) => {
+    printer.startPrint();
+    return { success: true, ...printer.printStatus };
+  });
+
+  route('get', '/scenario', ({ scenario }) => scenario);
+  route('post', '/scenario', (printer, { body }) => {
+    printer.runScenario(body);
+    return printer.scenario;
+  });
+  route('delete', '/scenario', (printer) => {
+    printer.cancelScenario();
+    return printer.scenario;
+  });
+
   // ?escapes=true: the ZPL is copied from source code, with line breaks as \n
   const escapesOf = ({ escapes }) => ({ escapes: escapes === 'true' });
   route('post', '/print', async (printer, { body, query }) => {
@@ -167,6 +192,7 @@ function createApi(printers, { labelaryUrl, login }) {
 
   route('get', '/files', (printer) => printer.files);
 
+  api.get('/profiles', (req, res) => res.json(profiles));
   api.get('/commands', (req, res) => res.json(describeCommands()));
 
   // Used by the label designer: draws fields one by one

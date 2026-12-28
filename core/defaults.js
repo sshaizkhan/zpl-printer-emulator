@@ -6,6 +6,10 @@ module.exports = Object.freeze({
   height: '6',
   unit: '1', // 1 = inches, 2 = cm, 3 = mm, 4 = pixels
   sizeFromZpl: false, // ^PW and ^LL replace width and height
+  rollSize: null, // labels on a full roll, null = endless
+  labelsLeft: null, // on the current roll
+  simulateSpeed: false, // printing takes as long as the label needs at the speed of ^PR
+  labelSensor: false, // the next label waits until one is taken, or for a start signal, see label-sensor.js
   host: '0.0.0.0',
   port: '9100',
   keepTcpSocket: true,
@@ -16,6 +20,7 @@ module.exports = Object.freeze({
   // What the printer keeps at most, 0 = no limit
   maxPendingBytes: 100000000, // received over TCP and not handled yet, and the ZPL of waiting labels
   maxWaitingLabels: 100000, // with all their copies
+  profile: 'generic', // see profiles.js
   // What the printer says it is
   model: 'ZPL-EMULATOR',
   firmware: 'V5.0.0',

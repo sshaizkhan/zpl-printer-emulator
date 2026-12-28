@@ -1,6 +1,7 @@
 /**
  * The size of the next label. It starts as the paper in the printer's settings. ZPL can change it with
  * ^PW (print width), ^LL (label length) and ^MN (kind of paper), until other ZPL or the settings do.
+ * It also has the speed (^PR), because it counts for the labels that are sent after it.
  */
 const { isTruthy } = require('./faults');
 const { dpi, inchesToDots, labelSize } = require('./render');
@@ -8,7 +9,8 @@ const { dpi, inchesToDots, labelSize } = require('./render');
 const MAX_INCHES = { width: 15, height: 39 };
 const TOLERANCE = 0.02; // 1200 instead of 1218 dots is no mistake worth telling
 const MEDIA_TYPES = { N: 'continuous', V: 'continuous', Y: 'gap/notch', W: 'gap/notch', A: 'gap/notch', M: 'mark' };
-const COMMANDS = /\^(PW|LL|MN|MU|FS)([^^~]*)/gi;
+const SPEEDS = { A: '2', B: '3', C: '4', D: '6', E: '8' }; // inches per second
+const COMMANDS = /\^(PW|LL|MN|MU|MM|PR|FS)([^^~]*)/gi;
 
 /** The paper that is set for the printer, in dots. */
 function paperDots(configs) {
@@ -47,8 +49,13 @@ class Media {
   /** What applies to a label that is sent now. */
   get current() {
     this._checkPaper();
-    const { printWidth, length, lengthForAll } = this;
-    return { printWidth, length, usesLength: lengthForAll || this.sgd.get('ezpl.media_type') === 'continuous' };
+    const { printWidth, length, lengthForAll, sgd } = this;
+    return {
+      printWidth,
+      length,
+      usesLength: lengthForAll || sgd.get('ezpl.media_type') === 'continuous',
+      speed: Number(sgd.get('media.speed')),
+    };
   }
 
   /**
@@ -66,6 +73,11 @@ class Media {
     let afterField = false;
     let sent = null; // the last ^LL
     let late = null; // its length, if it comes too late for this label
+    // Returns whether it changes
+    const setValue = (name, value) => {
+      const before = this.sgd.get(name);
+      return this.sgd.set(name, value) && this.sgd.get(name) !== before;
+    };
 
     for (const [, name, parameters] of /^\^XA/i.test(format) ? format.matchAll(COMMANDS) : []) {
       const [first, second = ''] = parameters.split(',').map((value) => value.trim().toUpperCase());
@@ -88,6 +100,18 @@ class Media {
           this.typeBefore ??= this.sgd.get('ezpl.media_type');
           this.sgd.set('ezpl.media_type', MEDIA_TYPES[first]);
           changes.push({ command: `^MN${first}`, message: `The paper is now ${MEDIA_TYPES[first]}` });
+          break;
+        case 'MM':
+          if (setValue('media.printmode', first)) {
+            const message = `The print mode is now ${this.sgd.get('media.printmode')}`;
+            changes.push({ command: `^MM${first}`, message });
+          }
+          break;
+        case 'PR':
+          if (setValue('media.speed', SPEEDS[first] ?? first)) {
+            const message = `The speed is now ${this.sgd.get('media.speed')} inches per second`;
+            changes.push({ command: `^PR${first}`, message });
+          }
           break;
         case 'LL':
           if (/^[YN]$/.test(second)) this.lengthForAll = second === 'Y';

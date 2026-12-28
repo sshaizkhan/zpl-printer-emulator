@@ -3,12 +3,28 @@
  * programming guide; every reply reads the same settings, so they agree with each other.
  */
 const defaults = require('./defaults');
-const { isTruthy } = require('./faults');
+const { isRollEmpty, isTruthy } = require('./faults');
 const { paperDots } = require('./media');
 
 const RAM_KB = { total: 8192, free: 6144 };
 const FLASH_BYTES_FREE = 65536000;
 const DRIVES = { R: 'RAM', E: 'ONBOARD FLASH', B: 'MEMORY CARD', A: 'MEMORY CARD', Z: 'INTERNAL' };
+
+// In ~HS
+const PRINT_MODES = {
+  rewind: '0',
+  'peel off': '1',
+  'tear off': '2',
+  cutter: '3',
+  applicator: '4',
+  'delayed cut': '5',
+  'linerless peel': '6',
+  'linerless rewind': '7',
+  'linerless tear': '2',
+  rfid: '9',
+  kiosk: 'K',
+  stream: 'S',
+};
 
 // ~WC and ~WD print on a real printer, so these replies are only samples
 const SAMPLE_CONFIGURATION = '^XA^MMT^PR5,5,5^MD0^LH0,0^JMA^XZ';
@@ -33,7 +49,7 @@ function identity({ model, firmware, serialNumber, port }) {
 }
 
 // The three lines of ~HS, without framing. get reads an SGD setting.
-function hostStatus(configs, get, { labelLength, waiting, isFull, copiesLeft, graphics }) {
+function hostStatus(configs, get, { labelLength, waiting, isFull, copiesLeft, isPresented, graphics }) {
   const flag = (key) => (isTruthy(configs[key]) ? '1' : '0');
   const digits = (value, length) => String(Math.min(value, 10 ** length - 1)).padStart(length, '0');
   const thermalTransfer = get('ezpl.print_method') === 'thermal trans' ? 1 : 0;
@@ -41,7 +57,7 @@ function hostStatus(configs, get, { labelLength, waiting, isFull, copiesLeft, gr
   const lines = [
     [
       '030', // communication settings
-      flag('zplPaperOut'),
+      isRollEmpty(configs) ? '1' : flag('zplPaperOut'),
       flag('zplPrinterPaused'),
       digits(labelLength, 4), // label length
       digits(waiting, 3), // formats in the receive buffer
@@ -59,9 +75,9 @@ function hostStatus(configs, get, { labelLength, waiting, isFull, copiesLeft, gr
       flag('zplHeadOpen'),
       flag('zplRibbonOut'),
       thermalTransfer,
-      '2', // print mode: tear-off
+      PRINT_MODES[get('media.printmode')],
       '0', // print width mode
-      '0', // label waiting
+      isPresented ? '1' : '0', // a label waits to be taken, in peel-off mode
       digits(copiesLeft, 8), // labels remaining in the batch
       '1', // format while printing, always 1
       digits(graphics, 3), // graphics stored
