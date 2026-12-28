@@ -3,7 +3,7 @@
  * (WebAssembly), or by a Labelary server when a base URL for one is given.
  */
 const { PNG } = require('pngjs');
-const { avoidStripes, limitFonts } = require('./fonts');
+const { limitFonts } = require('./fonts');
 const { readLabelize } = require('./labelize');
 const { placeFields } = require('./typeset');
 
@@ -44,8 +44,8 @@ function loadLabelize() {
   return engine;
 }
 
-function forLabelize(zpl, dpmm) {
-  return avoidStripes(zpl, dpmm)
+function forLabelize(zpl) {
+  return zpl
     .replace(
       // UPC-E with 10 digits, which has no number system. Printers use 0.
       /(\^B9[^^~]*(?:\^(?!F[DSV]|B|XZ)[^^~]*)*\^F[DV])[\r\n]*(\d{10})(?=[\r\n]*\^)/gi,
@@ -60,9 +60,7 @@ async function renderOffline(zpl, { density }, { width, height }, format) {
   const dpmm = parseInt(density, 10);
   const mm = (inches) => Math.max(1, inchesToDots(inches, dpmm)) / dpmm;
   const draw = (label, wide, high, isPdf = false) =>
-    Buffer.from(
-      labelize.lz_render_lang(Buffer.from(forLabelize(label, dpmm), 'utf8'), wide, high, dpmm, true, isPdf, 'zpl')
-    );
+    Buffer.from(labelize.lz_render_lang(Buffer.from(forLabelize(label), 'utf8'), wide, high, dpmm, true, isPdf, 'zpl'));
   const side = Math.max(mm(width), mm(height)); // a field can be turned
   const measure = (label, dots) => {
     try {

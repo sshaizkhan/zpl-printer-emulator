@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Blocks of text with `^TB` are in the right place when they are turned or justified to the right with `^FT`. They were 100 dots or more away from it.
+- Texts from top to bottom (`^FPV`) that are justified to the right are in the right place, and so are blocks of text (`^FB`) that are read upwards and justified to the right with `^FO`. They were about a line away from it.
+- Turned barcodes that are justified to the right and would start outside the label are cut off, as on a printer. They were moved onto the label.
+- The long bars of EAN-13, EAN-8 and UPC-A are one dot longer, as on a printer.
+- The symbols of `^GS` are up to two dots larger and have smoother edges.
+
+### Changed
+- The renderer is Labelize 1.16.3.
+- If your tests compare labels with reference images, EAN-13, EAN-8, UPC-A, `^GS` and the fields above look different. Look at the differences and save the images again.
+
 ## 6.13.0
 
 ### Added

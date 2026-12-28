@@ -1,6 +1,6 @@
 /**
- * Draws barcodes like a printer where Labelize does not: the text below or above some of them, the long bars of
- * UPC-A, the digits below small EAN-13, EAN-8 and UPC-A, and the distances between the bars of POSTNET, PLANET and Plessey.
+ * Draws barcodes like a printer where Labelize does not: the text below or above some of them, the digits
+ * below small EAN-13, EAN-8 and UPC-A, and the distances between the bars of POSTNET, PLANET and Plessey.
  */
 const { fields } = require('./fields');
 const { columnsOf, combine, readInk, readRows, trim } = require('./raster');
@@ -149,8 +149,8 @@ function drawBarcode({ type, values, field, ratio, draw }) {
   const isAbove = isYes(values[places[1]] ?? IS_ABOVE[type]);
   const isMail = type === 'Z' && values[4] === '3';
   const isPostal = type === 'Z' || type === '5';
-  const isEan = type === 'E' || type === '8';
-  if (!hasText && !isPostal && type !== 'P' && type !== 'U') return null;
+  const isEan = type === 'E' || type === '8' || type === 'U';
+  if (!hasText && !isPostal && type !== 'P') return null;
   if (isEan && isAbove) return null;
 
   // Upright, and with the text or without it
@@ -167,8 +167,7 @@ function drawBarcode({ type, values, field, ratio, draw }) {
   const module = narrowest(columnsOf(bars));
 
   // Labelize draws the digits of larger ones like a printer
-  if (isEan && module > 2) return null;
-  if (type === 'U' || isEan) return drawEan();
+  if (isEan) return module > 2 ? null : drawEan();
   if (type === 'P') bars = moveBars(bars, (found) => placePlessey(found, ratio));
   if (isPostal && module % 2) {
     // From a small one, because this one can be wider than the paper
@@ -267,20 +266,7 @@ function drawBarcode({ type, values, field, ratio, draw }) {
   function drawEan() {
     const short = bars.findIndex((row) => row.some((isBlack, x) => isBlack !== bars[0][x]));
     if (short < 0) return null;
-    const pictures = [{ rows: bars, left: 0, top: 0 }];
-    if (type === 'U') {
-      // The bars of its first and last digit are also long
-      const long = bars.slice(short).map((row) => {
-        const edge = 10 * module;
-        return row.map((isBlack, x) => isBlack || ((x < edge || x >= row.length - edge) && bars[0][x]));
-      });
-      pictures.push({ rows: long, left: 0, top: short });
-    }
-    if (hasText && !isAbove && module <= 2) pictures.push(...drawSmallDigits(short));
-    else if (hasText) {
-      const all = readInk(drawWith('Y', `${MARGIN},${MARGIN}`));
-      pictures.push({ rows: all.rows, left: all.left - MARGIN, top: all.top - MARGIN });
-    }
+    const pictures = [{ rows: bars, left: 0, top: 0 }, ...drawSmallDigits(short)];
     return { length: bars[0].length, thickness: short, picture: combine(pictures) };
   }
 

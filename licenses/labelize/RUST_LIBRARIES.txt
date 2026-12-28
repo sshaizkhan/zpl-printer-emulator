@@ -1,4 +1,4 @@
-Labelize 1.16.1 is built with the Rust libraries below, each under its own licence.
+Labelize 1.16.3 is built with the Rust libraries below, each under its own licence.
 
 ================================================================================
 

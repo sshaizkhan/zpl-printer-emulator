@@ -224,7 +224,7 @@ test('handles resize fields', async () => {
   assert.equal(await resize('^FO9,9^BY2^BCN,50^FD1234^FS', 's', 500, 10), '^FO9,9^BY2^BCN,60^FD1234^FS');
   assert.equal(await resize('^FO9,9^BY2^BCN,50^FD1234^FS', 'se', 160, 10), '^FO9,9^BY4^BCN,60^FD1234^FS');
   assert.equal(await resize('^FO9,9^BY2^BCR,50^FD1234^FS', 'e', 10, 500), '^FO9,9^BY2^BCR,60^FD1234^FS');
-  // 78 because this T is drawn one dot higher, see avoidStripes() in render.js
+  // The drawn letters are a bit smaller than the font
   assert.match(await resize('^FO9,9^A0N,40^FDText^FS', 'se', 0, 30), /\^A0N,(78|79|80)\^FD/);
   assert.match(await resize('^FO9,9^BXN,4,200^FDText^FS', 'se', 48, 48), /\^BXN,8,200/);
   assert.equal(await resize('^FO9,9^GB100,50,50^FS', 's', 0, 20), '^FO9,9^GB100,70,70^FS');
