@@ -6,7 +6,7 @@ Test what your application prints on Zebra printers. This is the Java client for
 <dependency>
   <groupId>io.github.sshaizkhan</groupId>
   <artifactId>zpl-printer-client</artifactId>
-  <version>6.15.0</version>
+  <version>6.16.0</version>
   <scope>test</scope>
 </dependency>
 ```

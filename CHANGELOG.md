@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.16.0
 
 ### Added
 - `/api/roll` can put in [a used roll](docs/api.md#paper-on-a-roll): `{"labels":500,"left":20}`.
