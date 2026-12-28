@@ -299,10 +299,10 @@ Versions follow the changelog. Add each change that users notice to "Unreleased"
 | Under "Added" | Minor, such as 6.1.0 |
 | Only others | Patch, such as 6.0.1 |
 
-Everything else happens by itself. After a merge into `master` with such entries, the Release workflow sets the next version in all packages and the changelog, in a commit on `master`. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. The tag of the major version, such as `v6`, moves with it, because workflows use the action with it. Only then, and after the clients on npm and PyPI and the extension are published, do the badges of the README show the new version, in a commit of their own. Windows apps update themselves to it.
+Everything else happens by itself. After a merge into `master` with such entries, the Release workflow sets the next version in all packages and the changelog, in a pull request that it merges itself. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. The tag of the major version, such as `v6`, moves with it, because workflows use the action with it. Only then, and after the clients on npm and PyPI and the extension are published, do the badges of the README show the new version, in another such pull request. Windows apps update themselves to it.
 
 - A merge without entries releases nothing. To release several changes together, add their entries with the last one.
 - If a check or an installer fails, nothing is published: re-run the failed job.
 - A release does not wait for the macOS workflow, because GitHub often has no free Mac.
 
-The workflow must be allowed to push to `master`: "Require a pull request before merging" has to be off in Settings, Branches. Its commits are signed by GitHub.
+The rules for `master` can require a pull request and signed commits, but no approval, because nobody approves these pull requests. "Allow GitHub Actions to create and approve pull requests" has to be on in Settings, Actions, General.
