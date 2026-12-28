@@ -5,6 +5,8 @@ const WAITS = { taken: 'labelNotTaken', start: 'noStartSignal' };
  * What stops the next label in the print modes for peeling off and for an applicator, once labelSensor is on:
  * - Peel off: a printed label is presented, and the next one waits until it is taken.
  * - Applicator: each label waits for a start signal, which only counts while a label waits for it.
+ *
+ * Each label has the mode that was set when it was accepted. getMode tells that of the next one.
  */
 class LabelSensor {
   constructor(isOn, getMode) {
@@ -16,11 +18,11 @@ class LabelSensor {
 
   /** The ID of the label that can be taken, or null. */
   get presented() {
-    return this._isPeeling ? this.lastLabel : null;
+    return this._isPeeling(this.getMode()) ? this.lastLabel : null;
   }
 
-  get _isPeeling() {
-    return this.isOn() && PEEL_MODES.includes(this.getMode());
+  _isPeeling(mode) {
+    return this.isOn() && PEEL_MODES.includes(mode);
   }
 
   /** What stops the printer: [], or a list with one name. Without a label, an applicator has nothing to start. */
@@ -34,8 +36,9 @@ class LabelSensor {
     this.started = false;
   }
 
-  printed(labelId) {
-    this.lastLabel = this._isPeeling ? labelId : null;
+  /** mode: that of the printed label, which can differ from the next one. */
+  printed(labelId, mode) {
+    this.lastLabel = this._isPeeling(mode) ? labelId : null;
   }
 
   /** Returns why the signal does not count, or null. */

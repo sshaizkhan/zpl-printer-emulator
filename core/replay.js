@@ -8,6 +8,7 @@ const { EventEmitter } = require('events');
 const { ManualClock } = require('./clock');
 const defaults = require('./defaults');
 const { VirtualPrinter } = require('./printer');
+const { heldBy } = require('./faults');
 const { FORMAT, MAX_EVENTS, Recorder, VERSION } = require('./recording');
 const { render: renderHere } = require('./render');
 const { findProblem } = require('./scenario');
@@ -20,6 +21,8 @@ const TICKS = 5; // turns of the event loop without anything to do, before the c
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isList = (value) => Array.isArray(value) && value.every(isObject);
+const isLabel = ({ parts, media }) =>
+  Array.isArray(parts) && parts.length > 0 && parts.every((part) => typeof part === 'string') && isObject(media);
 const bytesOf = (event) => Buffer.from(event.data, 'base64');
 
 /** Why a recording cannot be replayed, or null. */
@@ -31,6 +34,9 @@ function findRecordingProblem(recording) {
   const isComplete =
     isObject(settings) && isList(files) && isList(waiting) && isList(events) && events.length <= MAX_EVENTS;
   if (!isComplete || !(duration >= 0 && duration <= MAX_DURATION)) return 'The recording is damaged';
+  const active = recording.memory?.active;
+  if (active?.cancelled ? !isLabel(active.cancelled) : active && !waiting.length) return 'The recording is damaged';
+  if (!waiting.every(isLabel)) return 'The recording is damaged';
   const missing = files.filter(({ zpl }) => typeof zpl !== 'string');
   if (missing.length) {
     const names = missing.map(({ drive, name, extension }) => `${drive}:${name}.${extension}`);
@@ -81,6 +87,9 @@ class Line extends EventEmitter {
 
 const listener = () => ({ listening: true, close() {} });
 
+// The address of a client differs each time
+const withoutClient = (message) => message.replace(/^The connection from \S+ was/, 'The connection was');
+
 // What is compared: which events belong together, and what of them must be the same. The order only counts within a
 // group, because it is chance whether a label is finished before another client gets its reply.
 const OUTPUTS = {
@@ -89,7 +98,7 @@ const OUTPUTS = {
     { result, reply: Buffer.from(data, 'base64').toString('utf8') },
   ],
   printed: ({ zpl, image, width, height }) => ['labels', { zpl, image, width, height }],
-  error: ({ message }) => ['errors', { message }],
+  error: ({ message }) => ['errors', { message: withoutClient(message) }],
   dropped: ({ connection, bytes, reason }) => [`dropped ${connection}`, { bytes, reason }],
   status: ({ waiting, heldBy, labelsLeft, full }) => ['status', { waiting, heldBy, labelsLeft, full }],
 };
@@ -109,16 +118,79 @@ function outputsOf(events, ignore) {
   return groups;
 }
 
-// The copies that were not printed yet when the recording ended
-function countUnprinted({ waiting, events }) {
-  let copies = waiting.reduce((sum, label) => sum + label.copies - label.printed, 0);
-  for (const event of events) {
-    if (event.type === 'queued') copies += event.copies;
-    if (event.type === 'printed') copies = Math.max(copies - 1, 0);
-    if (event.type === 'command' && event.command === '~JA') copies = Math.min(copies, 1); // one can be on its way out
+/**
+ * The copies that were not over when the recording ended. has() and take() get an event of the replay, which has the
+ * same numbers for labels.
+ */
+class Unprinted {
+  constructor({ waiting, memory, events }) {
+    this.labels = new Map(); // the copies { from, to } that are left, by the number of the label
+    for (const { label, copies, printed } of waiting) this.labels.set(label, { from: printed + 1, to: copies });
+    const { active } = memory;
+    if (active?.cancelled) this._add(active.cancelled.label, active.cancelled.printed + 1);
+    if (active?.isOut || active?.hasFailed) this.take(this._activeOf(active, waiting));
+    for (const event of events) {
+      if (event.type === 'queued') this.labels.set(event.label, { from: 1, to: event.copies });
+      if (event.type === 'printed' || event.type === 'error') this.take(event);
+      if (event.type === 'cancelled') {
+        this.labels.clear();
+        if (event.active) this._add(event.active.label, event.active.copy);
+      }
+    }
   }
-  return copies;
+
+  _activeOf({ cancelled }, [first]) {
+    const { label, printed } = cancelled ?? first;
+    return { label, copy: printed + 1 };
+  }
+
+  _add(label, copy) {
+    this.labels.set(label, { from: copy, to: copy });
+  }
+
+  has({ label, copy }) {
+    const left = this.labels.get(label);
+    return !!left && copy >= left.from && copy <= left.to;
+  }
+
+  /** The copy is over. Returns whether it was still to come. */
+  take(event) {
+    if (!this.has(event)) return false;
+    this.labels.get(event.label).from = event.copy + 1;
+    return true;
+  }
 }
+
+/**
+ * The same for a recording of an older version, which does not tell which copy was being printed at a ~JA. They are
+ * only counted. One is left if there is a sign of it: it was rendered and not printed yet, or nothing held the printer.
+ */
+class UnprintedCount {
+  constructor({ settings, waiting, events }) {
+    this.copies = waiting.reduce((sum, label) => sum + label.copies - label.printed, 0);
+    let isHeld = heldBy(settings).length > 0;
+    let isRendered = false;
+    for (const event of events) {
+      if (event.type === 'queued') this.copies += event.copies;
+      if (event.type === 'status') isHeld = event.heldBy.length > 0;
+      if (event.type === 'rendered') isRendered = !event.error;
+      if (event.type === 'printed') {
+        isRendered = false;
+        this.copies = Math.max(this.copies - 1, 0);
+      }
+      if (event.type === 'command' && event.command === '~JA') {
+        this.copies = isRendered || !isHeld ? Math.min(this.copies, 1) : 0;
+      }
+    }
+  }
+
+  take() {
+    return this.copies-- > 0;
+  }
+}
+
+// Whether it tells how far each copy was. Those of older versions do not
+const hasProgress = ({ memory }) => typeof memory?.labelCount === 'number';
 
 /**
  * The replay goes on for a bit after the end of the recording. So it finishes what the recording has not seen the end
@@ -129,12 +201,13 @@ function countUnprinted({ waiting, events }) {
 function findLateOutputs(recording) {
   const { events, duration } = recording;
   const jobs = events.filter(({ type }) => type === 'job').length; // the replay numbers them from 1
-  let copies = countUnprinted(recording);
-  return ({ type, at, job }) => {
+  const unprinted = hasProgress(recording) ? new Unprinted(recording) : new UnprintedCount(recording);
+  return (event) => {
+    const { type, at, job } = event;
     if (at <= duration - JITTER_MS) return false;
     if (type === 'status' || job > jobs) return true;
-    if (type === 'printed') return copies-- > 0;
-    return type === 'error' && job !== undefined && copies > 0; // it was not rendered yet
+    if (type === 'printed') return unprinted.take(event);
+    return type === 'error' && event.label !== undefined && unprinted.take(event); // it was not rendered yet
   };
 }
 
@@ -171,6 +244,7 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
   const { settings, memory, waiting, files, events, duration } = recording;
   const clock = new ManualClock();
   const rendered = events.filter(({ type }) => type === 'rendered').map(({ at }) => at);
+  let isPreparing = true;
   let working = 0;
   let lastWork = 0;
 
@@ -184,6 +258,7 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
       files,
       // A label is ready when it was in the recording, so that the others wait as long
       async render(...args) {
+        if (isPreparing) return render(...args);
         working++;
         let result;
         try {
@@ -197,8 +272,11 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
       },
     }
   );
-  printer.update(); // before it is recorded: what it reports first was known in the recording
+  await printer.prepare();
+  isPreparing = false;
+  if (!hasProgress(recording)) printer.update(); // before it is recorded: what it reports first was known
   const recorder = new Recorder(printer, { redacted: false });
+  if (hasProgress(recording)) printer.resume();
   let done = 0; // progress of the new printer
   printer.on('trace', (event) => {
     lastWork++;

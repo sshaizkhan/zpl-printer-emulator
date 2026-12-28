@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const net = require('node:net');
-const { VirtualPrinter, defaults } = require('..');
+const { Recorder, VirtualPrinter, defaults, replay } = require('..');
 
 const label = (text, copies = 1) => `^XA^FO50,50^A0N,50,50^FD${text}^FS^PQ${copies}^XZ`;
 
@@ -250,4 +250,88 @@ test('labels count with their bytes in UTF-8, also after a restart', async () =>
     await next.printing;
     assert.deepEqual([next.printed, next.pendingBytes], [[text], 0]);
   }
+});
+
+/** Like sendWhenFull(), with a delay and what comes after it: { full, isReset, printed }. pause: between the parts */
+async function sendWithDelay(t, parts, { pause = 0, other, ...configs } = {}) {
+  const limits = { maxPendingBytes: PRINT.length, tcpDelay: 200, ...configs };
+  const full = create({ zplPrinterPaused: true, keepTcpSocket: true, ...limits });
+  await full.receive(PRINT);
+  const sock = await connect(t, full);
+  let isReset = false;
+  sock.on('close', () => (isReset = true)).resume();
+  let highest = 0;
+  full.on('trace', () => (highest = Math.max(highest, full.pendingBytes + full.tcp.heldBytes)));
+  for (const part of parts) {
+    const arrived = new Promise((resolve) => full.on('trace', ({ type }) => type === 'received' && resolve()));
+    sock.write(part);
+    await arrived;
+    if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
+  }
+  if (other) (await connect(t, full)).write(other);
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  const { errors } = full;
+  change(full, { zplPrinterPaused: false });
+  await full.printing;
+  const { heldBytes } = full.tcp;
+  sock.destroy();
+  return { full, isReset, printed: full.printed, errors, highest, heldBytes };
+}
+
+test('with a delay, it is only known after a cancel whether a label fits', async (t) => {
+  const next = PRINT.replace('abc', 'xyz');
+  const tooLarge = PRINT.replace('abc', 'x'.repeat(40));
+  const [together, apart, inPieces, later, short, second, large, twice, refused, gone] = await Promise.all([
+    sendWithDelay(t, [`~JA${next}`]),
+    sendWithDelay(t, ['~JA', next], { pause: 20 }),
+    sendWithDelay(t, ['~J', `A${next.slice(0, 9)}`, next.slice(9, 20), next.slice(20)], { pause: 20 }),
+    sendWithDelay(t, ['~JA', next], { pause: 150 }), // the cancel is a job of its own by then
+    sendWithDelay(t, [`~JA${next}`], { keepTcpSocket: false }),
+    sendWithDelay(t, [`~JA${next}`], { other: '~HS' }),
+    sendWithDelay(t, [`~JA${tooLarge}`]),
+    sendWithDelay(t, [`~JA${next}`, next], { pause: 20 }),
+    sendWithDelay(t, [`~HS${next}`]), // makes no room
+    sendWithDelay(t, [`~JA${next}`], { tcpDelay: 0 }),
+  ]);
+  for (const { printed, errors, heldBytes, highest } of [together, apart, inPieces, later, short, second, gone]) {
+    assert.deepEqual([printed, errors, heldBytes], [['xyz'], [], 0]);
+    assert.ok(highest <= 2 * PRINT.length + 1024);
+  }
+  assert.equal(together.isReset, false);
+  for (const { printed, errors, isReset, heldBytes } of [large, twice]) {
+    assert.deepEqual([printed, isReset, errors.length, heldBytes], [[], true, 1, 0]);
+    assert.match(errors[0], /was reset, because the printer is full/);
+  }
+  assert.deepEqual([refused.printed, refused.isReset, refused.errors.length], [['abc'], true, 1]);
+});
+
+test('what connections hold behind a delay is limited for all of them together', async (t) => {
+  const printer = create({ zplPrinterPaused: true, maxPendingBytes: 60, tcpDelay: 60000, keepTcpSocket: true });
+  await printer.receive(PRINT);
+  await printer.receive(PRINT);
+  let closedCount = 0;
+  for (let i = 0; i < 6; i++) {
+    const sock = await connect(t, printer);
+    sock.on('close', () => closedCount++);
+    const arrived = once(printer, 'received');
+    sock.write(`~JA${PRINT}`);
+    await arrived;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(closedCount, 4);
+  assert.equal(printer.tcp.heldBytes, 60);
+  printer.stop();
+  assert.equal(printer.tcp.heldBytes, 0);
+});
+
+test('a recording of a connection that a full printer has reset can be replayed', async (t) => {
+  const printer = create({ zplPrinterPaused: true, maxPendingBytes: PRINT.length });
+  const recorder = new Recorder(printer, { redacted: false });
+  const sock = await connect(t, printer);
+  sock.write(PRINT + PRINT);
+  await closed(sock.resume());
+  recorder.stop();
+  const recording = JSON.parse(JSON.stringify(recorder.recording));
+  assert.match(recording.events.find(({ type }) => type === 'error').message, /^The connection from 127/);
+  assert.deepEqual((await replay(recording)).mismatch, null);
 });

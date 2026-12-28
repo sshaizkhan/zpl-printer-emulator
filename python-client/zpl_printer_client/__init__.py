@@ -123,6 +123,8 @@ class Status:
     waiting: int
     held_by: list[str]
     reason: str
+    printing: bool = False
+    """Whether a copy is being printed. ~JA does not stop it."""
 
 
 @dataclass(frozen=True)
@@ -358,7 +360,7 @@ class ZplPrinter:
     def status(self) -> Status:
         """How many labels a fault holds, and which one."""
         status = self._request("GET", "/status")
-        return Status(status["waiting"], status["heldBy"], status["reason"])
+        return Status(status["waiting"], status["heldBy"], status["reason"], status.get("printing", False))
 
     def set_faults(self, **faults: float) -> None:
         """

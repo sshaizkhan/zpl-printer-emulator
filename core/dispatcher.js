@@ -89,7 +89,7 @@ class Dispatcher {
     return result.response || '';
   }
 
-  // Returns a promise per label, which resolves once it is printed, held or cancelled
+  // Returns REFUSED or a promise per label, which resolves once it is printed, held or cancelled
   _addLabels(data, received) {
     const { events } = this;
     const labels = []; // and images
@@ -101,10 +101,16 @@ class Dispatcher {
       const { zpl, graphics, prints, images, messages, errors } = this.storage.process(sent);
       for (const message of errors) events.error(new Error(message), received);
       for (const message of messages) events.tell(message, received);
-      const { media, changes, warnings } = this.commands.media.read(zpl ?? '');
+      const problem = prints ? this._findProblem(zpl) : null;
+      // What a refused label sets must not count for the others
+      const settings = problem ? this.commands.media.clone() : this.commands.media;
+      const { media, changes, warnings } = settings.read(zpl ?? '');
       const parts = partsOf(zpl, graphics);
       for (const image of images) labels.push(this._storeImage(image, parts, media, received));
-      if (prints) {
+      if (problem) {
+        events.error(new Error(`A label is not printed, because the printer is full: ${problem}`), received);
+        labels.push(REFUSED);
+      } else if (prints) {
         for (const warning of warnings) events.tell(warning, received);
         labels.push(this._addLabel(zpl, parts, media, received));
       } else if (changes.length) {
@@ -116,6 +122,11 @@ class Dispatcher {
     return labels;
   }
 
+  // Why the printer is too full for a label, or null
+  _findProblem(zpl) {
+    return this.capacity.findProblem(printQuantity(zpl).copies, Buffer.byteLength(zpl));
+  }
+
   _addLabel(zpl, parts, media, received) {
     const { events } = this;
     const { requested, ...quantity } = printQuantity(zpl);
@@ -123,11 +134,6 @@ class Dispatcher {
       events.tell({ command: '^PQ', message: `Only ${MAX_COPIES} of ${requested} copies are printed` }, received);
     }
     const bytes = Buffer.byteLength(zpl);
-    const problem = this.capacity.findProblem(quantity.copies, bytes);
-    if (problem) {
-      events.error(new Error(`A label is not printed, because the printer is full: ${problem}`), received);
-      return REFUSED;
-    }
     const label = ++this.labelCount;
     events.trace('queued', { job: received, label, copies: quantity.copies, bytes });
     const job = { media, ...quantity, bytes, printed: 0, queued: this.clock.now(), received, label };

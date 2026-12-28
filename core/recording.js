@@ -60,9 +60,9 @@ class Recorder {
     const settings = { ...pickSettings(printer.configs), labelsLeft: printer.configs.labelsLeft ?? null };
     this.start = { settings: redacted ? withoutSecrets(settings) : settings, files: this._files() };
     if (!redacted) {
-      const waiting = printer.waitingLabels;
-      Object.assign(this.start, { memory: printer.memory, waiting });
-      this.bytes += JSON.stringify(waiting).length;
+      const { snapshot } = printer;
+      Object.assign(this.start, snapshot);
+      this.bytes += JSON.stringify([snapshot.waiting, snapshot.memory.active]).length;
     }
     this.onTrace = (event) => this._add(event);
     printer.on('trace', this.onTrace);

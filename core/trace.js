@@ -14,7 +14,9 @@
  * - queued { job, label, copies, bytes }     label is a number, for all copies
  * - rendered { job, ms, error }              not for a copy that looks like the one before it
  * - printed { job, label, copy, id, waited, took, zpl, image, width, height }   waited and took are in milliseconds
- * - error { job, message }                   what could not be printed
+ * - cancelled { copies, active }             by ~JA: how many copies do not start any more, and { label, copy } of the one
+ *                                            that still comes out
+ * - error { job, label, copy, message }      what could not be printed. Only with a label and copy if it was one
  * - status { waiting, heldBy, ... }          what stops the printer, or that it goes on
  * - settings { by, changes }                 by: "user", "printer" or "scenario"
  * - roll { labels, left }, label-taken { id }, start-print, scenario { scenario }, scenario-cancelled

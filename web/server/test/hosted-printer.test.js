@@ -163,3 +163,18 @@ test('a recording waits for the scenario to end, and a new one replaces it', asy
   printer.removeRecording();
   assert.equal(printer.diagnostics(0).recording, null);
 });
+
+test('the times of a label come from the printer, whatever the clock of the computer says', async (t) => {
+  const printer = new HostedPrinter({ ...defaults, id: 'printer-1' }, {});
+  t.after(() => printer.remove());
+  const time = 1767225600000;
+  t.mock.method(Date, 'now', () => time + 3600000);
+  const label = { zpl: '^XA^XZ', image: Buffer.from(''), width: 1, height: 1, queued: time };
+  // Two copies, one right after the other
+  printer.virtual.emit('label', { ...label, id: 'one', started: time + 0.2, finished: time + 500.7 });
+  printer.virtual.emit('label', { ...label, id: 'two', started: time + 500.8, finished: time + 1001.1 });
+  const [two, one] = printer.labels;
+  assert.equal(one.timestamp, '2026-01-01T00:00:00.500Z');
+  assert.ok(one.queuedAt <= one.startedAt && one.startedAt <= one.timestamp);
+  assert.ok(two.startedAt >= one.timestamp && two.startedAt <= two.timestamp);
+});

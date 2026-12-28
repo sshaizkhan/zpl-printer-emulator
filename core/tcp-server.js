@@ -3,6 +3,7 @@
  * A connection does not tell where a job ends, so silence does.
  */
 const net = require('net');
+const { CONTROL_BYTES } = require('./capacity');
 const { CONTROL_COMMANDS } = require('./commands');
 const { isTruthy } = require('./faults');
 const { isUnfinished, lastOf } = require('./formats');
@@ -13,7 +14,6 @@ const HTTP_POST = /^POST [^\r\n]* HTTP\/[\d.]+\r\n(?:[^\r\n]+\r\n)*\r\n/;
 // Commands that can go on: ~HQ is part of ~HQES, and a character follows ^CC
 const PARTIAL_COMMAND = /[\^~](?:[A-Z]?|HQ[A-Z]?|C[CTD])$/i;
 const PARTIAL_CONTROL = /^(?:~[A-Z]?|![^^~]*)$/i; // the start of one of CONTROL_COMMANDS
-const CONTROL_BYTES = 1024; // more than maxPendingBytes, only for these commands
 
 // How many bytes of the received data can be handled: what follows is a label or a command that has not arrived
 // completely. As latin1, each byte is one character, also when the data ends within a character of UTF-8.
@@ -34,6 +34,9 @@ function controlLength(data, prefixes) {
   const [{ length }] = CONTROL_COMMANDS.exec(zpl);
   return length === zpl.length || PARTIAL_CONTROL.test(zpl.slice(length)) ? text.length : toOriginal(length);
 }
+
+const isControl = (data, prefixes) =>
+  data.length > 0 && data.length <= CONTROL_BYTES && controlLength(data, prefixes) === data.length;
 
 // Resolves to null once the server listens, or to the error
 function listen(server, { host, port }) {
@@ -70,6 +73,7 @@ class Connection {
     this.client = `${sock.remoteAddress}:${sock.remotePort}`;
     this.isKept = isTruthy(tcp.configs.keepTcpSocket);
     this.buffer = Buffer.alloc(0); // what is no job yet
+    this.held = Buffer.alloc(0); // what does not fit yet, see _hold()
     this.counted = 0; // bytes since tcpDropAfter was set
     this.stopTimer = () => {};
 
@@ -83,8 +87,14 @@ class Connection {
   }
 
   _receive(data) {
-    const { clock, events } = this.tcp;
+    const { events } = this.tcp;
     events.trace('received', { connection: this.number, bytes: data.length, data });
+    if (this.held.length) this._hold(data);
+    else this._accept(data);
+  }
+
+  _accept(data) {
+    const { clock } = this.tcp;
     const accepted = this._makeRoom(data);
     if (accepted && this._add(accepted)) this.stopTimer = clock.after(IDLE_MS, () => this._onSilence());
   }
@@ -92,7 +102,7 @@ class Connection {
   _closed() {
     const { events, inputs, sockets } = this.tcp;
     sockets.delete(this.sock);
-    if (!this.buffer.length) inputs.delete(this);
+    if (!this.buffer.length && !this.held.length) inputs.delete(this);
     events.trace('disconnected', { connection: this.number });
     events.emit('disconnected', this.client);
   }
@@ -116,7 +126,7 @@ class Connection {
     const { tcp, sock } = this;
     const data = this.buffer.subarray(0, length);
     this.buffer = this.buffer.subarray(length);
-    if (sock.destroyed && !this.buffer.length) tcp.inputs.delete(this);
+    if (sock.destroyed && !this.buffer.length && !this.held.length) tcp.inputs.delete(this);
     if (tcp.server !== this.server || !length) return;
     tcp.addJob(this, data, this.isKept || hasMore || this.buffer.length > 0);
   }
@@ -139,22 +149,44 @@ class Connection {
   }
 
   // Commands such as ~JA also come through when the printer is full, and first, because they can make room for the
-  // rest. Returns what is left, or null if the connection was reset.
+  // rest. Returns what is left, or null if the connection was reset or the rest must wait.
   _makeRoom(data) {
     const { capacity, prefixes } = this.tcp;
     if (capacity.fits(data.length)) return data;
     const received = Buffer.concat([this.buffer, data]);
     const length = controlLength(received, prefixes);
-    if (length === received.length && capacity.fits(data.length - CONTROL_BYTES)) return data;
+    if (length === received.length && capacity.fitsAsControl(data.length)) return data;
     if (length > 0 && length < received.length) {
       const missing = Math.max(length - this.buffer.length, 0);
       if (missing && !this._add(data.subarray(0, missing))) return null;
       this._takeJob(length, true);
       const rest = data.subarray(missing);
       if (capacity.fits(rest.length)) return rest;
+      data = rest;
     }
-    this._refuse();
+    if (this.tcp.hasJobOf(this)) this._hold(data);
+    else this._refuse();
     return null;
+  }
+
+  // A tcpDelay holds jobs of this connection, such as a ~JA that makes room. So it is only known after them whether
+  // this fits. All connections together can hold as much as the printer keeps.
+  _hold(data) {
+    const { capacity, heldBytes } = this.tcp;
+    if (heldBytes + data.length > capacity.maxBytes) {
+      this._refuse();
+      return;
+    }
+    this.stopTimer(); // what is in the buffer goes on with this
+    this.held = Buffer.concat([this.held, data]);
+  }
+
+  /** The jobs of this connection are handled. */
+  release() {
+    if (!this.held.length) return;
+    const data = this.held;
+    this.held = Buffer.alloc(0);
+    this._accept(data);
   }
 
   _refuse() {
@@ -165,6 +197,7 @@ class Connection {
     events.error(new Error(`The connection from ${this.client} was reset, ${reason}`));
     this._takeJob(this._completeLength());
     this.buffer = Buffer.alloc(0);
+    this.held = Buffer.alloc(0);
     inputs.delete(this);
   }
 
@@ -186,7 +219,7 @@ class TcpServer {
     this.server = null;
     this.sockets = new Set();
     this.inputs = new Set(); // connections, also closed ones as long as they have data that is no job yet
-    this.jobs = []; // received and not handled yet: { arrived, bytes, handle }
+    this.jobs = []; // received and not handled yet: { connection, arrived, bytes, isControl, handle }
     this.stopTimer = null; // until the first of them is due, see tcpDelay
     this.connectionCount = 0; // since the start, for the numbers in trace events
   }
@@ -198,6 +231,23 @@ class TcpServer {
   get pendingBytes() {
     const jobs = this.jobs.reduce((sum, { bytes }) => sum + bytes, 0);
     return [...this.inputs].reduce((sum, { buffer }) => sum + buffer.length, jobs);
+  }
+
+  /** How much of that is only commands that a full printer still handles. */
+  get controlBytes() {
+    const { prefixes } = this;
+    const waiting = this.jobs.filter((job) => job.isControl).map(({ bytes }) => bytes);
+    for (const { buffer } of this.inputs) if (isControl(buffer, prefixes)) waiting.push(buffer.length);
+    return waiting.reduce((sum, bytes) => sum + bytes, 0);
+  }
+
+  /** What connections hold besides, because it does not fit yet. */
+  get heldBytes() {
+    return [...this.inputs].reduce((sum, { held }) => sum + held.length, 0);
+  }
+
+  hasJobOf(connection) {
+    return this.jobs.some((job) => job.connection === connection);
   }
 
   /** Resolves to null once listening, or to an error message if the port could not be opened. */
@@ -269,8 +319,14 @@ class TcpServer {
   }
 
   addJob(connection, data, isKept) {
-    const handle = () => this._handle(connection, data, isKept);
-    this.jobs.push({ arrived: this.clock.now(), bytes: data.length, handle });
+    const handle = () => this._handle(connection, data, isKept || connection.held.length > 0);
+    this.jobs.push({
+      connection,
+      arrived: this.clock.now(),
+      bytes: data.length,
+      isControl: isControl(data, this.prefixes),
+      handle,
+    });
     this.handleJobs();
   }
 
@@ -279,15 +335,17 @@ class TcpServer {
    * that changing it also counts for what is already waiting.
    */
   handleJobs() {
-    this.stopTimer?.();
     while (this.jobs.length) {
+      this.stopTimer?.();
       const passed = this.clock.now() - this.jobs[0].arrived;
       const left = Number(this.configs.tcpDelay) - passed;
       if (left > 0) {
         this.stopTimer = this.clock.after(left, () => this.handleJobs(), { keepAlive: false });
         return;
       }
-      this.jobs.shift().handle();
+      const { connection, handle } = this.jobs.shift();
+      handle(); // its commands count at once
+      if (!this.hasJobOf(connection)) connection.release();
     }
   }
 

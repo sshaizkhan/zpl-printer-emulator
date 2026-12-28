@@ -32,15 +32,19 @@ const STATES = Object.freeze({
  *
  * - copies    prints a copy, see copy-printer.js
  * - capacity  see capacity.js
- * - getMode   tells the print mode
+ * - getMode   tells the print mode for labels that are not here yet. Each job has its own in media.mode
  * - onPrinted is called after each label, before the next one starts
  * - events    see printer.js
+ * - active    the job whose copy an earlier printer had started, if there was one. It can be the first of the jobs
  */
 class PrintEngine {
-  constructor({ configs, copies, capacity, getMode, onPrinted, events, jobs = [] }) {
-    Object.assign(this, { configs, copies, capacity, onPrinted, events });
-    this.queue = new PrintQueue(jobs);
-    this.sensor = new LabelSensor(() => isTruthy(configs.labelSensor), getMode);
+  constructor({ configs, copies, capacity, getMode, onPrinted, events, jobs = [], active = null }) {
+    Object.assign(this, { configs, copies, capacity, getMode, onPrinted, events });
+    this.queue = new PrintQueue(jobs, active);
+    this.sensor = new LabelSensor(
+      () => isTruthy(configs.labelSensor),
+      () => this.queue.next?.media?.mode ?? getMode()
+    );
     this.printing = null; // promise while labels are being printed
     this.needsSaving = false; // whether the labels that wait have changed since waiting-changed
     this.isSaved = jobs.length > 0; // whether there were any then
@@ -96,8 +100,21 @@ class PrintEngine {
     this._reportStatus();
   }
 
+  /** Go on where an earlier printer was. Nothing has changed, so there is nothing to tell. */
+  resume() {
+    this.printing ??= this._printAll();
+  }
+
   /** Cancel every copy that has not started, and its start signal. */
   cancel() {
+    const { active, copiesToStart } = this.queue;
+    if (copiesToStart && !this.removed) {
+      const isComing = active && !this.copies.isDecided;
+      this.events.trace('cancelled', {
+        copies: copiesToStart,
+        ...(isComing && { active: { label: active.label, copy: active.printed + 1 } }),
+      });
+    }
     for (const { settle } of this.queue.cancel()) settle();
     this.sensor.endStart();
     this._saveLater();
@@ -138,19 +155,25 @@ class PrintEngine {
   // One after the other, so they keep their arrival order
   async _printAll() {
     await null; // let run() store the promise first
+    if (this.queue.active) await this._printActive(); // an earlier printer had started it
     while (this.state === STATES.ready && !this.removed) await this._printNext();
     this.printing = null;
     for (const { settle } of this.queue.jobs) settle(); // held
     this._changed();
   }
 
-  async _printNext() {
-    const job = this.queue.begin();
+  _printNext() {
+    this.queue.begin();
     this.sensor.endStart(); // it was for this copy
+    return this._printActive();
+  }
+
+  async _printActive() {
+    const job = this.queue.active;
     const labelId = await this.copies.print(job);
     if (this.removed) return;
     const isCancelled = !this.queue.finish();
-    if (labelId) this._completed(labelId);
+    if (labelId) this._completed(labelId, job.media?.mode ?? this.getMode());
     this.needsSaving = true;
     if (isCancelled) return;
     if (job.printed === job.copies) job.settle();
@@ -160,9 +183,9 @@ class PrintEngine {
   }
 
   // A label came out of the printer. One that could not be rendered needs no paper.
-  _completed(labelId) {
+  _completed(labelId, mode) {
     const { configs } = this;
-    this.sensor.printed(labelId);
+    this.sensor.printed(labelId, mode);
     if (isSet(configs.labelsLeft)) {
       configs.labelsLeft = Math.max(configs.labelsLeft - 1, 0);
       this.events.configChanged();

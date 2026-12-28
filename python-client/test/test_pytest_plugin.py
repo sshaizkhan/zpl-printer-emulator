@@ -333,6 +333,34 @@ def test_is_clean_at_the_end(zpl_printer):
                 self.assertEqual(before["labelsLeft"], roll.get("left", roll["labels"]))
                 self.assertEqual((self.first.labels(), self.first.status().waiting), ([], 0))
 
+    def test_a_copy_that_a_test_has_left_in_an_existing_printer_is_not_in_the_next_test(self):
+        self.addCleanup(self.first._request, "POST", "/roll", {"labels": None})
+        tests = """
+SLOW = pytest.mark.zpl_printer(simulateSpeed=True, height=4)
+
+@SLOW
+@pytest.mark.parametrize("fails", [False, True])
+def test_leaves_a_copy(zpl_printer, fails):
+    assert zpl_printer.labels() == []
+    zpl_printer.print("^XA^PR2^XZ" + order(1))  # takes two seconds
+    zpl_printer.print("~JA")
+    assert (zpl_printer.status().waiting, zpl_printer.status().printing) == (0, True)
+    assert not fails
+
+def test_sees_only_its_own(zpl_printer):
+    assert not zpl_printer.status().printing
+    assert zpl_printer.config()["labelsLeft"] is None
+    zpl_printer.print(order(2))
+    zpl_printer.wait_for_label(text="Order 2")
+    assert len(zpl_printer.labels()) == 1
+"""
+        self.first._request("POST", "/roll", {"labels": 500, "left": 7})
+        before = self.first.config()
+        outcomes, output = self.pytest(tests, "--zpl-attach=printer-1", "--timeout=20")
+        self.assertEqual(outcomes, {"failed": 1, "passed": 2}, output)
+        self.assertEqual(self.first.config(), before)
+        self.assertEqual(self.first.labels(), [])
+
     def test_the_port_outside_of_a_container_can_be_given(self):
         (self.folder / "pytest.ini").write_text("[pytest]\nzpl_attach = printer-1\nzpl_port = 19100\n")
         tests = "def test_port(zpl_printer):\n    assert zpl_printer.port == 19100"

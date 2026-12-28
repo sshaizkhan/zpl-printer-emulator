@@ -13,6 +13,24 @@ const { Storage } = require('./storage');
 const { TcpServer } = require('./tcp-server');
 const { pickSettings } = require('./trace');
 
+// A job of the engine as it is kept over a restart
+const toWaiting = ({ parts, media, copies, pauseEvery, perSerial, printed }) => ({
+  parts,
+  media,
+  copies,
+  pauseEvery,
+  perSerial,
+  printed,
+});
+
+// The same with what only counts for a printer that goes on at once
+const toStarted = (job) => ({
+  ...toWaiting(job),
+  label: job.label,
+  isStarted: !!job.isStarted,
+  isRendered: !!job.last?.png,
+});
+
 /**
  * One virtual Zebra printer: a TCP server that answers commands and renders labels.
  *
@@ -39,8 +57,9 @@ const { pickSettings } = require('./trace');
  * - savePath     folder for saved labels when the settings name none
  * - files        what is on its drives at the start: storedFiles of an earlier printer
  * - clock        the time, see clock.js
- * - memory       what else an earlier printer remembered: its memory
  * - waiting      labels that it prints first: waitingLabels of an earlier printer. Call update() to start.
+ * - memory       what else an earlier printer remembered. With its memory and waiting, which snapshot has, it goes on
+ *                exactly where that one was, also in the middle of a copy. Await prepare(), and call resume() to start.
  *
  * Its parts are in files of their own: tcp-server.js receives data, dispatcher.js reads it, print-engine.js decides when
  * each copy is printed, and copy-printer.js prints it. They tell what happens through this.events. docs/architecture.md
@@ -53,8 +72,8 @@ const { pickSettings } = require('./trace');
  * - command ({ command, message, response })
  *   Also for files that are stored or deleted, and for ZPL that prints nothing: only
  *   ^XA...^XZ with something to print is a label
- * - label ({ id, zpl, image, width, height, queued, started }) when a copy is printed, render-error (Error)
- *   queued and started are times in milliseconds. A label that waited over a restart was queued then.
+ * - label ({ id, zpl, image, width, height, queued, started, finished }) when a copy is printed, render-error (Error)
+ *   queued, started and finished are times in milliseconds, all of the same clock. A label that waited over a restart was queued then.
  *   zpl also contains the stored formats and graphics that the label recalls, but no fonts, and has the usual
  *   prefixes
  * - status ({ waiting, heldBy, full, labelsLeft, presented }) when printing stops or resumes, and for each label held
@@ -84,7 +103,7 @@ class VirtualPrinter extends EventEmitter {
       emit: (name, data) => this.emit(name, data),
       trace: (type, details) => this._trace(type, details),
       tell: (told, job) => this._tell(told, job),
-      error: (err, job) => this._reportError(err, job),
+      error: (err, job, copy) => this._reportError(err, job, copy),
       configChanged: () => this._configChanged(),
     };
     const { commands, events, storage } = this;
@@ -92,8 +111,18 @@ class VirtualPrinter extends EventEmitter {
     this.capacity = new Capacity(configs, {
       countCopies: () => this.engine.queue.copies,
       countBytes: () => this.pendingBytes,
+      countControlBytes: () => this.tcp.controlBytes,
     });
     const { capacity } = this;
+    const restore = (label) => ({
+      ...label,
+      bytes: Buffer.byteLength(label.parts.at(-1)),
+      queued: this.clock.now(),
+      ready: Promise.resolve(),
+      settle: () => {},
+    });
+    const jobs = waiting.map(restore);
+    const active = memory?.active;
     this.copies = new CopyPrinter({ ...shared, display, labelaryUrl, render, savePath });
     this.engine = new PrintEngine({
       ...shared,
@@ -101,13 +130,8 @@ class VirtualPrinter extends EventEmitter {
       capacity,
       getMode: () => commands.sgd.get('media.printmode'),
       onPrinted: () => this.scenario?.printed(),
-      jobs: waiting.map((label) => ({
-        ...label,
-        bytes: Buffer.byteLength(label.parts.at(-1)),
-        queued: this.clock.now(),
-        ready: Promise.resolve(),
-        settle: () => {},
-      })),
+      jobs,
+      active: active ? (active.cancelled ? restore(active.cancelled) : jobs[0]) : null,
     });
     this.dispatcher = new Dispatcher({ ...shared, storage, engine: this.engine, copies: this.copies, capacity });
     this.tcp = new TcpServer({
@@ -142,37 +166,55 @@ class VirtualPrinter extends EventEmitter {
   // Labels to print after a restart: { parts, media, copies, pauseEvery, perSerial, printed }. The last of the parts
   // is the label, and those before it are the graphics and fonts that it recalls.
   get waitingLabels() {
-    return this.engine.queue.jobs
-      .filter(({ parts }) => parts)
-      .map(({ parts, media, copies, pauseEvery, perSerial, printed }) => ({
-        parts,
-        media,
-        copies,
-        pauseEvery,
-        perSerial,
-        printed,
-      }));
+    return this.engine.queue.jobs.filter(({ parts }) => parts).map(toWaiting);
+  }
+
+  /** { memory, waiting }: everything that another printer needs to go on where this one is, see the options. */
+  get snapshot() {
+    const waiting = this.engine.queue.jobs.filter(({ parts }) => parts).map(toStarted);
+    return { memory: this.memory, waiting };
   }
 
   /** What a printer forgets when it is switched off: what ZPL has set, and how much it has printed. */
   get memory() {
     const { media, prefixes, sgd } = this.commands;
     const { printWidth, length, lengthForAll, typeBefore, paper } = media;
+    const { queue, sensor } = this.engine;
+    const { active, first } = queue;
     return {
       media: { printWidth, length, lengthForAll, typeBefore, paper },
       prefixes: { current: prefixes.current, saved: prefixes.saved },
       sgd: { ...sgd.values },
       odometer: { ...this.copies.odometer },
-      lastLabel: this.engine.sensor.lastLabel,
+      lastLabel: sensor.lastLabel,
+      hasStartSignal: sensor.started,
+      labelCount: this.dispatcher.labelCount,
+      lastStatus: this.engine.lastStatus,
+      // The copy that is being printed. ~JA has cancelled its job if it is not the first one any more.
+      active: active?.parts
+        ? { ...this.copies.progress, ...(active !== first && { cancelled: toStarted(active) }) }
+        : null,
     };
   }
 
-  _remember({ media, prefixes, sgd, odometer, lastLabel } = {}) {
+  _remember({ media, prefixes, sgd, odometer, lastLabel, hasStartSignal, labelCount, lastStatus, active } = {}) {
     Object.assign(this.commands.media, media);
     Object.assign(this.commands.prefixes, prefixes);
     Object.assign(this.commands.sgd.values, sgd);
     Object.assign(this.copies.odometer, odometer);
-    this.engine.sensor.lastLabel = lastLabel ?? null;
+    Object.assign(this.engine.sensor, { lastLabel: lastLabel ?? null, started: !!hasStartSignal });
+    this.dispatcher.labelCount = labelCount ?? 0;
+    this.engine.lastStatus = lastStatus ?? this.engine.lastStatus;
+    this.copies.resumed = active ?? null;
+  }
+
+  /** Render what the earlier printer had rendered for the labels that it had started, so that it is not done later. */
+  async prepare() {
+    const { active, jobs } = this.engine.queue;
+    const { size } = this.copies.resumed ?? {};
+    for (const job of new Set(active ? [active, ...jobs] : jobs)) {
+      if (job.isRendered) await this.copies.prepare(job, job === active ? size : undefined);
+    }
   }
 
   _trace(type, details) {
@@ -193,8 +235,14 @@ class VirtualPrinter extends EventEmitter {
     this.emit('config-changed');
   }
 
-  _reportError(err, job) {
-    this._trace('error', { job, message: err.message });
+  /** Go on where the earlier printer was, see the options. */
+  resume() {
+    this.engine.resume();
+  }
+
+  // copy: { label, copy } if it was one of a label
+  _reportError(err, job, copy) {
+    this._trace('error', { job, ...copy, message: err.message });
     this.emit('render-error', err);
   }
 

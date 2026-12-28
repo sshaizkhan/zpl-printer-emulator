@@ -159,6 +159,8 @@ export class ZplPrinter {
     full?: true;
     /** On the roll, if it is not endless */
     labelsLeft?: number;
+    /** Whether a copy is being printed. ~JA does not stop it. */
+    printing?: boolean;
     /** The ID of the label that waits to be taken */
     presented?: string;
   }>;

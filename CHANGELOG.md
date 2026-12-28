@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `printing` in [`/api/status`](docs/api.md#faults-and-waiting-labels) tells whether a copy is being printed, which `~JA` does not stop. Diagnostics show how many copies a `~JA` has cancelled, and the one that still comes out.
+
+### Changed
+- Each label keeps the print mode that was set when the printer has accepted it, also over a restart. Another `^MM` later only counts for the labels after it. See [peel off and apply labels](docs/api.md#peel-off-and-apply-labels).
+
+### Fixed
+- A label that a full printer refused could still change the print mode, and so print a label that waits for the start signal of an applicator. It changes no settings any more.
+- With `tcpDelay`, a full printer reset the connection when `~JA` and a new label came together, and lost both. The label now waits until the `~JA` has made room.
+- Commands such as `~HS` of one client no longer take the room of a label of another one when the printer is almost full.
+- A [replay](docs/api.md#record-and-replay) finds a label that is printed too often also after a `~JA` that had nothing to stop.
+- A recording can start in the middle of a copy, or after the start signal for one. Its replay waited for another signal, or printed the copy again.
+- A recording in which a full printer has reset a connection can be replayed. The address of the client counted as a difference.
+- With `--zpl-attach`, a copy that was still being printed at the end of a test no longer shows up in the next one.
+- The odometers (`! U1 getvar "odometer.total_label_count"`, `~HQOD`) no longer count labels that could not be rendered.
+- `timestamp` of a label comes from the same clock as `queuedAt` and `startedAt`. A label could seem to start before the one before it was finished.
+
 ## 6.16.0
 
 ### Added

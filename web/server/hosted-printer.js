@@ -99,6 +99,11 @@ class HostedPrinter extends EventEmitter {
     return { waiting, heldBy, reason: describeFaults(heldBy), ...others };
   }
 
+  /** The same, with printing: whether a copy is being printed, which ~JA does not stop. */
+  get currentStatus() {
+    return { ...this.printStatus, printing: this.virtual.printing !== null };
+  }
+
   start() {
     return this._inTurn(async () => {
       const error = await this.virtual.start();
@@ -300,13 +305,13 @@ class HostedPrinter extends EventEmitter {
     this._message('notification', { text, type, timestamp: Date.now() });
   }
 
-  _addLabel({ id, zpl, image, width, height, queued, started }) {
+  _addLabel({ id, zpl, image, width, height, queued, started, finished }) {
     const label = {
       id,
       image: `data:image/png;base64,${image.toString('base64')}`,
       zpl,
       fields: fields(zpl),
-      timestamp: new Date().toISOString(),
+      timestamp: new Date(finished).toISOString(),
       queuedAt: new Date(queued).toISOString(),
       startedAt: new Date(started).toISOString(),
       width,

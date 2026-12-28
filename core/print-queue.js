@@ -7,10 +7,11 @@
  * finished after cancel() too, and what starts a copy then belongs to another one.
  */
 class PrintQueue {
-  constructor(jobs = []) {
+  /** active: the job whose copy is being printed already */
+  constructor(jobs = [], active = null) {
     this.jobs = [];
     this.bytes = 0; // of all jobs, without what they recall
-    this.active = null; // the job whose copy is being printed. It can be cancelled, and no longer in jobs.
+    this.active = active; // the job whose copy is being printed. It can be cancelled, and no longer in jobs.
     for (const job of jobs) this.add(job);
   }
 
@@ -28,10 +29,21 @@ class PrintQueue {
     return this.jobs.reduce((sum, { copies, printed }) => sum + copies - printed, 0);
   }
 
+  /** The job of the next copy that waits for its start, or undefined. */
+  get next() {
+    const { active, first } = this;
+    const isLast = active !== null && active === first && first.copies - first.printed === 1;
+    return this.jobs[isLast ? 1 : 0];
+  }
+
+  /** Copies that wait for their start. */
+  get copiesToStart() {
+    return this.copies - (this.active !== null && this.active === this.first ? 1 : 0);
+  }
+
   /** Whether a copy waits for its start. */
   get hasNext() {
-    const isActive = this.active !== null && this.active === this.first;
-    return this.copies > (isActive ? 1 : 0);
+    return this.next !== undefined;
   }
 
   /** What is left of the job that has started, 0 if none has. */

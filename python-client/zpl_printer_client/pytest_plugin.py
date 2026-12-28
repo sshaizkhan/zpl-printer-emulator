@@ -140,8 +140,8 @@ def _is_fault(setting: str) -> bool:
 def _empty(printer: ZplPrinter) -> None:
     """
     Remove labels, waiting jobs and faults, stop the printer, and put in an endless roll. The caller sets
-    WHILE_EMPTYING again. The waiting labels are
-    printed and then removed. ~JA would leave the one that is just being printed, and is not known after a ^CT.
+    WHILE_EMPTYING again. The waiting labels are printed and then removed. ~JA is not known after a ^CT, and does not
+    stop the copy that is being printed: that one is no longer waiting, but would show up in the next test.
     """
     printer.stop()  # also discards what a delay holds
     printer._request("DELETE", "/scenario")  # it could still set a fault
@@ -152,11 +152,12 @@ def _empty(printer: ZplPrinter) -> None:
     end = time.monotonic() + EMPTY_TIMEOUT
     while True:
         printer.configure(**settings)  # again, because ^PQ can pause
-        waiting = printer.status().waiting
-        if not waiting:
+        status = printer.status()
+        if not status.waiting and not status.printing:
             break
         if time.monotonic() >= end:
-            raise ZplPrinterError(f"{waiting} labels of an earlier test still wait after {EMPTY_TIMEOUT} s")
+            left = f"{status.waiting} labels" if status.waiting else "A label"
+            raise ZplPrinterError(f"{left} of an earlier test did not finish printing within {EMPTY_TIMEOUT} s")
         time.sleep(0.02)
     printer.configure(labelSensor=True)  # only shows now whether a label is still to be taken
     if "labelNotTaken" in printer.status().held_by:
