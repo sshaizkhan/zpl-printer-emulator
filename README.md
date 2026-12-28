@@ -108,7 +108,7 @@ The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the e
 |---|---|---|
 | [JavaScript](js-client/README.md) | `npm install --save-dev zpl-printer-client` | Node.js 18 or later |
 | [Python](python-client/README.md) | `pip install zpl-printer-client` | Python 3.9 or later |
-| Java, C#, PHP and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
+| Java, C#, PHP, Go and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
 
 The [JavaScript client](js-client/README.md) waits for a label, checks what a scanner reads from its barcodes, and compares it with a reference image:
 
@@ -162,7 +162,7 @@ The [GitHub Action](docs/github-action.md) shows mistakes in ZPL files at their 
 
 On GitLab, use the [templates for GitLab CI](docs/gitlab-ci.md).
 
-Complete projects to copy from: [shipping labels in Node.js](examples/node), [shelf labels in Python](examples/python), [pallet labels in Java](examples/java), [laboratory labels in C#](examples/csharp) and [food labels in PHP](examples/php).
+Complete projects to copy from: [shipping labels in Node.js](examples/node), [shelf labels in Python](examples/python), [pallet labels in Java](examples/java), [laboratory labels in C#](examples/csharp), [food labels in PHP](examples/php) and [pallet dispatch without duplicates in Go](examples/go).
 
 ### Guides
 
