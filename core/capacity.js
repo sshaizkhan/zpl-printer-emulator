@@ -21,12 +21,16 @@ class Capacity {
     return limitOf(this.configs.maxWaitingLabels);
   }
 
+  get labelBytes() {
+    return this.countBytes() - Math.min(this.countControlBytes(), CONTROL_BYTES);
+  }
+
   get isFull() {
-    return this.countCopies() >= this.maxCopies || this.countBytes() >= this.maxBytes;
+    return this.countCopies() >= this.maxCopies || this.labelBytes >= this.maxBytes;
   }
 
   fits(bytes) {
-    return this.countBytes() - Math.min(this.countControlBytes(), CONTROL_BYTES) + bytes <= this.maxBytes;
+    return this.labelBytes + bytes <= this.maxBytes;
   }
 
   fitsAsControl(bytes) {
