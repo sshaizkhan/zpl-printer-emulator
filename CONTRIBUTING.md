@@ -168,7 +168,7 @@ The accuracy page compares the labels of all examples, and those of `site/accura
   cd site && npm run references
   ```
 
-- **A command looks different from Labelary now, or the same again.** Look at it, then fix it, or change its explanation in `site/accuracy/notes.mjs`.
+- **A command looks different from Labelary now, or the same again,** or its barcodes hold other data. Look at it, then fix it, or change its explanation in `site/accuracy/notes.mjs`. How a label looks and what its barcodes hold are two results, because labels with different numbers can look the same.
 
 ## Desktop app (`desktop/`)
 

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { compare } from '../accuracy/compare.mjs';
+import { compare, compareBarcodes } from '../accuracy/compare.mjs';
 import { NOTES } from '../accuracy/notes.mjs';
 import { judgeCommand } from '../accuracy/page.mjs';
 import { variantsOf } from '../accuracy/variants.mjs';
 import { GROUPS } from '../../web/client/src/examples/index.js';
 
-const { PNG } = createRequire(new URL('../../core/index.js', import.meta.url))('pngjs');
+const require = createRequire(new URL('../../core/index.js', import.meta.url));
+const { PNG } = require('pngjs');
+const { defaults, render } = require('.');
 
 /** A white label with black boxes: [x, y, width, height] */
 function draw(boxes, height = 100) {
@@ -51,13 +54,56 @@ test('the overlay shows on which label a dot is', () => {
   assert.equal(colors[3], '255,255,255');
 });
 
-test('a difference needs an explanation, and an explanation a difference', () => {
+const shipping = readFileSync(new URL('../../core/test/labels/shipping.zpl', import.meta.url), 'utf8');
+const print = (zpl) => render(zpl, { ...defaults, height: '2' });
+const code128 = (data, more = '') => `^XA^FO60,60^BY2^BCN,80,N^FD${data}^FS${more}^XZ`;
+
+test('another number in a barcode is found, although the labels look the same', async () => {
+  const [ours, theirs] = [await print(shipping.replace('10016', '10023')), await print(shipping)];
+  assert.equal(compare(ours, theirs).result, 'same');
+  const barcodes = await compareBarcodes(ours, theirs, shipping);
+  assert.equal(barcodes.result, 'other');
+  assert.ok(barcodes.ours.some(([, data]) => data === '(00)340123450000010023'));
+  assert.ok(barcodes.theirs.some(([, data]) => data === '(00)340123450000010016'));
+
+  const label = { name: 'x', image: ours, zpl: shipping };
+  await assert.rejects(
+    judgeCommand({ id: 'code-128', labels: [label] }, () => theirs),
+    /The barcodes of code-128 have other data than in Labelary/
+  );
+  // With an explanation, it is still not just the same
+  const { result, data } = await judgeCommand({ id: 'units', labels: [label] }, () => theirs);
+  assert.deepEqual([result, data], ['same', 'other']);
+});
+
+test('the data of barcodes is equal however it is encoded', async () => {
+  const image = await print(shipping);
+  assert.equal((await compareBarcodes(image, image, shipping)).result, 'equal');
+  const [long, short] = [await print(code128('>:12345678')), await print(code128('>;12345678'))];
+  assert.notDeepEqual(long, short);
+  assert.equal((await compareBarcodes(long, short, code128('12345678'))).result, 'equal');
+});
+
+test('barcodes that are missing, unreadable or unknown are told apart', async () => {
+  const [cover, text] = ['^FO100,50^GB20,100,20^FS', '^XA^FO60,60^A0N,40^FDText^FS^XZ'];
+  const [one, twice] = [code128('PACK-42'), code128('PACK-42', '^FO60,220^BCN,80,N^FDPACK-42^FS')];
+  const covered = code128('PACK-42', cover);
+  const unknown = code128('PACK-42', '^FO60,220^B1N,N,80^FD123^FS');
+  const judge = async (ours, theirs) => (await compareBarcodes(await print(ours), await print(theirs), ours)).result;
+  assert.equal(await judge(twice, one), 'missing');
+  assert.equal(await judge(covered, one), 'missing');
+  assert.equal(await judge(covered, covered), 'unreadable');
+  assert.equal(await judge(unknown, unknown), 'unsupported');
+  assert.equal(await judge(text, text), null);
+});
+
+test('a difference needs an explanation, and an explanation a difference', async () => {
   const [same, moved] = [draw([BOX]), draw([[25, 20, 100, 40]])];
-  const judge = (id, image) => judgeCommand({ id, labels: [{ name: 'x', image }] }, () => same);
-  assert.equal(judge('box', same).result, 'same');
-  assert.throws(() => judge('box', moved), /box looks different from Labelary now/);
-  assert.equal(judge('units', moved).note, NOTES.units);
-  assert.throws(() => judge('units', same), /Remove its note/);
+  const judge = (id, image) => judgeCommand({ id, labels: [{ name: 'x', image, zpl: '' }] }, () => same);
+  assert.equal((await judge('box', same)).result, 'same');
+  await assert.rejects(judge('box', moved), /box looks different from Labelary now/);
+  assert.equal((await judge('units', moved)).note, NOTES.units);
+  await assert.rejects(judge('units', same), /Remove its note/);
 });
 
 test('every barcode is compared in more sizes and directions', () => {

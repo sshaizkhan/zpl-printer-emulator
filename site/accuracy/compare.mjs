@@ -1,6 +1,8 @@
 import { createRequire } from 'node:module';
 
-const { PNG } = createRequire(new URL('../../core/index.js', import.meta.url))('pngjs');
+const require = createRequire(new URL('../../core/index.js', import.meta.url));
+const { PNG } = require('pngjs');
+const { fields, readLabel } = require('.');
 
 export const NEAR = 2; // dots, a quarter of a millimetre at 203 dpi
 const BLOCK = 16; // dots, about the size of a letter below a barcode
@@ -41,7 +43,7 @@ function grow(dots, width, height) {
 }
 
 /**
- * Compares two labels.
+ * Compares how two labels look. This says nothing about the data of their barcodes, see compareBarcodes().
  * - result: 'same', 'small' for differences of at most a millimetre, or 'different'
  * - offset: how far the edges of what is printed are apart, in dots
  * - overlay: both labels as one image. COLORS tells which dots are only on one of them
@@ -81,4 +83,37 @@ function drawOverlay(ours, theirs, width, height) {
     png.data.set([r, g, b, 255], i * 4);
   }
   return PNG.sync.write(png, { colorType: 2 });
+}
+
+/** What is in a and not in b. Something that is twice in a and once in b is there once. */
+function without(a, b) {
+  const rest = b.map(String);
+  return a.filter((item) => {
+    const index = rest.indexOf(String(item));
+    if (index >= 0) rest.splice(index, 1);
+    return index < 0;
+  });
+}
+
+/**
+ * Compares what a barcode reader finds on two labels with the same ZPL. ours and theirs are lists of [type, data].
+ * result is:
+ * - 'equal': it reads all barcodes, and they have the same types and data
+ * - 'other': the types or data differ
+ * - 'missing': one label has fewer of them than the other
+ * - 'unreadable': what it reads is the same, but there is a barcode in the ZPL that it finds on neither of them
+ * - 'unsupported': the same, but it does not know that kind of barcode
+ * - null: there are no barcodes
+ */
+export async function compareBarcodes(image, reference, zpl) {
+  const labels = await Promise.all([image, reference].map((png) => readLabel(png, fields(zpl))));
+  const [ours, theirs] = labels.map(({ barcodes }) => barcodes.map(({ type, data }) => [type, data]));
+  const [onlyOurs, onlyTheirs] = [without(ours, theirs), without(theirs, ours)];
+  const reasons = labels.flatMap(({ unread }) => unread.map(({ reason }) => reason));
+
+  let result = ours.length ? 'equal' : null;
+  if (onlyOurs.length && onlyTheirs.length) result = 'other';
+  else if (onlyOurs.length || onlyTheirs.length) result = 'missing';
+  else if (reasons.length) result = reasons.includes('unreadable') ? 'unreadable' : 'unsupported';
+  return { result, ours, theirs };
 }
