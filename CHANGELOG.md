@@ -9,7 +9,7 @@
 - Each label keeps the print mode that was set when the printer has accepted it, also over a restart. Another `^MM` later only counts for the labels after it. See [peel off and apply labels](docs/api.md#peel-off-and-apply-labels).
 
 ### Fixed
-- A label that a full printer refused could still change the print mode, and so print a label that waits for the start signal of an applicator. It changes no settings any more.
+- A label that a full printer refused could still change the print mode, and so print a label that waits for the start signal of an applicator. It changes nothing any more: no settings, no [prefixes](docs/api.md#prefixes), and no files on the drives. A `^CT` in it could make the next `~JA` do nothing, and an `^ID` or `^IS` in it deleted or stored files for good.
 - With `tcpDelay`, a full printer reset the connection when `~JA` and a new label came together, and lost both. The label now waits until the `~JA` has made room.
 - Commands such as `~HS` of one client no longer take the room of a label of another one when the printer is almost full.
 - A [replay](docs/api.md#record-and-replay) finds a label that is printed too often also after a `~JA` that had nothing to stop.

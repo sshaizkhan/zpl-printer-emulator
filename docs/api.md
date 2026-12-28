@@ -288,7 +288,7 @@ With the setting `labelSensor`, the print mode matters. It is set with `^MM` or 
 - **Peel-off (`^MMP`):** after each copy, the next one waits until somebody takes the label. `heldBy` has `labelNotTaken`, and `presented` in `/api/status` is the ID of the label. `POST /api/label-taken` takes it. Send `{"labelId":"..."}` to take only this one: a late answer for another label gets 409.
 - **Applicator (`^MMA`):** each copy waits for `POST /api/start-print`. `heldBy` has `noStartSignal`. A signal is for one copy, and one that comes while no label waits gets 409. A copy that is on its way out does not wait any more, so a signal during that time is for the next one, if there is one. `~JA` also cancels a signal that was sent for it.
 
-Each label keeps the mode that was set at its end. Another `^MM` later, alone or in another label, only counts for the labels after it: a label for the applicator still waits for its signal. A label that is refused because the printer is full changes no settings.
+Each label keeps the mode that was set at its end. Another `^MM` later, alone or in another label, only counts for the labels after it: a label for the applicator still waits for its signal. A label that is refused because the printer is full [changes nothing](#a-full-printer).
 
 `~HS` always reports the print mode, and whether a label waits to be taken. `~JA` cancels what waits, but the label that is presented must still be taken. After a restart, no label is presented and no print mode is set for new labels. Those that wait keep theirs.
 
@@ -411,6 +411,7 @@ A printer keeps a lot, but not everything, so that a test that goes wrong does n
 `0` is no limit. Each printer has its own limits. Small ones test what your application does when a printer is full:
 
 - **`print`** answers with 507 when labels were refused, and with their number in `refused`. The other labels of the request are accepted. A label with more copies than there is room for is refused as a whole.
+- **A refused label changes nothing.** What it has between `^XA` and `^XZ` does not count: no settings, no [prefixes](#prefixes), and no files that it stores or deletes. What was sent before its `^XA`, such as a `~DG`, and the other formats of the request do count. A format that prints nothing is never refused, so files can be managed and settings changed while the printer is full.
 - **Over TCP**, a refused label is not printed. A connection that sends more than `maxPendingBytes` is reset, after its complete labels were taken. A real printer stops reading instead.
 - **Everywhere**, the reason is in `renderErrors`. `/api/status` has `"full": true` while one of the limits is reached, and `~HS` reports a full buffer.
 - **Commands** such as `~HS`, `~PS` and `~JA` still work, also over TCP, with up to 1024 bytes more than the limit. If labels follow in the same data, the commands before them are handled first. After `~JA`, there is room for the labels. What comes after print data that does not fit is lost with the connection.
