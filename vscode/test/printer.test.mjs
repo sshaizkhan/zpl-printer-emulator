@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { Printer } from '../src/printer.mjs';
+import { toPrinter } from '../src/settings.mjs';
+
+// The bundle, which must find its files without the packages
+const printer = new Printer(fileURLToPath(new URL('../dist/worker.js', import.meta.url)));
+after(() => printer.dispose());
+
+const settings = toPrinter({ width: 2, height: 1, unit: 'in', density: 8, sizeFromZpl: true });
+const label = (content) => `^XA${content}^XZ`;
+const text = (data) => `^FO20,20^A0N,40^FD${data}^FS`;
+
+test('prints the labels of a file', async () => {
+  const { labels, errors, isCut } = await printer.print(label(text('A')) + label(`^PW300${text('B')}`), settings);
+  assert.deepEqual(errors, []);
+  assert.equal(isCut, false);
+  assert.deepEqual(
+    labels.map(({ texts, copies }) => [texts, copies]),
+    [
+      [['A'], 1],
+      [['B'], 1],
+    ]
+  );
+  const widths = labels.map(({ image }) => Buffer.from(image).readUInt32BE(16));
+  assert.deepEqual(widths, [406, 300]);
+});
+
+test('equal copies are shown once, and not too many labels', async () => {
+  const copies = await printer.print(label(`^PQ7${text('A')}`), settings);
+  assert.deepEqual(
+    copies.labels.map((found) => found.copies),
+    [7]
+  );
+  const serials = await printer.print(label('^PQ60^FO20,20^A0N,40^SN001,1,Y^FS'), settings);
+  assert.equal(serials.labels.length, 50);
+  assert.equal(serials.isCut, true);
+});
+
+test('files do not know what others have stored', async () => {
+  const stored = `^XA^DFR:A.ZPL^FS${text('Stored')}^XZ`;
+  assert.equal((await printer.print(`${stored}^XA^XFR:A.ZPL^FS^XZ`, settings)).labels.length, 1);
+  const { labels, errors } = await printer.print('^XA^XFR:A.ZPL^FS^XZ', settings);
+  assert.equal(labels.length, 0);
+  assert.match(errors[0], /A\.ZPL/);
+});
+
+test('mistakes are found, also with a scan of the barcodes', async () => {
+  const zpl = label(`^QQ1^FO20,60^BY2^BCN,80,N^FD1234^FS^FO20,60^GB99,80,80^FS`);
+  const found = await printer.check(zpl, settings);
+  assert.ok(found.some(({ message, start }) => /no command \^QQ/.test(message) && start === 3));
+  assert.ok(
+    found.some(({ message }) => /scanner/.test(message)),
+    JSON.stringify(found)
+  );
+});
+
+test('a printer that has stopped starts again', async () => {
+  const waiting = printer.print(label(text('A')), settings);
+  printer.dispose();
+  await assert.rejects(waiting, /stopped/);
+  assert.equal((await printer.print(label(text('A')), settings)).labels.length, 1);
+});
+
+test('all licences are included', () => {
+  for (const name of ['THIRD_PARTY.txt', 'labelize/LICENSE', 'zxing/LICENSE']) {
+    assert.ok(readFileSync(new URL(`../dist/licenses/${name}`, import.meta.url)).length);
+  }
+});

@@ -1,0 +1,14 @@
+**
+!dist/extension.js
+!dist/worker.js
+!dist/*.wasm
+!dist/icon.png
+!dist/licenses/**
+!media/**
+!syntaxes/**
+!language-configuration.json
+!snippets.json
+!package.json
+!README.md
+!LICENSE
+!CHANGELOG.md

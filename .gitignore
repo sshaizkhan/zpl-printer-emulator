@@ -13,6 +13,11 @@ __pycache__/
 .idea/
 .vscode/
 
+# Copied by vscode/build.mjs
+/vscode/CHANGELOG.md
+/vscode/LICENSE
+/vscode/test/labels/saved.png
+
 # Settings and stored files of a local server
 /stored-files/
 /waiting-labels/

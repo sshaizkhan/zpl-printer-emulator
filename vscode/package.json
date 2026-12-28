@@ -1,0 +1,197 @@
+{
+  "name": "zpl-printer",
+  "displayName": "ZPL Label Preview",
+  "version": "6.13.2",
+  "description": "Preview Zebra ZPL II labels while you type, and find mistakes before a printer does. Works offline.",
+  "publisher": "sshaizkhan",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sshaizkhan/zpl-printer-emulator.git",
+    "directory": "vscode"
+  },
+  "homepage": "https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/vscode#readme",
+  "bugs": "https://github.com/sshaizkhan/zpl-printer-emulator/issues",
+  "icon": "dist/icon.png",
+  "galleryBanner": {
+    "color": "#1e1b4b",
+    "theme": "dark"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Visualization",
+    "Snippets",
+    "Formatters"
+  ],
+  "keywords": [
+    "zpl",
+    "zpl2",
+    "zebra",
+    "label",
+    "barcode",
+    "printer",
+    "preview",
+    "labelary"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "activationEvents": [
+    "onWebviewPanel:zplPrinter.preview"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "zpl",
+        "aliases": [
+          "ZPL",
+          "zpl"
+        ],
+        "extensions": [
+          ".zpl"
+        ],
+        "configuration": "language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "zpl",
+        "scopeName": "source.zpl",
+        "path": "syntaxes/zpl.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "zpl",
+        "path": "snippets.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "zplPrinter.openPreview",
+        "title": "Open Label Preview to the Side",
+        "category": "ZPL",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "zplPrinter.saveImages",
+        "title": "Save Labels as PNG",
+        "category": "ZPL"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "zplPrinter.openPreview",
+          "when": "editorLangId == zpl",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "zplPrinter.openPreview",
+          "when": "resourceExtname == .zpl",
+          "group": "navigation@50"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "zplPrinter.openPreview",
+          "when": "editorLangId == zpl"
+        },
+        {
+          "command": "zplPrinter.saveImages",
+          "when": "editorLangId == zpl"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "zplPrinter.openPreview",
+        "key": "ctrl+k v",
+        "mac": "cmd+k v",
+        "when": "editorLangId == zpl"
+      }
+    ],
+    "configuration": {
+      "title": "ZPL Label Preview",
+      "properties": {
+        "zplPrinter.width": {
+          "type": "number",
+          "default": 4,
+          "exclusiveMinimum": 0,
+          "order": 1,
+          "description": "Width of the labels."
+        },
+        "zplPrinter.height": {
+          "type": "number",
+          "default": 6,
+          "exclusiveMinimum": 0,
+          "order": 2,
+          "description": "Height of the labels."
+        },
+        "zplPrinter.unit": {
+          "type": "string",
+          "enum": [
+            "in",
+            "cm",
+            "mm"
+          ],
+          "default": "in",
+          "order": 3,
+          "description": "Unit of the width and the height."
+        },
+        "zplPrinter.density": {
+          "type": "number",
+          "enum": [
+            6,
+            8,
+            12,
+            24
+          ],
+          "enumDescriptions": [
+            "152 dpi",
+            "203 dpi",
+            "300 dpi",
+            "600 dpi"
+          ],
+          "default": 8,
+          "order": 4,
+          "description": "Dots per mm of the printer."
+        },
+        "zplPrinter.sizeFromZpl": {
+          "type": "boolean",
+          "default": true,
+          "order": 5,
+          "markdownDescription": "Labels with `^PW` or `^LL` have the size that these commands set, instead of the width and height above."
+        },
+        "zplPrinter.check": {
+          "type": "boolean",
+          "default": true,
+          "order": 6,
+          "description": "Show mistakes in ZPL while you type."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:vscode": "node test/run-in-vscode.mjs",
+    "package": "node build.mjs && vsce package --no-dependencies --baseContentUrl https://github.com/sshaizkhan/zpl-printer-emulator/blob/master --baseImagesUrl https://github.com/sshaizkhan/zpl-printer-emulator/raw/master --out dist/zpl-printer.vsix"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "ovsx": "^1.5.0"
+  }
+}

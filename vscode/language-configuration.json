@@ -1,0 +1,9 @@
+{
+  "wordPattern": "[\\^~][A-Za-z][A-Za-z0-9@]?|[^\\s\\^~,]+",
+  "folding": {
+    "markers": {
+      "start": "\\^[Xx][Aa](?!.*\\^[Xx][Zz])",
+      "end": "^(?!.*\\^[Xx][Aa]).*\\^[Xx][Zz]"
+    }
+  }
+}

@@ -173,6 +173,46 @@ jobs:
         env:
           TAG: ${{ needs.version.outputs.tag || 'v0.0.0' }}
 
+  # Published without a token too: both marketplaces trust this workflow. Set the variables PUBLISH_VSCODE and
+  # PUBLISH_OPEN_VSX of the repository to "true" once they do, see CONTRIBUTING.md.
+  extension:
+    name: VS Code extension
+    needs: [ version, release ]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: vscode
+      - run: npm run package
+        working-directory: vscode
+      - name: Add it to the release
+        if: github.event_name != 'pull_request'
+        run: |
+          cp vscode/dist/zpl-printer.vsix "zpl-printer-vscode-${TAG#v}.vsix"
+          gh release upload "$TAG" "zpl-printer-vscode-${TAG#v}.vsix" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+      - name: Publish it on the Visual Studio Marketplace
+        if: github.event_name != 'pull_request' && vars.PUBLISH_VSCODE == 'true'
+        run: npx vsce publish --oidc --skip-duplicate --packagePath dist/zpl-printer.vsix
+        working-directory: vscode
+      - name: Publish it on Open VSX
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && vars.PUBLISH_OPEN_VSX == 'true' }}
+        run: npx ovsx publish --trusted-publishing --skip-duplicate --packagePath dist/zpl-printer.vsix
+        working-directory: vscode
+
   # Both packages are published without a token: npm and PyPI trust this workflow. Set the variables
   # PUBLISH_NPM and PUBLISH_PYPI of the repository to "true" once they do, see CONTRIBUTING.md.
   npm:

@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = new URL('../', import.meta.url);
 const CHANGELOG = 'CHANGELOG.md';
-const PACKAGES = ['', 'core/', 'web/', 'web/server/', 'web/client/', 'js-client/'];
+const PACKAGES = ['', 'core/', 'web/', 'web/server/', 'web/client/', 'js-client/', 'vscode/'];
 const PYTHON_PACKAGE = 'python-client/pyproject.toml';
-const LOCK_FILES = ['core/', 'web/', 'web/server/', 'web/client/'];
+const LOCK_FILES = ['core/', 'web/', 'web/server/', 'web/client/', 'vscode/'];
 const REPOSITORY = 'https://github.com/sshaizkhan/zpl-printer-emulator';
 
 const read = (file) => readFileSync(new URL(file, ROOT), 'utf8');

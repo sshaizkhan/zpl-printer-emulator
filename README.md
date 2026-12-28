@@ -27,7 +27,7 @@
 - **It works offline.** Labels are rendered on your machine and never leave it.
 - **It scales.** Run several printers at once, each with its own port, label size and density.
 
-It runs as a web app, as a desktop app for Windows, macOS and Linux, or headless in Docker.
+It runs as a web app, as a desktop app for Windows, macOS and Linux, in [VS Code](#preview-labels-in-vs-code), or headless in Docker.
 
 ## How it works
 
@@ -94,6 +94,12 @@ A label is everything from `^XA` to `^XZ`, if it has something to print. Each co
 ### Everything else
 
 Other commands, and formats that only change settings such as `^XA^MNW^JUS^XZ`, are ignored and print nothing. Fields outside `^XA` and `^XZ` are reported as an error, so that a mistake in your ZPL does not go unnoticed.
+
+## Preview labels in VS Code
+
+The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the editor while you type, marks mistakes, and explains each command. It renders on your machine, like the emulator.
+
+![VS Code with the ZPL of a shipping label, and the label beside it: a mistake is underlined and corrected, and a text is added](docs/images/vscode.gif)
 
 ## Use it in automated tests
 
