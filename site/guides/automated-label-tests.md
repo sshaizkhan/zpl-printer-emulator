@@ -1,7 +1,7 @@
 ---
 order: 6
 title: Automated tests for label printing
-description: Write tests in JavaScript or Python that check what your application prints on a Zebra printer - the texts, the barcodes, the look, and what happens without paper.
+description: Write tests in JavaScript, Python or .NET that check what your application prints on a Zebra printer - the texts, the barcodes, the look, and what happens without paper.
 ---
 Most tests of label printing compare the ZPL with a text that was correct once. They fail when a line moves, and pass when a barcode is cut off. It is better to test the label: what it says, what its barcodes contain, and how it looks.
 
@@ -102,6 +102,17 @@ def test_the_label_is_printed_after_paper_is_refilled(printer):
 ```
 
 If your application can print to any port, use the fixture [`zpl_printer`](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/python-client/README.md#pytest) of the client instead. It gives each test a printer of its own, so tests can run in parallel.
+
+## In .NET
+
+The [.NET client](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/dotnet-client) works with any test framework:
+
+```csharp
+await using var printer = await ZplPrinter.CreateAsync(http, new() { Width = 4, Height = 6 });
+await PrintOrderAsync(42, port: await printer.GetPortAsync());
+var label = await printer.WaitForLabelAsync(barcode: "00000042");
+Assert.Contains("Order 42", label.Texts);
+```
 
 ## In any other language
 

@@ -52,6 +52,12 @@ cd java-client && mvn test
 docker build -t zpl-printer-web . && cd java-client && ZPL_PRINTER_IMAGE=zpl-printer-web mvn test -Dtest=ZplPrinterContainerTest
 ```
 
+And the .NET client, which needs the .NET SDK 10 and the runtime of .NET 8:
+
+```bash
+dotnet test dotnet-client/test
+```
+
 The GitHub Action needs the first two above as well:
 
 ```bash
@@ -92,7 +98,7 @@ node fixtures/run.mjs && node --test fixtures/run.test.mjs
 
 ### Coverage
 
-This runs all tests above except the Python ones, in about a minute, and shows how much of the code they run. `coverage/index.html` marks the lines and branches that no test runs. CI fails below the minimum in `browser-tests/coverage.mjs`.
+This runs all tests above except the Python and .NET ones, in about a minute, and shows how much of the code they run. `coverage/index.html` marks the lines and branches that no test runs. CI fails below the minimum in `browser-tests/coverage.mjs`.
 
 ```bash
 cd browser-tests && npm run coverage
@@ -127,6 +133,12 @@ After a merge into `master`, the Online demo workflow publishes it. This needs "
 ## Publishing the clients
 
 Every release publishes `js-client` on npm and `python-client` on PyPI, with the version of the emulator. No token is needed: both sites trust the workflow `release.yaml` of this repository, which has to be set there once under "Trusted publisher". The repository variables `PUBLISH_NPM` and `PUBLISH_PYPI` turn it on with the value `true`.
+
+`dotnet-client` is published on NuGet as `ZplPrinterClient` in the same way, once this is set up:
+
+1. Sign in on [nuget.org](https://www.nuget.org). The account that publishes the first version owns the package.
+2. Under "Trusted Publishing" of the account, add a policy: repository owner `sshaizkhan`, repository `zpl-printer-emulator`, workflow file `release.yaml`, no environment. It must allow new packages, not only new versions.
+3. Set the repository variable `NUGET_USER` to the name of the nuget.org profile, not its email address, and `PUBLISH_NUGET` to `true`. The next release publishes it.
 
 ### Java client on Maven Central
 
@@ -247,7 +259,7 @@ yarn package && node scripts/smoke-desktop.js
 | `web/client/src/demo/` | What the online demo has in place of the server |
 | `desktop/` | Desktop app in Electron, which shows the web UI |
 | `desktop-server.js` | Headless mode |
-| `js-client/`, `python-client/`, `java-client/` | JavaScript, Python and Java client for automated tests |
+| `js-client/`, `python-client/`, `java-client/`, `dotnet-client/` | JavaScript, Python, Java and .NET client for automated tests |
 | `vscode/` | The VS Code extension. `src/language.mjs` knows the commands, `src/print.mjs` prints in a worker, and `media/` is the preview |
 | `action.yml`, `action/` | The GitHub Action. `gitlab.js` is the check for GitLab CI, which the Docker image of the web app has |
 | `templates/` | The templates for GitLab CI |
@@ -287,7 +299,7 @@ Versions follow the changelog. Add each change that users notice to "Unreleased"
 | Under "Added" | Minor, such as 6.1.0 |
 | Only others | Patch, such as 6.0.1 |
 
-Everything else happens by itself. After a merge into `master` with such entries, the Release workflow sets the next version in all packages and the changelog, in a commit on `master`. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. The tag of the major version, such as `v6`, moves with it, because workflows use the action with it. Only then, and after both clients and the extension are published, do the badges of the README show the new version, in a commit of their own. Windows apps update themselves to it.
+Everything else happens by itself. After a merge into `master` with such entries, the Release workflow sets the next version in all packages and the changelog, in a commit on `master`. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. The tag of the major version, such as `v6`, moves with it, because workflows use the action with it. Only then, and after the clients on npm and PyPI and the extension are published, do the badges of the README show the new version, in a commit of their own. Windows apps update themselves to it.
 
 - A merge without entries releases nothing. To release several changes together, add their entries with the last one.
 - If a check or an installer fails, nothing is published: re-run the failed job.

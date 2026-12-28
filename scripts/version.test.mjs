@@ -27,6 +27,9 @@ test('only the version of the package itself changes', () => {
   const project = (version) => `[project]\nname = "x"\nversion = "${version}"\npython-version = "6.0.0"\n`;
   assert.equal(setVersion(project('6.0.0'), '6.0.0', '6.0.1'), project('6.0.1'));
 
+  const dotnet = (version) => `<LangVersion>6.0.0</LangVersion>\n<Version>${version}</Version>\n<X Version="6.0.0" />`;
+  assert.equal(setVersion(dotnet('6.0.0'), '6.0.0', '6.0.1'), dotnet('6.0.1'));
+
   const pom = (version, plugin) =>
     `<artifactId>x</artifactId>\n<version>${version}</version>\n<version>${plugin}</version>`;
   assert.equal(setVersion(pom('6.0.0', '6.0.0'), '6.0.0', '6.0.1'), pom('6.0.1', '6.0.0'));

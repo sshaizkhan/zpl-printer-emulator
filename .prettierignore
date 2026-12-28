@@ -7,4 +7,5 @@ package-lock.json
 vendor/
 target/
 **/bin/Debug/
+**/bin/Release/
 obj/
