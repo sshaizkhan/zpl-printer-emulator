@@ -288,7 +288,7 @@ With the setting `labelSensor`, the print mode matters. It is set with `^MM` or 
 - **Peel-off (`^MMP`):** after each copy, the next one waits until somebody takes the label. `heldBy` has `labelNotTaken`, and `presented` in `/api/status` is the ID of the label. `POST /api/label-taken` takes it. Send `{"labelId":"..."}` to take only this one: a late answer for another label gets 409.
 - **Applicator (`^MMA`):** each copy waits for `POST /api/start-print`. `heldBy` has `noStartSignal`. A signal is for one copy, and one that comes while no label waits gets 409. A copy that is on its way out does not wait any more, so a signal during that time is for the next one, if there is one. `~JA` also cancels a signal that was sent for it.
 
-Each label keeps the mode that was set at its end. Another `^MM` later, alone or in another label, only counts for the labels after it: a label for the applicator still waits for its signal. A label that is refused because the printer is full [changes nothing](#a-full-printer).
+Each label keeps the mode that was set at its end. Another `^MM` later, alone or in another label, only counts for the labels after it: a label for the applicator still waits for its signal, and a label that was peeled off must still be taken before the next one, whatever mode that has. A label that is refused because the printer is full [changes nothing](#a-full-printer).
 
 `~HS` always reports the print mode, and whether a label waits to be taken. `~JA` cancels what waits, but the label that is presented must still be taken. After a restart, no label is presented and no print mode is set for new labels. Those that wait keep theirs.
 

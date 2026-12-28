@@ -6,7 +6,7 @@
 - `printing` in [`/api/status`](docs/api.md#faults-and-waiting-labels) tells whether a copy is being printed, which `~JA` does not stop. Diagnostics show how many copies a `~JA` has cancelled, and the one that still comes out.
 
 ### Changed
-- Each label keeps the print mode that was set when the printer has accepted it, also over a restart. Another `^MM` later only counts for the labels after it. See [peel off and apply labels](docs/api.md#peel-off-and-apply-labels).
+- Each label keeps the print mode that was set when the printer has accepted it, also over a restart. Another `^MM` later only counts for the labels after it: a peeled label must be taken also when the next one is torn off. See [peel off and apply labels](docs/api.md#peel-off-and-apply-labels).
 
 ### Fixed
 - A label that a full printer refused could still change the print mode, and so print a label that waits for the start signal of an applicator. It changes nothing any more: no settings, no [prefixes](docs/api.md#prefixes), and no files on the drives. A `^CT` in it could make the next `~JA` do nothing, and an `^ID` or `^IS` in it deleted or stored files for good.

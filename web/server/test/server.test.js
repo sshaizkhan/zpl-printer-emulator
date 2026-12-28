@@ -294,7 +294,10 @@ test('labels wait for a hand and for an applicator', async (t) => {
   assert.equal((await api('POST', '/api/label-taken', { labelId: 'other' })).status, 409);
   assert.equal((await api('POST', '/api/label-taken', { labelId: status.presented })).status, 200);
   assert.equal((await api('POST', '/api/start-print')).status, 409);
+  await api('GET', '/api/labels/wait?text=peel&count=2&timeout=5000');
   await api('POST', '/api/print', '~JA^XA^MMA^FDapply^FS^XZ', 'text/plain');
+  assert.equal((await api('GET', '/api/status')).body.reason, 'label not taken'); // the one before it
+  assert.equal((await api('POST', '/api/label-taken')).status, 200);
   assert.equal((await api('GET', '/api/status')).body.reason, 'no start signal');
   assert.equal((await api('POST', '/api/start-print')).status, 200);
   await api('GET', '/api/labels/wait?text=apply&timeout=5000');
