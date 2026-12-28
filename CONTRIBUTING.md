@@ -175,7 +175,7 @@ To try a change by hand, build it with `npm run build`, and open VS Code with it
 code --extensionDevelopmentPath="$PWD/vscode" examples/node/labels
 ```
 
-Every release has the `.vsix` file. It is also published on the Visual Studio Marketplace and on Open VSX once they trust the workflow `release.yaml` of this repository, and the repository variables `PUBLISH_VSCODE` and `PUBLISH_OPEN_VSX` are `true`. No token is needed. The trust is set there under "Trusted publishing" of the publisher, and under "Trusted publishers" of the user settings. Open VSX accepts that only after the first version, which is published by hand with a token, and only from a verified owner of the namespace, see [its documentation](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing).
+Every release has the `.vsix` file. It is also published on the Visual Studio Marketplace. Open VSX is prepared but turned off: nobody has registered this repository there. Both are used once they trust the workflow `release.yaml` of this repository, and the repository variables `PUBLISH_VSCODE` and `PUBLISH_OPEN_VSX` are `true`. No token is needed. The trust is set there under "Trusted publishing" of the publisher, and under "Trusted publishers" of the user settings. Open VSX accepts that only after the first version, which is published by hand with a token, and only from a verified owner of the namespace, see [its documentation](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing).
 
 ## Examples
 
@@ -299,10 +299,12 @@ Versions follow the changelog. Add each change that users notice to "Unreleased"
 | Under "Added" | Minor, such as 6.1.0 |
 | Only others | Patch, such as 6.0.1 |
 
-Everything else happens by itself. After a merge into `master` with such entries, the Release workflow sets the next version in all packages and the changelog, in a pull request that it merges itself. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. The tag of the major version, such as `v6`, moves with it, because workflows use the action with it. Only then, and after the clients on npm and PyPI and the extension are published, do the badges of the README show the new version, in another such pull request. Windows apps update themselves to it.
+A merge into `master` releases nothing. The entries are collected, and released together every Tuesday. For an urgent correction, open **Actions**, **Release**, **Run workflow** on GitHub. This releases everything that is on `master`, not only the correction. If GitHub cancels that run because another release is going on, start it again.
 
-- A merge without entries releases nothing. To release several changes together, add their entries with the last one.
-- If a check or an installer fails, nothing is published: re-run the failed job.
+Everything else happens by itself. If there are entries, the Release workflow sets the next version in all packages and the changelog, in a pull request that it merges itself. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. The tag of the major version, such as `v6`, moves with it, because workflows use the action with it. Only then, and after the clients on npm and PyPI and the extension are published, do the badges of the README show the new version, in another such pull request. Windows apps update themselves to it.
+
+- Without entries, there is no release that week.
+- If a check or an installer fails, nothing is published: re-run the failed job. If it needs a correction, merge that. The version is then released with it, because it has no tag yet.
 - A release does not wait for the macOS workflow, because GitHub often has no free Mac.
 - The page of the run shows a table with each channel, such as npm or NuGet: whether it is turned on, whether its job has published the version, and whether everybody can get exactly that version. The job **Report where the version is available** fails if a channel that is turned on was left out. "Not visible yet" is no failure, because a registry can take longer. Run the workflow **Check a release** to look again. It publishes nothing.
 
