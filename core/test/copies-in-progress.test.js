@@ -131,7 +131,7 @@ test('only labels that come out count for the odometer, with the length that the
 });
 
 test('a label counts without a display, and also if it cannot be saved', async () => {
-  for (const configs of [{}, { saveLabels: true, filetype: '1', path: '/dev/null/none' }]) {
+  for (const configs of [{}, { saveLabels: true, filetype: '1', path: `${__filename}/none` }]) {
     const { printer, advance } = create({ simulateSpeed: false, labelSensor: false, ...configs }, { display: false });
     let errors = 0;
     printer.on('save-error', () => errors++);
