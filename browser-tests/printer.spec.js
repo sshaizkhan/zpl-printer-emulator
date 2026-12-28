@@ -199,9 +199,10 @@ test('sends ZPL, and shows the reply', async ({ page }) => {
   // As copied from source code
   await zpl.fill('');
   await zpl.evaluate((editor) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text', '^XA\\r\\n^FO9,9^FDC:\\new^FS\\n^XZ\\n');
-    editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    // Firefox only gives the data of a real paste to the page
+    event.clipboardData = { getData: () => '^XA\\r\\n^FO9,9^FDC:\\new^FS\\n^XZ\\n' };
+    editor.dispatchEvent(event);
   });
   await expect(zpl).toHaveValue('^XA\n^FO9,9^FDC:\\new^FS\n^XZ\n');
 
