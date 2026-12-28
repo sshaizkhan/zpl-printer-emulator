@@ -4,6 +4,11 @@
  */
 const PRINTS = /\^(?:F[DV]|SN|G[BCDEFS]|XG|XF|IM|IL)/i; // fields, graphics and recalled images or formats
 
+const lastOf = (zpl, command) => Math.max(zpl.lastIndexOf(command), zpl.lastIndexOf(command.toLowerCase()));
+
+/** Whether ZPL stops in the middle of a label. */
+const isUnfinished = (zpl) => lastOf(zpl, '^XA') > lastOf(zpl, '^XZ');
+
 const isLabel = (zpl) => PRINTS.test(zpl.slice(Math.max(zpl.search(/\^XA/i), 0)));
 
 /**
@@ -30,4 +35,4 @@ function splitFormats(data) {
   return found;
 }
 
-module.exports = { isLabel, splitFormats };
+module.exports = { isLabel, isUnfinished, lastOf, splitFormats };
