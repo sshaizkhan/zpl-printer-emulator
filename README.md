@@ -30,7 +30,7 @@
 
 It runs as a web app, as a desktop app for Windows, macOS and Linux, in [VS Code](#preview-labels-in-vs-code), or headless in Docker.
 
-## See why a label did not print
+## Diagnostics - See why a label did not print
 
 **Diagnostics** show everything that happens between your application and the printer: each connection, the ZPL that arrived, every command and reply, and each label. This answers the questions that a real printer leaves open:
 
