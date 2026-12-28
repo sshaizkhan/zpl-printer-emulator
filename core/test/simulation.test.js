@@ -184,8 +184,12 @@ test('after peeling off a label, the next one waits until it is taken', async ()
   await printer.receive(label('b'));
   assert.equal(printer.printed.length, 3);
   assert.equal(printer.status.presented, printer.printed[2].id);
-  await printer.receive(label('c', 1, '^MMT')); // the mode of another label
+  await printer.receive(label('c', 1, '^MMT')); // also waits for the label before it
+  assert.equal(printer.printed.length, 3);
+  assert.equal(printer.takeLabel(printer.printed[2].id), null);
+  await settle();
   assert.equal(printer.printed.length, 4);
+  assert.deepEqual(printer.status, { waiting: 0, heldBy: [] });
 });
 
 test('an applicator starts one label with each signal', async () => {

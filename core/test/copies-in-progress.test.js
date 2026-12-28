@@ -84,7 +84,9 @@ test('each label keeps the mode that was set when it was accepted', async () => 
   assert.deepEqual([printed().slice(2), printer.heldBy], [['torn', 'peeled'], ['labelNotTaken']]);
   assert.equal(printer.takeLabel(), null);
   await advance(1000);
-  assert.deepEqual([printed().length, printer.status], [5, { waiting: 0, heldBy: [] }]);
+  assert.deepEqual([printed().length, printer.heldBy], [5, ['labelNotTaken']]); // the last one too
+  assert.equal(printer.takeLabel(), null);
+  assert.deepEqual(printer.status, { waiting: 0, heldBy: [] });
 });
 
 test('another mode during the feed of a label that peels off does not change that it must be taken', async () => {
@@ -94,6 +96,59 @@ test('another mode during the feed of a label that peels off does not change tha
   await printer.receive('^XA^MMT^XZ');
   await advance(5000);
   assert.deepEqual([printed(), printer.heldBy], [['peeled'], ['labelNotTaken']]);
+});
+
+test('the last label that peels off must be taken, whatever the mode of the next one is', async () => {
+  for (const [mode, isLater] of [
+    ['^MMT', false],
+    ['^MMT', true],
+    ['^MMC', false],
+    ['^MMA', true],
+  ]) {
+    for (const copies of [1, 2]) {
+      const { printer, labels, printed, advance, ask, record } = create();
+      const recording = await record();
+      await printer.receive(label('peeled', copies, '^MMP^PR2'));
+      if (copies === 2) {
+        await advance(5000);
+        assert.equal(printer.takeLabel(), null);
+      }
+      await advance(75);
+      if (isLater) await advance(5000);
+      await printer.receive(label('next', 1, mode));
+      await advance(5000);
+      const last = labels.at(-1).id;
+      assert.deepEqual(printed(), Array(copies).fill('peeled'));
+      assert.deepEqual(printer.status, { waiting: 1, heldBy: ['labelNotTaken'], presented: last });
+      assert.equal((await ask('~HS')).split(',')[18], '1');
+      assert.match(printer.takeLabel('stale'), /Another label is presented/);
+      assert.match(printer.startPrint(), /No label waits/);
+
+      assert.equal(printer.takeLabel(last), null);
+      assert.equal(printer.takeLabel(last), 'No label is presented');
+      if (mode === '^MMA') assert.equal(printer.startPrint(), null);
+      await advance(5000);
+      assert.deepEqual([printed().at(-1), printer.status], ['next', { waiting: 0, heldBy: [] }]);
+      assert.equal((await replay(recording(), { render })).mismatch, null);
+    }
+  }
+});
+
+test('a presented label stays until it is taken, also after another mode or ~JA', async () => {
+  const { printer, labels, advance, change } = create({ simulateSpeed: false });
+  await printer.receive(label('peeled', 1, '^MMP'));
+  const [{ id }] = labels;
+  for (const zpl of ['^XA^MMT^XZ', '^XA^MMA^XZ', '! U1 setvar "media.printmode" "cutter"\r\n', `${label('no')}~JA`]) {
+    await printer.receive(zpl);
+    await advance(1000);
+    assert.deepEqual(printer.status, { waiting: 0, heldBy: ['labelNotTaken'], presented: id }, zpl);
+  }
+  change({ labelSensor: false });
+  assert.deepEqual([printer.status, printer.takeLabel(id)], [{ waiting: 0, heldBy: [] }, 'No label is presented']);
+  change({ labelSensor: true });
+  assert.equal(printer.takeLabel(id), null);
+  await printer.receive(label('torn', 1, '^MMT'));
+  assert.deepEqual([labels.length, printer.status], [2, { waiting: 0, heldBy: [] }]);
 });
 
 test('a label keeps its mode over a restart', async () => {
