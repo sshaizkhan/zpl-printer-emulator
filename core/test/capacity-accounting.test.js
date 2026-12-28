@@ -10,7 +10,7 @@ test('command bytes do not make label capacity full before or after cancellation
       countCopies: () => usage.copies,
       countBytes: () => usage.bytes,
       countControlBytes: () => usage.commandBytes,
-    },
+    }
   );
 
   assert.equal(capacity.fits(30), true);
