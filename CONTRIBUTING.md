@@ -70,6 +70,12 @@ CI also runs these in Firefox and WebKit, the engine of Safari.
 cd core && UPDATE_LABELS=1 node --test test/labels.test.js
 ```
 
+`fixtures/` has labels with known results: how they look, what their barcodes hold, and what a scanner reads. Its [README](fixtures/README.md) tells how to add one. This runs them:
+
+```bash
+node fixtures/run.mjs && node --test fixtures/run.test.mjs
+```
+
 ### Coverage
 
 This runs all tests above except the Python ones, in about a minute, and shows how much of the code they run. `coverage/index.html` marks the lines and branches that no test runs. CI fails below the minimum in `browser-tests/coverage.mjs`.
@@ -217,6 +223,7 @@ yarn package && node scripts/smoke-desktop.js
 | `action.yml`, `action/` | The GitHub Action. `gitlab.js` is the check for GitLab CI, which the Docker image of the web app has |
 | `templates/` | The templates for GitLab CI |
 | `site/` | The guides and the accuracy page |
+| `fixtures/` | Labels with known results, and the program that checks them |
 | `examples/` | Example projects. CI runs their tests with the action |
 
 The web UI takes the faults and the designer from `core/`. Add a fault or a designer property there.

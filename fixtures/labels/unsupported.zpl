@@ -1,0 +1,4 @@
+^XA
+^FO40,40^BY2^BMN,A,100,N^FD{{bin}}^FS
+^FO40,180^BCN,100,N^FD{{bin}}^FS
+^XZ

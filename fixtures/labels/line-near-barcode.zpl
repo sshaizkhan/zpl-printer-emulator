@@ -1,0 +1,4 @@
+^XA
+^FO200,100^BY2^BCN,80,N^FD{{code}}^FS
+^FO{{lineX}},90^GB20,100,20^FS
+^XZ
