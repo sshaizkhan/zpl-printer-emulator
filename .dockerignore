@@ -9,10 +9,10 @@
 **/config.json
 out
 docs
-action
 action.yml
 examples
 site
+templates
 vscode
 browser-tests
 coverage

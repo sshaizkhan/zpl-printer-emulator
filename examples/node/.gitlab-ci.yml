@@ -1,0 +1,19 @@
+include:
+  - remote: https://raw.githubusercontent.com/sshaizkhan/zpl-printer-emulator/v6/templates/zpl-check.yml
+    inputs:
+      files: labels/*.zpl
+      fail-on: warning
+  - remote: https://raw.githubusercontent.com/sshaizkhan/zpl-printer-emulator/v6/templates/zpl-printer.yml
+
+test:
+  extends: .zpl-printer
+  image: node:24
+  script:
+    - npm install --no-save zpl-printer-client
+    - npm test
+  artifacts:
+    # The images of a failed comparison
+    when: on_failure
+    paths:
+      - test/labels
+    expire_in: 1 week

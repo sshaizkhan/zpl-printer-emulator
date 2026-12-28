@@ -44,6 +44,14 @@ The GitHub Action needs the first two above as well:
 node --test action/test/action.test.js
 ```
 
+The templates for GitLab CI run in [gitlab-ci-local](https://github.com/firecow/gitlab-ci-local), which needs Docker and rsync:
+
+```bash
+docker build -t zpl-printer-web . && node scripts/smoke-gitlab.js zpl-printer-web
+```
+
+This is not GitLab itself. To try a branch there, include its templates from `raw.githubusercontent.com` in a project on GitLab. The published image has `action/gitlab.js` only after a release, so set the input `image` to one that you built and pushed.
+
 The label designer and the rest of the web interface are tested in a browser. Install one once, and build the web client after each change of it:
 
 ```bash
@@ -206,7 +214,8 @@ yarn package && node scripts/smoke-desktop.js
 | `desktop-server.js` | Headless mode |
 | `js-client/`, `python-client/` | JavaScript and Python client for automated tests |
 | `vscode/` | The VS Code extension. `src/language.mjs` knows the commands, `src/print.mjs` prints in a worker, and `media/` is the preview |
-| `action.yml`, `action/` | The GitHub Action |
+| `action.yml`, `action/` | The GitHub Action. `gitlab.js` is the check for GitLab CI, which the Docker image of the web app has |
+| `templates/` | The templates for GitLab CI |
 | `site/` | The guides and the accuracy page |
 | `examples/` | Example projects. CI runs their tests with the action |
 

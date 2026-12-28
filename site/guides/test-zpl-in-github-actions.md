@@ -86,4 +86,4 @@ Every printed label is saved as a PNG file. Attach them to the run to look at th
 
 There are five small projects with such a workflow, which you can copy: [Node.js](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/node), [Python](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/python), [Java](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/java), [C#](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/csharp) and [PHP](https://github.com/sshaizkhan/zpl-printer-emulator/tree/master/examples/php). All inputs and outputs are in the [documentation of the action](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/github-action.md).
 
-For GitLab CI, use the [Docker image](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/docker.md#in-gitlab-ci) as a service.
+For GitLab CI, there are [templates](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/gitlab-ci.md) that do the same.

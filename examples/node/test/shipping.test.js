@@ -11,14 +11,18 @@ const ORDER = {
   weights: [2.4],
 };
 
+// Set where the emulator is not on this machine, such as in GitLab CI
+const { ZPL_PRINTER_URL: url = 'http://127.0.0.1:4000' } = process.env;
+
 let printer; // the emulator
 let shop;
 
 before(async () => {
-  await new ZplPrinter().ready();
-  printer = await ZplPrinter.create(undefined, { name: 'Shipping', width: '4', height: '6' });
+  await new ZplPrinter(url).ready();
+  printer = await ZplPrinter.create(url, { name: 'Shipping', width: '4', height: '6' });
   const { port } = await printer.config();
-  shop = createShop({ printer: { host: '127.0.0.1', port: Number(port) }, firstSerial: 1001 }).listen(0, '127.0.0.1');
+  const { hostname: host } = new URL(url);
+  shop = createShop({ printer: { host, port: Number(port) }, firstSerial: 1001 }).listen(0, '127.0.0.1');
   await once(shop, 'listening');
 });
 beforeEach(async () => {

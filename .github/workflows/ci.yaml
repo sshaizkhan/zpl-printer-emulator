@@ -299,6 +299,9 @@ jobs:
         run: docker build --build-arg APP_MODE=desktop -t zpl-printer-headless .
       - name: Start both images and print a label
         run: node scripts/smoke-docker.js zpl-printer-web zpl-printer-headless
+      - name: Run the templates for GitLab CI
+        if: matrix.os == 'ubuntu-latest'
+        run: node scripts/smoke-gitlab.js zpl-printer-web
 
   demo:
     name: Online demo

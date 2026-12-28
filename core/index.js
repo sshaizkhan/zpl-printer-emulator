@@ -1,7 +1,7 @@
 const { VirtualPrinter } = require('./printer');
 const { describeCommands } = require('./check');
 const { readLabel } = require('./check/reader');
-const { readEnvironment } = require('./environment');
+const { UNITS, readEnvironment } = require('./environment');
 const { describeFaults, errorStatus, isTruthy } = require('./faults');
 const { fields } = require('./fields');
 const { ManualClock } = require('./clock');
@@ -21,6 +21,7 @@ module.exports = {
   StoredFiles,
   Timeline,
   ManualClock,
+  UNITS,
   VirtualPrinter,
   WaitingLabels,
   defaults,

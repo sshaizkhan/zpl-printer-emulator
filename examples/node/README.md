@@ -12,6 +12,7 @@ A small service that prints a shipping label for each parcel of an order. It has
 | [`src/shop.js`](src/shop.js) | The HTTP service |
 | [`test/shipping.test.js`](test/shipping.test.js) | Tests with a virtual printer |
 | [`.github/workflows/labels.yaml`](.github/workflows/labels.yaml) | Checks the layout and runs the tests on GitHub |
+| [`.gitlab-ci.yml`](.gitlab-ci.yml) | The same on GitLab |
 
 ## Try it
 
