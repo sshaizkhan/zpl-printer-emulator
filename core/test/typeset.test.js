@@ -49,6 +49,20 @@ test('^FT follows ^LH, ^LT, ^MU and the justification', async () => {
   await assertSame(`^LH20,30^FT10,20${box}^FO0,0${box}`, `^FO30,0${box}^FO20,30${box}`);
 });
 
+test('the commands of a field can come before its position', async () => {
+  for (const [before, data] of [
+    ['^BY2^BEN,60', '^FD123456789012'], // has its digits drawn here
+    ['^B9N,60', '^FD2300000451'],
+    ['^B9N,60', '^FD234574'],
+    ['^A0N,30^FB200,2,0,C', '^FDone two three'],
+  ]) {
+    await assertSame(`${before}^FO90,60${data}^FS`, `^FO90,60${before}${data}^FS`);
+    await assertSame(`${before}^FO1,1^FT90,160${data}^FS`, `^FT90,160${before}${data}^FS`);
+  }
+  // ^MU also counts for the position after it
+  await assertSame('^BCN,60^MUM^FO5,5^FD12^FS', '^MUM^FO5,5^BCN,7.5^FD12^FS');
+});
+
 test('a graphic that was placed with ^FT keeps its position in the ZPL', async () => {
   const printer = new VirtualPrinter({ ...settings });
   const labels = [];

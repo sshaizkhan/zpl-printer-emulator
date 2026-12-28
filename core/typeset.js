@@ -4,10 +4,12 @@
  */
 const { drawBarcode } = require('./barcode-parts');
 const { toGraphicField, turnRows } = require('./raster');
+const { groupFields, tokenize } = require('./tokens');
 
 const SMALLEST = { GB: 1, GC: 3, GD: 3, GE: 3 }; // dots
 const SETUP = '\\^(MU|LH|FW|BY|CF|CI|CW|FE|PA)([^^~]*)';
 const FIELD = '\\^(F[OT])([^^~]*)([^^]*(?:\\^(?!FS|FO|FT|XZ)[^^]*)*)'; // without the ^FS that ends it
+const COMES_AFTER = /^(?:A@?|B[^Y]|F[BCHPR]|TB)$/; // commands that can be before ^FO, but here only after it
 const BARCODE = /\^B([^Y])([^^~]*)/i;
 // The parameter of a barcode that prints its text
 const TEXT_PARAMETER = {
@@ -65,6 +67,22 @@ function widthOfImage(kind, values, files) {
     if (nameOf(name) === nameOf(values[0] ?? '')) return bytesPerRow * 8 * (kind === 'XG' ? values[1] || 1 : 1);
   }
   return 0;
+}
+
+/** Moves ^FO and ^FT to the start of their fields. */
+function movePositions(zpl) {
+  const isPosition = ({ name }) => name === '^FO' || name === '^FT';
+  const others = (tokens) => tokens.filter((token) => !isPosition(token));
+  const fields = groupFields(tokenize(zpl)).map((tokens) => {
+    const start = tokens.findIndex(({ code }) => COMES_AFTER.test(code));
+    const position = tokens.findLast(isPosition);
+    const between = start < 0 ? [] : tokens.slice(start, tokens.indexOf(position) + 1);
+    // These change what the position means
+    if (!between.length || between.some(({ code }) => /^(?:MU|LH|FW)$/.test(code))) return tokens;
+    return [...others(tokens.slice(0, start)), position, ...others(tokens.slice(start))];
+  });
+  const texts = fields.flat().map(({ text }) => text);
+  return texts.join('');
 }
 
 /**
@@ -245,7 +263,8 @@ function placeFields(zpl, dpmm, draw) {
     return `^LH0,0^${name}${inUnit(corner)},0${missing ? narrowBlock(field, missing) : field}`;
   }
 
-  return zpl.replace(new RegExp(`${FIELD}|${SETUP}|\\^FS`, 'gi'), (command, origin, position, field, code, rest) => {
+  const commands = new RegExp(`${FIELD}|${SETUP}|\\^FS`, 'gi');
+  return movePositions(zpl).replace(commands, (command, origin, position, field, code, rest) => {
     if (code) {
       follow(code.toUpperCase(), rest);
       return command;
