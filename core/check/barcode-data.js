@@ -32,6 +32,10 @@ function checkBarcodeData(code, data, parameters) {
       const [invalid] = /[^0-9A-Z\-. $/+%]/.exec(data) ?? [];
       return invalid ? warn(`Code 39 has no character "${invalid}", only capital letters, digits and -.$/+%`) : null;
     }
+    case 'B9':
+      return data.replace(/\D/g, '').length > 10
+        ? warn('The printer only uses the first 10 digits: 5 for the manufacturer and 5 for the product')
+        : null;
     case 'BQ':
       return /^(?:D[^,]*,)?[HQML]?[AM],/i.test(data)
         ? null

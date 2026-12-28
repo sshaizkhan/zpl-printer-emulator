@@ -187,3 +187,62 @@ test('fields without a text or with data that cannot be printed do not fail othe
   await assert.doesNotReject(draw('^FO9,9^BY1^BAN,60,Y^FD1^FS^FO9,99^BY1^BAN,60,Y^FD ^FS'));
   await assert.rejects(draw('^FO9,9^BUN,60,Y^FDabc^FS'));
 });
+
+test('UPC-E has the digits that a printer makes of longer and shorter numbers', async () => {
+  const drawUpcE = async (data) => (await draw(`^FO60,40^BY2^B9N,80^FD${data}^FS`)).data;
+  // What is in ^FD, and the seven digits that Labelary prints
+  for (const [data, digits] of [
+    ['1230000045', '0123453'],
+    ['2300000451', '0234510'],
+    ['1200012345', '0123450'],
+    ['2310000451', '0234511'],
+    ['2320000451', '0234512'],
+    ['2345000007', '0234574'],
+    ['1234567898', '0123458'],
+    ['1234500003', '0123455'], // the last digit is at least 5
+    ['12345678901', '0123455'], // more than 10 digits are cut off
+    ['123456789', '0123455'],
+    ['12345678', '1234567'],
+    ['234574', '0234574'],
+    ['1234', '0001234'],
+  ]) {
+    assert.deepEqual(await drawUpcE(data), await drawUpcE(digits), data);
+  }
+  const expected = await drawUpcE('0234510');
+  for (const field of ['^FD23000-00451', '^FH^FD23000004_35_31', '^SN2300000451,1,Y', '^FD\n2300000451\n']) {
+    assert.deepEqual((await draw(`^FO60,40^BY2^B9N,80${field}^FS`)).data, expected, field);
+  }
+});
+
+test('UPC-E has the right check digit in its bars and in its text', async () => {
+  // The modules of the bars, as 1 for black, and the check digit is that of Labelary
+  const modulesOf = async (data) => {
+    const image = await draw(`^FO60,40^BY3^B9N,80,N^FD${data}^FS`);
+    return Array.from({ length: 51 }, (_, i) => Number(isBlack(image, 61 + i * 3, 50))).join('');
+  };
+  const [guard, end] = ['101', '010101'];
+  // 234574 has check digit 9, so its 1st, 4th and 6th digit have even parity
+  const nine = ['0011011', '0111101', '0100011', '0111001', '0111011', '0011101'];
+  assert.equal(await modulesOf('234574'), guard + nine.join('') + end);
+  // With number system 1 its check digit is 6, and the 2nd, 3rd and 4th digit have even parity
+  const six = ['0010011', '0100001', '0011101', '0111001', '0111011', '0100011'];
+  assert.equal(await modulesOf('1234574'), guard + six.join('') + end);
+
+  // The check digit is the same as that of 123458, which ends in another way
+  const digitOf = async (data, line, area) => {
+    const image = await draw(`^FO60,60^BY2^B9N,80,Y,${line}^FD${data}^FS`);
+    const [left, top, right, bottom] = area;
+    return Array.from({ length: bottom - top }, (_, y) =>
+      Array.from({ length: right - left }, (_, x) => isBlack(image, left + x, top + y))
+    );
+  };
+  for (const [line, area] of [
+    ['N', [163, 140, 190, 170]],
+    ['Y', [147, 30, 170, 59]],
+  ]) {
+    const digit = await digitOf('234574', line, area);
+    assert.ok(digit.flat().includes(true));
+    assert.deepEqual(digit, await digitOf('123458', line, area), line);
+  }
+  await assertInk('^FO100,100^BY2^B9N,80^FD234574^FS', [78, 100, 215, 197]);
+});

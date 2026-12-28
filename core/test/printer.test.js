@@ -94,8 +94,8 @@ test('completes barcode data like a printer', async () => {
   assert.deepEqual(await field('^B3N,Y,100', 'BIN 7'), await field('^B3N,N,100', 'BIN 7B'));
   // Interleaved 2 of 5 needs pairs of digits
   assert.deepEqual(await field('^B2N,100', '12345'), await field('^B2N,100', '012345'));
-  // UPC-E is given as manufacturer and product, without the number system
-  assert.deepEqual(await field('^B9N,100', '1230000045'), await field('^B9N,100', '01230000045'));
+  // UPC-E is given as manufacturer and product, and printed as a short number
+  assert.deepEqual(await field('^B9N,100', '1230000045'), await field('^B9N,100', '0123453'));
 });
 
 test('rendering goes on after the renderer has crashed', async () => {
