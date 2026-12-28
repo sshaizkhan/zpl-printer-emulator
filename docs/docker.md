@@ -49,6 +49,10 @@ services:
 
 A service with `depends_on` can wait for it with `condition: service_healthy`.
 
+## In Testcontainers
+
+The [Java client](../java-client/README.md#testcontainers) starts the image for a test, on free ports. In other languages, map the ports 4000 and 9100, and wait until `/api/health` answers and port 9100 is open. Only the first printer can be used then, because the ports of others are not mapped.
+
 ## In GitLab CI
 
 ```yaml

@@ -53,6 +53,9 @@ outputs:
   js-client:
     description: Folder of the JavaScript client, to install it from
     value: ${{ steps.run.outputs.js-client }}
+  java-client:
+    description: Folder of the Java client, to install it from with Maven
+    value: ${{ steps.run.outputs.java-client }}
   python-client:
     description: Folder of the Python client, to install it from
     value: ${{ steps.run.outputs.python-client }}

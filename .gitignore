@@ -3,6 +3,7 @@ dist/
 coverage/
 test-results/
 out/
+/java-client/target/
 *.log
 __pycache__/
 .mypy_cache/

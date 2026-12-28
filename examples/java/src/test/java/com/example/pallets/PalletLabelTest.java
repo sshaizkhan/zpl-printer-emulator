@@ -4,11 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.sshaizkhan.zplprinter.Fault;
+import io.github.sshaizkhan.zplprinter.Label;
+import io.github.sshaizkhan.zplprinter.Settings;
+import io.github.sshaizkhan.zplprinter.Settings.Unit;
+import io.github.sshaizkhan.zplprinter.ZplPrinter;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,14 +22,15 @@ class PalletLabelTest {
     private static final Pallet SOUP = new Pallet(
         Gs1.createSscc("4012345", 5001), "14012345678908", "Tomato soup 400 ml", "L2611-A", LocalDate.of(2028, 5, 31), 84);
 
-    private static Emulator emulator;
+    private static ZplPrinter emulator;
     private static LabelPrinter printer;
     private static PalletLabel label;
 
     @BeforeAll
     static void start() throws IOException {
-        emulator = new Emulator("Pallets", Map.of("width", 4, "height", 6));
-        printer = new LabelPrinter("localhost", emulator.port);
+        emulator = ZplPrinter.create(
+            "http://localhost:4000", new Settings().name("Pallets").size(4, 6, Unit.INCHES));
+        printer = new LabelPrinter("localhost", emulator.port());
         label = new PalletLabel(Path.of("labels", "pallet-label.zpl"), "Nordsee Foods GmbH, Bremen");
     }
 
@@ -36,11 +41,11 @@ class PalletLabelTest {
 
     @BeforeEach
     void reset() {
-        emulator.setPaperOut(false);
+        emulator.setFault(Fault.PAPER_OUT, false);
         emulator.clear();
     }
 
-    private static List<Emulator.Label> print(Pallet... pallets) throws IOException {
+    private static List<Label> print(Pallet... pallets) throws IOException {
         printer.print(List.of(pallets).stream().map(label::create).toList());
         return emulator.waitForLabels(pallets.length);
     }
@@ -51,7 +56,7 @@ class PalletLabelTest {
 
     @Test
     void theLabelLooksAsDesigned() throws IOException {
-        emulator.assertLooksLike(print(SOUP).get(0), Path.of("src", "test", "labels", "pallet-label.png"));
+        print(SOUP).get(0).matchReference(Path.of("src", "test", "labels", "pallet-label.png"));
     }
 
     @Test
@@ -63,7 +68,7 @@ class PalletLabelTest {
     @Test
     void everyPalletHasACodeOfItsOwn() throws IOException {
         Pallet second = new Pallet(Gs1.createSscc("4012345", 5002), SOUP.gtin(), "Pea soup 400 ml", "L2612", SOUP.bestBefore(), 7);
-        List<Emulator.Label> labels = print(SOUP, second);
+        List<Label> labels = print(SOUP, second);
 
         assertTrue(labels.get(0).texts().contains("340123450000050012"));
         assertTrue(labels.get(1).texts().contains("340123450000050029"));
@@ -72,8 +77,8 @@ class PalletLabelTest {
 
     @Test
     void aLongNameFits() throws IOException {
-        Emulator.Label printed = print(named("Organic cream of tomato soup with basil, 12 x 400 ml")).get(0);
-        assertEquals(0, emulator.check(printed.zpl()).size(), () -> emulator.check(printed.zpl()).toString());
+        Label printed = print(named("Organic cream of tomato soup with basil, 12 x 400 ml")).get(0);
+        assertEquals(List.of(), emulator.check(printed.zpl()));
     }
 
     @Test
@@ -83,10 +88,10 @@ class PalletLabelTest {
 
     @Test
     void nothingIsPrintedWithoutPaper() {
-        emulator.setPaperOut(true);
+        emulator.setFault(Fault.PAPER_OUT, true);
         IOException error = assertThrows(IOException.class, () -> print(SOUP));
         assertEquals("The printer is not ready: no paper", error.getMessage());
-        emulator.setPaperOut(false);
+        emulator.setFault(Fault.PAPER_OUT, false);
         assertEquals(List.of(), emulator.labels());
     }
 
