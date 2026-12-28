@@ -270,7 +270,7 @@ async function check(text, printer) {
 
   for (const [i, token] of tokens.entries()) {
     const { code, name } = token;
-    if (name === undefined) {
+    if (name === null) {
       checkStrayText(token, 0, report);
       continue;
     }

@@ -1,3 +1,5 @@
+const { groupFields, tokenize } = require('./tokens');
+
 // Barcode commands and the type they are reported as
 const BARCODES = {
   B0: 'aztec',
@@ -61,36 +63,24 @@ function barcodeData(type, data) {
  */
 function fields(zpl) {
   const found = [];
-  let field;
-  const start = () => (field = { type: 'text', data: null, hex: null, x: 0, y: 0 });
-  const finish = () => {
-    if (field.data) {
-      let data = field.hex ? decodeHex(field.data, field.hex) : field.data;
-      if (field.type !== 'text') data = barcodeData(field.type, data);
-      else if (field.block) data = data.replace(/\\&/g, '\n');
-      found.push({ type: field.type, data, x: field.x, y: field.y });
+  for (const tokens of groupFields(tokenize(zpl))) {
+    let [type, data, hex, isBlock, x, y] = ['text', '', null, false, 0, 0];
+    for (const { name, code, parameters } of tokens) {
+      if (name === '^FD' || name === '^FV') data = parameters;
+      else if (name === '^SN') [data] = parameters.split(',');
+      else if (name === '^FO' || name === '^FT') {
+        [x, y = 0] = parameters.split(',').map((value) => parseInt(value, 10) || 0);
+      } else if (name === '^FH') hex = parameters.trim()[0] || '_';
+      else if (name === '^FB') isBlock = true;
+      else if (name?.[0] === '^' && Object.hasOwn(BARCODES, code)) type = BARCODES[code];
     }
-    start();
-  };
-
-  start();
-  // Field data may contain a tilde, the other commands end at one
-  for (const [, dataCommand, data, command, parameters] of zpl.matchAll(
-    /\^(F[DV])([^^]*)|[\^~]([A-Z][A-Z0-9@])([^^~]*)/gi
-  )) {
-    const name = (dataCommand || command).toUpperCase();
-    if (dataCommand) field.data = data.replace(/[\r\n]/g, '');
-    else if (name === 'FS' || name === 'XZ' || name === 'XA') finish();
-    else if (name === 'FO' || name === 'FT') {
-      finish(); // a printer also starts a new field when ^FS is missing
-      [field.x, field.y] = parameters.split(',').map((value) => parseInt(value, 10) || 0);
-      field.y ??= 0;
-    } else if (name === 'SN') field.data = parameters.split(',')[0].replace(/[\r\n]/g, '');
-    else if (name === 'FH') field.hex = parameters.trim()[0] || '_';
-    else if (name === 'FB') field.block = true;
-    else if (Object.hasOwn(BARCODES, name)) field.type = BARCODES[name];
+    data = data.replace(/[\r\n]/g, '');
+    if (!data) continue;
+    if (hex) data = decodeHex(data, hex);
+    if (type !== 'text') data = barcodeData(type, data);
+    else if (isBlock) data = data.replace(/\\&/g, '\n');
+    found.push({ type, data, x, y });
   }
-  finish();
   return found;
 }
 

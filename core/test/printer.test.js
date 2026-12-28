@@ -199,6 +199,13 @@ test('field numbers are merged like the documentation says', async () => {
     await merge('^XA^DFT^FS^FO1,1^FN1^FDa^FS^FO2,2^FN2^FS^XZ', '^XA^XFT^FS^FN2^FDb~c^FS^XZ'),
     '^XA^FO1,1^FDa^FS^FO2,2^FDb~c^FS^FS^XZ'
   );
+  // Settings before the data also count for the other fields
+  assert.equal(
+    await merge('^XA^PW400^CF0,60^FN1^FH^FD_41^FS^FO1,1^FN1^FS^XZ'),
+    '^XA^PW400^CF0,60^FO1,1^FH^FD_41^FS^XZ'
+  );
+  // A graphic is a field of its own, also without ^FS
+  assert.equal(await merge('^XA^FO1,1^FN1^FS^FO2,2^GB9,9,9^FO3,3^FN1^FDa^FS^XZ'), '^XA^FO1,1^FDa^FS^FO2,2^GB9,9,9^XZ');
   // A stored format can recall another one, but not itself
   assert.equal(
     await merge('^XA^DFA^FS^FO1,1^BCN,9^FN1^FS^XFB^FS^XZ', '^XA^DFB^FS^FO2,2^FN2^FS^XFA^XZ', '^XA^XFA^FN2^FDx^FS^XZ'),
@@ -388,6 +395,8 @@ test('^SF counts through the characters of its mask', async () => {
     '^FD05^SF,1': '05 05 05 05',
     '^FD_31^SFdd,1': '_31 _32 _33 _34',
     '^SFdd,1^FV08': '08 09 10 11',
+    '^SFdd,1^FT5,5^FD08': '08 09 10 11', // the commands of a field can come before its position
+    '^FH^FT5,5^FD_30_38^SFdd,1': '08 09 10 11',
     '^FH^FD0_38^SFdd,1': '08 09 10 11',
     '^FH$^FD8$C3$A9^SFd%,1%': '8é 9é 0é 1é',
     '^FH^FD_5E8^SFdd,1': '^8 ^9 ^0 ^1',
@@ -811,6 +820,12 @@ test('the texts and barcodes of a label are listed', () => {
     ['ean13', '123'],
     ['text', 'no end'],
     ['text', 'next'],
+  ]);
+  // The commands of a field can also come before its position
+  assert.deepEqual(fields('^XA^BY2^BCN,50^FO1,2^FD12^FS^FH^FT3,4^FD_41^FS^FB99,2^FO5,6^FDa\\&b^FS^XZ'), [
+    { type: 'code128', data: '12', x: 1, y: 2 },
+    { type: 'text', data: 'A', x: 3, y: 4 },
+    { type: 'text', data: 'a\nb', x: 5, y: 6 },
   ]);
 });
 

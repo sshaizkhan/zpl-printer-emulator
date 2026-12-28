@@ -1,71 +1,28 @@
-/** Splits ZPL into its commands, and the commands into fields. */
+/** The commands and fields of ZPL as the check reports them. */
+const tokens = require('../tokens');
 const { isKnown } = require('./commands');
 
-// Zebra's drivers send this before a label. It sets the usual prefixes.
-const DRIVER_PREFIX = 'CT~~CD,~CC\\^~CT~';
-const TOKENS = new RegExp(
-  [
-    DRIVER_PREFIX,
-    '[\\^~]C[CDT][^\\r\\n]?', // a new prefix can be ^ or ~ too
-    '\\^F[DVX][^^]*', // data and comments may contain a tilde
-    '[\\^~][^^~]*',
-    '[^^~]+',
-  ].join('|'),
-  'gi'
-);
-const NAME = /^[\^~](A@|A|[A-Z][A-Z0-9])/i;
-const CONTENT = /^(?:F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF)$/; // makes a field print something
+const DRIVER_PREFIX = /^CT~~CD,~CC\^~CT~$/i;
 
-/**
- * Each token is { text, start, end }, where text ends without line breaks and start and end are offsets.
- * A command also has:
- * - name: "^FO", or "^" when no command follows
- * - code: "FO", null when no command follows
- * - parameters: the text after the name, without line breaks
- */
+/** The tokens without spaces and line breaks at their ends, and without line breaks in their parameters. */
 function tokenize(zpl) {
-  const tokens = [];
-  TOKENS.lastIndex = 0;
-  for (let match = TOKENS.exec(zpl); match; match = TOKENS.exec(zpl)) {
-    let [text] = match;
-    const start = match.index;
-    // Binary images can contain anything, their length is given
-    const [header, bytes] = /^\^GF[BC],(\d+),[^,]*,[^,]*,/i.exec(text) ?? [];
-    if (header) {
-      text = zpl.slice(start, start + header.length + Number(bytes));
-      TOKENS.lastIndex = start + text.length;
-    }
-    const token = { text: text.trimEnd(), start, end: start + text.trimEnd().length };
-    if (/^[\^~]/.test(text)) {
-      const code = NAME.exec(text)?.[1].toUpperCase() ?? null;
-      token.code = code;
-      token.name = text[0] + (code ?? '');
-      token.parameters = text.slice(token.name.length).replace(/[\r\n]/g, '');
-    } else if (new RegExp(`^${DRIVER_PREFIX}$`, 'i').test(text)) continue;
-    tokens.push(token);
+  const found = tokens.tokenize(zpl).filter(({ name, text }) => name || !DRIVER_PREFIX.test(text));
+  for (const token of found) {
+    token.text = token.text.trimEnd();
+    token.end = token.start + token.text.length;
+    token.parameters = token.parameters.replace(/[\r\n]/g, '');
   }
-  return tokens;
+  return found;
 }
 
-/**
- * Group the commands of a label into fields. ^FS ends a field, and so does the next ^FO or ^FT
- * after something to print, as on a printer. Each is { tokens, hasContent, closed }.
- */
-function groupFields(tokens) {
-  const newField = () => ({ tokens: [], hasContent: false, closed: false });
-  const fields = [newField()];
-  for (const token of tokens) {
-    if (!isKnown(token) || token.code === 'XA' || token.code === 'XZ') continue;
-    if (/^F[OT]$/.test(token.code) && fields.at(-1).hasContent) fields.push(newField());
-    const field = fields.at(-1);
-    field.tokens.push(token);
-    field.hasContent ||= CONTENT.test(token.code);
-    if (token.code === 'FS') {
-      field.closed = true;
-      fields.push(newField());
-    }
-  }
-  return fields.filter((field) => field.tokens.length);
-}
+/** The fields of a label, without commands that do not exist: [{ tokens, hasContent, closed }] */
+const groupFields = (label) =>
+  tokens
+    .groupFields(label.filter((token) => isKnown(token) && token.code !== 'XA' && token.code !== 'XZ'))
+    .map((field) => ({
+      tokens: field,
+      hasContent: field.some(({ code }) => tokens.CONTENT.test(code)),
+      closed: field.at(-1).code === 'FS',
+    }));
 
 module.exports = { tokenize, groupFields };

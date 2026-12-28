@@ -4,6 +4,7 @@
  */
 const { PNG } = require('pngjs');
 const { dpi, PRINTS_NOTHING, render } = require('../render');
+const { SETUP } = require('../tokens');
 const { scanBarcodes } = require('./scan');
 const { groupFields, tokenize } = require('./tokens');
 
@@ -13,9 +14,7 @@ const MAX_RENDERS = 40; // for one label
 const MAX_PIXELS = 16e6; // on larger labels, only fields that cannot be rendered are found
 const DARK = 128;
 const SIDES = ['left', 'top', 'right', 'bottom'];
-// Settings for the fields after them. What moves or mirrors the whole label is left out.
-const SETUP = /^(?:BY|CF|CI|CW|FE|FW|LH|LR|MU|PA)$/;
-const WHOLE_LABEL = /^(?:LL|LS|LT|PM|PO|PQ|PW)$/;
+const WHOLE_LABEL = /^(?:LL|LS|LT|PM|PO|PQ|PW)$/; // what moves or mirrors all of it is left out
 
 const PLACEHOLDER = /\{[^}]*\}|<[^>]*>/; // of a template, such as {{name}}: its length says nothing about the text
 

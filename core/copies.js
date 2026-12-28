@@ -1,5 +1,6 @@
 /** Copies of a label: how many ^PQ asks for, and the serial numbers (^SN, ^SF) on each. */
 const { decodeHex } = require('./fields');
+const { groupFields, tokenize } = require('./tokens');
 
 const MAX_COPIES = 1000; // ^PQ allows 99,999,999, most likely by mistake
 
@@ -72,8 +73,11 @@ function advanceMaskedField(field, times) {
 /** The label after its serial numbers have advanced so many times. */
 function advanceSerials(zpl, times) {
   if (times === 0) return zpl;
-  const fields = zpl.split(/(?=\^(?:FS|FO|FT))/i);
-  const advanced = /\^SF/i.test(zpl) ? fields.map((field) => advanceMaskedField(field, times)).join('') : zpl;
+  let advanced = zpl;
+  if (/\^SF/i.test(zpl)) {
+    const fields = groupFields(tokenize(zpl)).map((tokens) => tokens.map(({ text }) => text).join(''));
+    advanced = fields.map((field) => advanceMaskedField(field, times)).join('');
+  }
   return advanced.replace(/(\^SN)([^,^~]*)([^^~]*)/gi, (_, command, value, parameters) => {
     const step = /^,\s*([+-]?\d+)/.exec(parameters)?.[1] ?? '1';
     // The last digits count. They keep their length, so 99 is followed by 00.

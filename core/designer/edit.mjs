@@ -1,10 +1,10 @@
 /** Changes to the ZPL of a design. All return the new ZPL, and leave the rest of it as it was. */
+import { CONTENT, SETUP } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
-import { barcodeOf, DELIMITERS, parametersOf, SETUP, variablesOf } from './parse.mjs';
+import { barcodeOf, DELIMITERS, parametersOf, variablesOf } from './parse.mjs';
 
 const DATA = /^(?:F[DV]|SN)$/;
 const NUMERIC = /^B[E8U912KR]$/; // barcodes
-const DRAWS = /^(?:F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF)$/;
 
 /** edits: [{ start, end, text }], which do not overlap. */
 function apply(zpl, edits) {
@@ -32,7 +32,7 @@ export function setParameters(zpl, field, code, changes) {
 
 // Before what the field prints, or before its barcode
 function insertInField(zpl, field, text) {
-  const { start } = barcodeOf(field) ?? field.tokens.find(({ code }) => DRAWS.test(code));
+  const { start } = barcodeOf(field) ?? field.tokens.find(({ code }) => CONTENT.test(code));
   return apply(zpl, [{ start, end: start, text }]);
 }
 
