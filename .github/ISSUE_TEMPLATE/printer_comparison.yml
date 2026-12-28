@@ -1,0 +1,80 @@
+name: Comparison with a real printer
+description: Show how a Zebra printer prints the test labels, or what it replies
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Compare with a real printer](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/printer-comparison.md) says how to print and measure. Only report what you have measured or seen. A part of it is useful too.
+
+        Issues are public. Leave out serial numbers, network addresses, passwords and the data of real customers, also in photos.
+  - type: input
+    id: printer
+    attributes:
+      label: Printer and firmware
+      description: The reply to ~HI has both.
+      placeholder: ZD421, 203 dpi, V93.21.26Z
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the emulator and its test labels
+      placeholder: 6.14.0
+    validations:
+      required: true
+  - type: input
+    id: paper
+    attributes:
+      label: Paper and settings
+      description: Size and kind of the labels, with or without a ribbon, darkness and speed.
+      placeholder: 4 x 2 in, labels with gaps, direct thermal, darkness 20, 4 inches per second
+    validations:
+      required: true
+  - type: textarea
+    id: measurements
+    attributes:
+      label: Measurements
+      description: Of the label "shipping". Leave empty what you did not measure.
+      value: |
+        Measured with:
+        Exact to: ±
+
+        | On `shipping` | Emulator, dots | Printer, mm |
+        |---|---|---|
+        | Line, length | 752 | |
+        | Top of the line to the top of the barcode | 160 | |
+        | Barcode, width | 468 | |
+        | Barcode, height of the bars | 90 | |
+        | QR Code, width and height | 125 | |
+        | Top of the line to the top of the QR Code | 30 | |
+        | Left end of the line to the left edge of the QR Code | 570 | |
+  - type: textarea
+    id: images
+    attributes:
+      label: Photos or scans of the labels
+      description: Drag images into this field. Name the label, and describe what is different from the image of the emulator.
+  - type: textarea
+    id: barcodes
+    attributes:
+      label: Barcodes
+      description: Which ones did you scan? List those with other data, and those that cannot be read.
+      placeholder: |
+        Scanner: Zebra DS2208
+        All of "shipping" and "barcodes" have the right data, except ...
+  - type: textarea
+    id: replies
+    attributes:
+      label: Replies
+      description: To ~HI, ~HQES and ~HS, for each state of the printer. Write "no reply" if none arrived.
+      render: text
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else
+      description: For example what the printer keeps when it is switched off and on. Add the ZPL that you sent.
+  - type: checkboxes
+    id: reuse
+    attributes:
+      label: Use in the project
+      options:
+        - label: The images and values may be added to this repository, for example as references for tests, under its ISC licence.
