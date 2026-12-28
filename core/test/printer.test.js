@@ -199,6 +199,13 @@ test('field numbers are merged like the documentation says', async () => {
     await merge('^XA^DFT^FS^FO1,1^FN1^FDa^FS^FO2,2^FN2^FS^XZ', '^XA^XFT^FS^FN2^FDb~c^FS^XZ'),
     '^XA^FO1,1^FDa^FS^FO2,2^FDb~c^FS^FS^XZ'
   );
+  // Settings before the data also count for the other fields
+  assert.equal(
+    await merge('^XA^PW400^CF0,60^FN1^FH^FD_41^FS^FO1,1^FN1^FS^XZ'),
+    '^XA^PW400^CF0,60^FO1,1^FH^FD_41^FS^XZ'
+  );
+  // A graphic is a field of its own, also without ^FS
+  assert.equal(await merge('^XA^FO1,1^FN1^FS^FO2,2^GB9,9,9^FO3,3^FN1^FDa^FS^XZ'), '^XA^FO1,1^FDa^FS^FO2,2^GB9,9,9^XZ');
   // A stored format can recall another one, but not itself
   assert.equal(
     await merge('^XA^DFA^FS^FO1,1^BCN,9^FN1^FS^XFB^FS^XZ', '^XA^DFB^FS^FO2,2^FN2^FS^XFA^XZ', '^XA^XFA^FN2^FDx^FS^XZ'),
