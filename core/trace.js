@@ -17,7 +17,7 @@
  * - error { job, message }                   what could not be printed
  * - status { waiting, heldBy, ... }          what stops the printer, or that it goes on
  * - settings { by, changes }                 by: "user", "printer" or "scenario"
- * - roll { labels }, label-taken { id }, start-print, scenario { scenario }
+ * - roll { labels, left }, label-taken { id }, start-print, scenario { scenario }, scenario-cancelled
  */
 const defaults = require('./defaults');
 

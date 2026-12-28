@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
-const { Recorder, Timeline, VirtualPrinter, defaults, findRecordingProblem, replay } = require('..');
+const { ManualClock, Recorder, Timeline, VirtualPrinter, defaults, findRecordingProblem, replay } = require('..');
 
 const label = (text, copies = 1) => `^XA^FO9,9^A0N,30^FD${text}^FS^PQ${copies}^XZ`;
 const render = async (zpl) => Buffer.from(`image of ${zpl}`);
@@ -271,4 +271,143 @@ test('a recording ends before it is too large', async (t) => {
   const recorder = new Recorder(printer);
   for (let i = 0; i < 20001; i++) printer._trace('start-print');
   assert.deepEqual([recorder.summary.full, recorder.summary.running, recorder.events.length], [true, false, 20000]);
+});
+
+/** Records with a clock that only moves when it is told to. snapshot() is the recording until then. */
+function recordWithClock(configs) {
+  const clock = new ManualClock();
+  const printer = new VirtualPrinter({ ...defaults, ...configs }, { clock, render });
+  printer.printed = [];
+  printer.on('label', ({ zpl }) => printer.printed.push(zpl));
+  printer.update();
+  const recorder = new Recorder(printer, { redacted: false });
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await new Promise(setImmediate);
+  };
+  return { printer, advance: (ms) => clock.advance(ms, settle), snapshot: () => save(recorder) };
+}
+
+/** Replays with a printer that prints another label after the first one it receives. */
+async function replayWithExtraLabel(t, recording, options) {
+  const { receive } = VirtualPrinter.prototype;
+  const { mock } = t.mock.method(VirtualPrinter.prototype, 'receive', function (data, onResponse) {
+    return receive.call(this, mock.callCount() ? data : data + label('Extra'), onResponse);
+  });
+  const result = await replay(recording, { render, ...options });
+  mock.restore();
+  return result;
+}
+
+test('a label that is printed twice is found, also right before the end of a recording', async (t) => {
+  for (const duration of [0, 50, 100, 101, 250]) {
+    const { printer, advance, snapshot } = recordWithClock();
+    await printer.receive(label('One'));
+    await advance(duration);
+    const recording = snapshot();
+    assert.deepEqual(await replay(recording, { render }), { match: true, mismatch: null, events: 1 });
+    for (const ignore of [[], ['image'], ['status']]) {
+      const { match, mismatch } = await replayWithExtraLabel(t, recording, { ignore });
+      assert.deepEqual([match, mismatch.type, mismatch.expected, mismatch.event], [false, 'printed', null, null]);
+      assert.equal('image' in mismatch.actual, !ignore.includes('image'));
+      assert.match(mismatch.actual.zpl, /^[0-9a-f]{16}$/);
+    }
+  }
+
+  const { printer, advance, snapshot } = recordWithClock();
+  await advance(5000);
+  await printer.receive(label('Late'));
+  await advance(20);
+  assert.equal((await replayWithExtraLabel(t, snapshot())).mismatch.type, 'printed');
+});
+
+test('a label that was not finished when the recording ended is no difference, but another one is', async (t) => {
+  for (const [duration, matches] of [
+    [980, true], // the timers of a real printer are not that exact
+    [500, true], // finished after the end
+    [1200, true],
+  ]) {
+    const { printer, advance, snapshot } = recordWithClock({ simulateSpeed: true, height: '4' });
+    await printer.receive(label('One'));
+    await advance(duration);
+    const recording = snapshot();
+    assert.equal(typesOf(recording.events, 'printed').length, duration > 1000 ? 1 : 0);
+    assert.equal((await replay(recording, { render })).match, matches);
+  }
+
+  // At the end, one of two labels is finished, and the replay has two more
+  const { printer, advance, snapshot } = recordWithClock({ simulateSpeed: true, height: '1' });
+  await printer.receive(label('One', 2));
+  await advance(300);
+  const recording = snapshot();
+  assert.equal((await replay(recording, { render })).match, true);
+  const { mismatch } = await replayWithExtraLabel(t, recording);
+  assert.deepEqual([mismatch.type, mismatch.at], ['printed', 750]);
+});
+
+test('data that had not been handled when the recording ended is no difference', async (t) => {
+  const printer = await startPrinter(t);
+  const recorder = new Recorder(printer, { redacted: false });
+  (await connect(printer)).write(`~HI${label('One')}`);
+  await until(printer, 'received');
+  recorder.stop();
+  assert.equal(typesOf(recorder.events, 'job').length, 0);
+  assert.deepEqual((await replay(save(recorder), { render })).mismatch, null);
+});
+
+test('a cancelled scenario is cancelled in a replay too', async () => {
+  const steps = [
+    { after: 200, set: { zplHeadOpen: true } },
+    { after: 200, set: { zplPaperOut: true } },
+  ];
+  // [when it is cancelled, which faults it has set then]
+  for (const [at, faults] of [
+    [30, []],
+    [300, ['zplHeadOpen']],
+    [500, ['zplPaperOut', 'zplHeadOpen']],
+  ]) {
+    const { printer, advance, snapshot } = recordWithClock();
+    printer.runScenario({ version: 1, steps });
+    await advance(at);
+    printer.cancelScenario();
+    printer.cancelScenario(); // changes nothing any more
+    await advance(1000);
+    await printer.receive(label('Test'));
+    assert.deepEqual(printer.heldBy, faults);
+    assert.equal(printer.printed.length, faults.length ? 0 : 1);
+    const recording = snapshot();
+    const cancelled = typesOf(recording.events, 'scenario-cancelled').map((event) => event.at);
+    assert.deepEqual(cancelled, at < 400 ? [at] : []); // after the last step, there is nothing to cancel
+    assert.deepEqual((await replay(recording, { render })).mismatch, null);
+  }
+});
+
+test('a scenario that replaces another one does so in a replay, also after a cancellation', async () => {
+  const scenario = (key, after) => ({ version: 1, steps: [{ after, set: { [key]: true } }] });
+  for (const isCancelled of [false, true]) {
+    const { printer, advance, snapshot } = recordWithClock();
+    printer.runScenario(scenario('zplHeadOpen', 200));
+    await advance(100);
+    if (isCancelled) printer.cancelScenario();
+    printer.runScenario(scenario('zplPaperOut', 300));
+    await advance(1000);
+    await printer.receive(label('Test'));
+    assert.deepEqual(printer.heldBy, ['zplPaperOut']);
+    const recording = snapshot();
+    assert.deepEqual((await replay(recording, { render })).mismatch, null);
+    if (isCancelled) continue;
+    // This is what earlier versions have recorded
+    assert.equal(typesOf(recording.events, 'scenario-cancelled').length, 0);
+  }
+});
+
+test('a replay puts in the same roll, also a used one', async () => {
+  const { printer, advance, snapshot } = recordWithClock();
+  printer.refill(5, 1);
+  await printer.receive(label('Test', 2));
+  await advance(500);
+  assert.deepEqual(printer.status, { waiting: 1, heldBy: ['labelsLeft'], labelsLeft: 0 });
+  const recording = snapshot();
+  assert.deepEqual((await replay(recording, { render })).mismatch, null);
+  delete recording.events.find(({ type }) => type === 'roll').left; // earlier versions have not recorded it
+  assert.equal((await replay(recording, { render })).match, false);
 });

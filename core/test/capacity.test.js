@@ -120,7 +120,7 @@ test('delayed data counts until it is handled, and is gone when the printer is s
   (await connect(t, printer)).write(label('a'));
   await once(printer, 'received');
   const sock = await connect(t, printer);
-  sock.write('~HI'); // three bytes, one fits
+  sock.write('^XA'); // three bytes, one fits
   await closed(sock);
   assert.equal(printer.pendingBytes, size);
   printer.stop();
@@ -131,4 +131,123 @@ test('0 is no limit', async () => {
   const printer = create({ zplPaperOut: true, maxPendingBytes: '0', maxWaitingLabels: 0 });
   assert.equal(await printer.receive(label('a', 1000)), 0);
   assert.equal(await bufferFull(printer), '0');
+});
+
+const PRINT = '^XA^FO10,10^A0N,24^FDabc^FS^XZ';
+
+/** Sends the parts to a printer with this label in 30 bytes, and tells what came of it. */
+async function sendWhenFull(t, parts, configs) {
+  const full = create({ zplPrinterPaused: true, maxPendingBytes: PRINT.length, keepTcpSocket: true, ...configs });
+  await full.receive(PRINT);
+  assert.equal(full.status.full, true);
+  const sock = await connect(t, full);
+  let received = '';
+  let isReset = false;
+  sock.on('data', (data) => (received += data));
+  sock.on('close', () => (isReset = true));
+  let highest = 0;
+  full.on('received', () => (highest = Math.max(highest, full.pendingBytes)));
+  for (const part of parts) {
+    const arrived = new Promise((resolve) => full.on('trace', ({ type }) => type === 'received' && resolve()));
+    sock.write(part);
+    await arrived;
+    // Longer than the silence that ends a job. Only the commands with a tilde can have it in the middle.
+    const pause = parts.at(-1) !== part && part.startsWith('!') ? 20 : 150;
+    await new Promise((resolve) => setTimeout(resolve, pause));
+  }
+  await full.printing;
+  await new Promise(setImmediate);
+  sock.destroy();
+  return { full, received, isReset, highest };
+}
+
+test('a full printer still tells its status, goes on and cancels over TCP', async (t) => {
+  const cases = [
+    ['~HS'],
+    ['~PS'],
+    ['~JA'],
+    ['~', 'HS'],
+    ['~P', 'S'],
+    ['~J', 'A'],
+    ['! U1 getvar "device.', 'status"\r\n'],
+  ];
+  await Promise.all(
+    cases.map(async (parts) => {
+      const command = parts.join('');
+      const { full, received, isReset, highest } = await sendWhenFull(t, parts);
+      assert.equal(isReset, false, command);
+      assert.deepEqual(full.errors, [], command);
+      if (command === '~HS') assert.equal(received.split(',')[5], '1');
+      if (command === '~HS') assert.equal(full.status.waiting, 1);
+      if (command === '~PS' || command === '~JA') {
+        assert.deepEqual(full.status.waiting, 0);
+        assert.equal(full.status.full, undefined);
+        assert.equal(full.pendingBytes, 0);
+        assert.deepEqual(full.printed, command === '~PS' ? ['abc'] : []);
+        assert.equal(await full.receive(PRINT), 0); // there is room again
+      }
+      assert.ok(highest <= PRINT.length + 1024);
+    })
+  );
+  const outOfPaper = await sendWhenFull(t, ['~JA'], { zplPrinterPaused: false, zplPaperOut: true });
+  assert.deepEqual([outOfPaper.isReset, outOfPaper.full.status], [false, { waiting: 0, heldBy: ['zplPaperOut'] }]);
+});
+
+test('commands that come together with labels are handled first when the printer is full', async (t) => {
+  const label2 = PRINT.replace('abc', 'xyz');
+  const [cancelled, refused, before, tooMany, commands] = await Promise.all([
+    sendWhenFull(t, [`~JA${label2}~PS`]), // cancelling makes room, but not for more than that
+    sendWhenFull(t, [`~HS${label2}`]),
+    sendWhenFull(t, [`${label2}~JA`]), // these are print data, up to the first command
+    sendWhenFull(t, [`~JA${label2.repeat(3)}`]),
+    sendWhenFull(t, ['~HS'.repeat(1000)]),
+  ]);
+  assert.deepEqual([cancelled.isReset, cancelled.full.status.waiting], [true, 0]);
+  assert.deepEqual([refused.isReset, refused.full.status.waiting, refused.full.errors.length], [true, 1, 1]);
+  assert.deepEqual([before.isReset, before.full.status.waiting], [true, 1]);
+  assert.deepEqual([tooMany.isReset, tooMany.full.status.waiting], [true, 0]);
+  assert.ok(commands.highest <= PRINT.length + 1024);
+  for (const { full } of [cancelled, refused, before, tooMany, commands]) {
+    assert.ok(full.pendingBytes <= PRINT.length);
+  }
+
+  const fits = await sendWhenFull(t, [`~JA${label2}`]);
+  assert.deepEqual([fits.isReset, fits.full.status.waiting, fits.full.pendingBytes], [false, 1, PRINT.length]);
+  assert.match(fits.full.waitingLabels[0].parts[0], /xyz/);
+});
+
+test('labels count with their bytes in UTF-8, also after a restart', async () => {
+  for (const [text, characters, bytes] of [
+    ['東京東京東京東京', 35, 51],
+    ['abcdefgh', 35, 35],
+    ['Größe 😀!', 36, 40], // the last one is a pair of surrogates
+  ]) {
+    const zpl = `^XA^FO10,10^A0N,24^FD${text}^FS^XZ`;
+    assert.deepEqual([zpl.length, Buffer.byteLength(zpl)], [characters, bytes]);
+    for (const maxPendingBytes of new Set([1, 35, 50, bytes - 1])) {
+      if (maxPendingBytes >= bytes) continue;
+      const printer = create({ zplPaperOut: true, maxPendingBytes });
+      assert.equal(await printer.receive(zpl), 1);
+      assert.deepEqual([printer.pendingBytes, printer.status.waiting], [0, 0]);
+    }
+
+    const printer = create({ zplPaperOut: true, maxPendingBytes: bytes });
+    const queued = [];
+    printer.on('trace', (event) => event.type === 'queued' && queued.push(event.bytes));
+    assert.equal(await printer.receive(zpl), 0);
+    assert.deepEqual([queued, printer.pendingBytes, printer.status.full], [[bytes], bytes, true]);
+    const waiting = JSON.parse(JSON.stringify(printer.waitingLabels));
+    await printer.receive('~JA');
+    assert.equal(printer.pendingBytes, 0);
+    assert.equal(await printer.receive(zpl), 0);
+    change(printer, { zplPaperOut: false });
+    await printer.printing;
+    assert.deepEqual([printer.printed, printer.pendingBytes], [[text], 0]);
+
+    const next = create({ maxPendingBytes: 1 }, { waiting }); // a lower limit does not remove it
+    assert.equal(next.pendingBytes, bytes);
+    next.update();
+    await next.printing;
+    assert.deepEqual([next.printed, next.pendingBytes], [[text], 0]);
+  }
 });

@@ -97,7 +97,7 @@ In Docker without host networking, your tests only reach the ports that you publ
 
 - **Use the printer that is there.** With only port 9100 published, run `pytest --zpl-attach=printer-1`, which is the first printer. The IDs of others are in the answer of `/api/printers`. If the port has another number outside, such as with `-p 19100:9100`, add `--zpl-port=19100`.
 
-An existing printer is never removed. Its labels, waiting jobs and faults are, before and after each test, so do not use one with labels that you need. Its settings are put back after the test. What your application has stored in it (`^DF`, `~DG`) and settings that it sent as ZPL, such as `^PW`, stay. Parallel tests cannot share it, so they fail with `-n 2` or more.
+An existing printer is never removed. Its labels, waiting jobs and faults are, before and after each test, so do not use one with labels that you need. Each test starts with an endless roll of paper. The settings of the printer and its roll, with the labels that were left on it, are put back after the test. What your application has stored in it (`^DF`, `~DG`) and settings that it sent as ZPL, such as `^PW`, stay. Parallel tests cannot share it, so they fail with `-n 2` or more.
 
 ### When a test fails
 

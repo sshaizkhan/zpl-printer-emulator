@@ -15,6 +15,7 @@ const { SETTINGS } = require('./trace');
 
 const MAX_DURATION = 24 * 3600 * 1000;
 const LATE_MS = 1000; // timers of the real printer are not exact, so what is missing gets more time
+const JITTER_MS = 100; // for the same reason, a replay can be so much ahead of the recording
 const TICKS = 5; // turns of the event loop without anything to do, before the clock moves
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -108,16 +109,44 @@ function outputsOf(events, ignore) {
   return groups;
 }
 
+// The copies that were not printed yet when the recording ended
+function countUnprinted({ waiting, events }) {
+  let copies = waiting.reduce((sum, label) => sum + label.copies - label.printed, 0);
+  for (const event of events) {
+    if (event.type === 'queued') copies += event.copies;
+    if (event.type === 'printed') copies = Math.max(copies - 1, 0);
+    if (event.type === 'command' && event.command === '~JA') copies = Math.min(copies, 1); // one can be on its way out
+  }
+  return copies;
+}
+
+/**
+ * The replay goes on for a bit after the end of the recording. So it finishes what the recording has not seen the end
+ * of: a label that was still in the printer, or data whose job had not started. Returns a function that tells
+ * whether an output that was not recorded belongs to that. Everything else would have been recorded. A status only
+ * follows from other events, which are compared too.
+ */
+function findLateOutputs(recording) {
+  const { events, duration } = recording;
+  const jobs = events.filter(({ type }) => type === 'job').length; // the replay numbers them from 1
+  let copies = countUnprinted(recording);
+  return ({ type, at, job }) => {
+    if (at <= duration - JITTER_MS) return false;
+    if (type === 'status' || job > jobs) return true;
+    if (type === 'printed') return copies-- > 0;
+    return type === 'error' && job !== undefined && copies > 0; // it was not rendered yet
+  };
+}
+
 // The first event that differs: { event, type, at, expected, actual }. expected or actual is null if there is none.
-function findMismatch(recorded, replayed, duration) {
+function findMismatch(recorded, replayed, isLate) {
   const mismatches = [];
   for (const name of new Set([...recorded.keys(), ...replayed.keys()])) {
     const [expected, actual] = [recorded, replayed].map((groups) => groups.get(name) ?? []);
     for (let i = 0; i < Math.max(expected.length, actual.length); i++) {
       if (JSON.stringify(expected[i]?.value) === JSON.stringify(actual[i]?.value)) continue;
       const { event } = expected[i] ?? actual[i];
-      // It would perhaps have come if the recording had not ended
-      if (!expected[i] && event.at > duration - LATE_MS / 10) break;
+      if (!expected[i] && isLate(event)) continue;
       mismatches.push({
         event: expected[i] ? event.n : null,
         type: event.type,
@@ -138,10 +167,8 @@ function findMismatch(recorded, replayed, duration) {
  * - ignore: what may differ: "image", or a type of OUTPUTS such as "status". The IDs of labels always may.
  * - render: replaces render() from render.js
  */
-async function replay(
-  { settings, memory, waiting, files, events, duration },
-  { ignore = [], render = renderHere } = {}
-) {
+async function replay(recording, { ignore = [], render = renderHere } = {}) {
+  const { settings, memory, waiting, files, events, duration } = recording;
   const clock = new ManualClock();
   const rendered = events.filter(({ type }) => type === 'rendered').map(({ at }) => at);
   let working = 0;
@@ -211,10 +238,11 @@ async function replay(
       for (const key of SETTINGS) if (Object.hasOwn(changes, key)) printer.configs[key] = changes[key];
       printer.update();
     },
-    roll: ({ labels }) => printer.refill(labels),
+    roll: ({ labels, left }) => printer.refill(labels, left),
     'label-taken': () => printer.takeLabel(),
     'start-print': () => printer.startPrint(),
     scenario: ({ scenario }) => printer.runScenario(scenario),
+    'scenario-cancelled': () => printer.cancelScenario(),
   };
 
   // The timers of the real printer can also be a bit early. What a client did after a reply or a label must still
@@ -246,7 +274,7 @@ async function replay(
 
   const replayed = recorder.events.map((event) => ({ ...event, connection: numbers.get(event.connection) }));
   const recordedOutputs = outputsOf(events, ignore);
-  const mismatch = findMismatch(recordedOutputs, outputsOf(replayed, ignore), duration);
+  const mismatch = findMismatch(recordedOutputs, outputsOf(replayed, ignore), findLateOutputs(recording));
   const compared = [...recordedOutputs.values()].reduce((sum, { length }) => sum + length, 0);
   return { match: !mismatch, mismatch, events: compared };
 }

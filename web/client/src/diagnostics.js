@@ -78,6 +78,7 @@ const EVENTS = {
   'label-taken': () => ({ title: 'Label taken' }),
   'start-print': () => ({ title: 'Start signal' }),
   scenario: ({ scenario }) => ({ title: 'Scenario started', details: scenario }),
+  'scenario-cancelled': () => ({ title: 'Scenario cancelled' }),
 };
 
 /** { title, details, level, direction } of an event. level is ok, warn or bad, and direction in or out. */

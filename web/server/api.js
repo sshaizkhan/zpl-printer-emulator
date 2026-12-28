@@ -167,7 +167,7 @@ function createApi(printers, { labelaryUrl, login }) {
 
   // What somebody does at a real printer
   route('post', '/roll', (printer, { body }) => {
-    printer.refill(body?.labels);
+    printer.refill(body?.labels, body?.left);
     return { success: true, ...printer.printStatus };
   });
   route('post', '/label-taken', (printer, { body }) => {

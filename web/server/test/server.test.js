@@ -265,10 +265,13 @@ test('a printer runs out of labels, and prints on with a new roll', async (t) =>
   // Settings that are saved later do not add paper
   const { body: saved } = await api('POST', '/api/config', { labelsLeft: 99, rollSize: 99 });
   assert.deepEqual([saved.configs.labelsLeft, saved.configs.rollSize], [0, 2]);
+  for (const left of ['x', -1, 3]) assert.equal((await api('POST', '/api/roll', { labels: 2, left })).status, 400);
   for (const labels of ['x', -1, 1.5]) assert.equal((await api('POST', '/api/roll', { labels })).status, 400);
   await api('POST', '/api/roll'); // the same size again
   await api('GET', '/api/labels/wait?count=3&timeout=5000');
   assert.equal((await api('GET', '/api/status')).body.labelsLeft, 1);
+  assert.equal((await api('POST', '/api/roll', { labels: 9, left: 4 })).body.labelsLeft, 4); // a used one
+  assert.equal((await api('POST', '/api/roll')).body.labelsLeft, 9);
   await api('POST', '/api/roll', { labels: null });
   assert.equal((await api('POST', '/api/roll')).status, 400);
 });
@@ -290,6 +293,32 @@ test('labels wait for a hand and for an applicator', async (t) => {
   assert.equal((await api('GET', '/api/status')).body.reason, 'no start signal');
   assert.equal((await api('POST', '/api/start-print')).status, 200);
   await api('GET', '/api/labels/wait?text=apply&timeout=5000');
+});
+
+test('a start signal that is sent twice does not start the label after it, also in a replay', async (t) => {
+  t.after(() => api('POST', '/api/config', { labelSensor: false, simulateSpeed: false, height: 1 }));
+  t.after(() => api('DELETE', '/api/recording'));
+  await api('POST', '/api/config', { labelSensor: true, simulateSpeed: true, height: 1 });
+  await api('DELETE', '/api/labels');
+  await api('POST', '/api/recording', { data: true });
+  const sock = await connect(); // the same over TCP
+  sock.write('^XA^MMA^PR1^XZ^XA^FDONE^FS^XZ~HS');
+  await once(sock, 'data');
+  assert.equal((await api('POST', '/api/start-print')).status, 200); // it is fed for a second
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal((await api('POST', '/api/start-print')).status, 409);
+  assert.equal((await api('GET', '/api/labels/wait?text=ONE&timeout=5000')).status, 200);
+  await api('POST', '/api/print', '^XA^MMA^FDTWO^FS^XZ', 'text/plain');
+  assert.equal((await api('GET', '/api/labels/wait?text=TWO&timeout=300')).status, 408);
+  assert.deepEqual((await api('GET', '/api/status')).body.heldBy, ['noStartSignal']);
+  assert.equal((await api('POST', '/api/start-print')).status, 200);
+  assert.equal((await api('GET', '/api/labels/wait?text=TWO&timeout=5000')).status, 200);
+  assert.equal((await api('GET', '/api/labels')).body.length, 2);
+  sock.destroy();
+
+  const { body: recording } = await api('GET', '/api/recording');
+  const { body: result } = await api('POST', '/api/replay?ignore=image', recording); // the replay does not use Labelary
+  assert.deepEqual([result.match, result.mismatch], [true, null]);
 });
 
 test('a scenario opens the printer after three labels', async (t) => {

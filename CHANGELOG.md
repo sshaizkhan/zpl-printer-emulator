@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `/api/roll` can put in [a used roll](docs/api.md#paper-on-a-roll): `{"labels":500,"left":20}`.
+
+### Fixed
+- A start signal that an applicator sends twice for one label no longer starts the label after it. While the only label is on its way out, `start-print` answers with 409.
+- When a printer that is on is changed to an address that does not work, labels that it has received and not handled yet are still printed, and connections stay open. They were lost.
+- A [replay](docs/api.md#record-and-replay) finds a label that is printed too often also in the last 100 ms of a recording. In a short recording, it found none.
+- A recording has the cancellation of a scenario. The replay went on with the cancelled steps.
+- `~HS`, `~PS` and `~JA` work over TCP while a printer is [full](docs/api.md#a-full-printer) because of `maxPendingBytes`. The connection was reset. `full` in `/api/status` and `~HS` report this limit too.
+- `maxPendingBytes` counts the bytes of a label also when it comes over HTTP or waited over a restart. It counted characters, so a label with Japanese text could be larger than the limit.
+- With `--zpl-attach`, the pytest fixture gives each test an endless roll, and puts the roll of the printer back afterwards. A test that had used up the paper, or left a label for an applicator or a scenario, disturbed the next one.
+
 ## 6.15.0
 
 ### Added
