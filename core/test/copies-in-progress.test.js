@@ -143,7 +143,7 @@ test('a label counts without a display, and also if it cannot be saved', async (
 
 test('the times of a label are all of the same clock, whatever the clock of the computer says', async (t) => {
   for (const offset of [-7, 7, 3600000]) {
-    t.mock.timers.enable({ apis: ['Date'], now: 1000 + offset });
+    const computer = t.mock.method(Date, 'now', () => 1000 + offset);
     const { printer, labels, events, advance } = create({ labelSensor: false });
     await printer.receive(label('one', 3, '^PR2'));
     await advance(5000);
@@ -159,7 +159,7 @@ test('the times of a label are all of the same clock, whatever the clock of the 
       events.filter(({ type }) => type === 'printed').map(({ took }) => took),
       [500, 500, 500]
     );
-    t.mock.timers.reset();
+    computer.mock.restore();
   }
 });
 
