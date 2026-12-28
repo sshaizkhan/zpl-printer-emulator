@@ -144,7 +144,8 @@ async function sendWhenFull(t, parts, configs) {
   let received = '';
   let isReset = false;
   sock.on('data', (data) => (received += data));
-  sock.on('close', () => (isReset = true));
+  const whenClosed = closed(sock);
+  full.on('trace', ({ type }) => (isReset ||= type === 'dropped'));
   let highest = 0;
   full.on('received', () => (highest = Math.max(highest, full.pendingBytes)));
   for (const part of parts) {
@@ -157,6 +158,7 @@ async function sendWhenFull(t, parts, configs) {
   }
   await full.printing;
   await new Promise(setImmediate);
+  if (isReset) await whenClosed; // a slow computer needs time until the client notices
   sock.destroy();
   return { full, received, isReset, highest };
 }
@@ -259,7 +261,8 @@ async function sendWithDelay(t, parts, { pause = 0, other, ...configs } = {}) {
   await full.receive(PRINT);
   const sock = await connect(t, full);
   let isReset = false;
-  sock.on('close', () => (isReset = true)).resume();
+  const whenClosed = closed(sock.resume());
+  full.on('trace', ({ type, reason }) => (isReset ||= type === 'dropped' && reason === 'full'));
   let highest = 0;
   full.on('trace', () => (highest = Math.max(highest, full.pendingBytes + full.tcp.heldBytes)));
   for (const part of parts) {
@@ -274,6 +277,7 @@ async function sendWithDelay(t, parts, { pause = 0, other, ...configs } = {}) {
   change(full, { zplPrinterPaused: false });
   await full.printing;
   const { heldBytes } = full.tcp;
+  if (isReset) await whenClosed;
   sock.destroy();
   return { full, isReset, printed: full.printed, errors, highest, heldBytes };
 }
@@ -309,16 +313,19 @@ test('what connections hold behind a delay is limited for all of them together',
   const printer = create({ zplPrinterPaused: true, maxPendingBytes: 60, tcpDelay: 60000, keepTcpSocket: true });
   await printer.receive(PRINT);
   await printer.receive(PRINT);
-  let closedCount = 0;
+  let resetCount = 0;
+  printer.on('trace', ({ type }) => type === 'dropped' && resetCount++);
+  const socks = [];
   for (let i = 0; i < 6; i++) {
     const sock = await connect(t, printer);
-    sock.on('close', () => closedCount++);
+    socks.push(sock);
     const arrived = once(printer, 'received');
     sock.write(`~JA${PRINT}`);
     await arrived;
   }
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.equal(closedCount, 4);
+  assert.equal(resetCount, 4);
+  await Promise.all(socks.slice(2).map((sock) => sock.destroyed || closed(sock))); // the first two stay open
+  assert.deepEqual([socks[0].destroyed, socks[1].destroyed], [false, false]);
   assert.equal(printer.tcp.heldBytes, 60);
   printer.stop();
   assert.equal(printer.tcp.heldBytes, 0);
