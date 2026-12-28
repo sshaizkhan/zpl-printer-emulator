@@ -1,0 +1,29 @@
+[
+  {
+    "id": "generic",
+    "revision": 1,
+    "name": "Generic printer, 203 dpi",
+    "settings": { "model": "ZPL-EMULATOR", "firmware": "V5.0.0", "density": "8" },
+    "silent": {},
+    "verified": false,
+    "source": null
+  },
+  {
+    "id": "generic-300dpi",
+    "revision": 1,
+    "name": "Generic printer, 300 dpi",
+    "settings": { "model": "ZPL-EMULATOR-300dpi", "firmware": "V5.0.0", "density": "12" },
+    "silent": {},
+    "verified": false,
+    "source": null
+  },
+  {
+    "id": "silent-status",
+    "revision": 1,
+    "name": "Does not answer ~HS while it cannot print",
+    "settings": { "model": "ZPL-EMULATOR", "firmware": "V5.0.0", "density": "8" },
+    "silent": { "~HS": ["paper out", "ribbon out", "head open", "rewind fault", "printhead too hot"] },
+    "verified": false,
+    "source": "https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-hs.html"
+  }
+]

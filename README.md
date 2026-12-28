@@ -178,7 +178,7 @@ The ZPL beside it completes commands, explains their parameters and underlines m
 - **Rendering is close to a real printer, not identical.** Text uses substitute fonts unless you store your own. The [accuracy page](https://sshaizkhan.github.io/zpl-printer-emulator/accuracy/) shows every label command beside the same label from Labelary. To compare your own labels with the online service [Labelary](https://labelary.com/service.html), set `LABELARY_URL=https://api.labelary.com`. Labels are then sent to it.
 - **The web app and its API have no login by default.** Set a [password](docs/api.md#password) to share them on a network. Printing to the TCP port never needs one, as on a real printer.
 - **Printed labels are kept in memory**, so the web app starts empty after a restart. To keep them, save them as files.
-- **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open; the emulator always answers.
+- **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open. The [profile](docs/api.md#printer-profiles) `silent-status` does that.
 - **Formats and graphics on drive `R:` are lost** when the emulator restarts, like on a printer. Those on `E:` are kept.
 - **`^PQ` prints at most 1000 copies.**
 - **Text is read as UTF-8.**

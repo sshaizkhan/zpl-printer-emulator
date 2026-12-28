@@ -1,3 +1,5 @@
+const { findProfile } = require('./profiles');
+
 // Settings of a printer from environment variables, for Docker
 const VARIABLES = {
   IS_ON: 'isOn',
@@ -6,6 +8,9 @@ const VARIABLES = {
   HEIGHT: 'height',
   UNIT: 'unit',
   SIZE_FROM_ZPL: 'sizeFromZpl',
+  ROLL_SIZE: 'rollSize',
+  SIMULATE_SPEED: 'simulateSpeed',
+  LABEL_SENSOR: 'labelSensor',
   HOST: 'host',
   PORT: 'port',
   KEEP_TCP_SOCKET: 'keepTcpSocket',
@@ -17,6 +22,7 @@ const VARIABLES = {
   SAVE_LABELS: 'saveLabels',
   FILETYPE: 'filetype',
   LABELS_PATH: 'path',
+  PROFILE: 'profile',
   MODEL: 'model',
   FIRMWARE: 'firmware',
   SERIAL_NUMBER: 'serialNumber',
@@ -37,12 +43,15 @@ function readVariable(value, defaultValue) {
   return value || defaultValue;
 }
 
-/** The settings with those replaced that have an environment variable. */
+/** The settings with those replaced that have an environment variable. They count more than those of PROFILE. */
 function readEnvironment(env, settings) {
+  if (env.PROFILE && !findProfile(env.PROFILE)) throw new Error(`There is no profile ${env.PROFILE}`);
+  settings = { ...settings, ...findProfile(env.PROFILE)?.settings };
   const result = { ...settings };
   for (const [name, setting] of Object.entries(VARIABLES)) {
     result[setting] = readVariable(env[name], settings[setting]);
   }
+  if (env.ROLL_SIZE) result.labelsLeft = result.rollSize;
   return result;
 }
 

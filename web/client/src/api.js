@@ -31,6 +31,13 @@ export const stopPrinter = (printerId) => request('POST', `${printerPath(printer
 export const clearLabels = (printerId) => request('DELETE', `${printerPath(printerId)}/labels`);
 export const removeLabel = ({ printerId, id }) => request('DELETE', `${printerPath(printerId)}/labels/${id}`);
 
+/** A new roll of paper. null is an endless one, and no number one of the same size as before. */
+export const refill = (printerId, labels) => request('POST', `${printerPath(printerId)}/roll`, { labels });
+/** Take the label that peels off. */
+export const takeLabel = (printerId, labelId) => request('POST', `${printerPath(printerId)}/label-taken`, { labelId });
+/** The start signal of an applicator. */
+export const startPrint = (printerId) => request('POST', `${printerPath(printerId)}/start-print`);
+
 /** Print ZPL. Resolves to the printer's reply, '' if there is none. */
 export const print = async (printerId, zpl) =>
   (await request('POST', `${printerPath(printerId)}/print`, zpl, 'text/plain')).response;

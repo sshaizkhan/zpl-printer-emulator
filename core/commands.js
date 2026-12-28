@@ -4,6 +4,7 @@
 const { errorStatus, isTruthy } = require('./faults');
 const { Media } = require('./media');
 const { Prefixes } = require('./prefixes');
+const { isSilent } = require('./profiles');
 const replies = require('./replies');
 const { SgdSettings } = require('./sgd');
 
@@ -51,11 +52,11 @@ class ZplCommands {
 
   /**
    * Run one command. Returns { response } for a query, { message } for an action or a
-   * command that is ignored, or null when the command is switched off.
+   * command that is ignored, or null when the printer does not answer it.
    * waiting is the number of formats that have not been printed yet, isFull whether no more fit, copiesLeft what is left
-   * of the one that is printing, and odometer what has been printed since the start.
+   * of the one that is printing, isPresented whether a label waits to be taken, and odometer what has been printed since the start.
    */
-  run(command, { waiting, isFull, copiesLeft, odometer, storage }) {
+  run(command, { waiting, isFull, copiesLeft, isPresented, odometer, storage }) {
     const { configs, sgd } = this;
     const { dots } = this.media;
     const getSetting = (name) => sgd.get(name);
@@ -65,9 +66,11 @@ class ZplCommands {
         waiting,
         isFull,
         copiesLeft,
+        isPresented,
         graphics: storage.graphics,
       });
 
+    if (isSilent(command, configs)) return null;
     if (command.startsWith('!')) return sgd.run(command, { odometer, hostStatus, storage, dots });
     if (command.startsWith('^HW')) return { response: replies.directory(command.slice(3), storage) };
     switch (command) {

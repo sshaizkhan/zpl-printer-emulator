@@ -40,6 +40,11 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | POST | `/api/printers/:printerId/check` | [Check](#check-zpl) ZPL sent as `text/plain` without printing it |
 | GET | `/api/printers/:printerId/files` | List what the printer has [stored](#stored-formats-and-graphics): `[{ "name": "E:LOGO.GRF", "size": 1200 }]`, with the size in bytes |
 | GET | `/api/printers/:printerId/status` | See whether faults hold labels |
+| POST | `/api/printers/:printerId/roll` | Put in a new [roll of paper](#paper-on-a-roll) |
+| POST | `/api/printers/:printerId/label-taken` | [Take the label](#peel-off-and-apply-labels) that peels off |
+| POST | `/api/printers/:printerId/start-print` | Send the [start signal](#peel-off-and-apply-labels) of an applicator |
+| GET, POST, DELETE | `/api/printers/:printerId/scenario` | See, start or cancel a [fault scenario](#fault-scenarios) |
+| GET | `/api/profiles` | List the [printer profiles](#printer-profiles) |
 | GET | `/api/printers/:printerId/labels` | Get labels for a printer, or only those that [match](#labels) |
 | GET | `/api/printers/:printerId/labels/wait` | [Wait](#wait-for-labels) until labels are printed |
 | GET | `/api/printers/:printerId/labels/:labelId/image.png` | Get a label as a PNG file |
@@ -47,7 +52,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | DELETE | `/api/printers/:printerId/labels` | Clear all labels for a printer |
 | DELETE | `/api/printers/:printerId/labels/:labelId` | Remove one label |
 
-The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/files`, `/api/status` and `/api/labels`, including everything below `labels`.
+The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/files`, `/api/status`, `/api/roll`, `/api/label-taken`, `/api/start-print`, `/api/scenario` and `/api/labels`, including everything below `labels`.
 
 Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
 
@@ -119,7 +124,7 @@ const link = `http://localhost:4000/#zpl=${encodeURIComponent(btoa('^XA^FO50,50^
 
 ## Labels
 
-Each label has an `id`, `zpl` (its source, including the stored formats and graphics it recalls), `fields` (its texts and barcodes), `image` (a PNG data URL), `timestamp`, `width`, `height` and `printerId`. Labels are listed newest first. Each printer keeps its latest 50 in memory, so they are lost on restart unless saving is turned on.
+Each label has an `id`, `zpl` (its source, including the stored formats and graphics it recalls), `fields` (its texts and barcodes), `image` (a PNG data URL), `timestamp` (when it was printed), `queuedAt`, `startedAt`, `width`, `height` and `printerId`. Labels are listed newest first. Each printer keeps its latest 50 in memory, so they are lost on restart unless saving is turned on.
 
 `fields` follows the order of the ZPL:
 
@@ -213,6 +218,76 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 
 To refuse connections, use `tcp/stop`.
 
+## Paper on a roll
+
+The paper never ends, unless you put in a roll with a number of labels:
+
+```bash
+curl -X POST localhost:4000/api/roll -H 'Content-Type: application/json' -d '{"labels":7}'
+```
+
+Each printed copy takes one label. After the last one the printer is out of paper: the other labels wait, `heldBy` has `labelsLeft`, and `~HS` and `~HQES` report it. `/api/status` has the number in `labelsLeft`.
+
+Send `/api/roll` again for a new roll. Without `labels`, it has as many as the one before, and `null` is endless again. That does not clear other faults. A restart does not add paper: `labelsLeft` and the waiting labels are kept, and a batch goes on where it stopped. Settings that are sent to `/api/config` do not change the roll either.
+
+## Print speed
+
+Labels are printed as fast as they can be rendered. With the setting `simulateSpeed`, each copy takes as long as its length needs at the speed of the last `^PR` before the end of the label, or 4 inches per second:
+
+- A label is in the list, and its `label` event is sent, once it is all the way out of the printer. Rendering is part of that time. If it takes longer, the label takes longer too.
+- `queuedAt`, `startedAt` and `timestamp` of a label tell when it was received, started and finished. A label that waited over a restart counts as received then.
+- A copy that has started is finished, also when a fault is set or `~JA` cancels the others. Only a printer that is removed stops at once.
+- `print` does not wait for the labels, and commands such as `~HS` are answered meanwhile.
+
+It takes no time to feed back paper, to cut, or to change the speed.
+
+## Peel off and apply labels
+
+With the setting `labelSensor`, the print mode matters. It is set with `^MM` or `media.printmode`, and starts as tear-off, where nothing waits.
+
+- **Peel-off (`^MMP`):** after each copy, the next one waits until somebody takes the label. `heldBy` has `labelNotTaken`, and `presented` in `/api/status` is the ID of the label. `POST /api/label-taken` takes it. Send `{"labelId":"..."}` to take only this one: a late answer for another label gets 409.
+- **Applicator (`^MMA`):** each copy waits for `POST /api/start-print`. `heldBy` has `noStartSignal`. A signal is for one copy, and one that comes while no label waits gets 409.
+
+`~HS` always reports the print mode, and whether a label waits to be taken. `~JA` cancels what waits, but the label that is presented must still be taken. After a restart, no label is presented and no print mode is set.
+
+This follows the description in Zebra's guide. The signals of a real applicator port have more states.
+
+## Fault scenarios
+
+A scenario sets and clears faults at an exact point of a job, so that a test does not depend on its timing. This one opens the printhead after the third label, and closes it two seconds later:
+
+```bash
+curl -X POST localhost:4000/api/scenario -H 'Content-Type: application/json' -d '{
+  "version": 1,
+  "steps": [
+    { "printed": 3, "set": { "zplHeadOpen": true } },
+    { "after": 2000, "set": { "zplHeadOpen": false } }
+  ]
+}'
+```
+
+- The steps run once, in their order. Each counts from the step before it, and the first one from the start.
+- `printed` is a number of printed copies. The change is made before the next copy starts. `after` is a time in milliseconds, up to an hour.
+- `set` has any of the [simulated faults](#settings), `tcpDelay`, `tcpNoReply` and `tcpDropAfter`.
+- `GET /api/scenario` shows which steps are done. `DELETE` cancels the rest, and leaves the faults as they are. Send it again to start from the first step.
+- Faults can still be changed otherwise. That does not stop the scenario, and the last change counts.
+
+Each printer has its own scenario. It does not survive a restart, but the faults do.
+
+## Printer profiles
+
+Printers differ in what they say and when they answer. The setting `profile` chooses one of the profiles that `GET /api/profiles` lists:
+
+| Profile | Behaviour |
+|---|---|
+| `generic` | The default |
+| `generic-300dpi` | 300 dpi |
+| `silent-status` | Leaves `~HS` without an answer while paper or ribbon is out, the head is open or too hot, or the rewinder has a fault, as Zebra's guide says. All other commands are answered |
+
+Choosing a profile changes the settings that it has: `model`, `firmware` and `density`. Those that are sent with it count more, and all of them can be changed later. Labels that already wait are printed with the new density. A serial number is never part of a profile.
+
+`verified` tells whether a profile was compared with a real printer. None was so far. To add one, see [`core/profiles.js`](../core/profiles.js), add it to [`core/profiles.json`](../core/profiles.json) with its `source`, and increase `revision` when you change one. Only set `verified` if `source` links to the replies of the printer, with its model and firmware.
+
 ## A full printer
 
 A printer keeps a lot, but not everything, so that a test that goes wrong does not use up the memory. What does not fit is refused, and what it accepted before stays:
@@ -285,6 +360,9 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 | `sizeFromZpl` | `true` uses the size in the ZPL instead, see [Label size](#label-size) |
 | `keepTcpSocket` | Keep the connection open after a label |
 | `tcpDelay`, `tcpNoReply`, `tcpDropAfter` | Simulate a bad connection, see [Connection faults](#connection-faults) |
+| `simulateSpeed` | `true` prints as slowly as a real printer, see [Print speed](#print-speed) |
+| `labelSensor` | `true` waits for each label to be taken, or for a start signal, see [Peel off and apply labels](#peel-off-and-apply-labels) |
+| `profile` | How a kind of printer behaves, see [Printer profiles](#printer-profiles) |
 | `maxWaitingLabels`, `maxPendingBytes` | What the printer keeps at most, see [A full printer](#a-full-printer) |
 | `model`, `firmware`, `serialNumber` | What the printer says it is. Without a serial number, one is made from the port |
 | `saveLabels`, `path`, `filetype` | Save labels to disk, with the next free number. Several printers can use one folder. File types: 1 = PNG, 2 = PDF, 3 = raw ZPL |
@@ -306,7 +384,7 @@ A command must end with a space or a new line, or a printer does not answer it:
 printf '! U1 getvar "device.languages"\r\n' | nc -w 1 localhost 9100
 ```
 
-- **Can be changed:** `device.friendly_name`, `device.languages` (ZPL only), `device.location`, `ezpl.media_type`, `ezpl.print_method`, `media.printmode`, `media.speed`, `print.tone`. `ezpl.media_type` decides whether `^LL` counts. The others change replies, not how labels look.
+- **Can be changed:** `device.friendly_name`, `device.languages` (ZPL only), `device.location`, `ezpl.media_type`, `ezpl.print_method`, `media.printmode`, `media.speed`, `print.tone`. `ezpl.media_type` decides whether `^LL` counts. `media.speed` and `media.printmode` matter with [simulated speed](#print-speed) and the [label sensor](#peel-off-and-apply-labels). The others change replies, not how labels look.
 - **Read only:** `appl.name`, `device.host_identification`, `device.host_status`, `device.unique_id`, `ezpl.print_width`, `head.latch`, `head.resolution.in_dpi`, `memory.flash_free`, `memory.ram_free`, `memory.ram_size`, `odometer.total_label_count`, `odometer.total_print_length`, `zpl.label_length`
 - **Actions:** `device.pause`, `device.unpause`, `file.dir`
 
@@ -318,7 +396,7 @@ Changed settings and the odometer start again when the emulator is restarted.
 - `printers-updated` — Printer list changed (add/remove)
 - `config-updated` — Printer config changed
 - `tcp-status` — TCP server started/stopped for a printer
-- `print-status` — A fault stopped printing, a label was held, or printing resumed
+- `print-status` — A fault stopped printing, a label was held, printing resumed, or a roll has fewer labels
 - `label` — New label rendered for a printer
 - `label-removed` — One label removed from a printer
 - `labels-cleared` — Labels cleared for a printer
