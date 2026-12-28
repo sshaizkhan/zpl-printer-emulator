@@ -353,7 +353,7 @@ test('^PQ prints copies with serial numbers', async () => {
     rendered = 0;
     const printer = createPrinter({}, { render });
     await printer.receive(`^XA^FO5,5^SN${serial}^FS^PQ${parameters}^XZ`);
-    assert.equal(printer.odometer.labels, printed(printer).length);
+    assert.equal(printer.copies.odometer.labels, printed(printer).length);
     return printed(printer).map((zpl) => fields(zpl)[0].data);
   };
   assert.deepEqual(await serials('3'), ['BOX0009A', 'BOX0010A', 'BOX0011A']);

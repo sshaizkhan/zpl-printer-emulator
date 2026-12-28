@@ -1,0 +1,211 @@
+const { heldBy, isTruthy } = require('./faults');
+const { LabelSensor } = require('./label-sensor');
+const { PrintQueue } = require('./print-queue');
+
+const isSet = (value) => value !== null && value !== undefined;
+
+/** Where the next copy is, see PrintEngine. */
+const STATES = Object.freeze({
+  idle: 'idle', // there is none
+  held: 'held', // a fault or the end of the roll stops it
+  awaitingRemoval: 'awaiting removal', // the label before it must be taken first
+  awaitingSignal: 'awaiting signal', // the applicator must start it
+  ready: 'ready',
+  printing: 'printing',
+});
+
+/**
+ * Decides when each copy of a label is printed. It is the only one that changes the queue, the copy that is being
+ * printed, the label sensor and the roll:
+ *
+ *   add() -> queued -> held, awaiting removal or awaiting signal -> ready -> printing -> completed, presented or failed
+ *                  \________________________ cancel() -> cancelled
+ *
+ * - Only the next copy can be held or awaited, and state tells which. It follows from the settings and the sensor, so
+ *   nothing has to be told twice: change them, and call run().
+ * - Only a copy that is ready is started, and only one is printed at a time. Then nothing stops it any more, and what
+ *   happens to the queue, such as cancel() or start(), is about the copies after it.
+ * - A presented label is printed. It holds the next copy until take().
+ *
+ * After each of these steps, _changed() tells what the others need to know: what stops the printer, and that the
+ * labels that wait must be saved.
+ *
+ * - copies    prints a copy, see copy-printer.js
+ * - capacity  see capacity.js
+ * - getMode   tells the print mode
+ * - onPrinted is called after each label, before the next one starts
+ * - events    see printer.js
+ */
+class PrintEngine {
+  constructor({ configs, copies, capacity, getMode, onPrinted, events, jobs = [] }) {
+    Object.assign(this, { configs, copies, capacity, onPrinted, events });
+    this.queue = new PrintQueue(jobs);
+    this.sensor = new LabelSensor(() => isTruthy(configs.labelSensor), getMode);
+    this.printing = null; // promise while labels are being printed
+    this.needsSaving = false; // whether the labels that wait have changed since waiting-changed
+    this.isSaved = jobs.length > 0; // whether there were any then
+    this.lastStatus = JSON.stringify({ waiting: 0, heldBy: [] });
+    this.removed = false;
+  }
+
+  get state() {
+    const { queue, sensor } = this;
+    if (queue.active) return STATES.printing;
+    if (!queue.first) return STATES.idle;
+    if (heldBy(this.configs).length) return STATES.held;
+    if (sensor.presented) return STATES.awaitingRemoval;
+    return sensor.heldBy(true).length ? STATES.awaitingSignal : STATES.ready;
+  }
+
+  /** What stops the printer, e.g. ['zplPaperOut']. */
+  get heldBy() {
+    return [...heldBy(this.configs), ...this.sensor.heldBy(this.queue.hasNext)];
+  }
+
+  /** full is only there if it is true, labelsLeft unless the roll is endless, and presented while a label can be taken. */
+  get status() {
+    const { labelsLeft } = this.configs;
+    const { presented } = this.sensor;
+    return {
+      waiting: this.queue.copies,
+      heldBy: this.heldBy,
+      ...(this.capacity.isFull && { full: true }),
+      ...(isSet(labelsLeft) && { labelsLeft: Number(labelsLeft) }),
+      ...(presented && { presented }),
+    };
+  }
+
+  /**
+   * Add a job, see print-queue.js. Call run() after the last one. parts is a promise for what it consists of. Resolves
+   * once its copies are printed, held or cancelled, or at once if that takes as long as on a real printer.
+   */
+  add(job, parts) {
+    const settled = new Promise((settle) => (job.settle = settle));
+    if (this.copies.isSlow) job.settle();
+    job.ready = parts.then((ready) => {
+      job.parts = ready;
+      this._saveLater();
+    });
+    this.queue.add(job);
+    return settled;
+  }
+
+  /** Print what can be printed. Call this after each change of the settings too. */
+  run() {
+    this.printing ??= this._printAll();
+    this._reportStatus();
+  }
+
+  /** Cancel every copy that has not started, and its start signal. */
+  cancel() {
+    for (const { settle } of this.queue.cancel()) settle();
+    this.sensor.endStart();
+    this._saveLater();
+  }
+
+  /** The start signal of an applicator. Returns why it does not count, or null. */
+  start() {
+    const problem = this.sensor.start(this.queue.hasNext);
+    if (problem) return problem;
+    this.events.trace('start-print');
+    this.run();
+    return null;
+  }
+
+  /** Somebody takes the presented label. Returns why that is not possible, or null. */
+  take(labelId) {
+    const { presented } = this.sensor;
+    const problem = this.sensor.take(labelId);
+    if (problem) return problem;
+    this.events.trace('label-taken', { id: presented });
+    this.run();
+    return null;
+  }
+
+  refill(labels, left) {
+    Object.assign(this.configs, { rollSize: labels, labelsLeft: left });
+    this.events.trace('roll', { labels, left });
+    this.events.configChanged();
+    this.run();
+  }
+
+  /** Nothing is printed or told any more. */
+  remove() {
+    this.removed = true;
+    this.cancel();
+  }
+
+  // One after the other, so they keep their arrival order
+  async _printAll() {
+    await null; // let run() store the promise first
+    while (this.state === STATES.ready && !this.removed) await this._printNext();
+    this.printing = null;
+    for (const { settle } of this.queue.jobs) settle(); // held
+    this._changed();
+  }
+
+  async _printNext() {
+    const job = this.queue.begin();
+    this.sensor.endStart(); // it was for this copy
+    const labelId = await this.copies.print(job);
+    if (this.removed) return;
+    const isCancelled = !this.queue.finish();
+    if (labelId) this._completed(labelId);
+    this.needsSaving = true;
+    if (isCancelled) return;
+    if (job.printed === job.copies) job.settle();
+    else if (job.pauseEvery && job.printed % job.pauseEvery === 0) this._pause();
+    else if (!this.copies.isSlow) await new Promise(setImmediate); // so that ~JA can stop many copies
+    this._saveWaiting();
+  }
+
+  // A label came out of the printer. One that could not be rendered needs no paper.
+  _completed(labelId) {
+    const { configs } = this;
+    this.sensor.printed(labelId);
+    if (isSet(configs.labelsLeft)) {
+      configs.labelsLeft = Math.max(configs.labelsLeft - 1, 0);
+      this.events.configChanged();
+    }
+    this.onPrinted();
+    this._reportStatus();
+  }
+
+  _pause() {
+    this.configs.zplPrinterPaused = true;
+    this.events.configChanged();
+  }
+
+  _changed() {
+    this._saveWaiting();
+    this._reportStatus();
+  }
+
+  _saveLater() {
+    this.needsSaving = true;
+    this._saveWaiting();
+  }
+
+  // Labels that are printed right away are not worth saving
+  _saveWaiting() {
+    const hasLabels = this.queue.jobs.length > 0;
+    const isHeld = hasLabels && (this.copies.isSlow || this.heldBy.length > 0);
+    if (this.removed || !this.needsSaving || !(isHeld || this.isSaved)) return;
+    this.needsSaving = false;
+    this.isSaved = hasLabels;
+    this.events.emit('waiting-changed');
+  }
+
+  // Labels on their way to print are not reported, only those that are held
+  _reportStatus() {
+    if (this.removed) return;
+    const { status } = this;
+    if (!status.heldBy.length) status.waiting = 0;
+    if (this.lastStatus === JSON.stringify(status)) return;
+    this.lastStatus = JSON.stringify(status);
+    this.events.trace('status', status);
+    this.events.emit('status', status);
+  }
+}
+
+module.exports = { PrintEngine, STATES };

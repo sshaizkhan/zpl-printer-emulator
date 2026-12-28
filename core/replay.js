@@ -204,7 +204,7 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
     lastWork++;
     if (isProgress(event)) done++;
   });
-  printer.server = listener();
+  printer.tcp.server = listener();
 
   // Resolves once the printer only waits for the clock
   const settle = async () => {
@@ -220,12 +220,11 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
   const connect = (connection) => {
     const line = new Line();
     lines.set(connection, line);
-    numbers.set(printer.connectionCount + 1, connection);
-    printer._handleSocket(line, printer.server);
+    numbers.set(printer.tcp.accept(line), connection);
     return line;
   };
   const inputs = {
-    started: () => (printer.server = listener()),
+    started: () => (printer.tcp.server = listener()),
     stopped: () => printer.stop(),
     connected: ({ connection }) => connect(connection),
     received(event) {

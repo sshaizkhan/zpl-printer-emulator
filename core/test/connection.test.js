@@ -74,9 +74,9 @@ test('delayed data is handled at once when the delay is switched off', async (t)
   const printer = await startPrinter(t, { tcpDelay: 60000 });
   const sock = await connect(printer);
   sock.write(`~HI${label('1')}`);
-  await until(() => printer.tcpJobs.length);
+  await until(() => printer.tcp.jobs.length);
   sock.write(label('2'));
-  await until(() => printer.tcpJobs.length === 2);
+  await until(() => printer.tcp.jobs.length === 2);
   change(printer, { tcpDelay: 0 });
   await until(() => sock.reply && printer.printed.length === 2);
   assert.deepEqual(printer.printed, ['1', '2']);
@@ -86,7 +86,7 @@ test('a client that leaves during a delay still gets its label printed', async (
   const printer = await startPrinter(t, { tcpDelay: 300 });
   const sock = await connect(printer);
   sock.write(`~HI${label('1')}`);
-  await until(() => printer.tcpJobs.length);
+  await until(() => printer.tcp.jobs.length);
   sock.destroy();
   await until(() => printer.printed.length);
   assert.deepEqual(printer.printed, ['1']);
@@ -96,7 +96,7 @@ test('a printer that is switched off forgets delayed data', async (t) => {
   const printer = await startPrinter(t, { tcpDelay: 200 });
   const sock = await connect(printer);
   sock.write(label('1'));
-  await until(() => printer.tcpJobs.length);
+  await until(() => printer.tcp.jobs.length);
   printer.stop();
   await printer.start();
   change(printer, { tcpDelay: 0 });
@@ -112,7 +112,7 @@ test('a delay does not keep the process alive', () => {
     printer.start().then(() => {
       const sock = net.connect(printer.server.address().port, '127.0.0.1', () => sock.write('~HI'));
       const timer = setInterval(() => {
-        if (!printer.tcpJobs.length) return;
+        if (!printer.tcp.jobs.length) return;
         clearInterval(timer);
         sock.destroy();
         printer.server.close(); // without stop(), which clears the timer
@@ -256,7 +256,7 @@ test('without replies, labels are printed and the connection stays open', async 
   post.write(`POST / HTTP/1.1\r\nHost: x\r\n\r\n${label('2')}`);
   await until(() => printer.printed.length === 2);
   await wait(50);
-  assert.deepEqual([sock.reply, post.reply, printer.sockets.size], ['', '', 2]);
+  assert.deepEqual([sock.reply, post.reply, printer.tcp.sockets.size], ['', '', 2]);
 
   let reply = '';
   await printer.receive('~HI', (data) => (reply += data));

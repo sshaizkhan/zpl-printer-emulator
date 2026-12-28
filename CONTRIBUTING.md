@@ -249,7 +249,7 @@ yarn package && node scripts/smoke-desktop.js
 
 | Folder | What it holds |
 |---|---|
-| `core/` | The printer itself: receives data, answers commands, renders and saves labels |
+| `core/` | The printer itself: receives data, answers commands, renders and saves labels. See [how it works inside](docs/architecture.md) |
 | `core/tokens.js` | Splits ZPL into its commands and fields, for the other files of `core` |
 | `core/check/` | Finds mistakes in ZPL. `commands.js` lists the commands and what their parameters accept, and `command-names.json` says what they do |
 | `core/designer/` | The label designer without its user interface: finds the fields in ZPL (`parse.mjs`), changes them (`edit.mjs`) and lists their properties (`properties.mjs`). Also images (`image.mjs`), groups (`groups.mjs`), stored formats (`slots.mjs`), tables (`csv.mjs`), links (`link.mjs`) and tidy ZPL (`format.mjs`) |
