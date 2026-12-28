@@ -58,6 +58,32 @@ Printed:
 - text "Order 42", code128 "42"
 ```
 
+## Barcodes
+
+`label.barcodes` is what the ZPL says. `matchBarcodes(expected)` reads the barcodes in the image of the label, as a scanner would, and fails unless they are exactly the expected ones, in any order:
+
+```js
+const label = await printer.waitForLabel({ text: 'Order 42' });
+await label.matchBarcodes(['00000042', { type: 'qrcode', data: 'https://example.com/42' }]);
+```
+
+- Expect every barcode of the label, as often as it is there. An entry is the data, or `{ type, data }`.
+- `data` has the check digits, and the application identifiers of GS1 are in parentheses.
+- It also fails if a barcode of the ZPL cannot be read. Kinds that the reader does not know, such as Code 11, are only mentioned in the message.
+
+With mode `D` of `^BC`, the printer replaces the check digit of an SSCC. So compare the number that your application saved with the one in the barcode, not with the ZPL. The error shows all three:
+
+```text
+The barcodes on the label are not the expected ones
+Expected: code128 "(00)340123450000010017"
+Read from the image: code128 "(00)340123450000010016"
+In the ZPL: code128 "(00)340123450000010017"
+```
+
+A wait also finds labels that were printed earlier. Clear them before each test, or an old label can pass for the new one.
+
+`label.scan()` returns [what was read and what was not](https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/api.md#read-the-barcodes). It reads a perfect image in software. Test the print itself with your printer and scanner.
+
 ## Check the ZPL
 
 `check(zpl)` finds mistakes that a printer ignores, such as fields that are cut off or barcodes that a scanner cannot read. This also works without printing:
@@ -121,4 +147,4 @@ const printer = new ZplPrinter('http://localhost:4000', { password: process.env.
 | `start()`, `stop()` | Switch the TCP port on or off |
 | `ZplPrinter.create(url, settings)`, `remove()` | Add and remove a printer |
 
-A label has `texts`, `barcodes`, `fields`, `zpl`, `png`, `width`, `height`, `timestamp` and `id`, and the methods `matchReference(file, options)` and `compare(png, options)`. Failures are thrown as `ZplPrinterError`.
+A label has `texts`, `barcodes`, `fields`, `zpl`, `png`, `width`, `height`, `timestamp` and `id`, and the methods `matchBarcodes(expected)`, `scan()`, `matchReference(file, options)` and `compare(png, options)`. Failures are thrown as `ZplPrinterError`.

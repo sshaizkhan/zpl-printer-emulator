@@ -33,6 +33,31 @@ export interface Comparison {
   diff: Buffer | null;
 }
 
+export interface Barcode {
+  /** With the names of Field, e.g. 'code128' */
+  type: string;
+  /** What a scanner returns, with check digits. The application identifiers of GS1 are in parentheses. */
+  data: string;
+  /** About the left upper corner in the image, in dots */
+  x: number;
+  y: number;
+}
+
+export interface UnreadBarcode {
+  type: string;
+  /** As in Field */
+  data: string;
+  /** unsupported: the reader does not know this kind of barcode */
+  reason: 'unreadable' | 'unsupported';
+}
+
+export interface Scan {
+  /** Everything that was read from the image */
+  barcodes: Barcode[];
+  /** The barcodes of the ZPL that were not read */
+  unread: UnreadBarcode[];
+}
+
 export interface Label {
   readonly id: string;
   readonly zpl: string;
@@ -44,6 +69,13 @@ export interface Label {
   readonly width: number;
   readonly height: number;
   readonly timestamp: Date;
+  /** What a barcode reader finds in the image. fields and barcodes are what the ZPL says. */
+  scan(): Promise<Scan>;
+  /**
+   * Throws unless a barcode reader finds exactly these barcodes in the image, in any order. Each is its data, or
+   * { type, data }. A barcode of the ZPL that cannot be read is an error too, unless the reader does not know its kind.
+   */
+  matchBarcodes(expected: (string | { type?: string; data: string })[]): Promise<void>;
   /** tolerance is the percentage of pixels that may differ, 0 by default */
   compare(png: Uint8Array, options?: { tolerance?: number }): Promise<Comparison>;
   /**

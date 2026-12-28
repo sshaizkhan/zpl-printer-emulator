@@ -1,5 +1,5 @@
 const express = require('express');
-const { describeCommands, findRecordingProblem, profiles, replay } = require('../../core');
+const { describeCommands, findRecordingProblem, profiles, readLabel, replay } = require('../../core');
 const { comparePng } = require('./compare');
 const { MAX_LABELS } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
@@ -256,6 +256,10 @@ function createApi(printers, { labelaryUrl, login }) {
   });
   route('get', '/labels/:labelId/image.png', (printer, { params }, res) => {
     res.type('png').send(fromDataUrl(printer.getLabel(params.labelId).image));
+  });
+  route('get', '/labels/:labelId/scan', (printer, { params }) => {
+    const { image, fields } = printer.getLabel(params.labelId);
+    return readLabel(fromDataUrl(image), fields);
   });
   route(
     'post',

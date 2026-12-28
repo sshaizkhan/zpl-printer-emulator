@@ -110,11 +110,12 @@ The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the e
 | [Python](python-client/README.md) | `pip install zpl-printer-client` | Python 3.9 or later |
 | Java, C#, PHP and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
 
-The [JavaScript client](js-client/README.md) waits for a label, reads its texts and barcodes, and compares it with a reference image:
+The [JavaScript client](js-client/README.md) waits for a label, checks what a scanner reads from its barcodes, and compares it with a reference image:
 
 ```js
 await printOrder(42);
-const label = await printer.waitForLabel({ barcode: '00000042' });
+const label = await printer.waitForLabel({ text: 'Order 42' });
+await label.matchBarcodes(['00000042']);
 await label.matchReference('test/labels/order.png');
 ```
 
@@ -122,14 +123,16 @@ The [Python client](python-client/README.md) does the same:
 
 ```python
 print_order(42)
-label = printer.wait_for_label(barcode="00000042")
+label = printer.wait_for_label(text="Order 42")
+label.match_barcodes(["00000042"])
 label.match_reference("test/labels/order.png")
 ```
 
-Any other language can use the HTTP API. Wait for a label with an expected barcode:
+Any other language can use the HTTP API. Wait for a label with an expected barcode, and [read](docs/api.md#read-the-barcodes) the barcodes in its image:
 
 ```bash
 curl -s --fail-with-body 'localhost:4000/api/labels/wait?barcode=00000042'
+curl -s --fail-with-body localhost:4000/api/labels/latest/scan
 ```
 
 Find mistakes in ZPL before a printer does, such as unknown commands or fields that are cut off. The web app also shows them while you type:

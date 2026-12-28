@@ -471,6 +471,21 @@ test('a label is compared with a reference image', async () => {
   assert.equal((await compare(image, '', 'none')).status, 404);
 });
 
+test('the barcodes of a label are read from its image, not from its ZPL', async () => {
+  await print('^XA^FO1,1^BCN,50^FDPACK-42^FS^FO1,1^B1N,N,50^FD123^FS^XZ'); // the image has no barcodes
+  const [{ id }] = (await api('GET', '/api/labels?barcode=PACK-42')).body;
+  const { body } = await api('GET', `/api/labels/${id}/scan`);
+  assert.deepEqual(body, {
+    barcodes: [],
+    unread: [
+      { type: 'code128', data: 'PACK-42', reason: 'unreadable' },
+      { type: 'code11', data: '123', reason: 'unsupported' },
+    ],
+  });
+  assert.deepEqual((await api('GET', '/api/labels/latest/scan')).body, body);
+  assert.equal((await api('GET', '/api/labels/none/scan')).status, 404);
+});
+
 test('a single label can be removed', async () => {
   await print('^XA^FDone^FS^XZ^XA^FDtwo^FS^XZ');
   const [{ id }] = (await api('GET', '/api/labels')).body;

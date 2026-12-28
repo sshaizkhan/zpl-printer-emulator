@@ -26,6 +26,8 @@ Warning: labels/order.zpl, line 5, ^GB: It does not fit on the label. Cut off: 8
 
 Each file is checked by itself. A label that recalls a format from another file (`^XF`) gets a warning.
 
+By default, a barcode that a scanner cannot read is a warning, and does not fail the job. See [Fail when a barcode cannot be read](#fail-when-a-barcode-cannot-be-read).
+
 ## Print from tests
 
 After this step a printer listens on port 9100, and its [HTTP API](api.md) on port 4000, until the job ends. Tests can wait for labels, read their texts and barcodes, compare them with reference images, and simulate faults.
@@ -53,6 +55,38 @@ Attach the printed labels to the run as images:
     name: labels
     path: ${{ steps.printer.outputs.labels }}
 ```
+
+## Fail when a barcode cannot be read
+
+Do both of these: `fail-on: warning` checks the files, and a test reads the barcodes of the labels that your application prints with real data.
+
+```yaml
+- id: printer
+  uses: sshaizkhan/zpl-printer-emulator@v6
+  with:
+    files: labels/**/*.zpl
+    fail-on: warning
+
+- run: npm install --no-save "${{ steps.printer.outputs.js-client }}"
+- run: npm test
+```
+
+```js
+const label = await printer.waitForLabel({ text: 'Order 42' });
+await label.matchBarcodes([`(00)${order.sscc}`]);
+```
+
+The files alone are not enough: barcodes with placeholders are not read, and a readable barcode can hold the wrong number. Without an application that prints, a step can do the same with the [HTTP API](api.md#read-the-barcodes) and `jq`:
+
+```yaml
+- name: The barcode on the label can be read
+  run: |
+    curl -sS --fail-with-body localhost:4000/api/print -H 'Content-Type: text/plain' --data-binary @labels/order.zpl
+    curl -sS --fail-with-body localhost:4000/api/labels/latest/scan -o scan.json
+    jq -e '[.barcodes[].data] == ["00000042"] and .unread == []' scan.json
+```
+
+This is a check in software. It does not replace a test with your printer and your scanner.
 
 ## Inputs
 

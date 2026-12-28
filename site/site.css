@@ -220,6 +220,17 @@ footer {
 .different {
   color: var(--bad);
 }
+.results {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 16px;
+}
+.data {
+  margin-block: 8px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
 .number {
   font-variant-numeric: tabular-nums;
   text-align: right;

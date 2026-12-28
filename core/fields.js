@@ -94,4 +94,4 @@ function fields(zpl) {
   return found;
 }
 
-module.exports = { decodeHex, fields };
+module.exports = { BARCODES, decodeHex, fields };

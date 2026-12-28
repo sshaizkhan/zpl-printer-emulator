@@ -1,49 +1,15 @@
 /** Reads the barcodes of a label back, to find those that a scanner cannot read. */
 const { PNG } = require('pngjs');
-const { loadZxing } = require('../zxing');
+const { BARCODES } = require('../fields');
+const { FORMATS, enlarge, grow, isDark, read } = require('./reader');
 
 const MAX_BARCODES = 40; // of one label
-const SCALE = 2; // bars of only one dot are too thin for the reader
-const DARK = 128;
 const THIN = 0.15; // mm. Some scanners need more than this.
 const DEFAULT_SIZE = 2; // dots, without ^BY
 
-// What the reader calls the barcode of a command. It does not know those that are missing here.
-const FORMATS = {
-  B0: ['Aztec'],
-  B2: ['ITF'],
-  B3: ['Code39'],
-  B7: ['PDF417'],
-  B8: ['EAN8'],
-  B9: ['UPCE'],
-  BA: ['Code93'],
-  BC: ['Code128'],
-  BD: ['MaxiCode'],
-  BE: ['EAN13'],
-  BF: ['MicroPDF417'],
-  BK: ['Codabar'],
-  BL: ['Code39'],
-  BO: ['Aztec'],
-  BQ: ['QRCode', 'QRCodeModel1'],
-  BR: ['DataBar', 'DataBarExpanded', 'DataBarLimited', 'EAN13', 'EAN8', 'UPCE', 'Code128'],
-  BU: ['EAN13'],
-  BX: ['DataMatrix'],
-};
 const IS_2D = /^B[07DFOQX]$/;
 const SIZE = { B0: 1, BO: 1, BQ: 2, BR: 2, BX: 1 }; // the parameter with the size of squares or bars. ^BY sets the others.
 const QUIET = { bars: 10, squares: 4 }; // how much must stay free beside a barcode, in bars or squares
-
-let reader;
-function load() {
-  reader ??= loadZxing().catch((err) => {
-    reader = undefined; // try again next time
-    throw err;
-  });
-  return reader;
-}
-
-const isDark = ({ width, height, data }, x, y) =>
-  x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4] < DARK;
 
 /** The box around everything that is dark, or null. The dots at its edges belong to it. */
 function boxOf(image) {
@@ -60,13 +26,6 @@ function boxOf(image) {
   return box;
 }
 
-const grow = ({ left, top, right, bottom }, by) => ({
-  left: left - by,
-  top: top - by,
-  right: right + by,
-  bottom: bottom + by,
-});
-
 /** How many dots in the box match test(x, y) */
 function count({ left, top, right, bottom }, test) {
   let matches = 0;
@@ -74,26 +33,10 @@ function count({ left, top, right, bottom }, test) {
   return matches;
 }
 
-/** Resolves to the barcodes in an image, such as ["Code128 PACK-42"]. */
-async function read(image, formats) {
-  const readBarcodes = await load();
-  const found = await readBarcodes(image, { formats, tryInvert: false });
-  return found.map(({ format, text }) => `${format} ${text}`);
-}
+const formatsOf = (code) => FORMATS[BARCODES[code]];
 
-/** A part of an image, larger. There is white around the image. */
-function enlarge(image, { left, top, right, bottom }) {
-  const [width, height] = [(right - left + 1) * SCALE, (bottom - top + 1) * SCALE];
-  const data = new Uint8ClampedArray(width * height * 4).fill(255);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (!isDark(image, left + Math.floor(x / SCALE), top + Math.floor(y / SCALE))) continue;
-      const i = (y * width + x) * 4;
-      data.fill(0, i, i + 3);
-    }
-  }
-  return { data, width, height };
-}
+/** Resolves to the barcodes in an image, such as ["Code128 PACK-42"]. */
+const readAll = async (image, formats) => (await read(image, formats)).map(({ format, text }) => `${format} ${text}`);
 
 /** Why a scanner cannot read a barcode that it could read alone. free is how many dots it needs beside it. */
 function describe(alone, label, box, free) {
@@ -112,7 +55,7 @@ function findBarcodes(fields) {
   for (const field of fields) {
     for (const { code, parameters } of field.tokens) if (code === 'BY') width = parseInt(parameters, 10) || width;
     const { code, parameters } = field.tokens.findLast((token) => /^B[^Y]$/.test(token.code)) ?? {};
-    if (!FORMATS[code]) continue;
+    if (!formatsOf(code)) continue;
     if (code === 'BX' && parameters.split(',')[2]?.trim() !== '200') continue; // old, and reported anyway
     const size = SIZE[code] ? parseInt(parameters.split(',')[SIZE[code]], 10) || null : width;
     barcodes.push({ field, code, size: code === 'BD' ? null : size }); // MaxiCode has one size
@@ -138,9 +81,9 @@ async function scanBarcodes({ fields, visible, canScan, draw, dpmm, report }) {
   };
   const label = PNG.sync.read(await draw(visible));
   // Nearly always all of them can be read at once, which is much faster
-  const formats = [...new Set(barcodes.flatMap(({ code }) => FORMATS[code]))];
+  const formats = [...new Set(barcodes.flatMap(({ code }) => formatsOf(code)))];
   const areAllRead =
-    (await read({ ...label, data: new Uint8ClampedArray(label.data) }, formats)).length === barcodes.length;
+    (await readAll({ ...label, data: new Uint8ClampedArray(label.data) }, formats)).length === barcodes.length;
 
   for (const { field, code, size } of barcodes.slice(0, MAX_BARCODES)) {
     if (areAllRead) {
@@ -152,9 +95,9 @@ async function scanBarcodes({ fields, visible, canScan, draw, dpmm, report }) {
     if (!box) continue;
     const free = (size ?? DEFAULT_SIZE) * (IS_2D.test(code) ? QUIET.squares : QUIET.bars);
     const around = grow(box, free);
-    const expected = await read(enlarge(alone, around), FORMATS[code]);
+    const expected = await readAll(enlarge(alone, around), formatsOf(code));
     if (!expected.length) continue; // it is the reader that cannot, such as a Codabar with one digit
-    const found = await read(enlarge(label, around), FORMATS[code]);
+    const found = await readAll(enlarge(label, around), formatsOf(code));
     if (found.some((barcode) => expected.includes(barcode))) reportThin(field, code, size);
     else report(field, 'warning', describe(alone, label, box, free));
   }

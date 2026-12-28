@@ -33,6 +33,7 @@ class ShelfLabels(unittest.TestCase):
         for label, product in zip(labels, PRODUCTS):
             self.assertIn(product["name"], label.texts)
             self.assertEqual(label.barcodes, [product["ean"][:12]])  # the printer adds the check digit
+            label.match_barcodes([("ean13", product["ean"])])  # what a scanner reads
 
     def test_the_labels_look_as_designed(self):
         shelf, sale = self.print(OAT_DRINK, GRANOLA)
