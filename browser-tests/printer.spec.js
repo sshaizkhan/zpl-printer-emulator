@@ -146,12 +146,12 @@ test('tells when the port is already in use', async ({ open, server }) => {
   const settings = await openPanel(page, 'Settings');
   await settings.getByLabel('Port').fill(String(other.address().port));
   await button(settings, 'Save changes').click();
-  await expect(notice(page, /already in use/)).toBeVisible();
+  await expect(notice(page, /Settings not saved: .*already in use/)).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Accept connections' })).toBeChecked(); // at the old port
   await printTo(server, label('One'));
   await expect(stripOf(page)).toHaveCount(1);
-  await button(notice(page, /already in use/).locator('..'), 'Dismiss').click();
-  await expect(notice(page, /already in use/)).toHaveCount(0);
+  await button(notice(page, /Settings not saved: .*already in use/).locator('..'), 'Dismiss').click();
+  await expect(notice(page, /Settings not saved: .*already in use/)).toHaveCount(0);
   other.close();
 });
 
