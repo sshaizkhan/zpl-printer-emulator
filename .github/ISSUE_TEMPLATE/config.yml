@@ -1,0 +1,8 @@
+blank_issues_enabled: true # for questions
+contact_links:
+  - name: Known differences from Labelary
+    url: https://sshaizkhan.github.io/zpl-printer-emulator/accuracy/
+    about: Does a label look different? Look here first, some differences are known and explained.
+  - name: Security problem
+    url: https://github.com/sshaizkhan/zpl-printer-emulator/security/policy
+    about: Do not open a public issue for it. This page says how to report it.
