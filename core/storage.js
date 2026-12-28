@@ -42,6 +42,24 @@ class Storage {
     // 'R:LOGO.GRF' -> { drive, name, extension, size, zpl }. An image has no zpl until its promise ready resolves.
     this.files = new Map(files.map((file) => [keyOf(file), file]));
     this.onChange = onChange;
+    this.undo = null; // see attempt()
+  }
+
+  /**
+   * Run a function that changes files, but only keep that if it returns true. It must not wait for anything, so nobody
+   * sees the files in between.
+   */
+  attempt(run) {
+    this.undo = { files: null, isChanged: false };
+    let isKept = false;
+    try {
+      isKept = run();
+    } finally {
+      const { files, isChanged } = this.undo;
+      this.undo = null;
+      if (!isKept) this.files = files ?? this.files;
+      else if (isChanged) this.onChange();
+    }
   }
 
   /** The files that a printer still has after it was switched off: all but those in its RAM. */
@@ -178,18 +196,27 @@ class Storage {
     if (size > this.free(drive) + (this.files.get(key)?.size ?? 0)) {
       return `${key} is not stored: drive ${drive}: is full`;
     }
+    this._beforeChange();
     this.files.set(key, file);
     if (file.zpl !== undefined) this._changed(file);
     return null;
   }
 
   _remove(file) {
+    this._beforeChange();
     this.files.delete(keyOf(file));
     this._changed(file);
   }
 
+  // Most formats change no files, so they are only copied now
+  _beforeChange() {
+    if (this.undo) this.undo.files ??= new Map(this.files);
+  }
+
   _changed({ drive }) {
-    if (drive !== 'R') this.onChange();
+    if (drive === 'R') return;
+    if (this.undo) this.undo.isChanged = true;
+    else this.onChange();
   }
 
   _find(path, extension) {

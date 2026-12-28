@@ -36,31 +36,34 @@ class Dispatcher {
       if (decoded && (decoded.includes(prefixes.current.CC) || decoded.includes(prefixes.current.CT))) sent = decoded;
     }
     const before = prefixes.description;
-    const { zpl: text } = prefixes.normalize(sent);
-    if (prefixes.description !== before) this.events.tell({ command: '^CC', message: prefixes.description }, job);
-
     let response = '';
     let labelData = '';
     const labels = [];
     let hasQuery = false; // a query such as ^HH was taken out of the current label
-    // A command applies to the labels before it, not to those after it
-    const parts = this.commands.split(text);
-    for (const [i, part] of parts.entries()) {
-      if (i % 2 === 0) {
-        labelData += part;
-        // ^XA^HH^XZ is not a label: only ^XA^XZ is left of it
-        if (hasQuery) labelData = labelData.replace(/^\s*\^XA\s*\^XZ/i, '');
-        if (/\^XZ/i.test(part)) hasQuery = false;
-        if (i === parts.length - 1) break;
-        const end = isUnfinished(labelData) ? labelData.toUpperCase().lastIndexOf('^XA') : labelData.length;
-        labels.push(...this._addLabels(labelData.slice(0, end), job));
-        labelData = labelData.slice(end);
-      } else {
-        if (part.startsWith('^')) hasQuery = true;
-        response += this._runCommand(part, job);
+    for (const { zpl: text, undo } of prefixes.formats(sent)) {
+      // A command applies to the labels before it, not to those after it
+      const parts = this.commands.split(text);
+      for (const [i, part] of parts.entries()) {
+        if (i % 2 === 0) {
+          labelData += part;
+          // ^XA^HH^XZ is not a label: only ^XA^XZ is left of it
+          if (hasQuery) labelData = labelData.replace(/^\s*\^XA\s*\^XZ/i, '');
+          if (/\^XZ/i.test(part)) hasQuery = false;
+          if (i === parts.length - 1) break;
+          const end = isUnfinished(labelData) ? labelData.toUpperCase().lastIndexOf('^XA') : labelData.length;
+          labels.push(...this._addLabels(labelData.slice(0, end), job));
+          labelData = labelData.slice(end);
+        } else {
+          if (part.startsWith('^')) hasQuery = true;
+          response += this._runCommand(part, job);
+        }
       }
+      const last = this._addLabels(labelData, job); // what follows the last command
+      labelData = '';
+      if (last.includes(REFUSED)) undo();
+      labels.push(...last);
     }
-    labels.push(...this._addLabels(labelData, job)); // what follows the last command
+    if (prefixes.description !== before) this.events.tell({ command: '^CC', message: prefixes.description }, job);
     if (response) onResponse(Buffer.from(response, 'utf8'));
 
     this.engine.run();
@@ -91,40 +94,52 @@ class Dispatcher {
 
   // Returns REFUSED or a promise per label, which resolves once it is printed, held or cancelled
   _addLabels(data, received) {
-    const { events } = this;
     const labels = []; // and images
-    for (const { zpl: sent, error } of splitFormats(data)) {
-      if (error) {
-        events.error(new Error(error), received);
-        continue;
-      }
-      const { zpl, graphics, prints, images, messages, errors } = this.storage.process(sent);
-      for (const message of errors) events.error(new Error(message), received);
-      for (const message of messages) events.tell(message, received);
-      const problem = prints ? this._findProblem(zpl) : null;
-      // What a refused label sets must not count for the others
-      const settings = problem ? this.commands.media.clone() : this.commands.media;
-      const { media, changes, warnings } = settings.read(zpl ?? '');
-      const parts = partsOf(zpl, graphics);
-      for (const image of images) labels.push(this._storeImage(image, parts, media, received));
-      if (problem) {
-        events.error(new Error(`A label is not printed, because the printer is full: ${problem}`), received);
-        labels.push(REFUSED);
-      } else if (prints) {
-        for (const warning of warnings) events.tell(warning, received);
-        labels.push(this._addLabel(zpl, parts, media, received));
-      } else if (changes.length) {
-        for (const change of changes) events.tell(change, received);
-      } else if (zpl && !messages.length && !errors.length && !images.length && !ONLY_PREFIXES.test(zpl)) {
-        events.tell({ command: shorten(zpl.trim()), message: 'Ignored, it prints nothing' }, received);
-      }
+    for (const { zpl, error } of splitFormats(data)) {
+      if (error) this.events.error(new Error(error), received);
+      else labels.push(...this._addFormat(zpl, received));
     }
     return labels;
   }
 
-  // Why the printer is too full for a label, or null
-  _findProblem(zpl) {
-    return this.capacity.findProblem(printQuantity(zpl).copies, Buffer.byteLength(zpl));
+  // The same for one of splitFormats()
+  _addFormat(sent, received) {
+    const { events } = this;
+    const { zpl, graphics, prints, images, messages, errors, problem } = this._process(sent);
+    if (problem) {
+      // Nothing of the label counts, but what was sent before its ^XA does, such as a ~DG
+      const before = sent.slice(0, sent.search(/\^XA/i));
+      const others = before.trim() ? this._addFormat(before, received) : [];
+      for (const message of errors) events.error(new Error(message), received);
+      events.error(new Error(`A label is not printed, because the printer is full: ${problem}`), received);
+      return [...others, REFUSED];
+    }
+    for (const message of errors) events.error(new Error(message), received);
+    for (const message of messages) events.tell(message, received);
+    const { media, changes, warnings } = this.commands.media.read(zpl ?? '');
+    const parts = partsOf(zpl, graphics);
+    const labels = images.map((image) => this._storeImage(image, parts, media, received));
+    if (prints) {
+      for (const warning of warnings) events.tell(warning, received);
+      labels.push(this._addLabel(zpl, parts, media, received));
+    } else if (changes.length) {
+      for (const change of changes) events.tell(change, received);
+    } else if (zpl && !messages.length && !errors.length && !images.length && !ONLY_PREFIXES.test(zpl)) {
+      events.tell({ command: shorten(zpl.trim()), message: 'Ignored, it prints nothing' }, received);
+    }
+    return labels;
+  }
+
+  // What Storage.process() returns, and as problem why the printer is too full for the label. Then no file has changed.
+  _process(sent) {
+    let processed;
+    this.storage.attempt(() => {
+      processed = this.storage.process(sent);
+      const { zpl, prints } = processed;
+      if (prints) processed.problem = this.capacity.findProblem(printQuantity(zpl).copies, Buffer.byteLength(zpl));
+      return !processed.problem;
+    });
+    return processed;
   }
 
   _addLabel(zpl, parts, media, received) {

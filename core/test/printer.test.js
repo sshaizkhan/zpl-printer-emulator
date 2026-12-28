@@ -316,9 +316,9 @@ test('all drives but R: can be kept for a restart', async () => {
   assert.equal(changes, 0);
 
   await printer.receive('~DGE:A.GRF,1,1,FF~DGE:A.GRF,1,1,FF^XA^DFB:F^FS^FO9,9^FN1^FS^XZ');
-  assert.equal(changes, 2); // the same graphic counts once
+  assert.equal(changes, 1); // once for all that came together
   await printer.receive('^XA^FO0,0^GB9,9,9^FS^ISE:I.GRF,N^XZ');
-  assert.equal(changes, 3);
+  assert.equal(changes, 2);
 
   const files = JSON.parse(JSON.stringify(printer.storedFiles));
   const restarted = createPrinter(printer.configs, { files });
