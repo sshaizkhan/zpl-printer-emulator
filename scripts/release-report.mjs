@@ -163,10 +163,14 @@ function outcomesOf({ job }, needs) {
 
 /**
  * Looks for a version until it is there, or the time is over. Resolves to { isFound, problem }: problem tells why the
- * last look got no answer.
+ * last look got no answer. now and pause replace the time in tests.
  */
-export async function waitFor(channel, version, { fetchUrl = fetch, waitMs = 0, intervalMs = INTERVAL_MS } = {}) {
-  const end = Date.now() + waitMs;
+export async function waitFor(
+  channel,
+  version,
+  { fetchUrl = fetch, waitMs = 0, intervalMs = INTERVAL_MS, now = Date.now, pause = sleep } = {}
+) {
+  const end = now() + waitMs;
   for (;;) {
     let problem;
     try {
@@ -174,8 +178,8 @@ export async function waitFor(channel, version, { fetchUrl = fetch, waitMs = 0, 
     } catch (err) {
       problem = err.cause?.code ?? err.message;
     }
-    if (Date.now() + intervalMs > end) return { isFound: false, problem };
-    await sleep(intervalMs);
+    if (now() + intervalMs > end) return { isFound: false, problem };
+    await pause(intervalMs);
   }
 }
 
