@@ -105,6 +105,7 @@
 - Designer: a label that is saved or copied as an image is what the printer prints, with `^LT`, `^LS`, `^POI` and `^PMY`. The canvas tells which of them it leaves out.
 - Designer: the lower handle of a PDF417 follows the pointer. The code grew several times faster.
 - [Reading the barcodes](docs/api.md#read-the-barcodes) of a label returns the characters of a Code 39 as they are, such as `PART/A1`. Those with `$`, `%`, `/` or `+` were read as extended Code 39, and `-` with 8 digits as a PZN, so they were unreadable.
+- `x` and `y` in `fields` are in dots, also with `^MUM` and `^MUI`.
 
 ## 6.16.0
 

@@ -978,6 +978,29 @@ test('the texts and barcodes of a label are listed', () => {
   ]);
 });
 
+test('the position of a field is in dots with each unit of ^MU', () => {
+  const at = (zpl, density) => fields(`^XA${zpl}^FDx^FS^XZ`, density).map(({ x, y }) => [x, y]);
+  for (const [density, millimeters, inches] of [
+    ['6', [60, 30], [76, 190]],
+    ['8', [80, 40], [102, 254]],
+    ['12', [120, 60], [150, 375]],
+    ['24', [240, 120], [300, 750]],
+  ]) {
+    assert.deepEqual(at('^FO10,5', density), [[10, 5]]);
+    assert.deepEqual(at('^MUM^FO10,5', density), [millimeters]);
+    assert.deepEqual(at('^MUI^FT.5,1.25^MUD', density), [inches]);
+    const changing = '^MUM^FO10,5^FDx^FS^FO10,5^MUI^FDx^FS^FO.5,1.25^FDx^FS^mud^FO10,5';
+    assert.deepEqual(at(changing, density), [millimeters, millimeters, inches, [10, 5]]);
+  }
+  assert.deepEqual(at('^MUM^FO12.5,12.5'), [[100, 100]]);
+  assert.deepEqual(at('^MUD,150,300^FO10,5^FDx^FS^MUM^FO10,5^FDx^FS^MUD^FO10,5^FDx^FS^MUD,300,300^FO10,5', '12'), [
+    [20, 10],
+    [120, 60],
+    [20, 10],
+    [10, 5],
+  ]);
+});
+
 // The size of each label in dots, and what the printer tells
 async function printSizes(settings, zpl) {
   const printer = createPrinter(settings);

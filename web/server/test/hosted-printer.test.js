@@ -296,3 +296,9 @@ test('a label that could not be saved is no difference in a replay', async (t) =
   await printer.print('^XA^FO20,20^A0N,30^FDx^FS^XZ');
   assert.equal((await replay(printer.recording)).match, true);
 });
+
+test('the positions of fields are in the dots of the printer', async (t) => {
+  const printer = await start(t, { density: '12' });
+  await printer.print('^XA^MUM^FO10,5^MUD^A0N,30^FDx^FS^XZ');
+  assert.deepEqual(printer.labels[0].fields, [{ type: 'text', data: 'x', x: 120, y: 60 }]);
+});

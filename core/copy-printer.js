@@ -142,7 +142,8 @@ class CopyPrinter {
       label.finished = this.clock.now(); // once, so that everybody tells the same time
       this._tracePrinted(label, job, { zpl: sent, image, width, height });
     }
-    if (image) this.events.emit('label', { ...label, zpl: withoutFonts(zpl), image, width, height });
+    if (image)
+      this.events.emit('label', { ...label, zpl: withoutFonts(zpl), image, width, height, density: settings.density });
     await this._saveLabel(job, zpl, image, settings);
     return isPrinted ? label.id : null;
   }
