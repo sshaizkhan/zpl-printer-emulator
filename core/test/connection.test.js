@@ -2,10 +2,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { once } = require('node:events');
+const { EventEmitter, once } = require('node:events');
 const net = require('node:net');
 const path = require('node:path');
-const { VirtualPrinter, defaults } = require('..');
+const { ManualClock, VirtualPrinter, defaults } = require('..');
 
 const label = (text) => `^XA^FO50,50^A0N,50,50^FD${text}^FS^XZ`;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -360,17 +360,26 @@ test('a client that never falls silent gets its labels and replies', async (t) =
   sock.destroy();
 });
 
-test('a job in Base64 is only read once it is complete, however long it takes', async (t) => {
-  const printer = await startPrinter(t);
-  const text = Buffer.from(label('slow')).toString('base64');
-  const sock = await connect(printer);
+test('a job in Base64 is only read once it is complete, however long it takes', async () => {
+  // Without a socket, so that a slow computer makes no pause that ends the job
+  const clock = new ManualClock();
+  const printer = new VirtualPrinter({ ...defaults }, { clock });
+  const printed = [];
+  const errors = [];
+  printer.on('label', ({ zpl }) => printed.push(/\^FD(.*)\^FS/.exec(zpl)[1]));
+  printer.on('render-error', ({ message }) => errors.push(message));
+  const sock = Object.assign(new EventEmitter(), { write: () => true, end() {}, destroy() {} });
+  printer.tcp.accept(sock);
+  const slow = 'slow '.repeat(20).trim();
+  const text = Buffer.from(label(slow)).toString('base64');
   for (let i = 0; i < text.length; i += 4) {
-    sock.write(text.slice(i, i + 4));
-    await wait(40);
+    sock.emit('data', Buffer.from(text.slice(i, i + 4)));
+    await clock.advance(40);
   }
-  await until(() => printer.printed.length);
-  assert.deepEqual([printer.printed, printer.errors], [['slow'], []]);
-  sock.destroy();
+  assert.deepEqual(printed, []);
+  await clock.advance(100);
+  await until(() => printed.length);
+  assert.deepEqual([printed, errors], [[slow], []]);
 });
 
 test('a Set-Get-Do command can arrive in pieces after a command with parameters', async (t) => {

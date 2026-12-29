@@ -40,6 +40,7 @@ test('adds every element, and the printer draws it', async ({ design }) => {
 });
 
 test('adds elements that look the same to a label in mm', async ({ design }) => {
+  test.slow(); // 30 elements took up to 27 of the 30 seconds in WebKit on a slow computer
   const addAll = async (zpl) => {
     const designer = await design(zpl);
     const add = designer.page.getByRole('region', { name: 'Add' });
