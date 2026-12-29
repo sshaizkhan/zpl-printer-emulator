@@ -2,30 +2,42 @@
 import core from '../../core/index.js';
 
 const { VirtualPrinter, defaults, fields } = core;
-export const MAX_LABELS = 50; // different ones
 
 const newPrinter = (settings) => new VirtualPrinter({ ...defaults, ...settings });
 
 export const check = (zpl, settings) => newPrinter(settings).check(zpl);
 
 /**
- * Resolves to { labels, errors, isCut }. A label is { image, copies, texts }: equal labels that follow each other are
- * one with several copies. isCut tells that there are more than MAX_LABELS.
+ * Resolves to { labels, failed, errors, isCut, left }. A label is { number, image, copies, texts }: equal labels that
+ * follow each other are one with several copies.
+ * - failed: { number, message } of each label that could not be drawn
+ * - errors: all messages, also those that are not about a label
+ * - isCut: whether there are more than maxLabels different ones. left is how many copies are missing then
  */
-export async function print(zpl, settings) {
+export async function print(zpl, settings, maxLabels = 50) {
   const printer = newPrinter(settings);
   const labels = [];
+  const failed = [];
   const errors = [];
-  let isCut = false;
-  printer.on('render-error', ({ message }) => errors.push(message));
+  let left = 0;
+  let last = null; // the last label, if it could be drawn
+  let lastFailed = null; // the number in the trace of the last one that could not
+  const nextNumber = () => labels.length + failed.length + 1;
+  printer.on('trace', ({ type, label, message }) => {
+    if (type !== 'error') return;
+    errors.push(message);
+    if (label === undefined || label === lastFailed) return; // another copy
+    failed.push({ number: nextNumber(), message });
+    [last, lastFailed] = [null, label];
+  });
   printer.on('label', ({ zpl: label, image }) => {
-    const last = labels.at(-1);
     if (last?.image.equals(image)) {
       last.copies++;
-    } else if (labels.length < MAX_LABELS) {
-      labels.push({ image, copies: 1, texts: fields(label).map(({ data }) => data) });
+    } else if (labels.length < maxLabels) {
+      last = { number: nextNumber(), image, copies: 1, texts: fields(label).map(({ data }) => data) };
+      labels.push(last);
     } else {
-      isCut = true;
+      left = printer.status.waiting; // with this one
       printer.remove();
     }
   });
@@ -36,5 +48,5 @@ export async function print(zpl, settings) {
     printer.update();
     await printer.printing;
   }
-  return { labels, errors: [...new Set(errors)], isCut };
+  return { labels, failed, errors: [...new Set(errors)], isCut: left > 0, left };
 }

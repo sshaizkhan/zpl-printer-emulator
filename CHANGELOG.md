@@ -159,6 +159,7 @@
 - What commands such as `~HS` in an HTTP `POST` to the printer port reply is now in `response` of the answer. It followed the answer before, so the next request over the same connection failed.
 - Waiting labels, and what is stored on `E:`, are tried again when they cannot be saved, for example on a full disk, and at the latest when the emulator stops. `saveErrors` in [`/api/status`](docs/api.md#faults-and-waiting-labels) names them until then. Only the log did, and they were lost.
 - The README tells how to install the Java and the .NET client from a copy of the repository. They are not on Maven Central and NuGet yet.
+- VS Code: "Save PNG" saves up to 500 labels, and not only 50. It tells which labels cannot be printed, and the others keep their numbers.
 
 ## 6.16.0
 
