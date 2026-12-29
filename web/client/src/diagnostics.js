@@ -84,7 +84,7 @@ const EVENTS = {
       .map(([key, value]) => `${nameOf(key)}: ${value}`)
       .join(', '),
   }),
-  'zpl-settings': () => ({ title: 'What ZPL had set was put back', details: 'An example has ended' }),
+  'zpl-settings': () => ({ title: 'What ZPL had set was reset or put back', details: 'For an example' }),
   roll: ({ labels }) => ({ title: 'New roll', details: labels === null ? 'Endless' : plural(labels, 'label') }),
   'label-taken': () => ({ title: 'Label taken' }),
   'start-print': () => ({ title: 'Start signal' }),

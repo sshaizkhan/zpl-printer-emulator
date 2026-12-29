@@ -1,8 +1,22 @@
+const { errors, status, warnings } = require('../../core/flags.json');
+
 const SIZE = ['width', 'height', 'unit'];
+const ENDLESS = { rollSize: null, labelsLeft: null };
+const DRAIN_MS = 3000;
+const isSet = (value) => value !== null && value !== undefined;
+
+// How an example starts on every printer, besides an endless roll and nothing that ZPL has set
+const UNDISTURBED = {
+  ...Object.fromEntries([...status, ...errors, ...warnings].map(({ key }) => [key, false])),
+  disableHqes: false,
+  labelSensor: false,
+  simulateSpeed: false,
+};
 
 /**
- * The settings that examples change while pages play them. What they were before is remembered, and put back when the
- * last page that plays an example on the printer has ended it, or is gone. What somebody else changes meanwhile stays.
+ * The settings that examples change while pages play them, and the roll. An example starts without anything that could
+ * disturb it. What was there before is remembered, and put back when the last page that plays an example on the printer
+ * has ended it, or is gone. What somebody else changes meanwhile stays.
  * What ZPL has set for later labels is put back too, whoever has sent it, because nobody can tell that apart.
  */
 class ExampleSettings {
@@ -18,10 +32,19 @@ class ExampleSettings {
       this.changed.set(printer, { pages: new Set(), before: {}, zpl: printer.zplSettings });
     }
     const { pages, before } = this.changed.get(printer);
-    pages.add(page);
-    await printer.configure(changes, (settings, current) => {
+    const remember = (settings, current) => {
       for (const key of Object.keys(settings)) if (!(key in before)) before[key] = current[key];
-    });
+    };
+    const isStart = !pages.has(page);
+    pages.add(page);
+    if (isStart) {
+      printer.restoreZplSettings();
+      if (isSet(printer.settings.labelsLeft)) {
+        remember(ENDLESS, printer.settings);
+        printer.setRoll(ENDLESS);
+      }
+    }
+    await printer.configure(isStart ? { ...UNDISTURBED, ...changes } : changes, remember);
   }
 
   /** A page has ended its example, or is gone. */
@@ -29,15 +52,32 @@ class ExampleSettings {
     for (const [printer, { pages, before, zpl }] of this.changed) {
       if (!pages.delete(page) || pages.size) continue;
       try {
-        await printer.restore(before);
-        if (!pages.size) printer.restoreZplSettings(zpl);
+        await this._printWaiting(printer, before);
+        if (pages.size) continue;
+        const { rollSize, labelsLeft, ...settings } = before;
+        await printer.restore(settings);
+        if (pages.size) continue;
+        printer.restoreZplSettings(zpl);
+        if ('labelsLeft' in before) printer.setRoll({ rollSize, labelsLeft });
       } finally {
         if (!pages.size) this.changed.delete(printer); // or else another example has started meanwhile
       }
     }
   }
 
-  /** Somebody else has changed settings of a printer. current: all of them until now */
+  // An example that is stopped while its labels wait would leave them for the next roll. Not for ever, because others can
+  // print too.
+  async _printWaiting(printer, before) {
+    if (!printer.printStatus.waiting) return;
+    const holds = Object.entries(UNDISTURBED).filter(([key]) => key in before); // not what somebody else has set
+    await printer.configure(Object.fromEntries(holds), () => {});
+    let timer;
+    const timeout = new Promise((resolve) => (timer = setTimeout(resolve, DRAIN_MS)));
+    await Promise.race([printer.virtual.printing, timeout]);
+    clearTimeout(timer);
+  }
+
+  /** Somebody else has changed settings of a printer, or its roll. current: all of them until now */
   keep(printer, settings, current) {
     const before = this.changed.get(printer)?.before ?? {};
     const keys = Object.keys(settings);

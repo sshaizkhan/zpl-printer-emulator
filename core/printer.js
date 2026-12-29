@@ -142,6 +142,7 @@ class VirtualPrinter extends EventEmitter {
       nextJob: () => ++this.jobCount,
       receive: (...job) => this.dispatcher.receive(...job),
     });
+    this.firstZplSettings = this.zplSettings;
     this._remember(memory);
   }
 
@@ -207,8 +208,8 @@ class VirtualPrinter extends EventEmitter {
     return { media, prefixes, sgd };
   }
 
-  /** Go back to earlier zplSettings. */
-  restoreZplSettings(settings) {
+  /** Go back to earlier zplSettings, or else to those at the start. */
+  restoreZplSettings(settings = this.firstZplSettings) {
     if (JSON.stringify(settings) === JSON.stringify(this.zplSettings)) return;
     for (const [name, values] of Object.entries(settings)) {
       Object.assign(name === 'sgd' ? this.commands.sgd.values : this.commands[name], values);

@@ -27,7 +27,8 @@ const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_M
  * Events:
  * - message (name, data): something the web clients should hear about, see docs/api.md
  * - settings-changed: the settings must be saved
- * - configured (settings, before): somebody has changed these settings, and they are saved next. Not for an example
+ * - configured (settings, before): somebody has changed these settings or the roll, and they are saved next. Not for an
+ *   example
  * - files-changed: storedFiles must be saved
  * - waiting-changed (hasLabels): waitingLabels must be saved, or an empty list
  * - label: a label was printed
@@ -125,6 +126,7 @@ class HostedPrinter extends EventEmitter {
     return this.virtual.zplSettings;
   }
 
+  /** Without settings, nothing is set, as at the start. */
   restoreZplSettings(settings) {
     this.virtual.restoreZplSettings(settings);
   }
@@ -135,7 +137,14 @@ class HostedPrinter extends EventEmitter {
     const size = !isSet(labels) ? null : refuseInvalid(() => parseWhole('labels', labels, LIMITS.rollSize));
     if (size === null) this._refuse(400, isSet(left) && 'left needs a roll: send how many labels it has, too');
     const isUsed = left !== undefined && size !== null;
-    this.virtual.refill(size, isUsed ? refuseInvalid(() => parseWhole('left', left, size)) : size);
+    const roll = { rollSize: size, labelsLeft: isUsed ? refuseInvalid(() => parseWhole('left', left, size)) : size };
+    this.emit('configured', roll, this.settings);
+    this.setRoll(roll);
+  }
+
+  /** The same for an example, with a roll that is valid. */
+  setRoll({ rollSize = null, labelsLeft = null }) {
+    this.virtual.refill(rollSize, labelsLeft);
   }
 
   /** Take the label that peels off. With an ID, only this one. */

@@ -27,6 +27,7 @@
 - `~HM` and `memory.ram_free` tell what is free on drive `R:`.
 - The filter of the diagnostics still names the connection when its events are cleared. All events of a job tell which connection has sent it, so labels of a large TCP job are no longer listed as "Not over TCP".
 - Warnings and errors stay on the screen when many "Label saved" messages follow.
+- An example of the web app looks the same on every printer: with an empty roll, with the label sensor, and after a `^POI` or `^LH` too. All of this is as before when the example ends, and none of its labels are left waiting.
 - A recording that ends just before a full printer resets a connection can be replayed.
 - `^A` without a height, such as `^A0N`, has the size of the last `^CF`, as Zebra describes it. It was printed 9 dots high.
 - `^FR` counts for a graphic also when it comes after it in the field, as it does for texts.

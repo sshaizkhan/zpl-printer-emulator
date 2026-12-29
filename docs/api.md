@@ -543,5 +543,5 @@ Changed settings and the odometer start again when the emulator is restarted.
 
 The web app sends two events while it plays an example. The server answers both with `{}`, or with an `error`:
 
-- `example-settings` (printer ID, settings) — Change settings for as long as the example runs. They are not saved
-- `example-end` — Put the settings back, except those that somebody else has changed meanwhile, for example with `/api/config`. These are saved. What ZPL has set for later labels is as before the example, also what other clients have sent meanwhile. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one
+- `example-settings` (printer ID, settings) — Change settings for as long as the example runs. They are not saved. The first one also starts the example: it switches off all faults, `labelSensor`, `simulateSpeed` and `disableHqes`, puts in an endless roll, and resets what ZPL has set for later labels
+- `example-end` — Print what still waits, and put the settings and the roll back, except what somebody else has changed meanwhile, for example with `/api/config` or `/api/roll`. That is saved. What ZPL has set for later labels is as before the example, also what other clients have sent meanwhile. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one

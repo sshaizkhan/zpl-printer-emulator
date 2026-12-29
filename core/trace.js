@@ -23,7 +23,7 @@
  * - not-saved { job, label, copy, message }  why a printed copy was not saved to disk
  * - status { waiting, heldBy, ... }          what stops the printer, or that it goes on
  * - settings { by, changes }                 by: "user", "printer" or "scenario"
- * - zpl-settings { settings }               what ZPL had set for later labels was put back, see zplSettings of the printer
+ * - zpl-settings { settings }               what ZPL has set for later labels is as before again, see zplSettings of the printer
  * - roll { labels, left }, label-taken { id }, start-print, scenario { scenario }, scenario-cancelled
  */
 const defaults = require('./defaults');
