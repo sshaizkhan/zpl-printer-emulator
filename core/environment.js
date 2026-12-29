@@ -37,6 +37,9 @@ const VARIABLES = {
   ZPL_REWIND_FAULT: 'zplRewindFault',
 };
 
+// All that the web server reads
+const SERVER_VARIABLES = [...Object.keys(VARIABLES), 'CONFIG_DIR', 'LABELARY_URL', 'PASSWORD'];
+
 const UNITS = { in: '1', cm: '2', mm: '3' };
 
 /**
@@ -48,9 +51,9 @@ function readEnvironment(env, settings) {
   const changes = Object.fromEntries(given.map(([name, setting]) => [setting, env[name]]));
   if (Object.hasOwn(UNITS, changes.unit)) changes.unit = UNITS[changes.unit];
   const nameOf = (setting) => Object.keys(VARIABLES).find((name) => VARIABLES[name] === setting);
-  const result = { ...settings, ...parseSettings(changes, settings, nameOf) };
+  const result = { ...settings, ...parseSettings(changes, settings, { nameOf }) };
   if (env.ROLL_SIZE) result.labelsLeft = result.rollSize;
   return result;
 }
 
-module.exports = { UNITS, VARIABLES, readEnvironment };
+module.exports = { SERVER_VARIABLES, UNITS, VARIABLES, readEnvironment };

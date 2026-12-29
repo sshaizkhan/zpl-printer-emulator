@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { after, test } = require('node:test');
 const { defaults } = require('../../core');
-const { VARIABLES, readEnvironment } = require('../../core/environment');
+const { SERVER_VARIABLES, readEnvironment } = require('../../core/environment');
 const { ZplPrinter } = require('../../js-client');
 const { findFiles } = require('../find-files');
 const { annotation, codeQuality, summary } = require('../report');
@@ -85,6 +85,52 @@ test('patterns find files', () => {
   assert.throws(() => findFiles(folder, ['labels/*.prn']), /No file matches labels\/\*\.prn/);
 });
 
+test('a link counts like the file or the folder that it leads to', { skip: process.platform === 'win32' }, (t) => {
+  const root = path.join(folder, 'links');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const name of ['labels/deep', 'shared/labels']) fs.mkdirSync(path.join(root, name), { recursive: true });
+  fs.writeFileSync(path.join(root, 'cut.zpl'), '');
+  fs.writeFileSync(path.join(root, 'shared/labels/own.zpl'), '');
+  for (const [name, target] of [
+    ['labels/link.zpl', '../cut.zpl'],
+    ['labels/shared', '../shared'],
+    ['labels/deep/up', '..'], // these lead back
+    ['labels/self', 'self'],
+    ['shared/here', '.'],
+    ['shared/labels/all', '../../labels'],
+    ['labels/gone.zpl', 'nothing'],
+  ])
+    fs.symlinkSync(target, path.join(root, name));
+
+  assert.deepEqual(findFiles(root, ['labels/link.zpl']), ['labels/link.zpl']);
+  assert.deepEqual(findFiles(root, ['labels/*.zpl']), ['labels/link.zpl']);
+  assert.deepEqual(findFiles(root, ['labels/**/*.zpl']), ['labels/link.zpl', 'labels/shared/labels/own.zpl']);
+  assert.deepEqual(findFiles(root, ['shared/here/here/*/own.zpl']), ['shared/here/here/labels/own.zpl']);
+  assert.throws(() => findFiles(root, ['labels/gone.zpl']), /No file matches/);
+});
+
+test('only the folders that a pattern can match are read', (t) => {
+  const { readdirSync } = fs;
+  const read = [];
+  t.mock.method(fs, 'readdirSync', (name, ...args) => {
+    read.push(path.relative(folder, name).replaceAll('\\', '/'));
+    return readdirSync(name, ...args);
+  });
+  for (const [pattern, expected] of [
+    ['labels/*.zpl', ['', 'labels']],
+    ['./labels/*.zpl', ['', 'labels']],
+    ['lab*/d??p/*.zpl', ['', 'labels', 'labels/deep']],
+    ['labels/**', ['', 'labels', 'labels/deep']],
+    ['labels/**.zpl', ['', 'labels', 'labels/deep']],
+    ['readme.txt', ['']],
+    ['{labels/deep,labels}/error.zpl', ['', '', 'labels', 'labels', 'labels/deep']],
+  ]) {
+    read.length = 0;
+    findFiles(folder, [pattern]);
+    assert.deepEqual(read.sort(), expected, pattern);
+  }
+});
+
 test('alternatives in braces are patterns too', () => {
   const names = [
     'labels/bad.zpl',
@@ -158,6 +204,14 @@ test('a wrong input or no matching file fails the step', async () => {
   assert.equal(wrong.code, 1);
   assert.match(wrong.log, /::error .*density must be 6, 8, 12, 24, not "7"/);
 
+  for (const start of [true, false]) {
+    const inches = await runAction({ start, width: 101, height: 152, files: 'labels/good.zpl' });
+    assert.equal(inches.code, 1);
+    assert.match(inches.log, /::error .*width must be above 0 and at most 15 inches, not 101\. Is the unit right\?/);
+  }
+  const mm = await runAction({ width: 101, height: 152, unit: 'mm', files: 'labels/good.zpl' });
+  assert.equal(mm.code, 0, mm.log);
+
   const none = await runAction({ files: 'nothing/*.zpl' });
   assert.equal(none.code, 1);
   assert.match(none.log, /::error .*No file matches nothing/);
@@ -185,7 +239,15 @@ test('the printer keeps running for the next steps', async () => {
 });
 
 // As a workflow or job can have them for an application
-const OTHERS = { PROFILE: 'release', MODEL: 'T', ROLL_SIZE: '1', IS_ON: 'false', ZPL_PAPER_OUT: 'true', PASSWORD: 'x' };
+const OTHERS = {
+  LABELARY_URL: 'http://127.0.0.1:1',
+  PROFILE: 'release',
+  MODEL: 'T',
+  ROLL_SIZE: '1',
+  IS_ON: 'false',
+  ZPL_PAPER_OUT: 'true',
+  PASSWORD: 'x',
+};
 
 test('the printer does not take its settings from the variables of the workflow', async () => {
   const [port, apiPort] = [await freePort(), await freePort()];
@@ -204,6 +266,9 @@ test('the printer does not take its settings from the variables of the workflow'
       name: configs.name,
     };
     assert.deepEqual(configs, { ...expected, ...own });
+    // Labelary would get the label
+    net.connect(port, '127.0.0.1').end(files['labels/good.zpl']);
+    await new ZplPrinter(outputs.url).waitForLabel({ text: 'Hello' });
   } finally {
     process.kill(Number(outputs.pid));
   }
@@ -231,10 +296,10 @@ test('the printer of GitLab CI only has the settings of the template', () => {
   );
   const inputs = { WIDTH: '4', HEIGHT: '6', UNIT: 'in', DENSITY: '8' };
   for (const name of Object.keys(inputs)) assert.match(ofService[name], /^\$\[\[ inputs\.\w+ \]\]$/);
-  const ofJob = Object.fromEntries([...Object.keys(VARIABLES), 'CONFIG_DIR'].map((name) => [name, 'of the job']));
+  const ofJob = Object.fromEntries(SERVER_VARIABLES.map((name) => [name, 'of the job']));
   // The web app itself reads PORT, for its own port
-  const { PORT, PASSWORD, CONFIG_DIR, ...env } = { ...ofJob, ...ofService, ...inputs };
-  assert.deepEqual([PORT, PASSWORD, CONFIG_DIR], ['4000', '', '/app/config']);
+  const { PORT, PASSWORD, CONFIG_DIR, LABELARY_URL, ...env } = { ...ofJob, ...ofService, ...inputs };
+  assert.deepEqual([PORT, PASSWORD, CONFIG_DIR, LABELARY_URL], ['4000', '', '/app/config', '']);
   assert.deepEqual(readEnvironment(env, defaults), { ...defaults, isOn: true, path: '/app/labels' });
 });
 
@@ -265,6 +330,15 @@ test('in GitLab, warnings fail the job only if wanted', async () => {
   assert.equal((await runGitLab({ files: 'labels/wide.zpl' })).code, 0);
   assert.equal((await runGitLab({ files: 'labels/wide.zpl', fail_on: 'warning' })).code, 1);
   assert.equal(readReport().length, 1);
+});
+
+test('in GitLab, a size that cannot be printed fails the job', async () => {
+  const size = { width: 101, height: 152, files: 'labels/good.zpl' };
+  assert.deepEqual(await runGitLab(size), {
+    code: 1,
+    log: 'error: width must be above 0 and at most 15 inches, not 101. Is the unit right?\n',
+  });
+  assert.equal((await runGitLab({ ...size, unit: 'mm' })).code, 0);
 });
 
 test('in GitLab, no files fail the job', async () => {

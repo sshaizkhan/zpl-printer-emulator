@@ -30,7 +30,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | POST | `/api/logout` | Log the browser out |
 | GET | `/api/commands` | List the commands of ZPL: `[{ "name": "^LH", "label": "Origin of the label", "parameters": [{ "name": "x position", "expected": "a number from 0 to 32000" }, ...] }]` |
 | GET | `/api/printers` | List all printers and get state |
-| POST | `/api/printers` | Add a new printer, with a `name` if you like. It gets the first port from 9100 that no printer or other program uses |
+| POST | `/api/printers` | Add a new printer, with a `name` if you like. It gets the first port from 9100 that no printer or other program uses. The server holds it until the printer is started, for up to 10 seconds |
 | DELETE | `/api/printers/:printerId` | Remove a printer (requires at least one remaining) |
 | GET | `/api/printers/:printerId/config` | Get printer config |
 | POST | `/api/printers/:printerId/config` | Update printer config |
@@ -240,7 +240,9 @@ While a fault is set, the printer accepts labels but does not print them. `/api/
 
 `saveErrors` is there when labels could not be saved to disk, for example because the folder is not writable. It lists the reasons since the labels were last cleared, the newest first. They are also in the log of the server, and as `not-saved` in the [diagnostics](#diagnostics). `print` does not fail then, because the label is printed.
 
-Waiting labels survive a restart of the emulator, also in headless mode: they still wait if the fault is still set, and are printed otherwise. They are kept in the folder `waiting-labels` beside the settings file. If the emulator is killed while it prints them, the last label can be printed again.
+It also has a reason that starts with `Settings not saved`, for every printer, for as long as the settings file cannot be written. The settings count, but are lost when the emulator is restarted.
+
+Waiting labels survive a restart of the emulator, also in headless mode: they still wait if the fault is still set, and are printed otherwise. They are kept in the folder `waiting-labels` beside the settings file. If the emulator is killed while it prints them, the labels of the last moment are printed again, which can be 25 or more at full speed: what is left is only saved a few times a second.
 
 When the emulator is asked to stop, as with Ctrl + C or `docker stop`, it finishes the copy that is being printed, and keeps the others for the next start in the same way, with the complete labels that had just arrived. Only headless mode without [print speed](#print-speed) goes on for up to 5 seconds before that, because nobody may start it again.
 
@@ -274,7 +276,7 @@ curl -X POST localhost:4000/api/roll -H 'Content-Type: application/json' -d '{"l
 
 Each printed copy takes one label. After the last one the printer is out of paper: the other labels wait, `heldBy` has `labelsLeft`, and `~HS` and `~HQES` report it. `/api/status` has the number in `labelsLeft`.
 
-Send `/api/roll` again for a new roll. Without `labels`, it has as many as the one before, and `null` is endless again. `left` puts in one that was used, as in `{"labels":500,"left":20}`. That does not clear other faults. A restart does not add paper: `labelsLeft` and the waiting labels are kept, and a batch goes on where it stopped. Settings that are sent to `/api/config` do not change the roll either.
+Send `/api/roll` again for a new roll. Without `labels`, it has as many as the one before, and `null` is endless again. `left` puts in one that was used, as in `{"labels":500,"left":20}`, but not an endless one. That does not clear other faults. A restart does not add paper: `labelsLeft` and the waiting labels are kept, and a batch goes on where it stopped. In headless mode, another `ROLL_SIZE` is a new roll. Settings that are sent to `/api/config` do not change the roll either.
 
 ## Print speed
 
@@ -536,4 +538,4 @@ Changed settings and the odometer start again when the emulator is restarted.
 The web app sends two events while it plays an example. The server answers both with `{}`, or with an `error`:
 
 - `example-settings` (printer ID, settings) — Change settings for as long as the example runs. They are not saved
-- `example-end` — Put the settings back. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one
+- `example-end` — Put the settings back, except those that somebody else has changed meanwhile, for example with `/api/config`. These are saved. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one

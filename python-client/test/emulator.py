@@ -1,5 +1,6 @@
 """What the tests share: the real server, with labels rendered offline."""
 
+import json
 import os
 import shutil
 import socket
@@ -38,9 +39,12 @@ def send_tcp(port, zpl):
 
 class EmulatorTestCase(unittest.TestCase):
     @classmethod
-    def start_server(cls, **variables):
+    def start_server(cls, settings=None, **variables):
+        """settings: of a printer that it has saved, such as by an older version"""
         folder = tempfile.mkdtemp(prefix="zpl-client-")
         cls.addClassCleanup(shutil.rmtree, folder, ignore_errors=True)
+        if settings:
+            (Path(folder) / "config.json").write_text(json.dumps({"printers": [settings]}))
         port = free_port()
         env = {**os.environ, "PORT": str(port), "CONFIG_DIR": folder, "PASSWORD": "", "LABELARY_URL": "", **variables}
         server = subprocess.Popen(

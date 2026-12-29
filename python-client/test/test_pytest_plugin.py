@@ -271,6 +271,47 @@ def test_clean(zpl_printer):
         # Only the labels that were printed as usual are saved, not those that waited
         self.assertEqual(len(list(saved.iterdir())), 3)
 
+    def test_a_profile_counts_with_and_without_an_existing_printer(self):
+        tests = """
+@pytest.mark.zpl_printer(profile="generic-300dpi")
+def test_profile(zpl_printer):
+    config = zpl_printer.config()
+    assert (config["profile"], config["density"]) == ("generic-300dpi", "12")
+
+@pytest.mark.zpl_printer(profile="generic-300dpi", density="8")
+def test_own_density(zpl_printer):
+    assert zpl_printer.config()["density"] == "8"
+
+def test_default(zpl_printer):
+    assert zpl_printer.config()["density"] == "8"
+"""
+        before = self.first.config()
+        for options in ((), ("--zpl-attach=printer-1",)):
+            with self.subTest(options):
+                outcomes, output = self.pytest(tests, *options)
+                self.assertEqual(outcomes, {"passed": 3}, output)
+        self.assertEqual(self.first.config(), before)
+
+    def test_an_existing_printer_gets_settings_back_that_a_newer_version_refuses(self):
+        old = {"id": "printer-1", "name": "Old", "width": "16", "height": "40", "unit": "mm", "host": HOST}
+        old |= {"port": str(free_port()), "isOn": True, "keepTcpSocket": False}
+        url = self.start_server(settings=old)
+        printer = ZplPrinter(url).ready()
+        before = printer.config()
+        tests = """
+@pytest.mark.zpl_printer(width=2, height=1, unit="1")
+def test_size(zpl_printer):
+    zpl_printer.print(order(1))
+    assert zpl_printer.wait_for_label().width == 2
+
+def test_same(zpl_printer):
+    assert zpl_printer.config()["width"] == "16"
+"""
+        outcomes, output = self.pytest(tests, f"--zpl-url={url}", "--zpl-attach=printer-1")
+        self.assertEqual(outcomes, {"passed": 2}, output)
+        self.assertEqual({**printer.config(), "isOn": True}, before)
+        self.assertEqual(before["width"], "16")
+
     def test_an_existing_printer_has_paper_for_each_test_and_gets_its_roll_back(self):
         self.addCleanup(self.first.configure, labelSensor=False, simulateSpeed=False)
         self.addCleanup(self.first._request, "POST", "/roll", {"labels": None})

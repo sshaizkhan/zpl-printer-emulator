@@ -1,23 +1,10 @@
-const net = require('net');
 const { newPrinter, parseSettings } = require('../../core');
 const { ExampleSettings } = require('./example-settings');
+const { holdPort } = require('./held-port');
 const { HostedPrinter } = require('./hosted-printer');
 const { HttpError, refuseInvalid } = require('./http-error');
 
 const MAX_BUSY_PORTS = 1000;
-
-/** Whether no program listens at this port. Other problems are told when the printer is started. */
-function isFree({ host, port }) {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.on('error', ({ code }) => resolve(code !== 'EADDRINUSE' && code !== 'EACCES')); // Windows reserves some
-    server.on('listening', () => {
-      server.on('close', () => resolve(true));
-      server.close();
-    });
-    server.listen(Number(port), host);
-  });
-}
 
 /**
  * Every printer of the server. store keeps their settings, stored files and waiting labels, and
@@ -43,23 +30,25 @@ class Printers {
     return printer;
   }
 
-  /** Add a printer on the first port from 9100 that is free, also of other programs. */
+  /** Add a printer on the first port from 9100 that is free, also of other programs. It is held until the start. */
   async add(requested) {
     const { name } = refuseInvalid(() => parseSettings({ name: requested ?? undefined }));
     const busyPorts = [];
-    let freePort = null;
+    let held = null;
     for (;;) {
       // Others can be added while a port is tried, so this is worked out again each time
       const settings = newPrinter(this._settings(), { ...this.store.defaults, name }, busyPorts);
       const { port } = settings;
-      if (port === freePort) {
+      if (port === held?.port) {
         const printer = this._host(settings);
+        printer.heldPort = held;
         this._listChanged();
         return printer;
       }
+      held?.release();
       if (busyPorts.length === MAX_BUSY_PORTS) throw new HttpError(409, 'No port is free for another printer');
-      if (await isFree(settings)) freePort = port;
-      else busyPorts.push(Number(port));
+      held = await holdPort(settings);
+      if (!held) busyPorts.push(Number(port));
     }
   }
 
@@ -76,6 +65,7 @@ class Printers {
 
   /** Start the printers that were on when the server was stopped, and print what no fault holds any more. */
   startAll() {
+    if (!this.store.exists()) this._save(); // the variables of a container only count at the first start
     for (const { settings, virtual } of this.list) {
       if (settings.isOn) virtual.start();
       virtual.update();
@@ -112,6 +102,7 @@ class Printers {
       waiting: waiting.load(settings.id),
     });
     printer.on('message', this.broadcast);
+    printer.on('configured', (...change) => this.examples.keep(printer, ...change));
     printer.on('settings-changed', () => this._save());
     printer.on('files-changed', () => files.save(settings.id, () => printer.storedFiles));
     printer.on('waiting-changed', () => waiting.save(settings.id, () => printer.waitingLabels));
@@ -128,7 +119,12 @@ class Printers {
   }
 
   _save() {
-    this.store.save(this.list.map((printer) => this.examples.before(printer)));
+    const { store, list } = this;
+    store.save(list.map((printer) => this.examples.before(printer)));
+    for (const printer of list) printer.settingsError = store.saveError;
+    if (store.saveError) {
+      this.broadcast('notification', { text: store.saveError, type: 'error', timestamp: Date.now() });
+    }
   }
 
   _listChanged() {

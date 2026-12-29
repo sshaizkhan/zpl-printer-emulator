@@ -10,6 +10,7 @@ const { findProblem } = require('./scenario');
 const { Recorder } = require('./recording');
 const { findRecordingProblem } = require('./recording-problem');
 const { replay } = require('./replay');
+const { PrinterFiles } = require('./printer-files');
 const { Timeline } = require('./timeline');
 const { newPrinter, unescapeZpl } = require('./helpers');
 const { render } = require('./render');
@@ -20,6 +21,7 @@ const defaults = require('./defaults');
 
 module.exports = {
   LIMITS,
+  PrinterFiles,
   Recorder,
   StoredFiles,
   Timeline,

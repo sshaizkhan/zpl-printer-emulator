@@ -18,12 +18,11 @@ afterEach(() => printers.list.forEach((printer) => printer.remove()));
 const listed = (key) => printers.list.map(({ settings }) => settings[key]);
 
 /** Takes the first free port from this one on, as another program. */
-async function take(t, port) {
+async function take(t, port, host = '0.0.0.0') {
   const server = net.createServer();
   t.after(() => server.close());
-  server.on('error', () => server.listen(++port, '0.0.0.0'));
-  server.listen(port, '0.0.0.0');
-  await once(server, 'listening');
+  server.on('error', () => server.listen(++port, host));
+  await new Promise((resolve) => server.on('listening', resolve).listen(port, host));
   return port;
 }
 
@@ -65,4 +64,37 @@ test('without a free port, no printer is added', async (t) => {
   });
   await assert.rejects(printers.add(), { status: 409, message: /No port is free/ });
   assert.equal(printers.list.length, 1);
+});
+
+test('a new printer does not get a port that a program only uses at 127.0.0.1', async (t) => {
+  const taken = await take(t, 9101, '127.0.0.1');
+  const { createServer } = net;
+  // On macOS and Windows, another program can listen at 0.0.0.0 then
+  t.mock.method(net, 'createServer', (...args) => {
+    const server = createServer(...args);
+    const listen = server.listen.bind(server);
+    server.listen = (port, host) => listen(host === '0.0.0.0' && port === taken ? 0 : port, host);
+    return server;
+  });
+  for (;;) {
+    const port = Number((await printers.add()).settings.port);
+    assert.notEqual(port, taken);
+    if (port > taken) break;
+  }
+});
+
+test('the port of a new printer is kept until it is started, moved or removed', async (t) => {
+  const isTaken = async (port) => (await take(t, Number(port))) !== Number(port);
+  const [started, moved, removed] = [await printers.add(), await printers.add(), await printers.add()];
+  for (const { settings } of [started, moved, removed]) assert.equal(await isTaken(settings.port), true);
+  await started.start();
+  // The port is that of the printer from now on
+  await started.start();
+  await assert.rejects(started.configure({ host: '192.0.2.1' }), { status: 409 });
+  const client = net.connect(started.settings.port, '127.0.0.1');
+  client.end('~HI'); // it still gets its reply
+  assert.match(String((await once(client, 'data'))[0]), /ZPL-EMULATOR/);
+  await moved.configure({ port: '1' });
+  printers.remove(removed.id);
+  for (const { heldPort } of [started, moved, removed]) assert.equal(heldPort.take(), undefined);
 });

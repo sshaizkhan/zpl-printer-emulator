@@ -6,6 +6,7 @@
 **/*.log
 **/stored-files
 **/waiting-labels
+**/roll
 **/config.json
 out
 docs

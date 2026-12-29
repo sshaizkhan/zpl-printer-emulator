@@ -175,3 +175,32 @@ test('it prints a queue before it ends, or only one copy if printing takes time'
     Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(3, '0'))
   );
 });
+
+test('a restart does not add paper, but another roll does', { skip: windows }, async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-headless-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const labels = path.join(folder, 'labels');
+  const variables = { SAVE_LABELS: 'true', LABELS_PATH: labels, ROLL_SIZE: '2' };
+  const count = () => (fs.existsSync(labels) ? fs.readdirSync(labels).length : 0);
+  /** Starts, prints, and tells how many labels came out until the end. */
+  const print = async (settings, zpl = '~HI') => {
+    const before = count();
+    const server = await start(t, folder, { ...variables, ...settings });
+    await server.send(zpl);
+    await server.stop();
+    return count() - before;
+  };
+  assert.equal(await print({}, '^XA^FO9,9^GB9,9,9^FS^PQ7^XZ~HI'), 2);
+  assert.equal(await print({}), 0);
+  assert.equal(await print({ ROLL_SIZE: '3' }), 3);
+  assert.equal(await print({ ROLL_SIZE: '3' }), 0);
+  assert.equal(await print({ ROLL_SIZE: '' }), 2); // an endless roll
+  assert.equal(await print({ ROLL_SIZE: '3' }, '^XA^FO9,9^GB9,9,9^FS^PQ9^XZ~HI'), 3);
+
+  const file = path.join(folder, 'config', 'roll', 'printer-1.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { roll: [{ rollSize: 3, labelsLeft: 0 }] });
+  for (const damaged of ['{', '{}', '{"roll":[null]}', '{"roll":[{"rollSize":3,"labelsLeft":"x"}]}']) {
+    fs.writeFileSync(file, damaged);
+    assert.equal(await print({ ROLL_SIZE: '1' }), 1, damaged);
+  }
+});

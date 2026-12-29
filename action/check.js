@@ -1,7 +1,7 @@
 /** Checks ZPL files, for the GitHub Action and for GitLab CI. */
 const fs = require('fs');
 const path = require('path');
-const { UNITS, VirtualPrinter, defaults } = require('../core');
+const { UNITS, VirtualPrinter, defaults, parseSettings } = require('../core');
 const { findFiles } = require('./find-files');
 const { countProblems } = require('./report');
 
@@ -19,12 +19,15 @@ function readCheckInputs() {
   return {
     files: (env.INPUT_FILES ?? '').split('\n').flatMap((line) => line.trim() || []),
     failOn: oneOf('fail-on', ['error', 'warning', 'never']),
-    paper: {
-      width: size('width'),
-      height: size('height'),
-      unit: UNITS[oneOf('unit', Object.keys(UNITS))],
-      density: oneOf('density', ['6', '8', '12', '24']),
-    },
+    paper: parseSettings(
+      {
+        width: size('width'),
+        height: size('height'),
+        unit: UNITS[oneOf('unit', Object.keys(UNITS))],
+        density: oneOf('density', ['6', '8', '12', '24']),
+      },
+      defaults
+    ),
   };
 }
 

@@ -106,9 +106,9 @@ This is a check in software. It does not replace a test with your printer and yo
 
 | Input | Default | Meaning |
 |---|---|---|
-| `files` | | ZPL files to check, one pattern per line. `*`, `**`, `?` and `{a,b}` work. It fails when a pattern matches no file |
+| `files` | | ZPL files to check, one pattern per line. `*`, `**`, `?` and `{a,b}` work. A link counts like the file or folder that it leads to. It fails when a pattern matches no file |
 | `fail-on` | `error` | What fails the step: `error`, `warning` (errors too) or `never` |
-| `width`, `height` | `4`, `6` | Size of the labels, for the check and the printer |
+| `width`, `height` | `4`, `6` | Size of the labels, for the check and the printer, at most 15 x 39 inches |
 | `unit` | `in` | Unit of the size: `in`, `cm` or `mm` |
 | `density` | `8` | Dots per mm: `6` (152 dpi), `8` (203 dpi), `12` (300 dpi) or `24` (600 dpi) |
 | `start` | `true` | `false` only checks the files |

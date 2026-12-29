@@ -2,26 +2,53 @@ const fs = require('fs');
 const path = require('path');
 const { StoredFiles, WaitingLabels, defaults: coreDefaults } = require('../../core');
 
-// Returns false for a file that Docker has mounted by itself: it can neither be renamed nor replaced
-function moveFile(from, to) {
+// EBUSY: Docker has mounted the file by itself. The others: only the file can be written, but not its folder
+const IRREPLACEABLE = ['EBUSY', 'EACCES', 'EPERM', 'EROFS'];
+
+/** Returns false if the file can neither be renamed nor replaced. */
+function tryToReplace(replace) {
   try {
-    fs.renameSync(from, to);
+    replace();
     return true;
   } catch (err) {
-    if (err.code === 'EBUSY') return false;
+    if (IRREPLACEABLE.includes(err.code)) return false;
     throw err;
   }
 }
 
+/** Write a file for the same users as the one that it replaces, as far as this user may. */
+function writeLike({ mode, uid, gid }, file, content) {
+  fs.writeFileSync(file, content, { mode: mode & 0o777 });
+  try {
+    fs.chmodSync(file, mode & 0o777); // without the umask
+    fs.chownSync(file, uid, gid);
+  } catch {
+    // It belongs to the user of the server then
+  }
+}
+
 // The old file is only replaced by a complete one, so that a full disk or a crash cannot damage it
-function replaceFile(file, content) {
-  const target = fs.existsSync(file) ? fs.realpathSync(file) : file; // a link stays one
+function writeSettings(file, content) {
+  const isLink = fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink();
+  // A link stays one, also if there is nothing yet where it leads
+  if (isLink && !fs.existsSync(file)) return fs.writeFileSync(file, content);
+
+  const target = isLink ? fs.realpathSync(file) : file;
+  const old = fs.statSync(target, { throwIfNoEntry: false });
   const copy = `${target}.tmp`;
   try {
-    fs.writeFileSync(copy, content);
-    if (!moveFile(copy, target)) fs.writeFileSync(target, content);
+    const isReplaced = tryToReplace(() => {
+      if (old) writeLike(old, copy, content);
+      else fs.writeFileSync(copy, content);
+      fs.renameSync(copy, target);
+    });
+    if (!isReplaced) fs.writeFileSync(target, content);
   } finally {
-    fs.rmSync(copy, { force: true });
+    try {
+      fs.rmSync(copy, { force: true });
+    } catch {
+      // What went wrong before is more important
+    }
   }
 }
 
@@ -33,6 +60,7 @@ function replaceFile(file, content) {
  */
 function createStore({ file, defaults: ownDefaults, firstPrinter }) {
   const defaults = { ...coreDefaults, ...ownDefaults };
+  let keepsDamaged = false; // the file itself
   const first = (settings) => ({ id: 'printer-1', name: 'Printer 1', ...defaults, ...settings });
 
   return {
@@ -40,6 +68,7 @@ function createStore({ file, defaults: ownDefaults, firstPrinter }) {
     files: new StoredFiles(path.join(path.dirname(file), 'stored-files')),
     waiting: new WaitingLabels(path.join(path.dirname(file), 'waiting-labels')),
     exists: () => fs.existsSync(file),
+    saveError: null, // why the settings are not saved
 
     /** Resolves once everything is written. Wait for this before the program ends. */
     async finish() {
@@ -61,23 +90,28 @@ function createStore({ file, defaults: ownDefaults, firstPrinter }) {
       return [first(firstPrinter)];
     },
 
-    /** Somebody may be able to repair the file, so it must not be overwritten. */
+    /** Somebody may be able to repair the file, so it must not be overwritten. Without a copy, nothing is saved. */
     keepDamaged() {
       const copy = `${file}.damaged-${Date.now()}`;
       try {
-        if (!moveFile(file, copy)) fs.copyFileSync(file, copy);
+        if (!tryToReplace(() => fs.renameSync(file, copy))) fs.copyFileSync(file, copy);
         console.error(`The damaged file is now ${copy}`);
       } catch (err) {
         console.error('Failed to keep the damaged file:', err.message);
+        keepsDamaged = true;
       }
     },
 
     save(printers) {
       try {
+        if (keepsDamaged)
+          throw new Error(`${file} is damaged, and cannot be copied. Repair or remove it, and start again`);
         fs.mkdirSync(path.dirname(file), { recursive: true });
-        replaceFile(file, JSON.stringify({ printers }, null, 2));
+        writeSettings(file, JSON.stringify({ printers }, null, 2));
+        this.saveError = null;
       } catch (err) {
         console.error('Failed to save the settings:', err.message);
+        this.saveError = `Settings not saved: ${err.message}`;
       }
     },
   };

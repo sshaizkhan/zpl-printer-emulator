@@ -3,6 +3,7 @@
 const path = require('path');
 const { setTimeout } = require('timers/promises');
 const {
+  PrinterFiles,
   StoredFiles,
   VirtualPrinter,
   WaitingLabels,
@@ -29,14 +30,25 @@ if (!configs.isOn) {
 // same ID and folders, so both can use the same CONFIG_DIR one after the other.
 const ID = 'printer-1';
 const folder = env.CONFIG_DIR || __dirname;
+const rollStore = new PrinterFiles(path.join(folder, 'roll'), { what: 'roll', delay: 200 });
 const store = new StoredFiles(path.join(folder, 'stored-files'));
 const labelStore = new WaitingLabels(path.join(folder, 'waiting-labels'));
 const files = store.load(ID);
 const waiting = labelStore.load(ID);
 
+// A restart does not add paper, but another ROLL_SIZE is a new roll
+const roll = rollStore.load(ID)?.[0];
+if (roll?.rollSize === configs.rollSize && Number.isInteger(roll.labelsLeft)) configs.labelsLeft = roll.labelsLeft;
+const saveRoll = () => {
+  const { rollSize, labelsLeft } = configs;
+  rollStore.save(ID, () => (rollSize === null ? [] : [{ rollSize, labelsLeft }]));
+};
+saveRoll();
+
 // There is no display, so labels are only processed when they are saved
 const printer = new VirtualPrinter(configs, { display: false, labelaryUrl: env.LABELARY_URL, files, waiting });
 printer.on('files-changed', () => store.save(ID, () => printer.storedFiles));
+printer.on('config-changed', saveRoll);
 printer.on('waiting-changed', () => labelStore.save(ID, () => printer.waitingLabels));
 
 printer.on('started', () => {
@@ -74,7 +86,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     // Print what does not take long, because nobody may start it again. The next start prints the rest.
     if (!isTruthy(configs.simulateSpeed)) await Promise.race([printer.printing, setTimeout(PATIENCE_MS)]);
     await printer.finish();
-    await Promise.all([store.saving, labelStore.saving]);
+    await Promise.all([store.saving, labelStore.saving, rollStore.saving]);
     process.exit(0);
   });
 }

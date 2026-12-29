@@ -66,12 +66,12 @@ class TcpServer {
     return open.map(({ number, counted, isKept }) => ({ connection: number, counted, isKept }));
   }
 
-  /** Resolves to null once listening, or to an error message if the port could not be opened. */
-  async start() {
+  /** See VirtualPrinter. */
+  async start(held) {
     if (this.server) return null;
-    const server = this._create();
+    const server = this._create(held);
     this.server = server;
-    const error = await listen(server, this.configs);
+    const error = held ? null : await listen(server, this.configs);
     if (!error) {
       this._started();
       return null;
@@ -140,9 +140,9 @@ class TcpServer {
     return new Connection(sock, ++this.connectionCount, { intake, configs, clock, events, counted, isKept }).number;
   }
 
-  _create() {
-    // A client that has finished sending still gets its replies, see Connection
-    const server = net.createServer({ allowHalfOpen: true }, (sock) => {
+  // allowHalfOpen: a client that has finished sending still gets its replies, see Connection
+  _create(server = net.createServer({ allowHalfOpen: true })) {
+    server.on('connection', (sock) => {
       if (this.server === server) this.accept(sock);
       else sock.destroy();
     });
