@@ -5,6 +5,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
 const { updateElectronApp } = require('update-electron-app');
+const { LABELS_PER_ROLL } = require('../core/roll');
 const { createStore } = require('../web/server/config-store');
 const { createWebServer } = require('../web/server/server');
 const { parseOldSettings } = require('./old-settings');
@@ -114,7 +115,7 @@ async function startServer() {
   const store = createStore({
     file: path.join(folder, 'printers.json'),
     defaults: { path: path.join(app.getPath('documents'), 'ZPL labels') },
-    firstPrinter: { isOn: true },
+    firstPrinter: { isOn: true, rollSize: LABELS_PER_ROLL, labelsLeft: LABELS_PER_ROLL },
   });
   if (!store.exists()) {
     const oldPrinters = await readOldSettings(store.defaults);

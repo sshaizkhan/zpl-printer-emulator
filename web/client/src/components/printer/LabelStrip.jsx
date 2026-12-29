@@ -8,10 +8,10 @@ const prefersStill = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 /**
  * The strip of labels that hangs out of the printer, newest first. A new label pushes the others down.
  * Labels taken from the end of the strip fall, because they were torn off or deleted.
- * onFeeding gets the number of labels that are not all the way out yet.
+ * onFeeding gets the number of labels that are not all the way out yet, and onFed how many pixels have come out.
  */
-export default function LabelStrip({ labels, onOpen, onFeeding }) {
-  const { stripRef, falling, onFallen, lastTorn } = useFeed(labels, onFeeding);
+export default function LabelStrip({ labels, onOpen, onFeeding, onFed }) {
+  const { stripRef, falling, onFallen, lastTorn } = useFeed(labels, onFeeding, onFed);
 
   return (
     <div className="strip-window">
@@ -64,7 +64,7 @@ export function Paper({ label, className = '' }) {
 }
 
 /** Moves the strip when labels are added to it or taken from it. */
-function useFeed(labels, onFeeding) {
+function useFeed(labels, onFeeding, onFed) {
   const stripRef = useRef(null);
   const [falling, setFalling] = useState([]);
   const [lastTorn, setLastTorn] = useState(null);
@@ -97,7 +97,9 @@ function useFeed(labels, onFeeding) {
       // Faster when many labels wait, slower for the last few pixels
       const target = Math.min(Math.max(SPEED, feed.inside * 1.5), feed.inside * 12 + 40);
       feed.speed += (target - feed.speed) * Math.min(1, seconds * 14);
-      feed.inside = Math.max(0, feed.inside - feed.speed * seconds);
+      const fed = Math.min(feed.inside, feed.speed * seconds);
+      feed.inside -= fed;
+      onFed(fed);
       place();
       if (feed.inside > 0) feed.frame = requestAnimationFrame(step);
       else stop();

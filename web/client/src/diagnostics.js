@@ -85,7 +85,7 @@ const EVENTS = {
       .join(', '),
   }),
   'zpl-settings': () => ({ title: 'What ZPL had set was reset or put back', details: 'For an example' }),
-  roll: ({ labels }) => ({ title: 'New roll', details: labels === null ? 'Endless' : plural(labels, 'label') }),
+  roll: ({ labels }) => ({ title: 'New roll', details: labels === null ? 'Infinite' : plural(labels, 'label') }),
   'label-taken': () => ({ title: 'Label taken' }),
   'start-print': () => ({ title: 'Start signal' }),
   scenario: ({ scenario }) => ({ title: 'Scenario started', details: scenario }),
