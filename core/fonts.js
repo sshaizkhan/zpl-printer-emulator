@@ -25,13 +25,14 @@ const heightFor = (font, width) => {
 };
 
 /**
- * Gives ^A and ^CF without a size the last one of ^CF, except for fonts P to V, which only have one size. ^CF with only
- * a width gets its height, because Labelize takes the one before.
+ * Gives ^A and ^CF without a size the last one of ^CF, except for fonts P to V, which only have one size unless ^CW gives
+ * the letter another font (renamed). ^CF with only a width gets its height, because Labelize takes the one before.
  */
-function completeSizes(zpl, dpmm) {
+function completeSizes(zpl, dpmm, renamed) {
   let unit = DOTS;
   let usual; // the height and the width of ^CF in dots, 0 for one that is not given
-  return zpl.replace(/\^(MU|CF|A[A-OW-Z\d@])([^^~]*)/gi, (command, code, parameters) => {
+  return zpl.replace(/\^(MU|CF|A[A-Z\d@])([^^~]*)/gi, (command, code, parameters) => {
+    if (/^A[P-V]$/i.test(code) && !renamed.has(code[1].toUpperCase())) return command;
     const [first, high, wide, ...others] = parameters.split(',');
     if (code.toUpperCase() === 'MU') {
       unit = followUnit(parameters, dpmm, unit);
@@ -56,9 +57,9 @@ function completeSizes(zpl, dpmm) {
  */
 function limitFonts(sent, dpmm, longest) {
   const limit = longest * LARGEST_IN_LABELS;
-  const zpl = completeSizes(sent, dpmm);
-  const hasFiles = /~D[BTUY]/i.test(zpl);
-  const renamed = new Set([...zpl.matchAll(/\^CW\s*([A-Z\d])/gi)].map(([, letter]) => letter.toUpperCase()));
+  const hasFiles = /~D[BTUY]/i.test(sent);
+  const renamed = new Set([...sent.matchAll(/\^CW\s*([A-Z\d])/gi)].map(([, letter]) => letter.toUpperCase()));
+  const zpl = completeSizes(sent, dpmm, renamed);
   let unit = DOTS;
   const toDots = (value) => Math.round(parseFloat(value) * unit.dots) || 0;
 

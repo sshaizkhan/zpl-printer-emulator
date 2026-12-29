@@ -19,6 +19,13 @@ async function assertFoundOn(printer, zpl, ...expected) {
   expected.forEach((pattern, i) => assert.match(found[i], pattern, zpl));
 }
 
+test('UTF-8 in codes needs ^CI28 too', async () => {
+  const field = '^FO10,10^A0N,30^FH^FDCaf';
+  await assertFound(inLabel(`${field}_C3_A9^FS`), /^warning .*Put \^CI28 before it.*"é"/);
+  for (const zpl of [`^CI28${field}_C3_A9^FS`, `${field}_82^FS`, '^FO9,9^BXN,5,200^FH^FD_C3_A9^FS'])
+    await assertFound(inLabel(zpl));
+});
+
 test('correct ZPL has no problems', async () => {
   for (const zpl of [
     inLabel('^CI28^FO50,50^A0N,60,60^FDCafé 1^FS'),

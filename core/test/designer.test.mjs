@@ -1045,12 +1045,12 @@ test('codes of ^FH that have not changed stay as they are written', async () => 
   };
   const add = (text) => `${text}!`;
   for (const [commands, change, shown, expected] of [
-    ['^FH^FDCaf_82 5 _D5^FS', add, 'Café 5 Õ', '^FH^FDCaf_82 5 _D5!^FS'],
-    ['^CI13^FH^FDCaf_82 5 _D5^FS', add, 'Café 5 Õ', '^CI13^FH^FDCaf_82 5 _D5!^FS'],
+    ['^FH^FDCaf_82 5 _D5^FS', add, 'Café 5 ı', '^FH^FDCaf_82 5 _D5!^FS'],
+    ['^CI13^FH^FDCaf_82 5 _D5^FS', add, 'Café 5 ı', '^CI13^FH^FDCaf_82 5 _D5!^FS'],
     ['^CI13^FO1,1^BCN,50^FH^FDCaf_82^FS', add, 'Café', '^CI13^FO1,1^BCN,50^FH^FDCaf_82!^FS'],
     ['^FH^FN1^FDCaf_82^FS', add, 'Café', '^FH^FN1^FDCaf_82!^FS'],
     ['^FH^SNCaf_82_2C1,1,Y^FS', add, 'Café,1', '^FH^SNCaf_82_2C1!,1,Y^FS'],
-    ['^FH#^FD#82#83#D5^FS', (text) => text.replace('â', '^'), 'éâÕ', '^FH#^FD#82#5E#D5^FS'],
+    ['^FH#^FD#82#83#D5^FS', (text) => text.replace('â', '^'), 'éâı', '^FH#^FD#82#5E#D5^FS'],
     ['^CI28^FH^FD_D5_E2_82_AC^FS', add, '\xd5\xe2\x82\xac', '^CI28^FH^FD_D5_E2_82_AC!^FS'],
     [
       '^FH^FD_C3_A9_5E{{a_b}}_7E^FS',
@@ -1067,7 +1067,8 @@ test('codes of ^FH that have not changed stay as they are written', async () => 
   // The characters are those that are printed
   for (const data of ['_82_8E_D5', '_82_C3_B1', '_E1']) {
     const [, field] = only(`^FO20,20^A0N,50^FH^FD${data}^FS`);
-    assert.deepEqual(await print(field.zpl), await print(`^XA^FO20,20^A0N,50^FD${edit.readContent(field)}^FS^XZ`));
+    const plain = `^XA^CI28^FO20,20^A0N,50^FD${edit.readContent(field)}^FS^XZ`;
+    assert.deepEqual(await print(field.zpl), await print(plain));
   }
 });
 

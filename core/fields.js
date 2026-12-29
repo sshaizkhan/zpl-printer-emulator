@@ -58,6 +58,7 @@ function barcodeData(type, data, mode) {
 function fields(zpl, density = 8) {
   const found = [];
   let unit = DOTS;
+  let charset = '0';
   const toDots = (value) => Math.round(parseFloat(value) * unit.dots) || 0;
   for (const tokens of groupFields(tokenize(zpl))) {
     const hex = indicatorOf(tokens);
@@ -68,6 +69,7 @@ function fields(zpl, density = 8) {
       else if (name === '^FO' || name === '^FT') {
         [x, y = 0] = parameters.split(',').map(toDots);
       } else if (name === '^MU') unit = followUnit(parameters, density, unit);
+      else if (name === '^CI') charset = parseInt(parameters) || 0;
       else if (name === '^FB') isBlock = true;
       else if (name?.[0] === '^' && Object.hasOwn(BARCODES, code)) {
         type = BARCODES[code];
@@ -76,7 +78,7 @@ function fields(zpl, density = 8) {
     }
     data = data.replace(/[\r\n]/g, '');
     if (!data) continue;
-    if (hex) data = decodeHex(data, hex);
+    if (hex) data = decodeHex(data, hex, charset);
     if (type !== 'text') data = barcodeData(type, data, mode);
     else if (isBlock) data = data.replace(/\\&/g, '\n');
     found.push({ type, data, x, y });
