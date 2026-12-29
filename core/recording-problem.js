@@ -32,7 +32,7 @@ const isSaved = has({
   values: (values) => isObject(values) && Object.values(values).every(isText),
 });
 
-const isMemory = has({
+const ZPL_SETTINGS = {
   media: isOptional(
     has({
       ...MEDIA,
@@ -42,6 +42,10 @@ const isMemory = has({
   ),
   prefixes: isOptional(has({ current: arePrefixes, saved: arePrefixes })),
   sgd: isOptional((values) => isObject(values) && Object.values(values).every(isNullOr(isText))),
+};
+
+const isMemory = has({
+  ...ZPL_SETTINGS,
   odometer: isOptional(has({ labels: isAmount, inches: isAmount })),
   lastLabel: isNullOr(isText),
   labelCount: isNullOr((value) => isWhole(value, 0)),
@@ -61,6 +65,7 @@ const EVENTS = {
   received: ({ data }) => isText(data),
   reply: ({ data }) => isText(data),
   settings: ({ changes }) => isSettings(changes),
+  'zpl-settings': ({ settings }) => has(ZPL_SETTINGS)(settings),
   scenario: ({ scenario }) => !findProblem(scenario),
   status: ({ heldBy }) => Array.isArray(heldBy),
   error: ({ message }) => isText(message),

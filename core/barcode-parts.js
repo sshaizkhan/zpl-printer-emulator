@@ -143,9 +143,10 @@ function formatIntelligentMail(data) {
  *
  * - field is its ZPL, and values are the parameters of the barcode
  * - ratio is that of the wide to the narrow bars in ^BY
- * - draw(field, height) returns the image of a field on paper of this height
+ * - unit is the ^MU that counts for field
+ * - draw(zpl, height) returns the image of a field in dots on paper of this height
  */
-function drawBarcode({ type, values, field, ratio, draw }) {
+function drawBarcode({ type, values, field, ratio, unit, draw }) {
   const places = TEXT_PARAMETERS[type];
   if (!places) return null;
   const hasText = isYes(values[places[0]] ?? HAS_TEXT[type]);
@@ -163,7 +164,8 @@ function drawBarcode({ type, values, field, ratio, draw }) {
     upright[0] = 'N';
     upright[places[0]] = shows;
     if (above) upright[places[1]] = above;
-    return draw(`^FO${position}${zpl.replace(/\^B([^Y])[^^~]*/i, `${before}^B$1${upright}`)}`);
+    const code = zpl.replace(/\^B([^Y])[^^~]*/i, `${before && `^MUD,1,1${before}${unit}`}^B$1${upright}`);
+    return draw(`^FO${position}${unit}${code}`);
   }
   const image = drawWith('N');
   let bars = readInk(image)?.rows;

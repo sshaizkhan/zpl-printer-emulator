@@ -102,7 +102,7 @@ test('completes barcode data like a printer', async () => {
 
 test('rendering goes on after the renderer has crashed', async () => {
   const before = await render(LABEL, defaults);
-  await assert.rejects(render('^XA^FO1,1^A0N,99999^FDx^FS^XZ', defaults), /unreachable/);
+  await assert.rejects(render(LABEL, { ...defaults, width: '999', height: '999' }), /cannot be rendered/);
   assert.deepEqual(await render(LABEL, defaults), before);
 });
 
@@ -216,8 +216,8 @@ test('field numbers are merged like the documentation says', async () => {
   };
   // One value for several fields, also without a stored format
   assert.equal(
-    await merge('^XA^FO1,1^FN1^FDa^FS^FO2,2^FN1^FS^FO3,3^FN1^FO4,4^FDb^FS^XZ'),
-    '^XA^FO1,1^FDa^FS^FO2,2^FDa^FS^FO3,3^FDa^FO4,4^FDb^FS^XZ'
+    await merge('^XA^FO1,1^FN1^FDa^FS^FO2,2^FN1^FS^FO3,3^FN1^FS^FO4,4^FDb^FS^XZ'),
+    '^XA^FO1,1^FDa^FS^FO2,2^FDa^FS^FO3,3^FDa^FS^FO4,4^FDb^FS^XZ'
   );
   // The data of the stored format wins, and a tilde ends the data
   assert.equal(
@@ -965,11 +965,13 @@ test('the texts and barcodes of a label are listed', () => {
     ['text', 'one\ntwo'],
     ['text', '007'],
   ]);
-  assert.deepEqual(list('^XA^FO1,1^BEN^FD123^FO2,2^FDno end^XZ^XA^FO1,1^FDnext^FS^XZ'), [
+  assert.deepEqual(list('^XA^FO1,1^BEN^FD123^FS^FO2,2^FDno end^XZ^XA^FO1,1^FDnext^FS^XZ'), [
     ['ean13', '123'],
     ['text', 'no end'],
     ['text', 'next'],
   ]);
+  // Without ^FS, a position moves the field, and data replaces what it had, as on the label
+  assert.deepEqual(fields('^XA^FO1,1^A0N,30^FDa^FO2,2^FDb^FS^XZ'), [{ type: 'text', data: 'b', x: 2, y: 2 }]);
   // The commands of a field can also come before its position
   assert.deepEqual(fields('^XA^BY2^BCN,50^FO1,2^FD12^FS^FH^FT3,4^FD_41^FS^FB99,2^FO5,6^FDa\\&b^FS^XZ'), [
     { type: 'code128', data: '12', x: 1, y: 2 },

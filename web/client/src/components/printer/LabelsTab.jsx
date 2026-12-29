@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { LayoutGrid, Trash2 } from 'lucide-react';
 import { clearLabels } from '../../api';
+import { hangingLabels } from '../../hanging-labels';
 import { attempt, NO_LABELS, useActivePrinter, useStore } from '../../store';
 import LabelStage from './LabelStage';
 
@@ -9,10 +10,10 @@ export default function LabelsTab() {
   const { id } = useActivePrinter();
   const labels = useStore((state) => state.labels[id] ?? NO_LABELS);
   const confirm = useStore((state) => state.confirm);
-  const tornAt = useStore((state) => state.tornAt[id] ?? '');
+  const torn = useStore((state) => state.torn[id]);
   const [openedId, setOpenedId] = useState(null); // null: the printer is shown
   const [overview, setOverview] = useState(false);
-  const hanging = useMemo(() => labels.filter(({ timestamp }) => timestamp > tornAt), [labels, tornAt]);
+  const hanging = useMemo(() => hangingLabels(labels, torn), [labels, torn]);
   const opened = labels.find((label) => label.id === openedId);
   const current = opened ?? hanging[0];
 

@@ -134,11 +134,13 @@ function checkImage(token, report) {
   }
 }
 
+const isUnicode = (characterSet) => /^28\b/.test(characterSet); // of ^CI
+
 // How the text is read, and which fonts there are. This stays for the labels after it.
 function readSettings({ code, parameters }, state) {
   const [first] = parameters.trim().toUpperCase();
   if (code === 'MU' && /[DIM]/.test(first)) state.unit = first;
-  if (code === 'CI' && /^\d+/.test(parameters)) state.isUnicode = /^28\b/.test(parameters);
+  if (code === 'CI' && /^\d+/.test(parameters)) state.isUnicode = isUnicode(parameters);
   if (code === 'CW' && first) state.fonts.add(first);
 }
 
@@ -265,9 +267,10 @@ const describe = (tokens) =>
 async function check(text, printer) {
   const { zpl, toOriginal } = printer.prefixes.normalize(text);
   const report = new Report(text, toOriginal);
-  // Earlier labels can have given letters to fonts
-  const letters = Object.keys(printer.media.defaults).flatMap((code) => /^CW(.)/.exec(code)?.[1] ?? []);
-  const state = { unit: 'D', fonts: new Set(letters), isUnicode: false, warnedUnicode: false };
+  // Earlier labels can have given letters to fonts, and chosen the character set
+  const { defaults } = printer.media;
+  const letters = Object.keys(defaults).flatMap((code) => /^CW(.)/.exec(code)?.[1] ?? []);
+  const state = { unit: 'D', fonts: new Set(letters), isUnicode: isUnicode(defaults.CI), warnedUnicode: false };
   const tokens = tokenize(zpl);
   const labels = [];
   let label = null; // the tokens since ^XA

@@ -78,7 +78,8 @@ async function renderOffline(sent, { density }, { width, height }, { format, tim
     }
   };
   try {
-    return draw(placeFields(limitFonts(zpl, dpmm), dpmm, measure), mm(width), mm(height), format === 'pdf');
+    const fonts = limitFonts(zpl, dpmm, Math.round(side * dpmm));
+    return draw(placeFields(fonts, dpmm, measure), mm(width), mm(height), format === 'pdf');
   } catch (err) {
     if (err instanceof WebAssembly.RuntimeError) {
       engine = undefined; // it crashed: load a fresh copy next time

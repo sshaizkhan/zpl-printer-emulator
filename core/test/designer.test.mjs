@@ -86,7 +86,7 @@ test('fields are found in ZPL, with where they stand and the settings before the
 });
 
 test('several labels, sizes, units and unfinished fields', () => {
-  const labels = parse('^XA^PW400^LL200^MUM^FO2,3^FDa^FO4,5^FDb^XZ\n^XA^FT9,9^FDc', { density: 8 });
+  const labels = parse('^XA^PW400^LL200^MUM^FO2,3^GB1,1^FO4,5^FDb^XZ\n^XA^FT9,9^FDc', { density: 8 });
   assert.deepEqual([labels[0].width, labels[0].length], [400, 200]);
   assert.deepEqual(
     labels.map(({ fields }) => fields.map(({ x, y }) => [x, y])),
@@ -757,7 +757,7 @@ test('copies and reordered fields look as before, wherever settings stand', asyn
       `^FO5,5^FDab^FS^FO30,30${on}^FDcd^FS^FO60,5^FDef^FS${off}`,
       `${on}^FO5,5${barcode}${off}^FO30,30^FDcd^FS${on}^FO60,5${barcode}`,
       `^FO5,5${barcode}${on}^FO30,30${off}${barcode}^FO60,5${barcode}`,
-      `^FO5,5^FDab${on}^FO30,30^FDcd${off}^FO60,5^FDef`,
+      `^FO5,5^GB9,9,1${on}^FO30,30^GB20,9,1${off}^FO60,5^FDef`,
     ]) {
       const zpl = `^XA${commands}^XZ`;
       const [label] = parse(zpl);

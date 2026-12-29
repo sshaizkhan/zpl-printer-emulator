@@ -120,6 +120,15 @@ class HostedPrinter extends EventEmitter {
     return this._change(() => settings);
   }
 
+  /** What ZPL has set for later labels, and a way back to it. */
+  get zplSettings() {
+    return this.virtual.zplSettings;
+  }
+
+  restoreZplSettings(settings) {
+    this.virtual.restoreZplSettings(settings);
+  }
+
   /** A new roll of paper. null is an endless one, and undefined one of the same size as before. left: if it was used. */
   refill(labels, left) {
     if (labels === undefined) labels = this.settings.rollSize;

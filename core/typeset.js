@@ -116,6 +116,7 @@ function placeFields(zpl, dpmm, draw) {
   let restore = ''; // the ^LH to go back to after a field
   const toDots = (value) => Math.round(parseFloat(value) * unit.dots) || 0;
   const inUnit = ([x, y]) => `${x / unit.dots},${y / unit.dots}`;
+  const setUnit = ({ letter, conversion }) => `^MU${letter},1,${conversion}`;
   const drawField = (field, height) => draw(`${files}^XA${setup}^FWN^LH0,0${field}^FS^XZ`, height);
 
   function follow(name, parameters) {
@@ -143,7 +144,14 @@ function placeFields(zpl, dpmm, draw) {
   function measureBarcode(field, type, values, isRight) {
     const isTurned = type !== 'D' && type !== 'Q';
     const direction = isTurned ? (values[0] ?? (type === 'R' ? 'R' : turn)) : 'N';
-    const barcode = drawBarcode({ type, values, field, ratio: ratioOf(field), draw: drawField });
+    const barcode = drawBarcode({
+      type,
+      values,
+      field,
+      ratio: ratioOf(field),
+      unit: setUnit(unit),
+      draw: (zpl, height) => drawField(setUnit(DOTS) + zpl, height),
+    });
     if (barcode) return { ...barcode, turn: direction };
     if (!isRight) return null;
     const upright = [...values];

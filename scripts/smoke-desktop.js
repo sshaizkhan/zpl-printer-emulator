@@ -82,7 +82,8 @@ async function main() {
     const other = net.createServer();
     const port = Number(fs.readFileSync(path.join(profile, 'port'), 'utf8'));
     await new Promise((resolve) => other.listen(port, '127.0.0.1', resolve));
-    await run(profile, () => checkStorage(port));
+    await run(profile, () => checkStorage(port), { quits: process.platform !== 'win32' });
+    await run(profile, () => checkStorage(port)); // it was not left running
     other.close();
   } catch (err) {
     console.error(err);
@@ -92,8 +93,8 @@ async function main() {
   }
 }
 
-/** Run a check while the app is open. */
-async function run(profile, checkApp) {
+/** Run a check while the app is open. quits: end it like the menu item Quit does, and not with its window. */
+async function run(profile, checkApp, { quits = false } = {}) {
   const folder = path.join(__dirname, '..', 'out', `ZPL Printer-${process.platform}-${process.arch}`);
   const args = [`--user-data-dir=${profile}`, `--remote-debugging-port=${DEBUG_PORT}`];
   if (process.platform === 'linux') args.push('--no-sandbox'); // needs root to set up
@@ -106,8 +107,11 @@ async function run(profile, checkApp) {
     await Promise.race([checkApp(), exited]);
     app.removeAllListeners('exit');
     const closed = new Promise((resolve) => app.once('exit', resolve));
-    await evaluate('window.close()').catch(() => {}); // on Windows, kill() leaves no time to save
+    if (quits) app.kill();
+    else await evaluate('window.close()').catch(() => {}); // on Windows, kill() leaves no time to save
     await Promise.race([closed, wait(5000)]);
+    assert.ok(!quits || app.exitCode !== null || app.signalCode, 'It still runs 5 s after it was asked to quit');
+    if (quits) console.log('Quits');
   } finally {
     app.removeAllListeners('exit');
     if (app.exitCode === null && app.pid) {

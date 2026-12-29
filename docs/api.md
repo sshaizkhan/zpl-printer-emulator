@@ -468,7 +468,7 @@ All three commands stay for later labels, until other ZPL changes them, the size
 
 ## Settings for later labels
 
-`^LH`, `^LS`, `^PO`, `^PM`, `^LR`, `^FW`, `^CF`, `^BY`, `^CW` and `^PW` also count for the labels after them, as on a printer. What a label needs of them, and does not set itself, is written into its `zpl`: after `^XA^LH50,40^XZ`, the next one starts with `^XA^LH50,40`. A `^BY` that no barcode of the label uses is left out, for example.
+`^LH`, `^LS`, `^PO`, `^PM`, `^LR`, `^CI`, `^FW`, `^CF`, `^BY`, `^CW` and `^PW` also count for the labels after them, as on a printer. What a label needs of them, and does not set itself, is written into its `zpl`: after `^XA^LH50,40^XZ`, the next one starts with `^XA^LH50,40`. A `^BY` that no barcode of the label uses is left out, for example.
 
 - `^JUS` saves these settings, the length, the speed and the print mode. `^JUR` goes back to what was saved, and `^JUF` to the start.
 - `~JR` resets the printer: it goes back to what was saved, or to the start, cancels the waiting labels and deletes the files on `R:`. Faults and a pause stay.
@@ -538,4 +538,4 @@ Changed settings and the odometer start again when the emulator is restarted.
 The web app sends two events while it plays an example. The server answers both with `{}`, or with an `error`:
 
 - `example-settings` (printer ID, settings) — Change settings for as long as the example runs. They are not saved
-- `example-end` — Put the settings back, except those that somebody else has changed meanwhile, for example with `/api/config`. These are saved. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one
+- `example-end` — Put the settings back, except those that somebody else has changed meanwhile, for example with `/api/config`. These are saved. What ZPL has set for later labels is as before the example, also what other clients have sent meanwhile. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one

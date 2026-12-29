@@ -1,6 +1,6 @@
 /**
  * What a label sets for the labels after it too, until other ZPL does or the printer is switched off: its home, shift,
- * orientation, mirroring and reversal, the defaults of its fields, and the letters of fonts. Zebra tells so about each
+ * orientation, mirroring and reversal, the character set, the defaults of its fields, and the letters of fonts. Zebra tells so about each
  * of these commands.
  *
  * A label is rendered by itself, so the ones that it needs are written into it.
@@ -35,6 +35,12 @@ const COMMANDS = {
   PO: { start: 'N', name: 'print orientation', read: letter('NI') },
   PM: { start: 'N', name: 'mirror image', read: letter('NY') },
   LR: { start: 'N', name: 'label reverse print', read: letter('NY') },
+  CI: {
+    start: '0',
+    name: 'character set',
+    // With the characters that it replaces
+    read: (values) => (Number(values[0]) <= 36 && values.every((value) => /^\d+$/.test(value)) ? values : null),
+  },
   FW: {
     start: 'N,',
     name: 'field orientation',
@@ -63,7 +69,7 @@ const COMMANDS = {
     },
   },
 };
-const EXPRESSION = /\^(LH|LS|PO|PM|LR|FW|CF|BY|CW|MU)([^^~]*)/gi;
+const EXPRESSION = /\^(LH|LS|PO|PM|LR|CI|FW|CF|BY|CW|MU)([^^~]*)/gi;
 
 /**
  * The defaults after a format: { LH: '100,100', CWT: ',E:LOGO.TTF', ... } with only those that differ from the start.
@@ -102,15 +108,21 @@ const CONTENT = 'F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF';
 const USED_BY = {
   LH: `F[OT]|${CONTENT}`,
   LR: CONTENT,
+  CI: 'F[DV]|SN|XF',
   FW: `A|B[^Y]|${CONTENT}`,
   CF: `A|${CONTENT}`,
   BY: 'B[^Y]|XF',
 };
 
+// Character sets that have the letters of ASCII in the same place as the first one
+const IS_EXTENSION = /^(?:13|27|28|31|3[3-6])$/;
+
 // Whether a label prints something else without this default: it can set all of it before it is used, or not use it
 function needsDefault(zpl, code, defaults, density) {
   const [, font] = /^CW(.)/.exec(code) ?? [];
   if (font) return defaults.CF?.startsWith(font) || new RegExp(`\\^(?:A${font}|CF${font}|XF)`, 'i').test(zpl);
+  if (code === 'CI' && IS_EXTENSION.test(defaults.CI) && /^[\0-\x7f]*$/.test(zpl) && !/\^(?:FH|XF)/i.test(zpl))
+    return false;
   const use = USED_BY[code] ? zpl.search(new RegExp(`\\^(?:${USED_BY[code]})`, 'i')) : zpl.length;
   if (use < 0) return false;
   const [as, without] = [defaults, {}].map((before) => readDefaults(zpl.slice(0, use), before, density).defaults[code]);

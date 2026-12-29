@@ -200,6 +200,21 @@ class VirtualPrinter extends EventEmitter {
     };
   }
 
+  /** What ZPL has set for the labels and commands after it. */
+  get zplSettings() {
+    const { media, prefixes, sgd } = this.memory;
+    return { media, prefixes, sgd };
+  }
+
+  /** Go back to earlier zplSettings. */
+  restoreZplSettings(settings) {
+    if (JSON.stringify(settings) === JSON.stringify(this.zplSettings)) return;
+    for (const [name, values] of Object.entries(settings)) {
+      Object.assign(name === 'sgd' ? this.commands.sgd.values : this.commands[name], values);
+    }
+    this._trace('zpl-settings', { settings });
+  }
+
   _remember({ media, prefixes, sgd, odometer, lastLabel, hasStartSignal, labelCount, lastStatus, active } = {}) {
     Object.assign(this.commands.media, media);
     Object.assign(this.commands.prefixes, prefixes);

@@ -39,6 +39,8 @@ test('a setting counts for the labels after it, as if it were in them', async ()
     ['^LRY'],
     ['^FWR'],
     ['^CF0,30'],
+    ['^CFB,36,27^CF0', '^CF0,36,27'],
+    ['^CF0,60^CF0,,30', '^CF0,,30'],
     ['^CFB^CF,22', '^CFB,22'],
     ['^BY3'],
     ['^BY4,2.5^BY,,50', '^BY4,2.5,50'],
@@ -74,6 +76,25 @@ test('numbers can be written without a digit before the point, or with a plus', 
   ]) {
     assert.equal(await draw(sent + FIELDS, FIELDS), await draw(expected + FIELDS), sent);
   }
+});
+
+test('the character set stays for later labels, with what it replaces', async () => {
+  const field = '^FO20,20^A0N,50^FD5 € $^FS';
+  for (const command of ['^CI28', '^CI0,21,36', '^CI13']) {
+    assert.equal(await draw(command, field), await draw(command + field), command);
+  }
+  assert.notEqual(await draw('^CI28', field), await draw(field));
+  assert.equal(await draw('^CI28', '^CI0', field), await draw(field));
+  // Many programs send it once, and compare labels in ASCII, which look the same
+  const printer = createPrinter();
+  await printer.receive('^XA^CI28^XZ^XA^FO1,1^FDabc^FS^XZ^XA^FO1,1^FH^FD_C3_A9^FS^XZ^XA^CI2^XZ^XA^FO1,1^FD#^FS^XZ');
+  assert.deepEqual(printer.zpl, [
+    '^XA^FO1,1^FDabc^FS^XZ',
+    '^XA^CI28^FO1,1^FH^FD_C3_A9^FS^XZ',
+    '^XA^CI2^FO1,1^FD#^FS^XZ',
+  ]);
+  for (const wrong of ['^CI', '^CIx', '^CI99'])
+    assert.equal(await draw('^CI28', wrong, field), await draw('^CI28', field));
 });
 
 test('^MUD with two densities changes the lengths that count for later labels', async () => {
@@ -213,6 +234,29 @@ test('a recording that starts later has them, and damaged ones are refused', asy
     recording.memory.media.defaults = damaged;
     assert.match(findRecordingProblem(recording), /damaged/, JSON.stringify(damaged));
   }
+});
+
+test('what ZPL has set can be put back, also in a replay', async () => {
+  const clock = new ManualClock(0);
+  const printer = createPrinter({}, { clock });
+  await printer.receive('^XA^LH50,40^XZ');
+  const recorder = new Recorder(printer, { redacted: false });
+  const secret = new Recorder(printer);
+  const { zplSettings } = printer;
+  printer.restoreZplSettings(zplSettings); // changes nothing
+  await printer.receive('^XA^LH9,9^FWR^XZ^XA^CC+! U1 setvar "device.friendly_name" "Test"\r\n');
+  printer.restoreZplSettings(zplSettings);
+  assert.deepEqual(printer.zplSettings, zplSettings);
+  await printer.receive(`^XA${FIELDS}^XZ`);
+  assert.equal(printer.zpl.at(-1), `^XA^LH50,40${FIELDS}^XZ`);
+  recorder.stop();
+  const recording = JSON.parse(JSON.stringify(recorder.recording));
+  const restored = recording.events.filter(({ type }) => type === 'zpl-settings');
+  assert.equal(restored.length, 1);
+  assert.equal((await replay(recording)).match, true);
+  assert.ok(!JSON.stringify(secret.recording).includes('Test'));
+  restored[0].settings.media.defaults = { LH: 5 };
+  assert.match(findRecordingProblem(recording), /damaged/);
 });
 
 test('an image for later labels is drawn with them, and the check knows them too', async () => {

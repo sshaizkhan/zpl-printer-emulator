@@ -28,7 +28,7 @@ import Canvas from './Canvas';
 import DelimitersDialog from './DelimitersDialog';
 import DocumentBar from './DocumentBar';
 import { drawLabel } from './drawing';
-import { readText, readZpl } from './files';
+import { readText, readZpl } from '../../files';
 import FontDialog from './FontDialog';
 import ImageDialog from './ImageDialog';
 import { findElement, freePosition } from './insert';

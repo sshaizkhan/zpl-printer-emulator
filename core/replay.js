@@ -302,6 +302,7 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
       for (const key of SETTINGS) if (Object.hasOwn(changes, key)) printer.configs[key] = changes[key];
       printer.update();
     },
+    'zpl-settings': ({ settings }) => printer.restoreZplSettings(settings),
     roll: ({ labels, left }) => printer.refill(labels, left),
     'label-taken': () => printer.takeLabel(),
     'start-print': () => printer.startPrint(),

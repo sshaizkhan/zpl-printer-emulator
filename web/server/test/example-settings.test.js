@@ -139,6 +139,40 @@ test('a fault of a scenario stays after an example', async () => {
   assert.equal(saved.at(-1)[0].zplPaperOut, true);
 });
 
+test('what the labels of an example set is put back too', async () => {
+  const { EXAMPLES } = await import('../../client/src/examples/index.js');
+  const { printers, connect } = start({ density: '8', sizeFromZpl: true });
+  const send = connect();
+  const { first } = printers;
+  await first.print('^XA^LH10,20^PW700^CI28^MNN^LL900^JUS^XZ^XA^CF0,40^XZ! U1 setvar "device.languages" "zpl"\r\n');
+  const before = first.zplSettings;
+  let changed = 0;
+  for (const { id, paper = {}, steps } of EXAMPLES) {
+    await send('example-settings', 'a', paper);
+    for (const { set, send: zpl } of steps) {
+      if (set) await send('example-settings', 'a', set);
+      if (zpl) await first.print(zpl);
+      changed += JSON.stringify(first.zplSettings) !== JSON.stringify(before);
+      if (id === 'label-shift') break; // stopped in the middle
+    }
+    await send('example-end');
+    assert.deepEqual(first.zplSettings, before, id);
+  }
+  assert.ok(changed > 20);
+});
+
+test('a page that ends its example does not put back what the labels of another one have set', async () => {
+  const { printers, connect } = start();
+  const [one, two] = [connect(), connect()];
+  await one('example-settings', 'a', { height: '2' });
+  await two('example-settings', 'a', { height: '3' });
+  await printers.first.print('^XA^LH10,20^XZ');
+  await one('example-end');
+  assert.deepEqual(printers.first.zplSettings.media.defaults, { LH: '10,20' });
+  await leave(two);
+  assert.deepEqual(printers.first.zplSettings.media.defaults, {});
+});
+
 test('a profile that an example sets takes nothing along', async () => {
   const { printers, connect } = start();
   const send = connect();

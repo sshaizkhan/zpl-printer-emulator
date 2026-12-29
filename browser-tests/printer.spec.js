@@ -46,6 +46,20 @@ test('shows what applications print, and tears it off', async ({ page, server })
   await expect(stripOf(page)).toHaveCount(0);
 });
 
+test('tears off only what has come out, also of copies with the same time', async ({ page, server }) => {
+  await printTo(server, '^XA^FO20,20^A0N,50^FDx^FS^PQ8^XZ');
+  await expect(button(page, /^Tear off [2-7] labels/)).toBeEnabled();
+  const count = await page.evaluate(() => {
+    const tear = [...document.querySelectorAll('button')].find(({ innerText }) => innerText.startsWith('Tear off'));
+    const text = tear.innerText;
+    tear.click();
+    return Number(/\d+/.exec(text));
+  });
+  await expect(thumbnails(page)).toHaveCount(8);
+  await expect(display(page)).toContainText('Ready');
+  await expect(stripOf(page)).toHaveCount(8 - count);
+});
+
 test('remembers what was torn off in two browser tabs', async ({ open, server }) => {
   const second = await server.printers.add('Second');
   const pages = [await open(), await open()];
@@ -553,4 +567,17 @@ test.describe('with a password', () => {
     await button(page, 'Log out').click();
     await expect(page.getByLabel('Password')).toBeVisible();
   });
+});
+
+test('sends a file with a binary image, and one that is not in UTF-8', async ({ page, server }) => {
+  const form = await openPanel(page, 'Send ZPL');
+  const open = (name, buffer) => form.getByLabel('Open file').setInputFiles({ name, mimeType: '', buffer });
+  await open('image.bin', Buffer.from('^XA^FO20,20^GFB,4,4,2,\xff\x00\xaa^^FS^XZ', 'latin1'));
+  await expect(form.getByLabel('ZPL', { exact: true })).toHaveValue('^XA^FO20,20^GFA,4,4,2,FF00AA5E^FS^XZ');
+  await form.getByRole('button', { name: 'Send' }).click();
+  await expect(thumbnails(page)).toHaveCount(1);
+  expect(server.printer.renderErrors).toEqual([]);
+  await open('windows.zpl', Buffer.from('^XA^FDCaf\xe9^FS^XZ', 'latin1'));
+  await expect(form.getByLabel('ZPL', { exact: true })).toHaveValue('^XA^FDCafé^FS^XZ');
+  await expect(page.getByText(/windows.zpl is not in UTF-8/)).toBeVisible();
 });

@@ -36,7 +36,7 @@ app.on('will-quit', async (event) => {
   event.preventDefault();
   await printers.finish();
   hasFinished = true;
-  app.quit();
+  setImmediate(() => app.quit()); // Electron ignores it while this event is handled
 });
 
 ipcMain.handle('choose-folder', async () => {

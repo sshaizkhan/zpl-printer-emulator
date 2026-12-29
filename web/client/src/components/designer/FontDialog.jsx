@@ -4,7 +4,7 @@ import { print } from '../../api';
 import { attempt, useStore } from '../../store';
 import { Field, Input } from '../ui/fields';
 import Modal from '../ui/Modal';
-import { download } from './files';
+import { download } from '../../files';
 
 const MAX_BYTES = 4_000_000; // twice as many characters are sent
 const SIGNATURES = ['00010000', '4f54544f', '74727565']; // TrueType, OpenType and that of Apple
