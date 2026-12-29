@@ -43,14 +43,14 @@ export default [
       y: { name: 'y', text: 'Dots from the top edge.' },
       first: {
         name: 'Before the fields',
-        text: 'Put it before the first `^FO`. A real printer keeps it for the next labels.',
+        text: 'Put it before the first `^FO`. The printer keeps it for the next labels.',
       },
     },
     steps: [
       { say: 'Positions count from the upper left corner.', send: label('^LH0,0', TEXT, FRAME), point: ['x', 'y'] },
       { say: 'Move everything 300 dots to the right.', send: label('^LH300,0', TEXT, FRAME), point: ['x'] },
       { say: 'And 200 dots down. The fields did not change.', send: label('^LH300,200', TEXT, FRAME), point: ['y'] },
-      { say: 'Set it back to 0,0, or a real printer keeps it.', send: label('^LH0,0', TEXT, FRAME), point: ['first'] },
+      { say: 'Set it back to 0,0, or the printer keeps it.', send: label('^LH0,0', TEXT, FRAME), point: ['first'] },
     ],
   },
   {
@@ -120,7 +120,7 @@ export default [
         ),
         point: ['a', 'after'],
       },
-      { say: 'Turn it off at the end. A real printer keeps it for the next label.', point: ['after'] },
+      { say: 'Turn it off at the end. The printer keeps it for the next label.', point: ['after'] },
     ],
   },
   {
@@ -166,7 +166,7 @@ export default [
     when: 'Use it for labels that are read through glass from behind.',
     parts: {
       a: { name: 'a', text: '`Y` mirrored, `N` normal.' },
-      back: { name: 'Back to normal', text: 'A real printer keeps it. Set it back with `^PMN`.' },
+      back: { name: 'Back to normal', text: 'The printer keeps it for the next labels. Set it back with `^PMN`.' },
     },
     steps: [
       { say: 'The normal label.', send: label('^PMN', TEXT, '^FO50,170^BY3^BCN,120,N^FD12345^FS'), point: ['a'] },
@@ -191,7 +191,7 @@ export default [
     when: 'Use it when labels come out the wrong way round for the person or machine that applies them.',
     parts: {
       a: { name: 'a', text: '`N` normal, `I` upside down.' },
-      back: { name: 'Back to normal', text: 'A real printer keeps it. Set it back with `^PON`.' },
+      back: { name: 'Back to normal', text: 'The printer keeps it for the next labels. Set it back with `^PON`.' },
     },
     steps: [
       { say: 'The normal label.', send: label('^PON', TEXT, '^FO50,170^BY3^BCN,120,N^FD12345^FS'), point: ['a'] },

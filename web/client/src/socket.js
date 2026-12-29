@@ -19,7 +19,10 @@ const CONNECTION_HANDLERS = {
   connect_error: updateLogin,
   disconnect: () => {
     useStore.setState({ connected: false });
-    updateLogin(); // the session may have ended
+    updateLogin().then(() => {
+      // It does not try again by itself after the server has ended the session. The browser can have a newer one.
+      if (useStore.getState().login.loggedIn && socket && !socket.active) socket.connect();
+    });
   },
 };
 

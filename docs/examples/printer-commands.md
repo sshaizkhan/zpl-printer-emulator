@@ -86,7 +86,7 @@ Software uses it to find out how many dots per millimetre a label must be drawn 
 Asks how much memory the printer has, in kilobytes.
 Check it before you send large graphics or fonts to a printer.
 
-![Video: Send ~HM to ask for the memory of the printer. The first number is the installed memory: 8192 KB. The second is the most that can be free. The third is what is free now. Your graphics must fit into it. The emulator stores nothing between labels, so these numbers stay the same.](../images/examples/memory-status.webp)
+![Video: Send ~HM to ask for the memory of the printer. The first number is the installed memory: 8192 KB. The second is the most that can be free. The third is what is free now. Your graphics must fit into it. It gets smaller when a graphic is stored on drive R:.](../images/examples/memory-status.webp)
 
 ```zpl
 ~HM

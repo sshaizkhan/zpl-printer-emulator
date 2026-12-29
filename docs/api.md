@@ -14,7 +14,7 @@ curl -s localhost:4000/api/config -H 'Authorization: Bearer <password>'
 
 HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without the right password, the answer is 401.
 
-- **Browsers** show a login page. They stay logged in for 24 hours, until they log out or the server is restarted.
+- **Browsers** show a login page. They stay logged in for 24 hours, until they log out, which counts for all tabs, or the server is restarted.
 - **Guessing** is limited: after 10 wrong passwords in a minute, passwords from that address are refused with 429 until the minute is over. Browsers that are logged in are not affected. Behind a reverse proxy, all clients have the same address.
 - **Other websites** are refused with 403, also with the right password.
 - **HTTPS** needs a reverse proxy, without which the password can be read on the network. The proxy must keep the header `Host`, including the port, or send it as `X-Forwarded-Host`. In nginx: `proxy_set_header Host $http_host;`
@@ -366,7 +366,7 @@ curl -s localhost:4000/api/diagnostics
 }
 ```
 
-- `connection`, `job` and `label` are numbers that show what belongs together. Without `connection`, it did not come over TCP.
+- `connection`, `job` and `label` are numbers that show what belongs together. Everything of a job has its `connection`. Without one, it did not come over TCP, or already before a restart.
 - `result` of a `reply` is `sending`, `suppressed` (`tcpNoReply`), `not connected` when the client had closed the connection, or `returned` to the HTTP API. `reply-sent` means that the operating system has taken it. The client can still miss it.
 - `answered` is `false` for a command that this printer is set to ignore.
 - `cancelled` has how many `copies` a `~JA` has stopped, and `active`: the label and copy that still comes out, if one was being printed.
@@ -543,5 +543,5 @@ Changed settings and the odometer start again when the emulator is restarted.
 
 The web app sends two events while it plays an example. The server answers both with `{}`, or with an `error`:
 
-- `example-settings` (printer ID, settings) — Change settings for as long as the example runs. They are not saved
-- `example-end` — Put the settings back, except those that somebody else has changed meanwhile, for example with `/api/config`. These are saved. What ZPL has set for later labels is as before the example, also what other clients have sent meanwhile. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one
+- `example-settings` (printer ID, settings) — Change settings for as long as the example runs. They are not saved. The first one also starts the example: it switches off all faults, `labelSensor`, `simulateSpeed` and `disableHqes`, puts in an endless roll, and resets what ZPL has set for later labels
+- `example-end` — Print what still waits, and put the settings and the roll back, except what somebody else has changed meanwhile, for example with `/api/config` or `/api/roll`. That is saved. What ZPL has set for later labels is as before the example, also what other clients have sent meanwhile. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one

@@ -148,6 +148,27 @@ test('a browser gets a session until it logs out', async (t) => {
   await assertClosed(receive);
 });
 
+test('tabs that log in one after the other share a session, and end it together', async (t) => {
+  const send = await start(t, { password: PASSWORD });
+  const first = await logIn(send);
+  const receive = await connectSocket(send, first);
+  assert.match((await receive()).body, /printers-state/);
+  const second = await logIn(send, { Cookie: first.Cookie });
+  assert.equal((await send('GET', '/api/config', { Cookie: first.Cookie })).status, 200);
+  await send('POST', '/api/logout', { Cookie: second.Cookie });
+  for (const { Cookie } of [first, second]) assert.equal((await send('GET', '/api/config', { Cookie })).status, 401);
+  await assertClosed(receive);
+});
+
+test('a session lasts from the last login', async (t) => {
+  const send = await start(t, { password: PASSWORD, sessionMs: 1500 });
+  const { Cookie } = await logIn(send);
+  await wait(800);
+  await logIn(send, { Cookie });
+  await wait(800);
+  assert.equal((await send('GET', '/api/config', { Cookie })).status, 200);
+});
+
 test('an unknown or expired session is refused, and its sockets are closed', async (t) => {
   const send = await start(t, { password: PASSWORD, sessionMs: 300 });
   const { Cookie } = await logIn(send);

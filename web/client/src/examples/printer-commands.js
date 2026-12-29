@@ -112,7 +112,7 @@ export default [
       { say: 'The first number is the installed memory: 8192 KB.', point: ['total'] },
       { say: 'The second is the most that can be free.', point: ['most'] },
       { say: 'The third is what is free now. Your graphics must fit into it.', point: ['free'] },
-      { say: 'The emulator stores nothing between labels, so these numbers stay the same.' },
+      { say: 'It gets smaller when a graphic is stored on drive `R:`.', point: ['free'] },
     ],
   },
   {

@@ -25,6 +25,13 @@
 - `^SN` counts with the last 12 digits, as a printer does.
 - `setvar` takes `up` and `down` for `media.speed`, and steps such as `+2.5` for `print.tone`.
 - `~HM` and `memory.ram_free` tell what is free on drive `R:`.
+- The filter of the diagnostics still names the connection when its events are cleared. All events of a job tell which connection has sent it, so labels of a large TCP job are no longer listed as "Not over TCP".
+- Warnings and errors stay on the screen when many "Label saved" messages follow.
+- An example of the web app looks the same on every printer: with an empty roll, with the label sensor, and after a `^POI` or `^LH` too. All of this is as before when the example ends, and none of its labels are left waiting.
+- The examples tell that the emulator keeps `^LH`, `^LR`, `^PM` and `^PO` for the next labels, and that the free memory of `~HM` changes.
+- Settings, Faults, Diagnostics and Send ZPL take the focus when they open, and give it back to their button. They were hard to reach with the keyboard.
+- A link to another example works in a tab in which the web app is open already.
+- Logging out ends the session in all tabs of the browser. A tab whose session has ended connects again if the browser has a newer one.
 - A recording that ends just before a full printer resets a connection can be replayed.
 - `^A` without a height, such as `^A0N`, has the size of the last `^CF`, as Zebra describes it. It was printed 9 dots high.
 - `^FR` counts for a graphic also when it comes after it in the field, as it does for texts.

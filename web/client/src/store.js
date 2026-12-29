@@ -9,6 +9,16 @@ export const NO_LABELS = []; // always the same, so that nothing is drawn again
 
 let lastNotificationId = 0;
 
+const isProblem = ({ type }) => ['warning', 'error'].includes(type);
+
+// Of too many, warnings and errors stay the longest. The newest is the first.
+const dropOldest = (list) => {
+  if (list.length <= MAX_NOTIFICATIONS) return list;
+  const others = list.filter((notification) => !isProblem(notification));
+  const dropped = others.at(-1) ?? list.at(-1);
+  return list.filter((notification) => notification !== dropped);
+};
+
 const savedTorn = () => recall('torn') ?? {};
 
 // Keep the selected printer if it still exists
@@ -118,9 +128,9 @@ export const useStore = create((set, get) => ({
 
   // type: success, info, warning or error
   notify: (text, type = 'info') => {
-    if (get().quiet && ['success', 'info'].includes(type)) return;
+    if (get().quiet && !isProblem({ type })) return;
     set((state) => ({
-      notifications: [{ id: ++lastNotificationId, text, type }, ...state.notifications].slice(0, MAX_NOTIFICATIONS),
+      notifications: dropOldest([{ id: ++lastNotificationId, text, type }, ...state.notifications]),
     }));
   },
 
@@ -146,3 +156,9 @@ export async function attempt(action, failure) {
     return false;
   }
 }
+
+// Another link to an example, while the page is open
+addEventListener('hashchange', () => {
+  const exampleId = linkedExample();
+  if (exampleId) useStore.setState({ activeTab: 'examples', exampleId });
+});

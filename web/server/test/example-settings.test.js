@@ -161,6 +161,84 @@ test('what the labels of an example set is put back too', async () => {
   assert.ok(changed > 20);
 });
 
+test('an example prints the same as on a new printer, whatever ZPL has set', async () => {
+  const { EXAMPLES } = await import('../../client/src/examples/index.js');
+  const example = EXAMPLES.find(({ id }) => id === 'label-home');
+  const play = async (zpl) => {
+    const { printers, connect } = start({ zplPaperOut: false });
+    const send = connect();
+    const { first } = printers;
+    await first.print(zpl);
+    const before = first.zplSettings;
+    first.clearLabels();
+    await send('example-settings', 'a', example.paper);
+    for (const step of example.steps) await first.print(step.send);
+    const images = first.labels.map(({ image }) => image);
+    await send('example-end');
+    assert.deepEqual(first.zplSettings, before);
+    return images;
+  };
+  const expected = await play('^XA^XZ');
+  assert.equal(expected.length, example.steps.length);
+  for (const zpl of ['^XA^POI^XZ', '^XA^LH90,90^XZ', '^XA^FWR^LRY^PW300^XZ', '^XA^CC/^XZ']) {
+    assert.deepEqual(await play(zpl), expected, zpl);
+  }
+});
+
+test('an example prints without paper, and leaves the same roll and label sensor', async () => {
+  const label = '^XA^FO9,9^GB9,9^FS^XZ';
+  for (const [rollSize, labelsLeft] of [
+    [5, 0],
+    [5, 3],
+  ]) {
+    const roll = { rollSize, labelsLeft, labelSensor: true };
+    const { printers, saved, connect } = start({ ...roll, zplPaperOut: false, hqesCleanPrinthead: true });
+    const { first } = printers;
+    const send = connect();
+    await first.print('^XA^MMP^XZ');
+    await send('example-settings', 'a', {});
+    assert.equal(first.settings.hqesCleanPrinthead, false);
+    for (let i = 0; i < 4; i++) await first.print(label);
+    assert.equal(first.labels.length, 4);
+    // For a server that is stopped now
+    const rollOf = (settings) => Object.fromEntries(Object.keys(roll).map((key) => [key, settings[key]]));
+    for (const [printer] of saved) assert.deepEqual(rollOf(printer), roll);
+    await leave(send);
+    assert.deepEqual(rollOf(first.settings), roll);
+    assert.deepEqual(rollOf(saved.at(-1)[0]), roll);
+  }
+});
+
+test('a roll that somebody else puts in during an example stays', async () => {
+  const { printers, saved, connect } = start({ rollSize: 5, labelsLeft: 0 });
+  const send = connect();
+  await send('example-settings', 'a', {});
+  printers.first.refill(20);
+  assert.equal(saved.at(-1)[0].labelsLeft, 20);
+  await send('example-end');
+  assert.deepEqual([printers.first.settings.rollSize, printers.first.settings.labelsLeft], [20, 20]);
+});
+
+test('an example that is stopped while its labels wait leaves none of them', async () => {
+  const { printers, connect } = start(); // without paper
+  const send = connect();
+  const { first } = printers;
+  await send('example-settings', 'a', {});
+  await send('example-settings', 'a', { zplPaperOut: true });
+  await first.print('^XA^FO9,9^GB9,9^FS^PQ3^XZ');
+  assert.equal(first.printStatus.waiting, 3);
+  await send('example-end');
+  assert.deepEqual([first.labels.length, first.printStatus.waiting], [3, 0]);
+  assert.equal(first.settings.zplPaperOut, true);
+
+  // But not what a fault of somebody else holds
+  await send('example-settings', 'a', {});
+  await first.configure({ zplPaperOut: true });
+  await first.print('^XA^FO9,9^GB9,9^FS^XZ');
+  await send('example-end');
+  assert.equal(first.printStatus.waiting, 1);
+});
+
 test('a page that ends its example does not put back what the labels of another one have set', async () => {
   const { printers, connect } = start();
   const [one, two] = [connect(), connect()];

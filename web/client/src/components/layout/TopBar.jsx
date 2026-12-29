@@ -54,7 +54,7 @@ function PanelButton({ panel, icon: Icon, label, className = '', children }) {
   const open = useStore((state) => state.openPanel === panel);
   const togglePanel = useStore((state) => state.togglePanel);
   return (
-    <button onClick={() => togglePanel(panel)} aria-expanded={open} className={`btn ${className}`}>
+    <button id={`open-${panel}`} onClick={() => togglePanel(panel)} aria-expanded={open} className={`btn ${className}`}>
       <Icon size={16} />
       <span className="sr-only sm:not-sr-only">{label}</span>
       {children}

@@ -54,6 +54,33 @@ test('plays the steps of a linked example, and restores the settings', async ({ 
   expect(server.printer.settings.density).toBe('12');
 });
 
+test('another example in the address opens it, also from another tab', async ({ open }) => {
+  const page = await open('#examples/font');
+  const follow = (id) => page.evaluate((hash) => (location.hash = hash), `#examples/${id}`);
+  await expect(article(page, 'Font')).toBeVisible();
+  await follow('label-home');
+  await expect(article(page, 'Label home')).toBeVisible();
+  await view(page, 'Labels').click();
+  await follow('host-status');
+  await expect(article(page, 'Host status')).toBeVisible();
+  await follow('unknown'); // changes nothing
+  await expect(article(page, 'Host status')).toBeVisible();
+});
+
+test('an example prints with an empty roll, and leaves it empty', async ({ open, server }) => {
+  server.printer.refill(5, 0);
+  await server.printer.print('^XA^POI^XZ');
+  const page = await open('#examples/label-home');
+  const example = article(page, 'Label home');
+  await button(example, 'Watch').click();
+  await expect(page.getByTitle('Open this label').first()).toBeVisible();
+  await button(example, 'Stop').click();
+  await expect(button(example, 'Watch')).toBeVisible();
+  await expect.poll(() => server.printer.settings.labelsLeft).toBe(0);
+  expect(server.printer.printStatus.waiting).toBe(0);
+  expect(server.printer.virtual.zplSettings.media.defaults).toEqual({ PO: 'I' });
+});
+
 /** Play an example with other settings than those of the printer. Resolves once it has changed them. */
 async function playWithChanges(page, { printer }) {
   await printer.configure({ width: '4', height: '6', zplPaperOut: true });

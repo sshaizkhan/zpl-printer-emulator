@@ -1,18 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { readingTime } from '../../examples';
 import { changedPart } from '../../examples/changed-part';
-import { errors, status } from '../../flags';
 import { changeForExample, endExample } from '../../socket';
 import { useActivePrinter, useStore } from '../../store';
 
 const TICK = 50; // ms
 const STOPPED = Symbol('stopped');
-
-// What could disturb an example is switched off before it starts
-const UNDISTURBED = Object.fromEntries([
-  ...[...status, ...errors].filter(({ holds }) => holds).map(({ key }) => [key, false]),
-  ['disableHqes', false],
-]);
 
 function findCommand(zpl, command) {
   const start = zpl.indexOf(command);
@@ -65,7 +58,7 @@ export default function useWatch({ command, paper, printsLabels, steps }, { onTy
 
     try {
       setQuiet(true); // the steps already say what happens
-      await changeForExample(printer.id, { ...UNDISTURBED, ...paper });
+      await changeForExample(printer.id, paper ?? {}); // the server switches off what could disturb
       for (const [i, { set, send, ...rest }] of steps.entries()) {
         checkStopped();
         current.skipped = false;
