@@ -19,7 +19,7 @@ const BINARY = /^\^GF[BC],(\d+),[^,]*,[^,]*,/i; // gives the number of bytes, wh
 const CONTENT = /^(?:F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF)$/;
 const DATA = /^(?:F[DVN]|SN)$/;
 /** Settings that also count for the fields after them. */
-const SETUP = /^(?:BY|CF|CI|CW|FE|FW|LH|LR|MU|PA)$/;
+const SETUP = /^(?:BY|CF|CI|CW|FW|LH|LR|MU|PA)$/;
 
 // A token of the expression above, with binary data and without the start of the drivers' commands
 function complete(zpl, start, text) {

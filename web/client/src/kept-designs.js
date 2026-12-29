@@ -69,20 +69,24 @@ export function keepDesigns(designs) {
   const tooLarge = {};
   const copies = {};
   forgetOthers(designs);
-  for (let [key, design] of Object.entries(designs)) {
+  // Those without their table come last, because the others can have made room for it
+  const isWithoutTable = ([key]) => kept.has(key) && kept.get(key).text !== kept.get(key).design;
+  const entries = Object.entries(designs).sort((a, b) => isWithoutTable(a) - isWithoutTable(b));
+  for (let [key, design] of entries) {
     let whole = JSON.stringify(design);
-    if (whole !== kept.get(key)?.design) {
-      const stored = localStorage.getItem(key);
-      if (stored !== null && stored !== kept.get(key)?.text) {
-        const copy = { key: newKey(), name: `${design.name || 'Untitled label'} (2)` };
-        copies[key] = copy;
-        kept.delete(key);
-        ({ key } = copy);
-        design = { ...design, name: copy.name };
-        whole = JSON.stringify(design);
-      }
-      write(key, design, whole);
+    const stored = localStorage.getItem(key);
+    const isSame = stored === null || stored === (kept.get(key)?.text ?? null);
+    const hasChanged = whole !== kept.get(key)?.design;
+    if (hasChanged && !isSame) {
+      const copy = { key: newKey(), name: `${design.name || 'Untitled label'} (2)` };
+      copies[key] = copy;
+      kept.delete(key);
+      ({ key } = copy);
+      design = { ...design, name: copy.name };
+      whole = JSON.stringify(design);
     }
+    // Also when only the table did not fit before
+    if (hasChanged || (isSame && whole !== kept.get(key).text)) write(key, design, whole);
     if (kept.get(key)?.design !== whole) tooLarge[key] = 'label';
     else if (kept.get(key).text !== whole) tooLarge[key] = 'table';
   }

@@ -1,5 +1,5 @@
 // Elements of the label designer: adding, moving, resizing, arranging, and their properties
-const { button } = require('./app');
+const { button, file } = require('./app');
 const { Designer, expect, linkTo, test } = require('./designer');
 
 const BOX = '^FO100,100^GB80,60,60^FS';
@@ -555,4 +555,23 @@ test('one element of a group can be changed, and the group taken apart', async (
   await designer.expectZpl('^FO20,120^FXgroup 1^A0N');
   await page.keyboard.press('ControlOrMeta+Shift+g');
   await designer.expectZpl('^FO20,120^A0N');
+});
+
+test('draws each of more than a thousand elements once', async ({ design }) => {
+  const designer = await design('^FO1,1^GB9,9,9^FS');
+  const { page } = designer;
+  await designer.drawn(1);
+  const drawn = [];
+  await page.route('**/draw', async (route) => {
+    const { zpl } = route.request().postDataJSON();
+    drawn.push(...zpl);
+    await route.fulfill({ json: { pieces: zpl.map(() => ({ x: 1, y: 1, width: 8, height: 1, bits: '/w==' })) } });
+  });
+  const COUNT = 1100;
+  const boxes = Array.from({ length: COUNT }, (_, i) => `^FO${i % 40},${Math.floor(i / 40)}^GB5,5,5^FS`);
+  await page.getByLabel('ZPL file').setInputFiles([file('many.zpl', `^XA\n${boxes.join('\n')}\n^XZ`)]);
+  await expect(designer.canvas.locator('canvas')).toHaveCount(COUNT, { timeout: 25_000 });
+  await page.waitForTimeout(500);
+  expect(drawn).toHaveLength(COUNT);
+  expect(new Set(drawn).size).toBe(COUNT);
 });

@@ -107,6 +107,7 @@ export default function DesignerTab() {
   const base = labels.length ? zpl : zpl + EMPTY_LABEL;
   const label = labels[labelNumber] ?? parse(base, { density })[0];
   const { fields } = label;
+  const allFields = labels.flatMap((each) => each.fields); // a value of ^FN counts for its number on every label
   const size = { width: label.width ?? paper.width, height: label.length ?? paper.height };
   const variables = variablesOf(zpl, delimiters);
   const copies = parseInt(parametersOf(label.tokens, 'PQ')[0], 10) || 1;
@@ -150,7 +151,7 @@ export default function DesignerTab() {
   };
   const add = (id, at) => {
     const element = findElement(id);
-    if (element.zpl) addZpl(element.zpl({ mm, slot: nextSlot(fields), ...size }), at, element);
+    if (element.zpl) addZpl(element.zpl({ mm, slot: nextSlot(allFields), ...size }), at, element);
     else if (id === 'image') inputs.image.current.click();
     else setDialog({ type: id });
   };
@@ -197,14 +198,14 @@ export default function DesignerTab() {
     const prompt = variable && content === `${delimiters.open}${variable}${delimiters.close}` ? variable : '';
     const value = fillText(content, values, delimiters);
     design.change({
-      zpl: withFormat(property.set(zpl, field, true, { fields, prompt })),
-      values: { ...design.values, [slotName(nextSlot(fields))]: value === content && prompt ? '' : value },
+      zpl: withFormat(property.set(zpl, field, true, { fields: allFields, prompt })),
+      values: { ...design.values, [slotName(nextSlot(allFields))]: value === content && prompt ? '' : value },
     });
   };
   const actions = {
     setProperty: (property, value, box) => {
       if (property.id === 'slot') return setSlot(property, value);
-      const next = property.set(zpl, chosen[0], value, { fields, width: box.width, delimiters });
+      const next = property.set(zpl, chosen[0], value, { width: box.width, delimiters });
       if (next instanceof Promise) return setZplLater(next);
       const kind = `${property.id} ${chosen[0].index}`;
       const [old, now] = [chosen[0].slot?.number, value].map(slotName);

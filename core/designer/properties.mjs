@@ -1,10 +1,9 @@
 /** What can be set for each kind of field, and what dragging its handles does. */
 import { BARCODES, DATABAR_TYPES, isTurnable, sampleOfDatabar } from './barcodes.mjs';
-import { QR_PREFIX } from './data.mjs';
 import * as edit from './edit.mjs';
 import { LIMITS, resizeGraphicField, sizeOfGraphicField } from './image.mjs';
 import { nextSlot, openSlot } from './slots.mjs';
-import { barcodeOf, boxStyle, dataOf, lengthsOf, parametersOf } from './parse.mjs';
+import { barcodeOf, boxStyle, correctionOf, lengthsOf, parametersOf } from './parse.mjs';
 
 export const FONTS = [
   ['0', '0: smooth, any size'],
@@ -59,7 +58,7 @@ function readFont(field) {
   return {
     font: (own && first[0]?.toUpperCase()) || name,
     rotation: first[1]?.toUpperCase() || defaultRotation(field),
-    height: number(own ? height : defaultHeight, defaultHeight),
+    height: number(own ? height : defaultHeight, defaultHeight) || defaultWidth,
     width: number(own ? width : defaultWidth, 0),
   };
 }
@@ -320,7 +319,7 @@ function barcodeProperties(field) {
       min: 1,
       max: 10,
       get: moduleWidth,
-      set: (zpl, of, value, { fields }) => edit.setBarcodeSize(zpl, fields, of, { width: value }),
+      set: (zpl, of, value) => edit.setBarcodeSize(zpl, of, { width: value }),
     },
     known?.module && {
       ...parameter(code, known.module, { fallback: 1, type: known.module === known.inUnits ? 'length' : 'number' }),
@@ -341,7 +340,7 @@ function barcodeProperties(field) {
           ['Q', '25%'],
           ['H', '30%'],
         ],
-        get: () => QR_PREFIX.exec(dataOf(field))?.[1].toUpperCase() || 'Q',
+        get: correctionOf,
         set: edit.setCorrection,
       },
     isTurnable(code) && turning(code),
@@ -558,7 +557,7 @@ export function resizeField(zpl, fields, field, handle, { dx, dy, drawn }) {
       properties.barHeight,
       has(field, 'B7') ? get('barHeight') * (1 + across / drawnHeight) : get('barHeight') + across
     );
-    return edit.setBarcodeSize(zpl, fields, field, {
+    return edit.setBarcodeSize(zpl, field, {
       width: changesWidth && width !== get('moduleWidth') ? width : undefined,
       height: changesHeight ? height : undefined,
     });

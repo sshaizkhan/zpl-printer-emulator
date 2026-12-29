@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { draw } from '../../api';
 
-const MAX_CACHED = 1000;
-const AT_ONCE = 6; // so that a large label appears bit by bit
+const MAX_CACHED = 1000; // more only when that many are on the canvas
+// A large label appears bit by bit, but all elements on the canvas are updated each time
+const AT_ONCE = 6;
+const STEPS = 20;
+const MAX_AT_ONCE = 100; // so that the server can answer others in between
 
 /**
  * What the printer draws for each field: { piece, dx, dy, error }, with the printed part of the label and how far
@@ -16,17 +19,22 @@ export function usePieces(printerId, density, zpls, fields, { width, height }, {
   const busy = useRef(false);
   const [, setVersion] = useState(0);
   const prefix = `${printerId} ${files} ${density} ${width}x${height} `;
-  const missing = [...new Set(zpls.filter((zpl) => !cache.current.has(prefix + zpl)))].slice(0, AT_ONCE);
 
   // One request at a time. After it, the effect runs again for what has changed meanwhile.
   useEffect(() => {
-    if (busy.current || !missing.length) return;
+    if (busy.current) return;
+    const all = [...new Set(zpls.filter((zpl) => !cache.current.has(prefix + zpl)))];
+    const missing = all.slice(0, Math.min(Math.max(AT_ONCE, Math.ceil(all.length / STEPS)), MAX_AT_ONCE));
+    if (!missing.length) return;
     busy.current = true;
     draw(printerId, missing, { width, height })
       .catch((err) => missing.map(() => ({ error: err.message })))
       .then((pieces) => {
         busy.current = false;
-        if (cache.current.size > MAX_CACHED) cache.current.clear();
+        if (cache.current.size > MAX_CACHED) {
+          const isShown = new Set(zpls.map((zpl) => prefix + zpl));
+          for (const key of cache.current.keys()) if (!isShown.has(key)) cache.current.delete(key);
+        }
         missing.forEach((zpl, i) => cache.current.set(prefix + zpl, pieces[i]));
         setVersion((version) => version + 1);
       });

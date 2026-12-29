@@ -44,7 +44,7 @@ import {
 import { describeLabelSize, labelSizeDots } from '../label-size.mjs';
 
 const require = createRequire(import.meta.url);
-const { VirtualPrinter, defaults } = require('../index.js');
+const { VirtualPrinter, defaults, readLabel } = require('../index.js');
 const { fields: fieldsIn } = require('../fields.js');
 const { tokenize: tokenizeForCheck } = require('../check/tokens.js');
 
@@ -143,10 +143,12 @@ test('changes leave the rest of the ZPL as it is', () => {
 test('settings that other fields rely on stay', () => {
   const zpl = '^XA^FO1,1^BY4^CF0,40^BCN,9^FDa^FS^FO2,2^BCN,9^FDb^FS^XZ';
   const fields = fieldsOf(zpl);
-  assert.equal(edit.removeFields(zpl, fields, [fields[0]]), '^XA^BY4^CF0,40^FO2,2^BCN,9^FDb^FS^XZ');
+  assert.equal(edit.removeFields(zpl, fields, [fields[0]]), '^XA^BY4^FO2,2^BCN,9^FDb^FS^XZ');
   assert.equal(edit.removeFields(zpl, fields, fields), '^XA^XZ');
-  const own = edit.setBarcodeSize(LABEL, fieldsOf(LABEL), fieldsOf(LABEL)[0], { width: 2, height: 70 });
-  assert.equal(own, LABEL.replace('^BCN,50^FDone', '^BY2^BCN,70^FDone').replace('^BCN,50^FDtwo', '^BY3^BCN,50^FDtwo'));
+  const own = edit.setBarcodeSize(LABEL, fieldsOf(LABEL)[0], { width: 2, height: 70 });
+  const [, second] = LABEL.split('^FDone^FS');
+  assert.equal(own, LABEL.replace('^BCN,50^FDone^FS', '^BY2^BCN,70^FDone^FS^BY3'));
+  assert.ok(own.endsWith(second));
 });
 
 test('label settings', () => {
@@ -1031,4 +1033,89 @@ test('a label has the settings of those before it, as on the printer', async () 
   const stored = parse(`^XA^LH9,9^XZ^XA^DFR:A^FS^LH50,50^BY5^FN1^FS^XZ${second}`)[2];
   assert.deepEqual(stored.fields[0].settings.LH, [9, 9]);
   assert.doesNotMatch(stored.fields[2].zpl, /BY5/);
+});
+
+test('codes of ^FH that have not changed stay as they are written', async () => {
+  const write = (commands, change) => {
+    const [zpl, field] = only(commands);
+    const shown = edit.readContent(field);
+    const result = edit.writeContent(zpl, field, change(shown));
+    assert.equal(edit.readContent(fieldsOf(result)[0]), change(shown), commands);
+    return [shown, inner(result)];
+  };
+  const add = (text) => `${text}!`;
+  for (const [commands, change, shown, expected] of [
+    ['^FH^FDCaf_82 5 _D5^FS', add, 'Café 5 Õ', '^FH^FDCaf_82 5 _D5!^FS'],
+    ['^CI13^FH^FDCaf_82 5 _D5^FS', add, 'Café 5 Õ', '^CI13^FH^FDCaf_82 5 _D5!^FS'],
+    ['^CI13^FO1,1^BCN,50^FH^FDCaf_82^FS', add, 'Café', '^CI13^FO1,1^BCN,50^FH^FDCaf_82!^FS'],
+    ['^FH^FN1^FDCaf_82^FS', add, 'Café', '^FH^FN1^FDCaf_82!^FS'],
+    ['^FH^SNCaf_82_2C1,1,Y^FS', add, 'Café,1', '^FH^SNCaf_82_2C1!,1,Y^FS'],
+    ['^FH#^FD#82#83#D5^FS', (text) => text.replace('â', '^'), 'éâÕ', '^FH#^FD#82#5E#D5^FS'],
+    ['^CI28^FH^FD_D5_E2_82_AC^FS', add, '\xd5\xe2\x82\xac', '^CI28^FH^FD_D5_E2_82_AC!^FS'],
+    [
+      '^FH^FD_C3_A9_5E{{a_b}}_7E^FS',
+      (text) => text.replace('}}', '}}c'),
+      'é^{{a_b}}~',
+      '^FH^FD_C3_A9_5E{{a_b}}c_7E^FS',
+    ],
+    // What would be read in another way together is written anew
+    ['^FH^FD_82x_C3_A9^FS', (text) => text.replace('x', ''), 'éxé', '^FH^FDéé^FS'],
+    ['^FH^FDa_x41^FS', (text) => text.replace('x', ''), 'a_x41', '^FH^FDa_5F41^FS'],
+    ['^FH^FD_82^FS', () => '', 'é', '^FH^FD^FS'],
+  ])
+    assert.deepEqual(write(commands, change), [shown, expected], commands);
+  // The characters are those that are printed
+  for (const data of ['_82_8E_D5', '_82_C3_B1', '_E1']) {
+    const [, field] = only(`^FO20,20^A0N,50^FH^FD${data}^FS`);
+    assert.deepEqual(await print(field.zpl), await print(`^XA^FO20,20^A0N,50^FD${edit.readContent(field)}^FS^XZ`));
+  }
+});
+
+test('line breaks stay in 2D codes', async () => {
+  const scan = async (zpl) => {
+    const own = new VirtualPrinter({ ...defaults });
+    const labels = [];
+    own.on('label', (label) => labels.push(label));
+    await own.receive(zpl);
+    const { barcodes } = await readLabel(labels[0].image, fieldsIn(zpl));
+    return barcodes.map(({ data }) => data);
+  };
+  for (const [command, prefix] of [
+    ['^BQN,2,4', 'MA,'],
+    ['^BXN,5,200', ''],
+    ['^B7N,8,5', ''],
+    ['^BON,6', ''],
+  ]) {
+    const [zpl, field] = only(`^FO60,60^BY2${command}^FH^FD${prefix}A_0D_0AB_0AC^FS`);
+    assert.equal(edit.readContent(field), 'A\nB\nC');
+    const changed = edit.writeContent(zpl, field, 'A\nB\nCX\nY');
+    assert.match(changed, /A_0D_0AB_0ACX_0D_0AY\^FS/);
+    assert.deepEqual(await scan(changed), ['A\r\nB\nCX\r\nY'], command);
+    const filled = fillIn(zpl.replace(/\^FH.*\^FS/, `^FD${prefix}{{x}}^FS`), { x: 'A\nB' });
+    assert.deepEqual(await scan(filled), ['A\r\nB'], command);
+    const [slot] = fieldsOf(zpl.replace(/\^FH.*\^FS/, '^FN1^FS'));
+    assert.deepEqual(await scan(previewOf(slot, { '^FN1': 'A\r\nB' })), ['A\r\nB'], command);
+  }
+  assert.equal(change('^BCN,50^FDa^FS', 'content', 'b\nc'), '^BCN,50^FDb c^FS');
+});
+
+test('the error correction of a QR code stays when it is filled in later', async () => {
+  const data = '12345678901234567890';
+  for (const level of ['H', 'Q', 'M', 'L']) {
+    const commands = `^FO20,20^BQN,2,4^FD${level}A,${data}^FS`;
+    const slot = change(commands, 'slot', true, { fields: [] });
+    const parameter = level === 'Q' ? '' : `,${level}`;
+    assert.equal(slot, `^FO20,20^BQN,2,4${parameter}^FN1^FS`);
+    const [zpl, field] = only(slot);
+    assert.deepEqual(await print(previewOf(field, { '^FN1': data })), await print(`^XA${commands}^XZ`), level);
+    const stored = edit.setFormat(zpl, parse(zpl)[0], 'R:A.ZPL');
+    assert.match(printable(stored, [{ '^FN1': data }]), new RegExp(`\\^FN1\\^FD${level}A,${data}\\^FS`));
+    const back = change(slot, 'slot', false, { content: data });
+    assert.equal(back, commands.replace('^BQN,2,4', `^BQN,2,4${parameter}`));
+    // Once more, with another level
+    const other = change(back, 'correction', 'Q');
+    assert.match(change(change(other, 'slot', true, { fields: [] }), 'slot', false, { content: data }), /\^FDQA,/);
+  }
+  assert.equal(property(only('^BQN,2,4,h^FN1^FS')[1], 'correction'), undefined);
+  assert.equal(change('^BQN,2,4,H^FDA,1^FS', 'content', '2'), '^BQN,2,4,H^FDA,2^FS');
 });
