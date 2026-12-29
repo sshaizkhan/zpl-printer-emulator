@@ -229,3 +229,159 @@ test('copies, a label without its end, and commands beyond their own room make a
     assert.equal(commands.printer.status.full, full);
   }
 });
+
+test('a command after a label that does not fit yet is handled after it', async () => {
+  for (const [parts, reply] of [
+    [['~HS'], true],
+    [['~PS'], false],
+    [['~H', 'S'], true],
+    [['~JA'], false],
+  ]) {
+    for (const wait of [50, 110]) {
+      const { printer, printed, errors, jobs, connect, advance, resume } = create({ tcpDelay: 400 });
+      await printer.receive(ABC);
+      const sock = connect();
+      sock.send(`~JA${XYZ}`);
+      await advance(160);
+      for (const part of parts) {
+        sock.send(part);
+        await advance(wait);
+      }
+      assert.equal(printer.tcp.heldBytes, XYZ.length + parts.join('').length);
+      await advance(1000);
+      const commands = jobs.filter((job) => !/^job/.test(job));
+      assert.deepEqual(commands, ['label 1', '~JA', 'label 2', parts.join('')]);
+      assert.deepEqual([sock.isReset, errors, printer.tcp.heldBytes], [false, [], 0]);
+      if (reply) assert.equal(/\x02(.*?)\x03\r\n\x02/.exec(sock.received)[1].split(',')[4], '001'); // xyz waits
+      await resume();
+      assert.deepEqual(printed, parts[0] === '~JA' ? [] : ['xyz']);
+    }
+  }
+});
+
+test('all commands that wait share their room, also those after labels that do not fit yet', async () => {
+  const { printer, connect, advance, errors } = create({ tcpDelay: 60000 });
+  await printer.receive(ABC);
+  const [one, two] = [connect(), connect()];
+  one.send(`~JA${XYZ}`); // 3 bytes of commands
+  await advance(110);
+  two.send('~HS'.repeat(300)); // 900
+  await advance(110);
+  one.send('~HS'.repeat(40)); // 120
+  await advance(110);
+  assert.deepEqual([one.isReset, two.isReset, errors], [false, false, []]);
+  one.send('~HS');
+  assert.deepEqual([one.isReset, two.isReset, errors.length, printer.tcp.heldBytes], [true, false, 1, 0]);
+
+  const other = create({ tcpDelay: 400 });
+  await other.printer.receive(ABC);
+  const sock = other.connect();
+  sock.send(`~JA${XYZ}`);
+  await other.advance(160);
+  sock.send(XYZ); // no command
+  assert.equal(sock.isReset, true);
+});
+
+// What a printer has printed and told, for data that arrives in these parts
+async function send(parts, configs) {
+  const all = { maxPendingBytes: 0, maxWaitingLabels: 1, ...configs };
+  const { printer, printed, errors, connect, advance, resume } = create(all);
+  const sock = connect();
+  for (const [data, wait] of parts) {
+    if (data) sock.send(data);
+    else sock.close();
+    await advance(wait);
+  }
+  await advance(10000);
+  const { current } = printer.commands.prefixes;
+  assert.equal(printer.tcp.pendingBytes, 0);
+  await resume();
+  return { printed, errors, prefixes: Object.values(current).join('') };
+}
+
+test('a label in parts is read with the prefixes that count once the label before it is refused', async () => {
+  const start = '^XA^CC//FDNO/FS/PQ2/XZ^XA^FO10,10^A0N,24^FDxyz';
+  for (const tcpDelay of [0, 50, 400, 5000]) {
+    const together = await send([[`${start}^FS^XZ`, 0]], { tcpDelay });
+    assert.deepEqual([together.printed, together.prefixes, together.errors.length], [['xyz'], '^~,', 1]);
+    for (const wait of [50, 160, 1000]) {
+      const apart = [
+        [start, wait],
+        ['^FS^XZ', wait],
+      ];
+      assert.deepEqual(await send(apart, { tcpDelay }), together, `${tcpDelay} ms, parts after ${wait} ms`);
+      assert.deepEqual(await send([...apart, [null, 0]], { tcpDelay }), together);
+    }
+  }
+});
+
+test('a label in parts is read with the prefixes of a label before it that still waits', async () => {
+  const parts = ['^XA^CC//XZ', '/XA/FO10,10/A0N,24/FDxyz', '/FS/X', 'Z'];
+  for (const tcpDelay of [0, 50, 400, 5000]) {
+    const sent = parts.map((part) => [part, 160]);
+    assert.deepEqual(await send(sent, { tcpDelay }), { printed: ['xyz'], errors: [], prefixes: '/~,' });
+    assert.deepEqual((await send([...sent, [null, 0]], { tcpDelay })).printed, ['xyz']);
+    // The rest comes too late, so it does not belong to the label
+    const late = [...sent.slice(0, 2), [null, 0]];
+    const { printed, errors } = await send(late, { tcpDelay });
+    assert.deepEqual([printed, errors], [[], ['A label without ^XZ at its end is not printed']]);
+    late[1] = [parts[1], 3200];
+    late[2] = ['/FS/XZ', 0];
+    const { errors: lateErrors, printed: nothing } = await send(late, { tcpDelay });
+    assert.deepEqual([nothing, lateErrors], [[], errors], `${tcpDelay} ms`);
+  }
+});
+
+test('a refused label can also leave a prefix that it wanted to change back', async () => {
+  const parts = ['~CT+^XA+CT~^FDno^FS^PQ2^XZ', '+CT!', '!CT~'].map((data) => [data, 160]);
+  for (const tcpDelay of [0, 400, 5000]) {
+    const { prefixes, errors } = await send(parts, { tcpDelay });
+    assert.deepEqual([prefixes, errors.length], ['^~,', 1], `${tcpDelay} ms`);
+    const label = await send([parts[0], ['+CT', 160], ['!', 160]], { tcpDelay });
+    assert.equal(label.prefixes, '^!,', `${tcpDelay} ms`);
+  }
+});
+
+test('the prefixes that another client changes also count for a label in parts', async () => {
+  const { printer, printed, errors, connect, advance, resume } = create({ maxPendingBytes: 0, tcpDelay: 400 });
+  const [one, two] = [connect(), connect()];
+  one.send('~CC/');
+  await advance(110);
+  two.send('/XA/FDxyz');
+  await advance(160);
+  two.send('/FS/XZ');
+  await advance(1000);
+  assert.deepEqual([printer.status.waiting, errors, printer.pendingBytes], [1, [], '^XA^FDxyz^FS^XZ'.length]);
+  await resume();
+  assert.deepEqual(printed, ['xyz']);
+});
+
+test('a label in parts that waits for a prefix also waits until it fits', async () => {
+  const { printer, printed, errors, connect, advance, resume } = create({ tcpDelay: 400, maxPendingBytes: 60 });
+  await printer.receive(ABC);
+  const sock = connect();
+  sock.send(`~JA^XA^CT+^XZ${ABC.slice(0, 20)}`);
+  await advance(160);
+  sock.send(`${ABC.slice(20)}+JA${XYZ.slice(0, 9)}`);
+  await advance(160);
+  sock.send(XYZ.slice(9));
+  await advance(2000);
+  assert.deepEqual([sock.isReset, errors, printer.tcp.heldBytes, printer.status.waiting], [false, [], 0, 1]);
+  await resume();
+  assert.deepEqual(printed, ['xyz']);
+});
+
+test('a change of a prefix at the end of the data counts', async () => {
+  for (const tcpDelay of [0, 400]) {
+    for (const [change, changed, back] of [
+      ['~CT+', '^+,', '+CT~'],
+      ['^CC/', '/~,', '/CC^'],
+      ['^CD;', '^~;', '^CD,'],
+    ]) {
+      const { prefixes } = await send([[change, 160]], { tcpDelay });
+      assert.equal(prefixes, changed, `${change} after ${tcpDelay} ms`);
+      const parts = [change, back].map((data) => [data, 160]);
+      assert.equal((await send(parts, { tcpDelay })).prefixes, '^~,');
+    }
+  }
+});

@@ -7,7 +7,9 @@ const HEADERS = { GF: 4, DG: 3, DY: 5 }; // delimiters before the data of an ima
 const BINARY = /^(?:GF[BC],(\d+),[^,]*,[^,]*,|DY[^,]*,[BC],[^,]*,(\d+),[^,]*,)/i; // gives the number of bytes
 const SGD = /(! U1\s+(?:getvar|setvar|do)\s+"[^"\r\n]*"(?:[ \t]+"[^"\r\n]*")?)/i;
 
-const isUsual = (characters) => Object.keys(USUAL).every((code) => characters[code] === USUAL[code]);
+const isEqual = (one, other) => Object.keys(USUAL).every((code) => one[code] === other[code]);
+const isUsual = (characters) => isEqual(characters, USUAL);
+const isSameState = (one, other) => isEqual(one.current, other.current) && isEqual(one.saved, other.saved);
 
 // Where the first of these characters is from start on, or the end of the text
 function findAny(characters, text, start) {
@@ -163,10 +165,40 @@ class Prefixes {
    * still ends the data before it. Returns { zpl, toOriginal }: toOriginal turns an offset in zpl into one in text.
    */
   normalize(text) {
+    return this._write(text, false);
+  }
+
+  /**
+   * The same up to the end of the first format that changes the prefixes. What follows it can only be read once the
+   * printer has accepted that format or refused it.
+   */
+  normalizeUntilChange(text) {
+    return this._write(text, true);
+  }
+
+  /** Whether other prefixes can count after text, also if any format in it is refused. */
+  isChangedBy(text) {
+    if (this._stays(text)) return false;
+    const after = this.clone();
+    const translation = new Translation(after);
+    const steps = after._translate(text, translation);
+    while (!steps.next().done) {
+      const { beforeFormat } = translation;
+      if (!isSameState(after, this) || (beforeFormat && !isSameState(beforeFormat, this))) return true;
+      translation.beforeFormat = null;
+    }
+    return !isSameState(after, this);
+  }
+
+  _write(text, stopsAtChange) {
     if (this._stays(text)) return { zpl: text, toOriginal: (offset) => offset };
     const translation = new Translation(this);
     const steps = this._translate(text, translation);
-    while (!steps.next().done); // to its end
+    while (!steps.next().done) {
+      const { beforeFormat } = translation;
+      if (stopsAtChange && beforeFormat && !isSameState(beforeFormat, this)) break;
+      translation.beforeFormat = null;
+    }
     const { zpl, inserted } = translation;
     const toOriginal = (offset) =>
       inserted.reduce((result, { at, length }) => result - Math.min(Math.max(offset - at, 0), length), offset);

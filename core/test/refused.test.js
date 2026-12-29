@@ -123,3 +123,18 @@ test('a full printer still stores and deletes files, also around a refused label
   assert.deepEqual(printer.told.slice(-3), ['~DG', '^MMP', '^IDE:NO.GRF']);
   assert.equal(printer.errors.length, 1);
 });
+
+const HELD = { waiting: 1, heldBy: ['zplPaperOut', 'zplPrinterPaused'], full: true };
+test('commands with a tilde count when they are received, also within a refused label', async () => {
+  for (const [command, setup, status] of [
+    ['~JA', { zplPrinterPaused: true }, { waiting: 0, heldBy: ['zplPrinterPaused'] }],
+    ['~PP', { zplPrinterPaused: false, zplPaperOut: true }, HELD],
+    ['~PS', { zplPaperOut: true }, { waiting: 1, heldBy: ['zplPaperOut'], full: true }],
+  ]) {
+    const printer = await create({ maxWaitingLabels: 1, ...setup });
+    assert.equal(await printer.receive(`^XA${command}^FO10,10^A0N,24^FDTWO^FS^PQ2^XZ`), 1);
+    const { heldBy, ...rest } = printer.status;
+    assert.deepEqual({ ...rest, heldBy: [...heldBy].sort() }, { ...status, heldBy: status.heldBy.sort() }, command);
+    assert.deepEqual(printer.told, [command]);
+  }
+});
