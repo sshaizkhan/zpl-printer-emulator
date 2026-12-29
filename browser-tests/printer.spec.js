@@ -48,13 +48,14 @@ test('shows what applications print, and tears it off', async ({ page, server })
 
 test('tears off only what has come out, also of copies with the same time', async ({ page, server }) => {
   await printTo(server, '^XA^FO20,20^A0N,50^FDx^FS^PQ8^XZ');
-  await expect(button(page, /^Tear off [2-7] labels/)).toBeEnabled();
-  const count = await page.evaluate(() => {
-    const tear = [...document.querySelectorAll('button')].find(({ innerText }) => innerText.startsWith('Tear off'));
-    const text = tear.innerText;
-    tear.click();
-    return Number(/\d+/.exec(text));
+  // Looks and clicks in one step, because the next copy comes out at any time
+  const clicked = await page.waitForFunction(() => {
+    const tear = [...document.querySelectorAll('button')].find((b) => /^Tear off [2-7] labels/.test(b.innerText));
+    const text = tear?.innerText;
+    tear?.click();
+    return text && Number(/\d+/.exec(text));
   });
+  const count = await clicked.jsonValue();
   await expect(thumbnails(page)).toHaveCount(8);
   await expect(display(page)).toContainText('Ready');
   await expect(stripOf(page)).toHaveCount(8 - count);
