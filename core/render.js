@@ -11,7 +11,7 @@ const { readLabelize } = require('./labelize');
 const { readCodes } = require('./code128');
 const { completeRetail } = require('./retail-digits');
 const { printSerials } = require('./serial');
-const { placeFields } = require('./typeset');
+const { completeTypeset, placeFields } = require('./typeset');
 const { DOTS, MAX_INCHES, dpi, followUnit, inchesToDots, labelSize } = require('./units');
 const { toUtf8 } = require('./character-sets');
 const { shortenUpcE } = require('./upc-e');
@@ -58,12 +58,9 @@ function forLabelize(zpl, dpmm) {
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }
 
-async function renderOffline(sent, { density }, { width, height }, { format, time }) {
-  const damage = findDamage(sent);
-  if (damage) throw new Error(damage);
-  const zpl = linkBoxFont(toUtf8(completeRetail(printSerials(decodeImages(sent)))));
+// What renders a label: draw() returns the file, and measure() the image { width, height, data } of a part of it
+async function prepare({ density }, { width, height }) {
   const labelize = await loadLabelize();
-  printTime = time; // nothing below waits, so no other label can change it
   const dpmm = parseInt(density, 10);
   const mm = (inches) => Math.max(1, inchesToDots(inches, dpmm)) / dpmm;
   const draw = (label, wide, high, isPdf = false) =>
@@ -71,20 +68,53 @@ async function renderOffline(sent, { density }, { width, height }, { format, tim
       labelize.lz_render_lang(Buffer.from(forLabelize(label, dpmm), 'utf8'), wide, high, dpmm, true, isPdf, 'zpl')
     );
   const side = Math.max(mm(width), mm(height)); // a field can be turned
-  const measure = (label, dots) => {
+  const measure = (label, high, wide) => {
     try {
-      return PNG.sync.read(draw(label, side, dots ? dots / dpmm : side));
+      return PNG.sync.read(draw(label, wide ? wide / dpmm : side, high ? high / dpmm : side));
     } catch (err) {
       if (err instanceof WebAssembly.RuntimeError) throw err;
       return { width: 0, height: 0, data: [] }; // the error is about the field, so the label has it as well
     }
   };
+  return {
+    dpmm,
+    side: Math.round(side * dpmm),
+    draw: (label, isPdf) => draw(label, mm(width), mm(height), isPdf),
+    measure,
+  };
+}
+
+const readTexts = (zpl) => linkBoxFont(toUtf8(completeRetail(printSerials(decodeImages(zpl)))));
+
+const HAS_OPEN_TYPESET = /\^FT(?!\s*[^\s,^~][^,^~]*,\s*[^\s,^~])/i;
+
+/** A label whose ^FT all have both coordinates: without one, a printer goes on after the last field. */
+async function completePositions(zpl, settings) {
+  if (!HAS_OPEN_TYPESET.test(zpl)) return zpl;
+  const { dpmm, side, measure } = await prepare(settings, labelSize(settings));
+  printTime = localTime();
   try {
-    const fonts = limitFonts(zpl, dpmm, Math.round(side * dpmm));
-    return draw(placeFields(fonts, dpmm, measure), mm(width), mm(height), format === 'pdf');
+    const { typeset } = placeFields(limitFonts(readTexts(zpl), dpmm, side), dpmm, measure, { isDrawn: false });
+    return completeTypeset(zpl, typeset);
+  } catch (err) {
+    if (err instanceof WebAssembly.RuntimeError) engine = undefined; // render() tells about it
+    return zpl;
+  }
+}
+
+async function renderOffline(sent, settings, size, { format, time }) {
+  const damage = findDamage(sent);
+  if (damage) throw new Error(damage);
+  const zpl = readTexts(sent);
+  const { dpmm, side, draw, measure } = await prepare(settings, size);
+  printTime = time; // nothing below waits, so no other label can change it
+  try {
+    const placed = placeFields(limitFonts(zpl, dpmm, side), dpmm, measure);
+    return draw(placed.zpl, format === 'pdf');
   } catch (err) {
     if (err instanceof WebAssembly.RuntimeError) {
       engine = undefined; // it crashed: load a fresh copy next time
+      const { width, height } = size;
       const dots = [width, height].map((inches) => inchesToDots(inches, dpmm)).join(' x ');
       throw new Error(`This label of ${width} x ${height} inches (${dots} dots) cannot be rendered: ${err.message}`);
     }
@@ -137,4 +167,4 @@ async function render(zpl, settings, { format = 'png', labelaryUrl, time = local
     : renderOffline(zpl, settings, size, { format, time });
 }
 
-module.exports = { PRINTS_NOTHING, render };
+module.exports = { PRINTS_NOTHING, completePositions, render };

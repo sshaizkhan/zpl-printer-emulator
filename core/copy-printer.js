@@ -5,6 +5,7 @@ const path = require('path');
 const { localTime } = require('./clock');
 const { advanceSerials } = require('./copies');
 const { isTruthy } = require('./faults');
+const { completePositions } = require('./render');
 const { withoutFonts } = require('./storage');
 const { labelSize } = require('./units');
 
@@ -119,7 +120,7 @@ class CopyPrinter {
     const zpl = this._complete(sent, job);
     const settings = this._begin(job);
     const { active } = this;
-    const { width, height } = active.size;
+    const { width, height, density } = active.size;
     const label = { id: randomUUID(), queued: job.queued, started: active.started };
     if (active.isOut) return label.id; // an earlier printer has printed it, and was not done yet
 
@@ -127,6 +128,7 @@ class CopyPrinter {
     if (this.display && !active.hasFailed) {
       try {
         image = await this._draw(job, zpl, settings, 'png');
+        job.last.positioned ??= await completePositions(zpl, settings);
       } catch (err) {
         active.hasFailed = true;
         if (!this.removed) this.events.error(err, job.received, { label: job.label, copy: job.printed + 1 });
@@ -142,8 +144,10 @@ class CopyPrinter {
       label.finished = this.clock.now(); // once, so that everybody tells the same time
       this._tracePrinted(label, job, { zpl: sent, image, width, height });
     }
-    if (image)
-      this.events.emit('label', { ...label, zpl: withoutFonts(zpl), image, width, height, density: settings.density });
+    if (image) {
+      const { positioned } = job.last;
+      this.events.emit('label', { ...label, zpl: withoutFonts(zpl), positioned, image, width, height, density });
+    }
     await this._saveLabel(job, zpl, image, settings);
     return isPrinted ? label.id : null;
   }

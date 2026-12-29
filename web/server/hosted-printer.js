@@ -317,12 +317,12 @@ class HostedPrinter extends EventEmitter {
     this._message('notification', { text, type, timestamp: Date.now() });
   }
 
-  _addLabel({ id, zpl, image, width, height, density, queued, started, finished }) {
+  _addLabel({ id, zpl, positioned = zpl, image, width, height, density, queued, started, finished }) {
     const label = {
       id,
       image: `data:image/png;base64,${image.toString('base64')}`,
       zpl,
-      fields: fields(zpl, density),
+      fields: fields(positioned, density),
       timestamp: new Date(finished).toISOString(),
       queuedAt: new Date(queued).toISOString(),
       startedAt: new Date(started).toISOString(),

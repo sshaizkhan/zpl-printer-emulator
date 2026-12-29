@@ -220,6 +220,7 @@ Settings such as `^LH`, `^PW`, `^FW` or `^BY` count for the labels after them to
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open. The [profile](docs/api.md#printer-profiles) `silent-status` does that.
 - **Formats and graphics on drive `R:` are lost** when the emulator restarts, like on a printer. Those on `E:` are kept.
 - **`^PQ` prints at most 1000 copies.**
+- **A PDF417 is one symbol.** Of the positions in `^FM`, only the first one is used: data that is too long for one symbol is not divided over several.
 - **Text has to be sent as UTF-8 with `^CI28`, or as [codes](docs/examples/fields.md#field-hex) of `^FH`.** UTF-8 without `^CI28` is printed as [other characters](docs/api.md#utf-8), as on a printer. Bytes of other encodings are not read.
 
 ## References

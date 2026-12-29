@@ -376,3 +376,150 @@ test('^FR counts for its field wherever it stands', async () => {
     assert.ok(!(await draw(field(graphic))).equals(await draw(field(`${graphic}^FR`))), graphic);
   }
 });
+
+const FONT = '^A0N,40';
+
+// Where the ink of a block of 300 x 120 dots at 50,50 is, as [left, top, right, bottom] when its text is upright
+async function edgesOf(zpl, turn) {
+  const { width, data } = PNG.sync.read(await draw(zpl));
+  const box = [Infinity, Infinity, 0, 0];
+  for (let i = 0; i < data.length / 4; i++) {
+    if (data[i * 4] >= 128) continue;
+    const [across, down] = [(i % width) - 50, Math.floor(i / width) - 50];
+    const upright = {
+      N: [across, down],
+      R: [down, 119 - across],
+      I: [299 - across, 119 - down],
+      B: [299 - down, across],
+    };
+    const [x, y] = upright[turn];
+    box.splice(0, 4, Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y));
+  }
+  return box;
+}
+
+// A block has the lines [x, y, text], from its corner, and also when it is turned
+async function assertLines(block, lines, setup = '') {
+  const texts = lines.map(([x, y, text]) => `^FO${50 + x},${50 + y}${FONT}^FD${text}^FS`).join('');
+  await assertSame(`${setup}^FO50,50${FONT}${block}`, setup + texts);
+  const edges = await edgesOf(setup + texts, 'N');
+  for (const turn of 'RIB') {
+    const zpl = `${setup}^FO50,50^A0${turn},40${block.replace('^TBN', `^TB${turn}`)}`;
+    const turned = await edgesOf(zpl, turn);
+    assert.ok(
+      turned.every((value, i) => Math.abs(value - edges[i]) <= 2),
+      `${zpl}: ${turned} is not ${edges}`
+    );
+  }
+}
+
+test('the lines after the first one of a text block are indented', async () => {
+  const text = '^FDone two three four five six^FS';
+  await assertLines(`^FB300,3,0,L,40${text}`, [
+    [0, 0, 'one two three four'],
+    [40, 40, 'five six'],
+  ]);
+  await assertLines('^FB300,3,0,L,40^FDone\\&two^FS', [
+    [0, 0, 'one'],
+    [40, 40, 'two'],
+  ]);
+});
+
+test('text blocks keep the spaces inside a line', async () => {
+  await assertLines('^FB300,3^FD  Item      1  \\&  b  c^FS', [
+    [0, 0, 'Item      1'],
+    [0, 40, 'b  c'],
+  ]);
+  await assertLines('^TBN,300,120^FD  Item   1  \\&b  c^FS', [
+    [0, 0, '  Item   1'],
+    [0, 40, 'b  c'],
+  ]);
+  await assertSame(`^FO50,50${FONT}^FB300,3,0,R^FDItem   ^FS`, `^FO50,50${FONT}^FB300,3,0,R^FDItem^FS`);
+});
+
+test('the codes of text blocks', async () => {
+  const utf8 = '^CI28'; // others have no backslash
+  await assertLines(
+    '^FB300,3^FDC:\\\\dir so\\-ft\\&x^FS',
+    [
+      [0, 0, 'C:\\dir soft'],
+      [0, 40, 'x'],
+    ],
+    utf8
+  );
+  // A soft hyphen is only printed where it divides a word
+  await assertLines('^FB300,3^FDtwo three ex\\-amples^FS', [
+    [0, 0, 'two three ex-'],
+    [0, 40, 'amples'],
+  ]);
+  await assertLines('^TBN,300,120^FDa<<>b<c>d<e^FS', [[0, 0, 'a<bd']]);
+});
+
+test('accents above the first line of a ^TB are printed, and what is below the block is not', async () => {
+  await assertLines(
+    '^TBN,300,120^FDÄÖÜ Étage\\&x^FS',
+    [
+      [0, 0, 'ÄÖÜ Étage'],
+      [0, 40, 'x'],
+    ],
+    '^CI28'
+  );
+  const cut = `^FO50,50^CI28${FONT}^TBN,300,40^FD`;
+  await assertSame(`${cut}É  x\\&É^FS`, `${cut}É  x^FS`);
+});
+
+test('a huge text block is drawn in a short time', async () => {
+  const words = Array.from({ length: 5000 }, (_, i) => `w${i}  `).join('');
+  const start = Date.now();
+  for (const block of ['^FB300,9999,0,J,40', '^FB9999,9999,-99', '^TBN,300,9999'])
+    await draw(`^FO1,1^A0N,20${block}^FD${words}^FS`);
+  assert.ok(Date.now() - start < 10_000);
+});
+
+test('a ^FT without coordinates goes on after the last field', async () => {
+  const [text, bars] = [`${FONT}^FDName:`, '^BY2^BCN,50,N^FD123']; // the bars are 136 dots wide
+  const next = '^GB9,9,9^FS';
+  for (const [field, x, y] of [
+    [`^FO50,69${text}`, 154, 100],
+    [`^FO50,200${bars}`, 186, 250],
+    [`^FT50,250${bars}`, 186, 250],
+    [`^LH10,5^FO50,200${bars}`, 186, 250],
+    [`^FO50,200${bars.replace('50,N', '50,Y')}`, 186, 250], // the text below the bars does not count
+    [`^FT186,250,1${bars}`, 50, 250], // to the left of a field that ends at x
+    [`^FO150,100${bars.replace('BCN', 'BCR')}`, 150, 236],
+    [`^FO150,100${bars.replace('BCN', 'BCI')}`, 150, 100],
+    [`^FO150,100${bars.replace('BCN', 'BCB')}`, 200, 100],
+    ['^FO50,200^GB40,30', 90, 230],
+    ['^FO50,200^GFA,8,8,1,FF818181818181FF', 58, 208],
+    ['^FT50,100^A0N,40^FD', 50, 100], // no text
+    [`^FT50,100${FONT}^FB200,3^FDone\\&two`, 250, 100],
+    [`^FT50,200${FONT}^TBN,200,90^FDone`, 250, 200],
+  ])
+    await assertSame(`${field}^FS^FT${next}`, `${field}^FS^FT${x},${y}${next}`);
+  // Without a field before it, there is nothing to go on after
+  await assertSame(`^FT${next}`, `^FT0,0${next}`);
+  await assertSame('^MUM^FO5,10^GB5,5,5^FS^FT^GB1,1,1^FS', '^FO40,80^GB40,40,40^FS^FO80,112^GB8,8,8^FS');
+});
+
+test('a ^FT with one coordinate has the other one of the last field', async () => {
+  const [text, next] = [`^FT50,100${FONT}^FDName:^FS`, '^GB9,9,9^FS'];
+  await assertSame(`${text}^FT200${next}`, `${text}^FT200,100${next}`);
+  await assertSame(`^FO50,100^GB40,30^FS^FT,200${next}`, `^FO50,100^GB40,30^FS^FT90,200${next}`);
+  await assertSame(`${text}^FT200${FONT}^FDx^FS`, `${text}^FT200,100${FONT}^FDx^FS`);
+});
+
+test('a field without ^FO is at the label home, also after others', async () => {
+  const box = '^GB99,20^FS';
+  await assertSame(`^LH28,12^FO35,99${box}${box}`, `^LH28,12^FO35,99${box}^FO0,0${box}`);
+  await assertSame(`^LH28,12^FO35,99${box}${FONT}^FDx^FS`, `^LH28,12^FO35,99${box}^FO0,0${FONT}^FDx^FS`);
+});
+
+test('^FM places a PDF417, and no other field', async () => {
+  for (const code of ['^B7N,3,2,2', '^BFN,3,2']) {
+    const field = `${code}^FDabc^FS`;
+    await assertSame(`^FM50,60,50,300${field}`, `^FO50,60${field}`);
+    await assertSame(`^LH9,9^FO5,5${code}^FM50,60,50,300^FDabc^FS`, `^FO50,60${field}`);
+  }
+  await assertSame('^FO9,9^FM50,60,50,300^GB9,9,9^FS', '^FO9,9^GB9,9,9^FS');
+  await assertSame('^FO9,9^GB9,9,9^FS^FMe,e,50,300^B7N,3^FDabc^FS', '^FO9,9^GB9,9,9^FS');
+});

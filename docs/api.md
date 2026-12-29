@@ -148,8 +148,8 @@ Each label has an `id`, `zpl` (its source, including the stored formats and grap
 ```
 
 - `type` is `text` or the kind of barcode, such as `code128`, `ean13`, `qrcode` or `datamatrix`.
-- `data` is decoded from the ZPL, not [read from the image](#read-the-barcodes). A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`) is listed. A `~` ends the data, as on a printer, unless it is written as `_7E` with `^FH`.
-- `x` and `y` are the values of `^FO` or `^FT`, in dots, also with `^MUM` and `^MUI`.
+- `data` is decoded from the ZPL, not [read from the image](#read-the-barcodes). A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`), or puts into another field (`^FE`), is listed. A `~` ends the data, as on a printer, unless it is written as `_7E` with `^FH`.
+- `x` and `y` are the values of `^FO` or `^FT`, in dots, also with `^MUM` and `^MUI`. For a `^FT` without a coordinate they tell where the field goes on after the last one, and for a PDF417 with `^FM` they are its first position.
 
 Two filters work for `labels` and `labels/wait`. A label must match both if both are given:
 

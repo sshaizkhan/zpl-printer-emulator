@@ -61,6 +61,17 @@ const endsAtPosition = (tokens) =>
   tokens.some(({ code }) => CONTENT.test(code)) && !tokens.some(({ code }) => DATA.test(code));
 
 /**
+ * Where ^FM puts a field, as [x, y] in the unit that counts there, or null. It only counts for PDF417 and MicroPDF417,
+ * and has a position for each part of a long text. This is the first one. E instead of a number leaves the part out.
+ */
+function originOfParts(tokens) {
+  const origins = tokens.findLast(({ name }) => name === '^FM');
+  if (!origins || !tokens.some(({ name }) => name === '^B7' || name === '^BF')) return null;
+  const [x, y] = origins.parameters.split(',').map((value) => value.trim().toUpperCase());
+  return x && y ? [x, y] : null;
+}
+
+/**
  * Group tokens into fields: [[token]]. ^FS ends a field, see endsAtPosition() too. ^XA is on its own, and ^XZ starts a
  * group.
  */
@@ -76,4 +87,4 @@ function groupFields(tokens) {
   return groups.filter((group) => group.length);
 }
 
-module.exports = { CONTENT, SETUP, endsAtPosition, groupFields, tokenize };
+module.exports = { CONTENT, SETUP, endsAtPosition, groupFields, originOfParts, tokenize };

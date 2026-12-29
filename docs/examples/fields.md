@@ -62,7 +62,7 @@ Format: `^FTx,y`
 
 | Part | Meaning |
 |---|---|
-| x | Dots from the left edge. |
+| x | Dots from the left edge. Without `x` or `y`, the field goes on where the last one ends. |
 | y | Dots from the top edge to the baseline, the line that the letters stand on. |
 | ^FO | Positions the top of the text instead. |
 

@@ -302,3 +302,23 @@ test('the positions of fields are in the dots of the printer', async (t) => {
   await printer.print('^XA^MUM^FO10,5^MUD^A0N,30^FDx^FS^XZ');
   assert.deepEqual(printer.labels[0].fields, [{ type: 'text', data: 'x', x: 120, y: 60 }]);
 });
+
+test('fields have the printed position when the ZPL leaves it out', async (t) => {
+  const printer = await start(t, {});
+  const positions = async (zpl) => {
+    await printer.print(`^XA${zpl}^XZ`);
+    return printer.labels[0].fields.map(({ x, y }) => [x, y]);
+  };
+  const bars = '^BY2^BCN,50,N^FD123^FS';
+  assert.deepEqual(await positions(`^LH5,5^FO50,200${bars}^FT^A0N,30^FDx^FS`), [
+    [50, 200],
+    [186, 250],
+  ]);
+  assert.deepEqual(
+    await positions('^FT50,100^A0N,30^FDa^FS^FT200^FDb^FS^FT,300^FN1^FS^FO9,9^FN1^FDc^FS').then((all) => all[1]),
+    [200, 100]
+  );
+  assert.deepEqual(await positions('^LH5,5^FO1,1^FM50,60,50,300^B7N,3^FDabc^FS'), [[50, 60]]);
+  // Without one, the ZPL of the label stays as it is
+  assert.match(printer.labels[1].zpl, /\^FT200\^FD/);
+});

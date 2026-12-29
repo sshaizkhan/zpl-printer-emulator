@@ -303,6 +303,14 @@ test('images without a size, text blocks without a width and odd numbers are fou
   await assertFound(inLabel('^FO9,9^B2N,50^FD123^FS'), /^info \^FD The number of digits is odd/);
 });
 
+test('fields without a complete position are checked where they are printed', async () => {
+  const name = '^FO50,100^A0N,40^FDName:^FS';
+  await assertFound(inLabel(`${name}^FT^BCN,50^FD123^FS^FT200^GB9,9,9^FS`));
+  await assertFound(inLabel(`${name}^FT^A0N,40^FD${'x'.repeat(60)}^FS`), /^warning \^FD .*at the right$/);
+  await assertFound(inLabel('^LH20,20^FM50,50,50,200^B7N,5,2,4^FDabc^FS'));
+  await assertFound(inLabel('^FM900,50,50,200^B7N,5,2,4^FDabc^FS'), /^warning \^B7 It starts at x 900/);
+});
+
 test('a label that does not fit on a full drive is an error', async () => {
   // The image of the label needs more than the 1000 bytes that are left
   const found = await find(`~DGR:L.GRF,6290456,6290456,FF,${inLabel('^FO9,9^GB9,9,9^FS^ISR:FORM.GRF,N^FS')}`);

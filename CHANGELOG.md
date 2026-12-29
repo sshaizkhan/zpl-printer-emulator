@@ -155,6 +155,13 @@
 - Designer: a new format field gets a number that no other label of the design has. Both had the same value.
 - Designer: labels with more than 1000 elements are drawn completely. The designer drew them again and again, without end.
 - Designer: a table that was too large to be kept is kept as soon as there is room for it, for example when another label is closed.
+- `^FE` puts the data of numbered fields, or parts of it, into a text or barcode. Stored formats with it printed the marks.
+- Data for a stored format with `^CI28` before it, such as `Café`, is printed as it is written. It got the character set of the format.
+- `^CI3` prints `IJ` and `ij` for `\` and `|`, and the replaced characters of all character sets are also printed in text blocks, where `\\` stands for a backslash.
+- Text blocks are printed as on a printer in more cases: `^FB` indents the lines after the first one, and has the codes `\\` and `\-`. `^TB` prints `<<>` as `<`, and no longer cuts off accents. Both keep several spaces in a row.
+- A `^FT` without `x` or `y` goes on after the last field, also after a barcode or a field with `^FO`. `fields` and the check have the position where it is printed.
+- A field without a position is at the `^LH` also after other fields. It was in the corner of the label.
+- `^FM` places a PDF417 or MicroPDF417, with [its first position](README.md#limitations).
 
 ## 6.16.0
 
