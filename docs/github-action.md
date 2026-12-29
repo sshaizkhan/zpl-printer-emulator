@@ -32,6 +32,8 @@ By default, a barcode that a scanner cannot read is a warning, and does not fail
 
 After this step a printer listens on port 9100, and its [HTTP API](api.md) on port 4000, until the job ends. Tests can wait for labels, read their texts and barcodes, compare them with reference images, and simulate faults.
 
+The printer has the size of the inputs, and otherwise the defaults. Variables of the workflow, such as `MODEL`, do not change it: use the [HTTP API](api.md#settings) for that.
+
 If an application cannot connect to `localhost`, use `127.0.0.1`. The printer has no IPv6 address, and Node.js 18, for example, may try only that.
 
 In JavaScript, use the [client](../js-client/README.md). The action has a copy of it:

@@ -23,7 +23,7 @@ const saved = () => fs.readdirSync(path.join(folder, 'stored-files'));
 
 test('each printer has its files again after a restart, except those in RAM', async () => {
   const { printers, files } = start();
-  const second = printers.add('Second');
+  const second = await printers.add('Second');
   await printers.first.print(`${FORM}~DGR:LOGO.GRF,1,1,FF`);
   await second.print('^XA^DFE:F.ZPL^FS^FO9,9^FN1^FS^XZ');
   await files.saving;

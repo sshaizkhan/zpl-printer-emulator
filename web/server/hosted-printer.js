@@ -1,5 +1,6 @@
 const { EventEmitter } = require('events');
 const {
+  LIMITS,
   Recorder,
   Timeline,
   VirtualPrinter,
@@ -7,50 +8,17 @@ const {
   describeFaults,
   fields,
   findProblem,
-  findProfile,
+  parseSettings,
+  parseWhole,
   unescapeZpl,
 } = require('../../core');
-const { HttpError } = require('./http-error');
+const { HttpError, refuseInvalid } = require('./http-error');
 
 const MAX_LABELS = 50;
-const MAX_DELAY_MS = 60000;
-const MAX_BYTES = 100000000;
-const MAX_WAITING_LABELS = 1000000;
-const MAX_ROLL = 1000000;
 
 // The server keeps these itself; clients must not overwrite them with stale copies
 const SERVER_MANAGED = ['isOn', 'counter', 'rollSize', 'labelsLeft'];
 const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_MANAGED.includes(key))];
-
-function parsePort(value) {
-  const port = Number(value);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new HttpError(400, 'Port must be a whole number between 1 and 65535');
-  }
-  return String(port);
-}
-
-// Settings also come as text, from forms
-function parseWhole(name, value, max) {
-  const number = /^\d+$/.test(value) ? Number(value) : NaN;
-  if (!(number <= max)) throw new HttpError(400, `${name} must be a whole number between 0 and ${max}`);
-  return number;
-}
-
-function parseProfile(id) {
-  if (!findProfile(id)) throw new HttpError(400, `There is no profile "${id}"`);
-  return id;
-}
-
-// Only these have to be valid for the printer to work
-const PARSERS = {
-  port: parsePort,
-  profile: parseProfile,
-  tcpDelay: (value) => parseWhole('tcpDelay', value, MAX_DELAY_MS),
-  tcpDropAfter: (value) => parseWhole('tcpDropAfter', value, MAX_BYTES),
-  maxPendingBytes: (value) => parseWhole('maxPendingBytes', value, MAX_BYTES),
-  maxWaitingLabels: (value) => parseWhole('maxWaitingLabels', value, MAX_WAITING_LABELS),
-};
 
 /**
  * A virtual printer with its settings and the labels it has printed.
@@ -69,7 +37,8 @@ class HostedPrinter extends EventEmitter {
     this.setMaxListeners(0); // every request that waits for a label listens
     this.settings = settings;
     this.labels = []; // newest first
-    this.renderErrors = []; // since the labels were last cleared
+    this.renderErrors = []; // since the labels were last cleared, like the next one
+    this.saveErrors = [];
     this.lastChange = Promise.resolve(); // of the settings, see _inTurn()
     this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath, files, waiting });
     this.timeline = new Timeline(this.virtual);
@@ -99,9 +68,13 @@ class HostedPrinter extends EventEmitter {
     return { waiting, heldBy, reason: describeFaults(heldBy), ...others };
   }
 
-  /** The same, with printing: whether a copy is being printed, which ~JA does not stop. */
+  /**
+   * The same, with printing: whether a copy is being printed, which ~JA does not stop. saveErrors tells why labels
+   * were not saved, if there are any.
+   */
   get currentStatus() {
-    return { ...this.printStatus, printing: this.virtual.printing !== null };
+    const { printStatus, saveErrors, virtual } = this;
+    return { ...printStatus, printing: virtual.printing !== null, ...(saveErrors.length && { saveErrors }) };
   }
 
   start() {
@@ -125,18 +98,14 @@ class HostedPrinter extends EventEmitter {
   }
 
   /**
-   * Change settings. Others than those a client may change are ignored. Changes nothing if the printer is on and
-   * cannot listen at its new address. A profile also changes the settings that it has, unless they are given.
+   * Change settings. Others than those a client may change are ignored. Changes nothing if one is not valid, or if
+   * the printer is on and cannot listen at its new address. A profile also changes the settings that it has, unless
+   * they are given.
    */
   async configure(changes) {
-    changes = { ...findProfile(changes?.profile)?.settings, ...changes };
-    const settings = Object.fromEntries(
-      CONFIGURABLE.filter((key) => changes[key] !== undefined).map((key) => [
-        key,
-        PARSERS[key] ? PARSERS[key](changes[key]) : changes[key],
-      ])
-    );
+    const known = Object.fromEntries(CONFIGURABLE.map((key) => [key, changes?.[key]]));
     await this._inTurn(async () => {
+      const settings = refuseInvalid(() => parseSettings(known, this.settings));
       const { host, port } = { ...this.settings, ...settings };
       if (this.virtual.running && (host !== this.settings.host || port !== this.settings.port)) {
         await this._move({ host, port });
@@ -149,8 +118,10 @@ class HostedPrinter extends EventEmitter {
 
   /** A new roll of paper. null is an endless one, and undefined one of the same size as before. left: if it was used. */
   refill(labels, left) {
-    const size = labels === null ? null : parseWhole('labels', labels ?? this.settings.rollSize, MAX_ROLL);
-    this.virtual.refill(size, left === undefined || size === null ? size : parseWhole('left', left, size));
+    if (labels === undefined) labels = this.settings.rollSize;
+    const size = labels === null ? null : refuseInvalid(() => parseWhole('labels', labels, LIMITS.rollSize));
+    const isUsed = left !== undefined && size !== null;
+    this.virtual.refill(size, isUsed ? refuseInvalid(() => parseWhole('left', left, size)) : size);
   }
 
   /** Take the label that peels off. With an ID, only this one. */
@@ -265,6 +236,7 @@ class HostedPrinter extends EventEmitter {
     const removed = this.labels.length;
     this.labels = [];
     this.renderErrors = [];
+    this.saveErrors = [];
     this._message('labels-cleared');
     return removed;
   }
@@ -355,7 +327,11 @@ class HostedPrinter extends EventEmitter {
     });
     virtual.on('status', () => this._message('print-status', this.printStatus));
     virtual.on('saved', ({ fileName }) => this._notify(`Label ${fileName} saved`, 'success'));
-    virtual.on('save-error', (err) => this._notify(`Save error: ${err.message}`, 'error'));
+    virtual.on('save-error', (err) => {
+      console.error('Save error:', err.message);
+      this.saveErrors = [err.message, ...this.saveErrors].slice(0, MAX_LABELS);
+      this._notify(`Save error: ${err.message}`, 'error');
+    });
     virtual.on('files-changed', () => this.emit('files-changed'));
     virtual.on('waiting-changed', () => this.emit('waiting-changed'));
     // The printer paused or resumed itself, or saved a label and counted it

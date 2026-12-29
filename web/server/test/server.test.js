@@ -287,7 +287,8 @@ test('a printer runs out of labels, and prints on with a new roll', async (t) =>
   assert.equal((await api('POST', '/api/roll', { labels: 9, left: 4 })).body.labelsLeft, 4); // a used one
   assert.equal((await api('POST', '/api/roll')).body.labelsLeft, 9);
   await api('POST', '/api/roll', { labels: null });
-  assert.equal((await api('POST', '/api/roll')).status, 400);
+  const endless = await api('POST', '/api/roll');
+  assert.deepEqual([endless.status, endless.body.labelsLeft], [200, undefined]);
 });
 
 test('labels wait for a hand and for an applicator', async (t) => {
@@ -451,6 +452,42 @@ test('connection faults are checked, and only affect TCP clients', async (t) => 
   assert.deepEqual(body.renderErrors, ['A label without ^XZ at its end is not printed']);
 });
 
+test('a body that is not sent as JSON is refused, and no body is none', async (t) => {
+  const send = async (url, body, type) => {
+    const headers = type ? { 'Content-Type': type } : {};
+    const res = await fetch(base + url, { method: 'POST', headers, body });
+    return { status: res.status, body: await res.json() };
+  };
+  const body = Buffer.from('{"zplPaperOut":true}'); // fetch adds no type for it
+  for (const url of [
+    ...['config', 'roll', 'label-taken', 'scenario', 'diagnostics', 'recording', 'draw'].map((name) => `/api/${name}`),
+    ...['/api/printers/printer-1/config', '/api/printers', '/api/replay', '/api/render-preview', '/api/login'],
+  ]) {
+    for (const type of [undefined, 'application/x-www-form-urlencoded', 'text/plain']) {
+      const refused = await send(url, body, type);
+      assert.equal(refused.status, 400, `${url} ${type}`);
+      assert.match(refused.body.error, /Content-Type: application\/json/);
+    }
+  }
+  const chunked = await fetch(`${base}/api/config`, {
+    method: 'POST',
+    body: new Blob([body]).stream(),
+    duplex: 'half',
+  });
+  assert.equal(chunked.status, 400);
+  assert.equal((await api('GET', '/api/config')).body.zplPaperOut, false);
+  assert.equal((await api('GET', '/api/printers')).body.printers.length, 1);
+
+  for (const type of [undefined, 'application/x-www-form-urlencoded', 'application/json']) {
+    for (const url of ['/api/roll', '/api/config', '/api/diagnostics', '/api/recording', '/api/tcp/start']) {
+      assert.equal((await send(url, undefined, type)).status, 200, `${url} ${type}`);
+    }
+  }
+  t.after(() => api('DELETE', '/api/recording'));
+  const { status } = await send('/api/config', '{"zplPaperOut":false}', 'application/json; charset=utf-8');
+  assert.equal(status, 200);
+});
+
 test('the print API returns what the printer answers', async () => {
   await api('POST', '/api/config', { serialNumber: 'S1' });
   const { body } = await api('POST', '/api/print', '~HQSN', 'text/plain');
@@ -469,6 +506,8 @@ test('the designer preview renders without printing', async () => {
   assert.deepEqual([status, body.image], [200, `data:image/png;base64,${testImage(1).toString('base64')}`]);
   assert.equal((await preview({ zpl: '^XA^FDbroken^FS^XZ' })).status, 422);
   assert.equal((await preview({})).status, 400);
+  const tooLarge = await preview({ zpl: '^XA^FDspot^FS^XZ', width: 100, height: 150 });
+  assert.deepEqual([tooLarge.status, /^width must be/.test(tooLarge.body.error)], [400, true]);
   assert.deepEqual(await printed(), []);
 });
 

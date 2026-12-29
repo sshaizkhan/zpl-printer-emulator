@@ -41,9 +41,38 @@ spec:
         HEIGHT: "$[[ inputs.height ]]"
         UNIT: $[[ inputs.unit ]]
         DENSITY: "$[[ inputs.density ]]"
-        # A service also gets the variables of the job, and these are not meant for it
+        # A service also gets the variables of the job, and these are not meant for it. An empty one is not set.
         PORT: "4000"
         PASSWORD: ""
+        CONFIG_DIR: /app/config
+        LABELS_PATH: /app/labels
+        IS_ON: "true"
+        SIZE_FROM_ZPL: ""
+        ROLL_SIZE: ""
+        SIMULATE_SPEED: ""
+        LABEL_SENSOR: ""
+        HOST: ""
+        KEEP_TCP_SOCKET: ""
+        TCP_DELAY: ""
+        TCP_NO_REPLY: ""
+        TCP_DROP_AFTER: ""
+        MAX_PENDING_BYTES: ""
+        MAX_WAITING_LABELS: ""
+        SAVE_LABELS: ""
+        FILETYPE: ""
+        PROFILE: ""
+        MODEL: ""
+        FIRMWARE: ""
+        SERIAL_NUMBER: ""
+        ZPL_HEAD_OPEN: ""
+        ZPL_PAPER_OUT: ""
+        ZPL_RIBBON_OUT: ""
+        ZPL_CUTTER_FAULT: ""
+        ZPL_HEAD_TOO_HOT: ""
+        ZPL_MOTOR_OVERHEAT: ""
+        ZPL_PRINTER_PAUSED: ""
+        ZPL_PAPER_JAM: ""
+        ZPL_REWIND_FAULT: ""
   variables:
     ZPL_PRINTER_HOST: $[[ inputs.alias ]]
     ZPL_PRINTER_URL: http://$[[ inputs.alias ]]:4000

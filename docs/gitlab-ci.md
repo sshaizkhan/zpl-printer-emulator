@@ -69,6 +69,8 @@ test:
     - npm ci
 ```
 
+The other variables of your job, such as `MODEL`, do not change the settings of the printer. Use the [HTTP API](api.md#settings) for that.
+
 `services` of your job replace the printer. Add it to them [by hand](docker.md#in-gitlab-ci), with its size in [variables](docker.md#environment-variables).
 
 If the printer does not answer, set the variable `CI_DEBUG_SERVICES` to `"true"` to see its log. Do that only for a short time: it shows the logs of all services.

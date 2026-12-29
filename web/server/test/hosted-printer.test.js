@@ -2,7 +2,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const net = require('node:net');
-const { defaults } = require('../../../core');
+const path = require('node:path');
+const { defaults, replay } = require('../../../core');
 const { HostedPrinter } = require('../hosted-printer');
 
 async function listen(server, port = 0) {
@@ -180,4 +181,118 @@ test('the times of a label come from the printer, whatever the clock of the comp
   assert.equal(one.timestamp, '2026-01-01T00:00:00.500Z');
   assert.ok(one.queuedAt <= one.startedAt && one.startedAt <= one.timestamp);
   assert.ok(two.startedAt >= one.timestamp && two.startedAt <= two.timestamp);
+});
+
+test('a setting that is not valid is refused with its reason, and changes nothing', async (t) => {
+  const printer = new HostedPrinter({ ...defaults, id: 'printer-1', name: 'One' }, {});
+  t.after(() => printer.remove());
+  const before = { ...printer.settings };
+  for (const [changes, message] of [
+    [
+      { unit: 'mm', width: '50', height: '30' },
+      /^unit must be 1 \(in\), 2 \(cm\), 3 \(mm\) or 4 \(pixels\), not "mm"$/,
+    ],
+    [{ width: 100, height: 150 }, /^width must be above 0 and at most 15 inches, not 100\./],
+    [{ width: '4in' }, /^width must be a number above 0/],
+    [{ height: null }, /^height must be a number above 0/],
+    [{ density: '203' }, /^density must be 6, 8, 12 or 24/],
+    [{ filetype: 'png' }, /^filetype must be 1/],
+    [{ zplPaperOut: 'yes' }, /^zplPaperOut must be true or false, not "yes"$/],
+    [{ zplPaperOut: null }, /^zplPaperOut must be true or false/],
+    [{ name: { a: 1 } }, /^name must be text/],
+    [{ port: 0 }, /^port must be a whole number between 1 and 65535/],
+    [{ profile: 'none' }, /^There is no profile none$/],
+  ]) {
+    await assert.rejects(printer.configure({ model: 'OTHER', ...changes }), { status: 400, message });
+  }
+  assert.deepEqual(printer.settings, before);
+
+  // As they can come from forms and other languages
+  await printer.configure({ width: 50, height: '30.0', unit: 3, density: 12, zplPaperOut: 'true', path: null });
+  const { width, height, unit, density, zplPaperOut, path } = printer.settings;
+  assert.deepEqual([width, height, unit, density, zplPaperOut, path], ['50', '30', '3', '12', true, null]);
+  await assert.rejects(printer.configure({ unit: '1' }), /^Error: width must be above 0 and at most 15 inches, not 50/);
+});
+
+test('changes that are only possible one after the other are checked in their order', async (t) => {
+  const printer = new HostedPrinter({ ...defaults, id: 'printer-1', name: 'One' }, {});
+  t.after(() => printer.remove());
+  await Promise.all([printer.configure({ unit: '3' }), printer.configure({ width: '100' })]);
+  assert.deepEqual([printer.settings.unit, printer.settings.width], ['3', '100']);
+});
+
+test('a size of an older version that is too large can be changed, and does not stop other changes', async (t) => {
+  const settings = { ...defaults, id: 'printer-1', name: 'One', width: '100', height: '150' };
+  const printer = new HostedPrinter(settings, {});
+  t.after(() => printer.remove());
+  await printer.print('^XA^FO50,50^A0N,50^FDx^FS^XZ');
+  assert.match(printer.renderErrors[0], /^This label of 100 x 150 inches \(20300 x 30450 dots\) cannot be rendered/);
+  await printer.configure({ name: 'Two' });
+  await printer.configure({ width: '4', height: '6' });
+  await printer.print('^XA^FO50,50^A0N,50^FDx^FS^XZ');
+  assert.equal(printer.labels.length, 1);
+});
+
+test('a new roll without a number is like the one before, also if that is endless', async (t) => {
+  const printer = new HostedPrinter({ ...defaults, id: 'printer-1', name: 'One' }, {});
+  t.after(() => printer.remove());
+  const roll = () => [printer.settings.rollSize, printer.settings.labelsLeft];
+  printer.refill();
+  assert.deepEqual(roll(), [null, null]);
+  printer.refill(5, 2);
+  assert.deepEqual(roll(), [5, 2]);
+  printer.refill();
+  assert.deepEqual(roll(), [5, 5]);
+  printer.refill(null);
+  printer.refill();
+  assert.deepEqual(roll(), [null, null]);
+  assert.throws(() => printer.refill(''), { status: 400, message: /^labels must be a whole number/ });
+  assert.throws(() => printer.refill(5, 6), { status: 400, message: /^left must be a whole number between 0 and 5/ });
+});
+
+test('a label that cannot be saved is in the log, the status and the diagnostics', async (t) => {
+  const settings = { ...defaults, id: 'printer-1', name: 'One', saveLabels: true, path: path.join(__filename, 'x') };
+  const printer = new HostedPrinter(settings, {});
+  t.after(() => printer.remove());
+  const log = t.mock.method(console, 'error', () => {});
+  assert.equal(printer.currentStatus.saveErrors, undefined);
+  printer.startRecording({ redacted: true });
+  for (const filetype of ['1', '2', '3']) {
+    await printer.configure({ filetype });
+    await printer.print('^XA^FO20,20^A0N,30^FDx^FS^PQ2^XZ');
+  }
+  assert.equal(log.mock.callCount(), 6);
+  const reason = /ENOTDIR|EEXIST|ENOENT/;
+  for (const { arguments: words } of log.mock.calls) assert.match(words.join(' '), /^Save error: /);
+  assert.equal(printer.currentStatus.saveErrors.length, 6);
+  assert.match(printer.currentStatus.saveErrors[0], reason);
+  const events = printer.diagnostics(0).events.filter(({ type }) => type === 'not-saved');
+  assert.deepEqual(
+    events.map(({ label, copy }) => [label, copy]),
+    [
+      [1, 1],
+      [1, 2],
+      [2, 1],
+      [2, 2],
+      [3, 1],
+      [3, 2],
+    ]
+  );
+  assert.match(events[0].message, reason);
+  const recorded = printer.recording.events.filter(({ type }) => type === 'not-saved');
+  assert.deepEqual([recorded.length, recorded[0].message], [6, undefined]); // it can name a folder
+
+  assert.equal(printer.labels.length, 6);
+  printer.clearLabels();
+  assert.equal(printer.currentStatus.saveErrors, undefined);
+});
+
+test('a label that could not be saved is no difference in a replay', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const settings = { ...defaults, id: 'printer-1', name: 'One', saveLabels: true, path: path.join(__filename, 'x') };
+  const printer = new HostedPrinter(settings, {});
+  t.after(() => printer.remove());
+  printer.startRecording({ redacted: false });
+  await printer.print('^XA^FO20,20^A0N,30^FDx^FS^XZ');
+  assert.equal((await replay(printer.recording)).match, true);
 });

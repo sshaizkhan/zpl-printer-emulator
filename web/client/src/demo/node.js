@@ -14,6 +14,7 @@ export const createServer = () =>
     },
     close() {
       this.listening = false;
+      queueMicrotask(() => this.emit('close'));
     },
   });
 

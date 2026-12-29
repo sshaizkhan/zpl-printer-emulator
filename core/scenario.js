@@ -10,17 +10,16 @@
  * when the scenario was started: printed is a number of labels, and after a time in milliseconds.
  */
 const { errors, status, warnings } = require('./flags.json');
+const { LIMITS } = require('./settings');
 
 const VERSION = 1;
 const MAX_STEPS = 100;
 const MAX_LABELS = 1000000;
 const MAX_MS = 3600000;
-const MAX_DELAY_MS = 60000;
-const MAX_BYTES = 100000000;
 
 const FLAGS = [...status, ...errors, ...warnings].map(({ key }) => key);
 const TRIGGERS = { printed: [1, MAX_LABELS], after: [0, MAX_MS] };
-const NUMBERS = { tcpDelay: [0, MAX_DELAY_MS], tcpDropAfter: [0, MAX_BYTES] };
+const NUMBERS = { tcpDelay: [0, LIMITS.tcpDelay], tcpDropAfter: [0, LIMITS.tcpDropAfter] };
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isWithin = (value, [min, max]) => Number.isInteger(value) && value >= min && value <= max;

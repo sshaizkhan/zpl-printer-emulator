@@ -8,24 +8,11 @@ const { decodeImages, findDamage } = require('./image-data');
 const { readLabelize } = require('./labelize');
 const { completeRetail } = require('./retail-digits');
 const { placeFields } = require('./typeset');
+const { MAX_INCHES, inchesToDots, labelSize } = require('./units');
 const { shortenUpcE } = require('./upc-e');
 
-const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
 const PRINTS_NOTHING = 'This ZPL prints nothing'; // the message of an error
-const MAX_LABELARY_WIDTH = 15; // inches
-
-const dpi = (density) => DPI[density] || density * 25.4;
-
-// Label size in inches
-function labelSize({ width, height, unit }) {
-  const perInch = { 1: 1, 2: 2.54, 3: 25.4 }[unit] || 96.5;
-  const inches = (value) => Math.round((parseFloat(value) * 1000) / perInch) / 1000;
-  return { width: inches(width), height: inches(height) };
-}
-
-// Labels have a whole number of dots, e.g. 812 for 4 inches at 203 dpi.
-// A little is added because 0.005 * 600 is less than 3 for a computer.
-const inchesToDots = (inches, density) => Math.floor(inches * dpi(density) + 1e-6);
+const MAX_LABELARY_WIDTH = MAX_INCHES.width;
 
 let engine;
 let memory; // of the engine
@@ -74,26 +61,47 @@ async function renderOffline(sent, { density }, { width, height }, format) {
   try {
     return draw(placeFields(limitFonts(zpl, dpmm), dpmm, measure), mm(width), mm(height), format === 'pdf');
   } catch (err) {
-    if (err instanceof WebAssembly.RuntimeError) engine = undefined; // it crashed: load a fresh copy next time
+    if (err instanceof WebAssembly.RuntimeError) {
+      engine = undefined; // it crashed: load a fresh copy next time
+      const dots = [width, height].map((inches) => inchesToDots(inches, dpmm)).join(' x ');
+      throw new Error(`This label of ${width} x ${height} inches (${dots} dots) cannot be rendered: ${err.message}`);
+    }
     const message = String(err?.message ?? err).replace(/^\d:/, '');
     throw new Error(message === 'No labels found' ? PRINTS_NOTHING : message);
   }
 }
 
+// Only for a service that does not work. Meanwhile the labels after this one wait.
+const LABELARY_SECONDS = 10;
+const SIGNATURES = { png: Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), pdf: Buffer.from('%PDF-') };
+
 async function renderWithLabelary(zpl, { density }, { width, height }, format, baseUrl) {
   const size = `${Math.min(width, MAX_LABELARY_WIDTH)}x${height}`;
-  const response = await fetch(`${baseUrl}/v1/printers/${density}dpmm/labels/${size}/0/`, {
-    method: 'POST',
-    body: zpl,
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Accept: format === 'pdf' ? 'application/pdf' : 'image/png',
-    },
-  });
-  if (!response.ok) {
-    throw new Error(`Labelary API error (${response.status}): ${await response.text()}`);
+  let response;
+  let body;
+  try {
+    response = await fetch(`${baseUrl}/v1/printers/${density}dpmm/labels/${size}/0/`, {
+      method: 'POST',
+      body: zpl,
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: format === 'pdf' ? 'application/pdf' : 'image/png',
+      },
+      signal: AbortSignal.timeout(LABELARY_SECONDS * 1000),
+    });
+    body = Buffer.from(await response.arrayBuffer());
+  } catch (err) {
+    if (err.name === 'TimeoutError') throw new Error(`Labelary has not answered within ${LABELARY_SECONDS} seconds`);
+    const reason = err.cause?.message || err.cause?.code || err.message; // fetch() itself only says that it has failed
+    throw new Error(`Labelary cannot be reached: ${reason}`);
   }
-  return Buffer.from(await response.arrayBuffer());
+  if (!response.ok) throw new Error(`Labelary API error (${response.status}): ${body}`);
+  const signature = SIGNATURES[format];
+  if (!body.subarray(0, signature.length).equals(signature)) {
+    const type = response.headers.get('content-type') ?? 'something else';
+    throw new Error(`Labelary has answered with ${type} that is no ${format.toUpperCase()}`);
+  }
+  return body;
 }
 
 /**
@@ -107,4 +115,4 @@ async function render(zpl, settings, { format = 'png', labelaryUrl } = {}) {
     : renderOffline(zpl, settings, size, format);
 }
 
-module.exports = { PRINTS_NOTHING, render, labelSize, inchesToDots, dpi };
+module.exports = { PRINTS_NOTHING, render };

@@ -1,9 +1,20 @@
 #!/usr/bin/env node
 // Headless mode: one printer without a user interface, set up with environment variables
 const path = require('path');
-const { StoredFiles, VirtualPrinter, WaitingLabels, defaults, describeFaults, readEnvironment } = require('./core');
+const { setTimeout } = require('timers/promises');
+const {
+  StoredFiles,
+  VirtualPrinter,
+  WaitingLabels,
+  defaults,
+  describeFaults,
+  isTruthy,
+  readEnvironment,
+} = require('./core');
 
 const { env } = process;
+
+const PATIENCE_MS = 5000; // Docker ends a program ten seconds after it has asked it to stop
 
 // Settings that differ from core/defaults.js. The labels path is that of the Docker image.
 const DEFAULTS = { ...defaults, isOn: true, path: '/app/labels' };
@@ -56,12 +67,13 @@ printer.on('server-error', (err) => {
 
 printer.start();
 
-// Finish the labels and stored files that are still being saved
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {
     console.log(`${signal} received, shutting down`);
     printer.stop();
-    await printer.printing;
+    // Print what does not take long, because nobody may start it again. The next start prints the rest.
+    if (!isTruthy(configs.simulateSpeed)) await Promise.race([printer.printing, setTimeout(PATIENCE_MS)]);
+    await printer.finish();
     await Promise.all([store.saving, labelStore.saving]);
     process.exit(0);
   });

@@ -45,17 +45,34 @@
 - Images in binary form (`^GFB`, `~DYE:X,B,G`) are printed as they are, over TCP and with `/api/print`. Bytes that are no UTF-8 were damaged, and bytes that look like commands were run.
 - A Set-Get-Do command such as `! U1 getvar` can arrive over TCP in pieces.
 - A client that has finished sending, but still reads, gets its replies, for example `nc -N` or `shutdown(SHUT_WR)`. The printer closed the connection first.
+- `^LH`, `^LS`, `^PO`, `^PM`, `^LR`, `^FW`, `^CF` and `^BY` also count for the labels after the one that sets them, until other ZPL does, as Zebra describes it. Each label was printed as on a new printer.
+- `^SN` without leading zeros goes on with 10 after a 9 with a space before it, and `fields` in the API has the same numbers as the label.
+- The characters STX and ETX (02 and 03 hexadecimal) are read as `^XA` and `^XZ`.
+- `^BE`, `^B8` and `^BU` with too few digits get zeros in front, and only use the first ones of too many. The whole label was not printed. [The check](docs/api.md#check-zpl) tells about both.
+- Images with `:B64:` data in `^GF`, `~DG` and `~DY` are printed. A wrong checksum of `:B64:` or `:Z64:` data is an error that names it.
+- A full disk no longer destroys the settings of the printers. They are only replaced once the new ones are written completely, and a file that cannot be read is kept under [another name](docs/docker.md#web-ui-and-api).
+- Stopping the web server or the desktop app no longer loses labels that it was printing. The next start prints the rest.
+- With `SIMULATE_SPEED`, headless mode stops after the copy that is being printed, and prints the others at the next start. It went on until the queue was empty, so Docker killed it. See [waiting labels](docs/api.md#faults-and-waiting-labels).
+- A label size in pixels has 96 pixels to the inch, as in the web app. The printer used 96.5, so 384 x 576 pixels were less than 4 x 6 inches. The designer now also has the same dots as the printer for every other size.
+- Wrong values are refused instead of having odd effects, with what is possible: `TCP_DELAY=2s`, `FILETYPE=png` or `UNIT=MM` stop the start of the emulator, and `{"unit":"mm"}` for [`/api/config`](docs/api.md#settings) gets 400. Switches in variables can only be `true`, `false`, `1` or `0`, and any other value stops the start.
+- A label size of more than 15 x 39 inches, such as millimeters with inches as the unit, is refused by the settings panel, the API and the variables. Each label was lost with "unreachable". If a label cannot be rendered because of its size, the error now names the size.
+- `/api/roll` without `labels` answers 200 on a printer whose roll is endless, as it is on a new one, and leaves it so. It answered 400.
+- With `LABELARY_URL`, a server that does not answer stops the printer for 10 seconds instead of 5 minutes, and then the next label is tried. The error has the cause, such as `ECONNREFUSED`, and an answer that is no image, such as a login page, is an error instead of a printed label.
+- Two emulators with a password on one host no longer log each other out in the browser.
+- JSON that is sent to the API without the header `Content-Type: application/json`, as `curl -d` does, gets 400 with what to send. It was ignored, and the answer was `"success":true`.
+- A new printer gets a port that no other program uses either. When another emulator had the next port, `create()` of the clients failed each time.
+- A new printer without a name no longer gets the name of one that exists, after another one was removed.
+- A label that cannot be saved to disk is in the log of the server, in Diagnostics, and in `saveErrors` of [`/api/status`](docs/api.md#faults-and-waiting-labels). Only open browsers were told.
+- `ready()` of the JavaScript, Python and .NET clients ends when its timeout is over, also when a server accepts the request and stays silent. It waited for 30 seconds.
+- Variables of the workflow or job, such as `PROFILE` or `MODEL`, no longer change the printer of the GitHub Action and of the GitLab template, or keep it from starting. When the emulator stops at its start, the step of the GitHub Action ends at once instead of after 30 seconds.
+- Patterns inside braces work for the GitHub Action and in GitLab CI, as in `{labels/**,other}/*.zpl`. Files were left out, and the check was green.
+- VS Code also shows and saves the labels after a `^PQ4,2` or `~PP`. They were left out without a word.
 - The desktop app lost all open designs, and settings such as the dark mode, when another program had its port at the start. It now takes them along to another port.
 - Two browser tabs with the designer no longer overwrite each other's designs. After a reload, each tab has what was opened, changed and closed in any of them. If the same label was changed in two tabs, both versions are kept, and a message tells it. Labels that were torn off at different printers stay so too.
 - The designer tells when a label or its table is too large for the browser to keep. The other labels are still kept, also when they are changed later.
 - The settings of the printer are put back also when an example is interrupted: when the page is closed, loaded again or logged out, or loses its connection. If the server or the desktop app stops meanwhile, it starts with the settings from before the example.
 - Diagnostics show new events after a restart of the server, without opening them again. `/api/diagnostics` has the time when the numbers of the events [started](docs/api.md#diagnostics).
 - The web app shows when it has no connection to the server, and when it is back. The printer still said "Ready".
-- `^LH`, `^LS`, `^PO`, `^PM`, `^LR`, `^FW`, `^CF` and `^BY` also count for the labels after the one that sets them, until other ZPL does, as Zebra describes it. Each label was printed as on a new printer.
-- `^SN` without leading zeros goes on with 10 after a 9 with a space before it, and `fields` in the API has the same numbers as the label.
-- The characters STX and ETX (02 and 03 hexadecimal) are read as `^XA` and `^XZ`.
-- `^BE`, `^B8` and `^BU` with too few digits get zeros in front, and only use the first ones of too many. The whole label was not printed. [The check](docs/api.md#check-zpl) tells about both.
-- Images with `:B64:` data in `^GF`, `~DG` and `~DY` are printed. A wrong checksum of `:B64:` or `:Z64:` data is an error that names it.
 
 ## 6.16.0
 

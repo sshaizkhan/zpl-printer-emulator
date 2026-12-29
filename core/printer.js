@@ -80,7 +80,7 @@ const toStarted = (job) => ({
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed
  * - files-changed: save storedFiles to give them to the printer after a restart
- * - waiting-changed: the same for waitingLabels. Not for labels that are printed right away.
+ * - waiting-changed: the same for waitingLabels. Not for labels that are printed right away, except after finish().
  * - trace: everything in detail, see trace.js
  */
 class VirtualPrinter extends EventEmitter {
@@ -290,6 +290,15 @@ class VirtualPrinter extends EventEmitter {
   /** Switch the printer off, with what it has received over TCP and not handled yet. Labels that wait stay. */
   stop() {
     this.tcp.stop();
+  }
+
+  /**
+   * Stop before the program ends. Resolves once the copy that is being printed is out. Save waitingLabels then, which
+   * has the others also if no fault holds them.
+   */
+  async finish() {
+    this.stop();
+    await this.engine.finish();
   }
 
   /** Stop for good: labels that are still rendering are dropped. */

@@ -23,7 +23,7 @@ The UI and the [API](api.md) are at `http://localhost:4000`, and the first print
 docker run -d -p 4000:4000 -p 9100:9100 -e WIDTH=50 -e HEIGHT=30 -e UNIT=3 -e DENSITY=12 ghcr.io/sshaizkhan/zpl-printer-emulator
 ```
 
-They only count at the first start. Later, the settings in the volume do.
+They only count at the first start. Later, the settings in the volume do. If `config.json` there cannot be read, it is kept beside it as `config.json.damaged-` with a number, and the server starts with the first printer again.
 
 ## Headless
 
@@ -97,6 +97,8 @@ WEB_PORT=5000 docker compose --profile web up -d
 
 ## Environment variables
 
+The emulator does not start when a value is not valid, such as `TCP_DELAY=2s`, and tells what it can be. An empty one counts as not set.
+
 **Both images**, for the first printer in the web UI:
 - `IS_ON` - Accept connections (default: true)
 - `KEEP_TCP_SOCKET` - Keep connections alive (default: true)
@@ -104,9 +106,9 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `LABELS_PATH` - Path to save labels (default: /app/labels)
 - `FILETYPE` - Saved file type: 1 = PNG, 2 = PDF, 3 = raw ZPL (default: 3)
 - `DENSITY` - Dots per mm: 6, 8, 12 or 24 (default: 8)
-- `WIDTH` - Label width (default: 4)
-- `HEIGHT` - Label height (default: 6)
-- `UNIT` - Unit of the width and height: 1 or `in`, 2 or `cm`, 3 or `mm`, 4 = pixels (default: 1)
+- `WIDTH` - Label width, at most 15 inches (default: 4)
+- `HEIGHT` - Label height, at most 39 inches (default: 6)
+- `UNIT` - Unit of the width and height: 1 or `in`, 2 or `cm`, 3 or `mm`, 4 = pixels, 96 to the inch (default: 1)
 - `SIZE_FROM_ZPL` - Use the size in `^PW` and `^LL` instead, if the ZPL has one (default: false)
 - `PROFILE` - How a kind of printer behaves, see [Printer profiles](api.md#printer-profiles) (default: `generic`)
 - `ROLL_SIZE` - Labels on the roll, see [Paper on a roll](api.md#paper-on-a-roll) (default: endless)
@@ -117,7 +119,7 @@ WEB_PORT=5000 docker compose --profile web up -d
 - `TCP_DELAY`, `TCP_NO_REPLY`, `TCP_DROP_AFTER` - Simulate a bad connection, see [Connection faults](api.md#connection-faults)
 - `MAX_WAITING_LABELS`, `MAX_PENDING_BYTES` - What the printer keeps at most, see [A full printer](api.md#a-full-printer)
 - `CONFIG_DIR` - Where the settings, stored files and waiting labels are kept (default: `/app/config`)
-- `LABELARY_URL` - Render with a Labelary server, such as `https://api.labelary.com`, instead of offline
+- `LABELARY_URL` - Render with a Labelary server, such as `https://api.labelary.com`, instead of offline. A label that gets no answer within 10 seconds is not printed, and the reason is in `renderErrors`
 
 **Web:**
 - `PORT` - Web UI and API port (default: 4000)

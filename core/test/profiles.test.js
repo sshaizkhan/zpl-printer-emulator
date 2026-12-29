@@ -66,6 +66,6 @@ test('environment variables: a profile, a roll, and settings that count more', (
   const env = { PROFILE: 'generic-300dpi', MODEL: 'MINE', ROLL_SIZE: '20' };
   const settings = readEnvironment(env, defaults);
   const { profile, model, density, rollSize, labelsLeft } = settings;
-  assert.deepEqual([profile, model, density, rollSize, labelsLeft], ['generic-300dpi', 'MINE', '12', '20', '20']);
+  assert.deepEqual([profile, model, density, rollSize, labelsLeft], ['generic-300dpi', 'MINE', '12', 20, 20]);
   assert.throws(() => readEnvironment({ PROFILE: 'none' }, defaults), /There is no profile none/);
 });

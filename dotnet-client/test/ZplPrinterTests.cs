@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -284,6 +285,19 @@ public sealed class ZplPrinterTests(SharedServer server) : IClassFixture<SharedS
             : Task.FromResult(new HttpResponseMessage { Content = new StringContent("{}") })));
         await new ZplPrinter(http).ReadyAsync();
         Assert.Equal(3, requests);
+    }
+
+    [Fact]
+    public async Task An_emulator_that_stays_silent_is_given_up_when_the_time_is_over()
+    {
+        using var http = new HttpClient(new StubHandler(async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return new();
+        }));
+        var waiting = Stopwatch.StartNew();
+        await FailsAsync("no answer after 0.", () => new ZplPrinter(http).ReadyAsync(TimeSpan.FromSeconds(0.4)));
+        Assert.True(waiting.Elapsed < TimeSpan.FromSeconds(3), $"It took {waiting.Elapsed}");
     }
 
     [Fact]

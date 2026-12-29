@@ -36,7 +36,7 @@ function toRecord({ data, zpl, image, ...event }, redacted) {
   const { type } = event;
   if (redacted) {
     if (type === 'command') event = { ...event, command: commandName(event.command), message: undefined };
-    if (type === 'error') event = { ...event, message: undefined };
+    if (type === 'error' || type === 'not-saved') event = { ...event, message: undefined };
     if (type === 'rendered' && event.error) event = { ...event, error: true };
     if (type === 'settings') event = { ...event, changes: withoutSecrets(event.changes) };
     return event;

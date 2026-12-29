@@ -3,7 +3,8 @@
  * fit on the label, whose text does not fit in its block, or whose barcode cannot be scanned.
  */
 const { PNG } = require('pngjs');
-const { dpi, PRINTS_NOTHING, render } = require('../render');
+const { PRINTS_NOTHING, render } = require('../render');
+const { dpi } = require('../units');
 const { SETUP } = require('../tokens');
 const { scanBarcodes } = require('./scan');
 const { groupFields, tokenize } = require('./tokens');

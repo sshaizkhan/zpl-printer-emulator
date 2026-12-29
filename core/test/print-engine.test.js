@@ -267,3 +267,41 @@ test('a session is the same over HTTP and TCP, and in the replay of both', async
     assert.equal(match, true, JSON.stringify(mismatch));
   }
 });
+
+test('at the end of the program the active copy comes out, and the others are saved', async () => {
+  const { engine, events, add, finish } = createEngine();
+  engine.copies.isSlow = false; // only then are they not saved anyway
+  let hasPrepared;
+  add('a', 3);
+  engine.add({ name: 'b', copies: 1, printed: 0, bytes: 10 }, new Promise((resolve) => (hasPrepared = resolve)));
+  await settle();
+  assert.deepEqual(events, []);
+  let isOver = false;
+  const over = engine.finish().then(() => (isOver = true));
+  hasPrepared(['b']);
+  await settle();
+  assert.deepEqual([events.splice(0).at(-1), isOver], ['waiting-changed', false]);
+  await finish();
+  await over;
+  assert.deepEqual(events.splice(0), ['printed', 'waiting-changed']);
+  assert.deepEqual([engine.state, engine.queue.copies], [STATES.ready, 3]);
+
+  add('c'); // it came at the last moment
+  await settle();
+  assert.deepEqual([events, engine.queue.copies], [['waiting-changed'], 4]);
+});
+
+test('a printer without labels has nothing to save at the end', async () => {
+  const { engine, events } = createEngine();
+  await engine.finish();
+  assert.deepEqual(events, []);
+  const other = createEngine();
+  other.add('a');
+  await settle();
+  other.events.length = 0;
+  const over = other.engine.finish();
+  await other.finish();
+  await over;
+  assert.deepEqual(other.events.at(-1), 'waiting-changed'); // there are none any more
+  assert.equal(other.engine.queue.copies, 0);
+});

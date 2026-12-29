@@ -1,4 +1,5 @@
 import profiles from '@core/profiles.json';
+import { MAX_INCHES, UNITS_PER_INCH } from '@core/units.js';
 import { isTruthy } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
 import { useStore } from '../../store';
@@ -41,6 +42,7 @@ export default function SettingsPanel() {
     change('profile', id);
     for (const [key, value] of Object.entries(profiles.find((other) => other.id === id).settings)) change(key, value);
   };
+  const maxOf = (side) => Number((MAX_INCHES[side] * (UNITS_PER_INCH[settings.unit] ?? 1)).toFixed(2));
   const saveLabels = isTruthy(settings.saveLabels);
 
   // Only the desktop app can do this, see desktop/preload.js
@@ -86,10 +88,10 @@ export default function SettingsPanel() {
 
       <Section title="Label">
         <Field label="Width">
-          <Input {...input('width')} type="number" min="0.1" step="any" required />
+          <Input {...input('width')} type="number" min="0.1" max={maxOf('width')} step="any" required />
         </Field>
         <Field label="Height">
-          <Input {...input('height')} type="number" min="0.1" step="any" required />
+          <Input {...input('height')} type="number" min="0.1" max={maxOf('height')} step="any" required />
         </Field>
         <Field label="Unit">
           <Select {...select('unit')} options={UNITS} />

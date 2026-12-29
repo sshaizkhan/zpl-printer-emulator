@@ -37,6 +37,8 @@ flowchart TD
 | `print-queue.js` | The labels that wait, and the copy that is being printed |
 | `label-sensor.js` | What peeling off and an applicator wait for |
 | `copy-printer.js` | Renders one copy, lets it come out at the print speed, and saves it |
+| `settings.js` | Checks all settings that come from outside: the HTTP API and environment variables |
+| `units.js` | The size of a label in inches and dots, also for the web app |
 | `trace.js` | Lists the trace events, which diagnostics and recordings consist of |
 
 ## From a connection to the dispatcher
@@ -97,6 +99,7 @@ stateDiagram-v2
 ```
 
 - `PrintEngine.state` tells where the next copy is. It is worked out from the settings and the sensor each time, so it cannot contradict them. After a change, call `update()` of the printer.
+- **At the end of the program**, `finish()` waits for the copy that is being printed, and has the others saved.
 - **Only one copy is printed at a time.** Nothing stops it any more. A fault, `~JA` or a start signal during that time is about the copies after it.
 - **A presented label is already printed.** It has used paper and counts as printed. The next copy waits until somebody takes it.
 - **A copy that cannot be rendered is over.** It uses no paper, and nobody has to take it.

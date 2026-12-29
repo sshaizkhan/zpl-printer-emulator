@@ -1,0 +1,23 @@
+/** The size of a label. The web app has them too, see web/client/vite.config.js. */
+const UNITS_PER_INCH = { 1: 1, 2: 2.54, 3: 25.4, 4: 96 }; // of the setting unit: inches, cm, mm, pixels
+const MAX_INCHES = { width: 15, height: 39 }; // the largest label
+
+const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
+
+/** The dots per inch of a printer with about this many dots per mm. */
+const dpi = (density) => DPI[density] ?? density * 25.4;
+
+/** The label size in the settings of a printer, in inches. */
+function labelSize({ width, height, unit }) {
+  const perInch = UNITS_PER_INCH[unit] ?? 1;
+  const inches = (value) => Math.round((parseFloat(value) * 1000) / perInch) / 1000;
+  return { width: inches(width), height: inches(height) };
+}
+
+/**
+ * Labels have a whole number of dots, e.g. 812 for 4 inches at 203 dpi.
+ * A little is added because 0.005 * 600 is less than 3 for a computer.
+ */
+const inchesToDots = (inches, density) => Math.floor(inches * dpi(density) + 1e-6);
+
+module.exports = { MAX_INCHES, UNITS_PER_INCH, dpi, inchesToDots, labelSize };

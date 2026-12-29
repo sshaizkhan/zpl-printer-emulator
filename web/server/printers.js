@@ -1,7 +1,23 @@
-const { newPrinter } = require('../../core');
+const net = require('net');
+const { newPrinter, parseSettings } = require('../../core');
 const { ExampleSettings } = require('./example-settings');
 const { HostedPrinter } = require('./hosted-printer');
-const { HttpError } = require('./http-error');
+const { HttpError, refuseInvalid } = require('./http-error');
+
+const MAX_BUSY_PORTS = 1000;
+
+/** Whether no program listens at this port. Other problems are told when the printer is started. */
+function isFree({ host, port }) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.on('error', ({ code }) => resolve(code !== 'EADDRINUSE' && code !== 'EACCES')); // Windows reserves some
+    server.on('listening', () => {
+      server.on('close', () => resolve(true));
+      server.close();
+    });
+    server.listen(Number(port), host);
+  });
+}
 
 /**
  * Every printer of the server. store keeps their settings, stored files and waiting labels, and
@@ -27,10 +43,24 @@ class Printers {
     return printer;
   }
 
-  add(name) {
-    const printer = this._host(newPrinter(this._settings(), { ...this.store.defaults, name }));
-    this._listChanged();
-    return printer;
+  /** Add a printer on the first port from 9100 that is free, also of other programs. */
+  async add(requested) {
+    const { name } = refuseInvalid(() => parseSettings({ name: requested ?? undefined }));
+    const busyPorts = [];
+    let freePort = null;
+    for (;;) {
+      // Others can be added while a port is tried, so this is worked out again each time
+      const settings = newPrinter(this._settings(), { ...this.store.defaults, name }, busyPorts);
+      const { port } = settings;
+      if (port === freePort) {
+        const printer = this._host(settings);
+        this._listChanged();
+        return printer;
+      }
+      if (busyPorts.length === MAX_BUSY_PORTS) throw new HttpError(409, 'No port is free for another printer');
+      if (await isFree(settings)) freePort = port;
+      else busyPorts.push(Number(port));
+    }
   }
 
   remove(printerId) {
@@ -50,6 +80,12 @@ class Printers {
       if (settings.isOn) virtual.start();
       virtual.update();
     }
+  }
+
+  /** Resolves once every printer has stopped, and what the next start needs is saved. */
+  async finish() {
+    await Promise.all(this.list.map(({ virtual }) => virtual.finish()));
+    await this.store.finish();
   }
 
   /** The state without labels. */

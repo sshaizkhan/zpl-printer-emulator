@@ -1,7 +1,8 @@
 /** Draws the fields of a label one by one, so that the designer can move them on its canvas. */
 const { PNG } = require('pngjs');
-const { dpi, render } = require('./render');
+const { render } = require('./render');
 const { withGraphics } = require('./storage');
+const { dpi } = require('./units');
 
 const DARK = 128;
 

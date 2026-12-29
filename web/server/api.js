@@ -96,6 +96,16 @@ function replayRecording(recording, query) {
   return replay(recording, { ignore });
 }
 
+// Without this, a body of another type would be ignored, and the answer would be that all is well
+function requireJson(req, res, next) {
+  const { 'content-length': length, 'transfer-encoding': encoding } = req.headers;
+  const hasBody = !!encoding || Number(length) > 0;
+  if (hasBody && !req.is('application/json')) {
+    throw new HttpError(400, 'The body must be JSON (send it with the header Content-Type: application/json)');
+  }
+  next();
+}
+
 /** The routes of the HTTP API, see docs/api.md. */
 function createApi(printers, { labelaryUrl, login }) {
   const api = express.Router();
@@ -103,7 +113,7 @@ function createApi(printers, { labelaryUrl, login }) {
   // Everybody can use these. All other routes are below the check.
   api.get('/health', (req, res) => res.json({ status: 'ok' }));
   api.get('/login', (req, res) => res.json({ required: login.required, loggedIn: login.isLoggedIn(req) }));
-  api.post('/login', express.json(), (req, res) => {
+  api.post('/login', requireJson, express.json(), (req, res) => {
     login.start(req, res);
     res.json({ success: true });
   });
@@ -140,13 +150,16 @@ function createApi(printers, { labelaryUrl, login }) {
     );
   };
 
+  const postJson = (path, handler) => route('post', path, handler, requireJson);
+
   api.get(
     '/printers',
     answer(() => printers.summary())
   );
   api.post(
     '/printers',
-    answer((req) => ({ success: true, printer: printers.add(req.body?.name).settings }))
+    requireJson,
+    answer(async (req) => ({ success: true, printer: (await printers.add(req.body?.name)).settings }))
   );
   api.delete(
     '/printers/:printerId',
@@ -157,7 +170,7 @@ function createApi(printers, { labelaryUrl, login }) {
   );
 
   route('get', '/config', ({ settings }) => settings);
-  route('post', '/config', async (printer, { body }) => {
+  postJson('/config', async (printer, { body }) => {
     await printer.configure(body);
     return { success: true, configs: printer.settings };
   });
@@ -174,11 +187,11 @@ function createApi(printers, { labelaryUrl, login }) {
   route('get', '/status', ({ currentStatus }) => currentStatus);
 
   // What somebody does at a real printer
-  route('post', '/roll', (printer, { body }) => {
+  postJson('/roll', (printer, { body }) => {
     printer.refill(body?.labels, body?.left);
     return { success: true, ...printer.printStatus };
   });
-  route('post', '/label-taken', (printer, { body }) => {
+  postJson('/label-taken', (printer, { body }) => {
     printer.takeLabel(body?.labelId);
     return { success: true, ...printer.printStatus };
   });
@@ -188,7 +201,7 @@ function createApi(printers, { labelaryUrl, login }) {
   });
 
   route('get', '/scenario', ({ scenario }) => scenario);
-  route('post', '/scenario', (printer, { body }) => {
+  postJson('/scenario', (printer, { body }) => {
     printer.runScenario(body);
     return printer.scenario;
   });
@@ -200,7 +213,7 @@ function createApi(printers, { labelaryUrl, login }) {
   route('get', '/diagnostics', (printer, { query }) =>
     printer.diagnostics(wholeNumber(query, 'after', 0, 0, Number.MAX_SAFE_INTEGER))
   );
-  route('post', '/diagnostics', (printer, { body }) => {
+  postJson('/diagnostics', (printer, { body }) => {
     printer.timeline.keepsData = body?.data === true;
     return { success: true, data: printer.timeline.keepsData };
   });
@@ -208,7 +221,7 @@ function createApi(printers, { labelaryUrl, login }) {
     printer.timeline.clear();
     return { success: true };
   });
-  route('post', '/recording', (printer, { body }) => {
+  postJson('/recording', (printer, { body }) => {
     printer.startRecording({ redacted: body?.data !== true });
     return printer.recorder.summary;
   });
@@ -220,6 +233,7 @@ function createApi(printers, { labelaryUrl, login }) {
   // With a new printer, so it needs none of the others
   api.post(
     '/replay',
+    requireJson,
     answer(({ body, query }) => replayRecording(body, query))
   );
 
@@ -240,7 +254,7 @@ function createApi(printers, { labelaryUrl, login }) {
   api.get('/commands', (req, res) => res.json(describeCommands()));
 
   // Used by the label designer: draws fields one by one
-  route('post', '/draw', async (printer, { body }) => {
+  postJson('/draw', async (printer, { body }) => {
     const { zpl, width, height } = body ?? {};
     const isSize = (dots) => Number.isInteger(dots) && dots > 0 && dots <= MAX_DOTS;
     if (!Array.isArray(zpl) || zpl.length > MAX_PIECES || !zpl.every((label) => typeof label === 'string')) {
@@ -278,6 +292,7 @@ function createApi(printers, { labelaryUrl, login }) {
   // Used by the label designer: renders without printing
   api.post(
     '/render-preview',
+    requireJson,
     answer(async ({ body }) => {
       const zpl = requireText(body?.zpl, 'No ZPL data provided');
       return { image: await renderPreview(zpl, body, labelaryUrl), zpl };

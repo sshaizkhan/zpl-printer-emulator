@@ -5,6 +5,8 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { after, test } = require('node:test');
+const { defaults } = require('../../core');
+const { VARIABLES, readEnvironment } = require('../../core/environment');
 const { ZplPrinter } = require('../../js-client');
 const { findFiles } = require('../find-files');
 const { annotation, codeQuality, summary } = require('../report');
@@ -43,7 +45,7 @@ async function run(file, env) {
 const toInputs = (values) =>
   Object.fromEntries(Object.entries(values).map(([name, value]) => [`INPUT_${name.toUpperCase()}`, value]));
 
-async function runAction(inputs) {
+async function runAction(inputs, env) {
   const outputFile = path.join(folder, 'output');
   const summaryFile = path.join(folder, 'summary');
   for (const file of [outputFile, summaryFile]) fs.writeFileSync(file, '');
@@ -59,6 +61,7 @@ async function runAction(inputs) {
     ...inputs,
   };
   const { code, log } = await run('index.js', {
+    ...env,
     ...toInputs(all),
     GITHUB_WORKSPACE: folder,
     RUNNER_TEMP: folder,
@@ -80,6 +83,38 @@ test('patterns find files', () => {
   assert.deepEqual(findFiles(folder, ['./**/*.zpl']), ['labels/deep/error.zpl', 'labels/good.zpl', 'labels/wide.zpl']);
   assert.deepEqual(findFiles(folder, ['labels/{good,wide}.zpl', 'labels/g??d.*']).length, 2);
   assert.throws(() => findFiles(folder, ['labels/*.prn']), /No file matches labels\/\*\.prn/);
+});
+
+test('alternatives in braces are patterns too', () => {
+  const names = [
+    'labels/bad.zpl',
+    'labels/even.zpl',
+    'labels/sub/deep.zpl',
+    'other/x.zpl',
+    'odd/{a.zpl',
+    'odd/a},b.zpl',
+  ];
+  const braces = path.join(folder, 'braces');
+  for (const name of names) {
+    fs.mkdirSync(path.dirname(path.join(braces, name)), { recursive: true });
+    fs.writeFileSync(path.join(braces, name), '');
+  }
+  const [bad, even, deep, other, open, close] = names;
+  for (const [pattern, expected] of [
+    ['{labels/**,other}/*.zpl', [bad, even, deep, other]],
+    ['labels/{b*,e*}.zpl', [bad, even]],
+    ['{labels/{bad,sub/*},other/?}.zpl', [bad, deep, other]],
+    ['{./labels,none}/bad.zpl', [bad]],
+    ['labels/bad{,.old}.zpl', [bad]],
+    ['odd/{?.zpl', [open]],
+    ['odd/{a.{zpl,prn}', [open]],
+    ['odd/a},b.zpl', [close]],
+  ]) {
+    assert.deepEqual(findFiles(braces, [pattern]), expected.sort(), pattern);
+  }
+  for (const pattern of ['labels/b.d.zpl', 'labels/(bad|even).zpl', 'labels/{b.d,[be]*}.zpl', 'labels/ba+d.zpl']) {
+    assert.throws(() => findFiles(braces, [pattern]), /No file matches/, pattern);
+  }
 });
 
 test('text cannot break out of an annotation or the table', () => {
@@ -147,6 +182,60 @@ test('the printer keeps running for the next steps', async () => {
   } finally {
     process.kill(pid);
   }
+});
+
+// As a workflow or job can have them for an application
+const OTHERS = { PROFILE: 'release', MODEL: 'T', ROLL_SIZE: '1', IS_ON: 'false', ZPL_PAPER_OUT: 'true', PASSWORD: 'x' };
+
+test('the printer does not take its settings from the variables of the workflow', async () => {
+  const [port, apiPort] = [await freePort(), await freePort()];
+  const inputs = { start: true, port, api_port: apiPort, width: 50, height: 30, unit: 'mm', density: 12 };
+  const { code, log, outputs } = await runAction(inputs, OTHERS);
+  assert.equal(code, 0, log);
+  try {
+    const configs = await new ZplPrinter(outputs.url).config();
+    const expected = { ...defaults, width: '50', height: '30', unit: '3', density: '12', port: String(port) };
+    const own = {
+      isOn: true,
+      saveLabels: true,
+      filetype: '1',
+      path: outputs.labels,
+      id: configs.id,
+      name: configs.name,
+    };
+    assert.deepEqual(configs, { ...expected, ...own });
+  } finally {
+    process.kill(Number(outputs.pid));
+  }
+});
+
+test('the step ends at once when the emulator does', async () => {
+  const [port, apiPort] = [await freePort(), await freePort()];
+  const start = Date.now();
+  const wrongFile = path.join(folder, 'wrong.js');
+  fs.writeFileSync(wrongFile, 'if (/web.server.index/.test(process.argv[1])) throw new Error("Broken at the start")');
+  const { code, log } = await runAction(
+    { start: true, port, api_port: apiPort },
+    { NODE_OPTIONS: `--require "${wrongFile}"` }
+  );
+  assert.equal(code, 1);
+  assert.match(log, /::error .*The emulator stopped:.*Broken at the start/);
+  assert.ok(Date.now() - start < 10000, `${Date.now() - start} ms`);
+});
+
+test('the printer of GitLab CI only has the settings of the template', () => {
+  const template = fs.readFileSync(path.join(__dirname, '..', '..', 'templates', 'zpl-printer.yml'), 'utf8');
+  const [, block] = template.match(/ {6}variables:\n((?: {8}.*\n)+)/);
+  const ofService = Object.fromEntries(
+    [...block.matchAll(/^ {8}([A-Z_]+): (.*)$/gm)].map(([, name, value]) => [name, value.replace(/^"(.*)"$/, '$1')])
+  );
+  const inputs = { WIDTH: '4', HEIGHT: '6', UNIT: 'in', DENSITY: '8' };
+  for (const name of Object.keys(inputs)) assert.match(ofService[name], /^\$\[\[ inputs\.\w+ \]\]$/);
+  const ofJob = Object.fromEntries([...Object.keys(VARIABLES), 'CONFIG_DIR'].map((name) => [name, 'of the job']));
+  // The web app itself reads PORT, for its own port
+  const { PORT, PASSWORD, CONFIG_DIR, ...env } = { ...ofJob, ...ofService, ...inputs };
+  assert.deepEqual([PORT, PASSWORD, CONFIG_DIR], ['4000', '', '/app/config']);
+  assert.deepEqual(readEnvironment(env, defaults), { ...defaults, isOn: true, path: '/app/labels' });
 });
 
 function runGitLab(inputs) {

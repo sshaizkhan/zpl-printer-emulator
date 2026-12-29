@@ -142,7 +142,7 @@ def test_clean(zpl_printer):
     zpl_printer.wait_for_label(text="Order 3")
 """)
         self.assertEqual(outcomes, {"failed": 2, "passed": 2, "skipped": 1, "error": 3}, output)
-        self.assertIn("Port must be a whole number", output)
+        self.assertIn("port must be a whole number", output)
         self.assert_only_the_first_printer_is_left()
 
     def test_parallel_workers_have_printers_of_their_own(self):

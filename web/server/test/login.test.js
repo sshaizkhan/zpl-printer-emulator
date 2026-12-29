@@ -132,14 +132,17 @@ test('a browser gets a session until it logs out', async (t) => {
   assert.equal((await send('POST', '/api/login', { body: {} })).status, 400);
 
   const { setCookie, Cookie } = await logIn(send);
-  assert.match(setCookie, /^zpl-session=[\w-]{43}; Max-Age=86400; Path=\/; Expires=[^;]+; HttpOnly; SameSite=Strict$/);
+  assert.match(
+    setCookie,
+    /^zpl-session-\w+=[\w-]{43}; Max-Age=86400; Path=\/; Expires=[^;]+; HttpOnly; SameSite=Strict$/
+  );
   assert.equal((await send('GET', '/api/config', { Cookie: `theme=dark; ${Cookie}` })).status, 200);
   assert.deepEqual((await send('GET', '/api/login', { Cookie })).body, { required: true, loggedIn: true });
   const receive = await connectSocket(send, { Cookie });
   assert.match((await receive()).body, /printers-state/);
 
   const { headers } = await send('POST', '/api/logout', { Cookie });
-  assert.match(headers['set-cookie'][0], /^zpl-session=; .*Expires=Thu, 01 Jan 1970/);
+  assert.match(headers['set-cookie'][0], /^zpl-session-\w+=; .*Expires=Thu, 01 Jan 1970/);
   assert.equal((await send('GET', '/api/config', { Cookie })).status, 401);
   assert.equal((await send('GET', POLLING, { Cookie })).status, 403);
   await assertClosed(receive);
@@ -147,13 +150,30 @@ test('a browser gets a session until it logs out', async (t) => {
 
 test('an unknown or expired session is refused, and its sockets are closed', async (t) => {
   const send = await start(t, { password: PASSWORD, sessionMs: 300 });
-  assert.equal((await send('GET', '/api/config', { Cookie: `zpl-session=${'A'.repeat(43)}` })).status, 401);
   const { Cookie } = await logIn(send);
+  const unknown = Cookie.replace(/=.*/, `=${'A'.repeat(43)}`);
+  assert.equal((await send('GET', '/api/config', { Cookie: unknown })).status, 401);
   const receive = await connectSocket(send, { Cookie });
   assert.match((await receive()).body, /printers-state/);
   await wait(400);
   assert.equal((await send('GET', '/api/config', { Cookie })).status, 401);
   await assertClosed(receive);
+});
+
+test('a browser stays logged in to several servers of one host', async (t) => {
+  const servers = [await start(t, { password: PASSWORD }), await start(t, { password: PASSWORD })];
+  const cookies = new Map(); // of the browser, by name
+  for (const send of servers) {
+    // Also behind a reverse proxy with the same address for both
+    const { Cookie } = await logIn(send, { Host: 'printer.example', Cookie: [...cookies.values()].join('; ') });
+    cookies.set(Cookie.split('=')[0], Cookie);
+  }
+  const Cookie = [...cookies.values()].join('; ');
+  const areLoggedIn = async () =>
+    Promise.all(servers.map(async (send) => (await send('GET', '/api/login', { Cookie })).body.loggedIn));
+  assert.deepEqual(await areLoggedIn(), [true, true]);
+  await servers[0]('POST', '/api/logout', { Cookie });
+  assert.deepEqual(await areLoggedIn(), [false, true]);
 });
 
 test('the cookie is only sent over HTTPS when the page is', async (t) => {
