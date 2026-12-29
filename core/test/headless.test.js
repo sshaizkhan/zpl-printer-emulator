@@ -48,7 +48,7 @@ async function start(t, folder, variables) {
     }
     return reply;
   };
-  return { stop, kill, send, output: () => output };
+  return { port, stop, kill, send, output: () => output };
 }
 
 async function until(isDone) {
@@ -174,6 +174,31 @@ test('it prints a queue before it ends, or only one copy if printing takes time'
     serialsIn(labels),
     Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(3, '0'))
   );
+});
+
+test('labels that have just arrived are not lost at the end', { skip: windows }, async (t) => {
+  for (const variables of [{}, { TCP_DELAY: '5000' }, { SIMULATE_SPEED: 'true' }]) {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-headless-'));
+    t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+    const labels = path.join(folder, 'labels');
+    const settings = { SAVE_LABELS: 'true', LABELS_PATH: labels, HEIGHT: '1' };
+    const server = await start(t, folder, { ...settings, ...variables });
+    const sock = net.connect(server.port, '127.0.0.1').on('error', () => {});
+    // Without a silence, after which the printer would handle them, and one is not complete
+    for (let i = 1; i <= 10; i++) {
+      sock.write(`^XA^FO9,9^FDSN${String(i).padStart(3, '0')}^FS^XZ${i === 10 ? '^XA^FDSN999' : ''}`);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    await server.stop();
+    sock.destroy();
+    const next = await start(t, folder, settings);
+    await next.stop();
+    assert.deepEqual(
+      serialsIn(labels),
+      Array.from({ length: 10 }, (_, i) => String(i + 1).padStart(3, '0')),
+      JSON.stringify(variables)
+    );
+  }
 });
 
 test('a restart does not add paper, but another roll does', { skip: windows }, async (t) => {
