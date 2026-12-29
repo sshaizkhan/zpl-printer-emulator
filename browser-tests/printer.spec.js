@@ -517,6 +517,18 @@ test('lists no labels of a large TCP job as not over TCP', async ({ page, server
   await expect(events.filter({ hasText: 'Label 1 printed' })).toHaveCount(0);
 });
 
+test('a warning and an error stay when many labels are saved after them', async ({ page, server }) => {
+  await expect(page.getByRole('heading', { name: 'Waiting for a label' })).toBeVisible();
+  const tell = (text, type) => server.printer.emit('message', 'notification', { text, type });
+  tell('A warning', 'warning');
+  tell('An error', 'error');
+  for (let i = 1; i <= 10; i++) tell(`Label ${i} saved`, 'success');
+  await expect(notice(page, 'Label 10 saved')).toBeVisible();
+  await expect(notice(page, 'A warning')).toBeVisible();
+  await expect(notice(page, 'An error')).toBeVisible();
+  await expect(notice(page, /^Label \d+ saved$/)).toHaveCount(3);
+});
+
 test('tells in the diagnostics that a label was not saved', async ({ page, server }) => {
   await server.printer.configure({ saveLabels: true, path: __filename }); // no folder
   await printTo(server, label('One'));
