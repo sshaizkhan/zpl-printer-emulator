@@ -185,6 +185,11 @@
 - `^FM` places a PDF417 or MicroPDF417, with [its first position](README.md#limitations).
 - A QR code (`^BQ`) keeps every `|` in its data. They were left out, so `WIFI:S:My|Net;;` was read as another network. Such a code can be a little larger than on a printer when most of its data is digits or capital letters.
 - Designer: values of variables, tables and format fields with a `>` are printed as they are in Code 128, those with a `\` in a text box, and those with a `<` in a `^TB`. `A>B` was read as `A`, and `AC\DC` was printed as `ACDC`. A text keeps its backslashes when it is put into a text box.
+- Text blocks in font 0 stay in their width in small sizes, also with several spaces or an indent. A space was read as 0 dots wide, so lines got too many words.
+- The lines of `^TB` are as far apart with an accent, several spaces or a `<` as without.
+- A `^FB` that reads upwards and is justified to the right at `^FO` stays at its place with several spaces. It was one line further left.
+- `\&` in a text without a text block is printed. It was left out.
+- `^IL` is moved by `^LH`, like all other fields.
 
 ## 6.16.0
 

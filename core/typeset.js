@@ -6,7 +6,7 @@
 const { drawBarcode } = require('./barcode-parts');
 const { toGraphicField, turnRows } = require('./raster');
 const { groupFields, originOfParts, tokenize } = require('./tokens');
-const { Font, drawLines, fontOf, layOutBlock, textOf, writeText } = require('./text-block');
+const { Font, drawLines, fontOf, layOutBlock, layOutText, textOf, writeText } = require('./text-block');
 const { DOTS, followUnit } = require('./units');
 
 const DIRECTIONS = { N: [1, 0], R: [0, 1], I: [-1, 0], B: [0, -1] }; // of reading
@@ -85,6 +85,16 @@ function sizeOfImage(kind, values, files) {
   return [0, 0];
 }
 
+// Labelize leaves ^IL in the corner of the label, but it is at ^FO0,0, so ^LH moves it
+const placeForm = (tokens) =>
+  tokens.flatMap((token) => {
+    if (token.code !== 'IL') return token;
+    return [
+      { text: '^FO0,0', name: '^FO', code: 'FO' },
+      { ...token, name: '^IM', code: 'IM', text: `^IM${token.parameters}` },
+    ];
+  });
+
 const isPosition = ({ name }) => name === '^FO' || name === '^FT';
 
 // ^FR counts for its whole field. Labelize only reverses the graphics after it.
@@ -112,7 +122,7 @@ function movePositions(zpl) {
     .map((all) => {
       const origin = originOfParts(all);
       const own = all.filter(({ name }) => name !== '^FM');
-      const tokens = hasHome && !origin ? addPosition(own) : own;
+      const tokens = hasHome && !origin ? addPosition(placeForm(own)) : own;
       const start = tokens.findIndex(({ code }) => COMES_AFTER.test(code));
       if (origin) return [...others(tokens.slice(0, start)), { text: `^FM${origin}` }, ...others(tokens.slice(start))];
       const position = tokens.findLast(isPosition);
@@ -200,7 +210,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
    */
   function shiftCentred(field, direction) {
     const font = [...field.matchAll(/\^(?:A[A-Z\d@]|FP)[^^~]*/gi)].join('').replace(/(\^A[A-Z\d@])\s*[RIB]/gi, '$1N');
-    const [apart, close] = ['| |', '||'].map((text) => inkOf(drawField(`^FO0,0${font}^FD${text}`, 400)).width);
+    const [apart, close] = ['H H', 'HH'].map((text) => inkOf(drawField(`^FO0,0${font}^FD${text}`, 400)).width);
     const half = Math.round((apart - close) / 2);
     return { N: [-half, 0], R: [0, -half], I: [half, 0], B: [0, half] }[direction] ?? [0, 0];
   }
@@ -263,12 +273,13 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
     const font = createFont(field);
     const { ascent, pitch } = font;
     const block = readBlock(field, isRight);
-    if (block?.isFixed) return { length: block.width, thickness: block.height, turn: block.turn };
+    if (block?.isFixed) return { length: block.width, thickness: block.height, line: 0, turn: block.turn };
     const { width, lines = 1, spacing = 0, turn: direction = directionOf(field) } = block ?? {};
     const others = (lines - 1) * (pitch + spacing);
     return {
       length: width ?? font.widthOf(textOf(field)),
       thickness: Math.round(pitch + spacing * Math.min(lines - 1, 1) + others),
+      line: block ? Math.round(pitch + spacing) : 0,
       baseline: Math.round(ascent + others),
       turn: direction,
     };
@@ -277,16 +288,19 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
   // Only blocks that Labelize does not lay out like a printer. Those of centred lines are { turn, shift, parts }: shift
   // is how far they have to move to the right and down.
   function measureText(field, isRight) {
+    const direction = find(field, 'FP')?.[0];
+    if (/[VR]/.test(direction)) return null;
     const layout = readBlock(field, isRight);
-    if (!layout || find(field, 'FP')?.[0]?.match(/[VR]/)) return null;
-    const lines = layOutBlock(field, layout, () => createFont(field));
+    const lines = layout
+      ? layOutBlock(field, layout, () => createFont(field))
+      : layOutText(field, () => createFont(field));
     if (lines) return { ...sizeOfText(field, isRight), lines, isText: true };
     const block = find(field, 'FB');
-    if (block?.[3] !== 'C' || find(field, 'FP')?.[0]) return null;
-    const direction = directionOf(field);
+    if (block?.[3] !== 'C' || direction) return null;
+    const turned = directionOf(field);
     const isSplit = field.includes('\\&');
-    const parts = isSplit && !isRight && direction !== 'I' && splitLastLine(field);
-    return isSplit && !parts ? null : { turn: direction, shift: shiftCentred(field, direction), parts };
+    const parts = isSplit && !isRight && turned !== 'I' && splitLastLine(field);
+    return isSplit && !parts ? null : { turn: turned, shift: shiftCentred(field, turned), parts };
   }
 
   function measure(origin, field, isRight) {
@@ -333,9 +347,9 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
   // Lines as texts of their own, or as a picture if a part of them is cut off. corner: see placePicture()
   function placeLines(corner, field, { lines, thickness }, size) {
     const { width, height, turn: direction } = size;
-    const { isFixed } = readBlock(field);
+    const { isFixed } = readBlock(field) ?? {};
     const font = createFont(field);
-    const { ascent, pitch } = font;
+    const { ascent } = font;
     const texts = lines.map(({ x, y, text }) => {
       const base = y + ascent;
       const place = { R: [width - base, x], I: [width - x, height - base], B: [base, height - x] }[direction] ?? [
@@ -344,7 +358,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
       ];
       return { place: place.map((value, i) => corner[i] + value), text };
     });
-    const isCut = isFixed && lines.some(({ y }) => y + pitch > thickness);
+    const isCut = isFixed && lines.some(({ y }) => y + font.fixedPitch > thickness);
     if (isCut || directionOf(field) !== direction || texts.some(({ place }) => Math.min(...place) < 0))
       return placePicture(corner, field, drawLines(lines, font, isFixed ? thickness : null), size);
     const others = withoutData(field);
@@ -386,7 +400,8 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
     const { length, thickness, picture, lines, isText, turn: direction } = size;
     const [width, height] = isUpright ? [length, thickness] : [thickness, length];
     const wanted = [...start];
-    if (isRight && name === 'FO') wanted[0] -= width;
+    // Of a block that reads upwards, one line stays on the other side of the position
+    if (isRight && name === 'FO') wanted[0] -= lines && direction === 'B' ? width - size.line : width;
     const base = name === 'FT' ? baseOf(size) : [0, 0];
     if (isRight && name === 'FT') wanted[isUpright ? 0 : 1] -= /[IB]/.test(direction) ? -length : length;
     wanted.forEach((value, i) => (wanted[i] = value - base[i]));

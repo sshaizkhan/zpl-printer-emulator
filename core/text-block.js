@@ -13,6 +13,7 @@ const MAX_DIFFERENT = 300; // characters of a text, because each takes some time
 const NO_INK = { rows: [[false]], left: 0, top: 0 };
 const REPEATED = 20; // a character is measured so many times, because its width is no whole number of dots
 const WIDE = 'W';
+const END = 'H'; // after a measured text: a thin character such as | is only grey in small sizes
 
 /** The text of a field, as Labelize prints it. */
 function textOf(field) {
@@ -31,6 +32,9 @@ const writeText = (text) =>
 const fontOf = (field) =>
   [...field.matchAll(/\^(?:A[A-Z\d@]|FP|CI)[^^~]*/gi)].join('').replace(/(\^A[A-Z\d@])\s*[RIB]/gi, '$1N');
 
+// Labelize would read a \& as a new line
+const splitAtNewLines = (text) => text.split(/(?<=\\)(?=&)/);
+
 const rightOf = (image, top, bottom) => {
   const ink = readInk(image, 0, Math.round(top), image.width, Math.round(bottom));
   return ink ? ink.left + ink.rows[0].length : 0;
@@ -38,18 +42,28 @@ const rightOf = (image, top, bottom) => {
 
 /**
  * Measures texts of a font, see fontOf(). draw(field, height, width) returns the image of a field, on a paper of this
- * size in dots. pitch is how far lines are apart, and null if that is too much for a label.
+ * size in dots. pitch is how far lines are apart in ^FB, and null if that is too much for a label.
  */
 class Font {
   constructor(commands, draw) {
     Object.assign(this, { commands, draw, widths: new Map() });
+    const { image, pitch, widest } = this.measureLines('^FB9999,11');
+    Object.assign(this, { side: image.width, pitch, widest }); // side: of the paper
+  }
+
+  measureLines(block) {
     const lines = Array(11).fill(WIDE).join(NEW_LINE);
-    const image = draw(`^FO0,0${commands}^FB9999,11^FD${lines}`);
+    const image = this.draw(`^FO0,0${this.commands}${block}^FD${lines}`);
     const ink = readInk(image);
-    this.side = image.width; // of the paper
     const tops = ink ? runsOf(ink.rows.map((row) => row.includes(true))).map(({ start }) => start) : [];
-    this.pitch = tops.length > 1 ? tops.at(-1) / (tops.length - 1) : null;
-    this.widest = ink ? ink.rows[0].length : 0;
+    const pitch = tops.length > 1 ? tops.at(-1) / (tops.length - 1) : null;
+    return { image, pitch, widest: ink ? ink.rows[0].length : 0 };
+  }
+
+  /** How far lines are apart in ^TB, which is more in font 0. */
+  get fixedPitch() {
+    this.pitchOfFixed ??= this.measureLines(`^TBN,${this.side},${this.side}`).pitch ?? this.pitch;
+    return this.pitchOfFixed;
   }
 
   /** How far ^FT is below the top of a line. */
@@ -68,8 +82,13 @@ class Font {
 
   /** How far a text moves the position of printing. */
   widthOf(text) {
+    const parts = splitAtNewLines(text);
+    return parts.length > 1 ? parts.reduce((sum, part) => sum + this.widthOf(part), 0) : this.measureWidth(text);
+  }
+
+  measureWidth(text) {
     const { commands, pitch } = this;
-    const [first, second] = [`${text}|`, '|'].map(
+    const [first, second] = [text + END, END].map(
       (line, i) => `^FO0,${Math.ceil(2 * pitch * i)}${commands}${writeText(line)}`
     );
     const image = this.draw(`${first}^FS${second}`, Math.ceil(4 * pitch));
@@ -87,11 +106,11 @@ class Font {
     while (all.length) {
       const list = ['', ...all.splice(0, rows)];
       const fields = list.map((character, i) => {
-        return `^FO0,${Math.round((i + 0.2) * step)}${commands}${writeText(`${character.repeat(count)}|`)}`;
+        return `^FO0,${Math.round((i + 0.2) * step)}${commands}${writeText(character.repeat(count) + END)}`;
       });
       const image = this.draw(fields.join('^FS'), list.length * step, Math.ceil((count + 2) * cell));
-      const [bar, ...ends] = list.map((_, i) => rightOf(image, i * step, (i + 1) * step));
-      ends.forEach((end, i) => widths.set(list[i + 1], (end - bar) / count));
+      const [end, ...ends] = list.map((_, i) => rightOf(image, i * step, (i + 1) * step));
+      ends.forEach((right, i) => widths.set(list[i + 1], (right - end) / count));
     }
     return widths;
   }
@@ -158,9 +177,8 @@ function breakLines(characters, widths, roomOf, keepsSpaces) {
 
 /** Where the parts of a line start: [{ x, text }]. Most lines have only one. */
 function placeLine(line, widths, options) {
-  // Labelize would read a \& as a new line
   return alignLine(line, widths, options).flatMap(({ x, text }) => {
-    const [first, ...others] = text.split(/(?<=\\)(?=&)/);
+    const [first, ...others] = splitAtNewLines(text);
     const parts = [{ x, text: first }];
     for (const part of others) {
       x += widthOfAll(parts.at(-1).text, widths);
@@ -214,7 +232,7 @@ function layOutBlock(field, block, createFont) {
   const used = new Set([' ', '-', ...characters.filter(isPrinted)]);
   if (used.size > MAX_DIFFERENT) return null;
   const widths = font.widthsOf(used);
-  const pitch = font.pitch + spacing;
+  const pitch = isFixed ? font.fixedPitch : font.pitch + spacing;
   const maxLines = isFixed ? Math.ceil(block.height / pitch) : block.lines;
   const indentOf = (line) => (line ? indent : 0);
   const lines = breakLines(characters, widths, (line) => Math.max(width - indentOf(line), 0), isFixed);
@@ -228,6 +246,18 @@ function layOutBlock(field, block, createFont) {
     const y = Math.round(Math.min(i, maxLines - 1) * pitch);
     return parts.map((part) => ({ x: Math.floor(part.x), y, text: part.text }));
   });
+}
+
+/** The same for a text that is in no block, where \\& has no meaning. */
+function layOutText(field, createFont) {
+  const text = textOf(field);
+  if (!text.includes(NEW_LINE) || text.length > MAX_CHARACTERS) return null;
+  const font = createFont();
+  const characters = [...text];
+  const used = new Set([' ', ...characters]);
+  if (!font.pitch || used.size > MAX_DIFFERENT) return null;
+  const parts = placeLine({ characters, end: 'text' }, font.widthsOf(used), { align: 'L', indent: 0 });
+  return parts.map((part) => ({ x: Math.floor(part.x), y: 0, text: part.text }));
 }
 
 /** The picture of such lines, as { rows, left, top } from the corner of the block. height: that of ^TB, or null */
@@ -247,4 +277,4 @@ function drawLines(lines, font, height) {
   return rows.length ? { rows, left: ink.left - margin, top } : NO_INK;
 }
 
-module.exports = { Font, drawLines, fontOf, layOutBlock, readBlockText, textOf, writeText };
+module.exports = { Font, drawLines, fontOf, layOutBlock, layOutText, readBlockText, textOf, writeText };
