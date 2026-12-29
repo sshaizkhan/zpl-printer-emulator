@@ -9,9 +9,12 @@
 - Each label keeps the print mode that was set when the printer has accepted it, also over a restart. Another `^MM` later only counts for the labels after it: a peeled label must be taken also when the next one is torn off. See [peel off and apply labels](docs/api.md#peel-off-and-apply-labels).
 
 ### Fixed
-- A label that a full printer refused could still change the print mode, and so print a label that waits for the start signal of an applicator. It changes nothing any more: no settings, no [prefixes](docs/api.md#prefixes), and no files on the drives. A `^CT` in it could make the next `~JA` do nothing, and an `^ID` or `^IS` in it deleted or stored files for good.
+- A label that a full printer refused could still change the print mode, and so print a label that waits for the start signal of an applicator. It changes nothing any more: no settings, no [prefixes](docs/api.md#prefixes), and no files on the drives. A `^CT` in it could make the next `~JA` do nothing, and an `^ID` or `^IS` in it deleted or stored files for good. `~JA`, `~PP` and `~PS` in it still count, [like on a printer](docs/api.md#a-full-printer).
 - With `tcpDelay`, a full printer reset the connection when `~JA` and a new label came together, and lost both. The label now waits until the `~JA` has made room, and keeps its place before what other connections send later.
 - Commands such as `~HS` of one client no longer take the room of a label of another one when the printer is almost full. `full` in `/api/status` and `~HS` do not count them either.
+- With `tcpDelay`, a command such as `~HS` after `~JA` and a new label no longer resets the connection of a full printer. Commands also have their own room while the label waits for the `~JA`.
+- A label that arrives over TCP in parts was lost when the label before it changed the [prefixes](docs/api.md#prefixes), and was refused or still delayed. It is now read with the prefixes that count once the one before it is handled.
+- Over TCP, a `^CC` or `^CT` at the very end of the data did not change the prefix.
 - A replay could stand still for ever at a job that `tcpDelay` holds.
 - A [replay](docs/api.md#record-and-replay) finds a label that is printed too often also after a `~JA` that had nothing to stop.
 - A recording can start in the middle of a copy, or after the start signal for one. Its replay waited for another signal, or printed the copy again.
