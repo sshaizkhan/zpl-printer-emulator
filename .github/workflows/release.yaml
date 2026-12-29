@@ -98,6 +98,9 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile --network-timeout 100000
       - run: yarn make --arch=${{ matrix.arch }} ${{ matrix.options }}
+      - name: Check the icon of the AppImage
+        if: matrix.platform == 'linux' && matrix.arch == 'x64'
+        run: node scripts/check-appimage.js
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}-${{ matrix.arch }}

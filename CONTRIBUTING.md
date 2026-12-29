@@ -241,6 +241,8 @@ yarn start
 
 Both this and `yarn make` build the web interface first. `yarn make` builds installers for your operating system.
 
+An AppImage is not installed, so it adds itself to the menu of the desktop at each start (`desktop/app-menu.js`). Without that entry, GNOME shows a gear instead of the icon.
+
 With Node.js 22 or later, this checks that the packaged app starts, answers and prints, and keeps its settings on another port. Stop anything that uses port 9100 first:
 
 ```bash

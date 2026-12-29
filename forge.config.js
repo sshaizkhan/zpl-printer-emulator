@@ -55,7 +55,7 @@ module.exports = {
     {
       name: '@pengx17/electron-forge-maker-appimage',
       platforms: ['linux'],
-      config: { options: { icon: icon('512x512.png') } },
+      config: { icons: [{ file: icon('512x512.png'), size: 512 }] }, // otherwise it takes the one of Electron
     },
   ],
   publishers: [
