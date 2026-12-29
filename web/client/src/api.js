@@ -1,13 +1,12 @@
 // Client of the HTTP API, see docs/api.md
 
-async function request(method, path, body, { type = 'application/json', keepalive } = {}) {
+async function request(method, path, body, type = 'application/json') {
   let response;
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers: body === undefined ? {} : { 'Content-Type': type },
       body: type === 'application/json' ? JSON.stringify(body) : body,
-      keepalive,
     });
   } catch {
     throw new Error('Could not reach the server');
@@ -26,9 +25,7 @@ const printerPath = (printerId) => `/printers/${encodeURIComponent(printerId)}`;
 
 export const addPrinter = async () => (await request('POST', '/printers', {})).printer;
 export const removePrinter = (printerId) => request('DELETE', printerPath(printerId));
-/** keepalive: also when the page is closed at the same moment */
-export const configurePrinter = (printerId, changes, { keepalive } = {}) =>
-  request('POST', `${printerPath(printerId)}/config`, changes, { keepalive });
+export const configurePrinter = (printerId, changes) => request('POST', `${printerPath(printerId)}/config`, changes);
 export const startPrinter = (printerId) => request('POST', `${printerPath(printerId)}/tcp/start`);
 export const stopPrinter = (printerId) => request('POST', `${printerPath(printerId)}/tcp/stop`);
 export const clearLabels = (printerId) => request('DELETE', `${printerPath(printerId)}/labels`);
@@ -55,11 +52,11 @@ export const replay = (recording) => request('POST', '/replay', recording);
 
 /** Print ZPL. Resolves to the printer's reply, '' if there is none. */
 export const print = async (printerId, zpl) =>
-  (await request('POST', `${printerPath(printerId)}/print`, zpl, { type: 'text/plain' })).response;
+  (await request('POST', `${printerPath(printerId)}/print`, zpl, 'text/plain')).response;
 
 /** Find mistakes in ZPL without printing it. */
 export const check = async (printerId, zpl) =>
-  (await request('POST', `${printerPath(printerId)}/check`, zpl, { type: 'text/plain' })).problems;
+  (await request('POST', `${printerPath(printerId)}/check`, zpl, 'text/plain')).problems;
 
 /** Render ZPL without printing it. Resolves to an image URL. */
 export const renderPreview = async (zpl, { density, width, height, unit }) =>

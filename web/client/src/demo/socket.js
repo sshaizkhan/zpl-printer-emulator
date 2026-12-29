@@ -6,6 +6,9 @@ import { attempt, useStore } from '../store';
 import { print, renderPreview } from './api';
 import { call, listen } from './connection';
 
+export const changeForExample = (printerId, settings) => call('changeForExample', printerId, settings);
+export const endExample = () => call('endExample');
+
 /** Keeps the store in step with the printers in the worker. */
 export function useServerState() {
   useEffect(() => {

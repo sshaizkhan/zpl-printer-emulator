@@ -63,6 +63,7 @@ async function evaluate(expression) {
         socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
       socket.onmessage = ({ data }) => resolve(JSON.parse(data).result.result.value);
       socket.onerror = () => reject(new Error('Cannot talk to the window'));
+      socket.onclose = () => reject(new Error('The window was closed'));
     });
   } finally {
     socket.close();
@@ -99,8 +100,9 @@ async function run(profile, checkApp) {
   try {
     await Promise.race([checkApp(), exited]);
     app.removeAllListeners('exit');
+    const closed = new Promise((resolve) => app.once('exit', resolve));
     await evaluate('window.close()').catch(() => {}); // on Windows, kill() leaves no time to save
-    await Promise.race([new Promise((resolve) => app.once('exit', resolve)), wait(5000)]);
+    await Promise.race([closed, wait(5000)]);
   } finally {
     app.removeAllListeners('exit');
     if (app.exitCode === null && app.pid) {

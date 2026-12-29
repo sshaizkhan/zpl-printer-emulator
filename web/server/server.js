@@ -4,6 +4,7 @@ const cors = require('cors');
 const express = require('express');
 const { Server: SocketServer } = require('socket.io');
 const { createApi } = require('./api');
+const { playExamples } = require('./example-settings');
 const { Login } = require('./login');
 const { Printers } = require('./printers');
 const { ignoreOtherUpgrades } = require('./upgrades');
@@ -54,6 +55,7 @@ function createWebServer({ store, labelaryUrl, client = CLIENT, licenses = LICEN
     if (!mayConnect(socket.request)) return socket.disconnect(true); // logged out in the meantime
     const session = login.sessionOf(socket.request);
     if (session) socket.join(session); // so that it ends with the session
+    playExamples(socket, printers);
     socket.emit('printers-state', printers.snapshot());
   });
   return { server, printers };

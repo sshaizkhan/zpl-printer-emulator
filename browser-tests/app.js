@@ -49,7 +49,7 @@ async function saveCoverage(page) {
   await new CoverageReport(options).add(await page.coverage.stopJSCoverage());
 }
 
-/** Call this before the page reloads itself. The browser then forgets which code has run. */
+/** Call this before the page is closed, or reloads itself. The browser then forgets which code has run. */
 async function beforeReload(page) {
   if (!COVERAGE) return;
   await saveCoverage(page);
@@ -90,6 +90,12 @@ const test = base.extend({
         page.reload = async () => {
           await beforeReload(page);
           await reload();
+        };
+        const close = page.close.bind(page);
+        page.close = async () => {
+          await saveCoverage(page);
+          pages.splice(pages.indexOf(page), 1);
+          await close();
         };
       }
       await page.goto(server.url + address);

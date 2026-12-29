@@ -1,4 +1,5 @@
 const { newPrinter } = require('../../core');
+const { ExampleSettings } = require('./example-settings');
 const { HostedPrinter } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
 
@@ -12,6 +13,7 @@ class Printers {
     this.broadcast = broadcast;
     this.labelaryUrl = labelaryUrl;
     this.list = [];
+    this.examples = new ExampleSettings();
     for (const settings of store.load()) this._host(settings);
   }
 
@@ -36,6 +38,7 @@ class Printers {
     if (this.list.length === 1) throw new HttpError(400, 'Cannot remove the last printer');
     this.list = this.list.filter((other) => other !== printer);
     printer.remove();
+    this.examples.forget(printer);
     this.store.files.remove(printerId);
     this.store.waiting.remove(printerId);
     this._listChanged();
@@ -89,7 +92,7 @@ class Printers {
   }
 
   _save() {
-    this.store.save(this._settings());
+    this.store.save(this.list.map((printer) => this.examples.before(printer)));
   }
 
   _listChanged() {

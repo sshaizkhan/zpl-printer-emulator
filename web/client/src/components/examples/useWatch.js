@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { configurePrinter } from '../../api';
 import { readingTime } from '../../examples';
 import { changedPart } from '../../examples/changed-part';
-import { errors, isTruthy, status } from '../../flags';
+import { errors, status } from '../../flags';
+import { changeForExample, endExample } from '../../socket';
 import { useActivePrinter, useStore } from '../../store';
 
 const TICK = 50; // ms
@@ -28,6 +28,7 @@ export default function useWatch({ command, paper, printsLabels, steps }, { onTy
   const printer = useActivePrinter();
   const notify = useStore((state) => state.notify);
   const setQuiet = useStore((state) => state.setQuiet);
+  const connected = useStore((state) => state.connected);
   const [step, setStep] = useState(null);
   const [paused, setPaused] = useState(false);
   const run = useRef(null); // { stopped, paused, skipped } while playing
@@ -62,30 +63,15 @@ export default function useWatch({ command, paper, printsLabels, steps }, { onTy
       await wait(350);
     };
 
-    const changes = Object.assign({}, UNDISTURBED, paper, ...steps.map(({ set }) => set));
-    const before = Object.fromEntries(
-      Object.entries(changes).map(([key, value]) => [
-        key,
-        typeof value === 'boolean' ? isTruthy(printer[key]) : (printer[key] ?? ''),
-      ])
-    );
-    let restored = null;
-    const restore = () => (restored ??= configurePrinter(printer.id, before, { keepalive: true }));
-    // When the page is closed or loaded again, it does not come to the end of this function
-    const leave = () => {
-      current.stopped = true;
-      restore().catch(() => {}); // nobody is there to read it
-    };
-    addEventListener('pagehide', leave);
     try {
       setQuiet(true); // the steps already say what happens
-      await configurePrinter(printer.id, { ...UNDISTURBED, ...paper });
+      await changeForExample(printer.id, { ...UNDISTURBED, ...paper });
       for (const [i, { set, send, ...rest }] of steps.entries()) {
         checkStopped();
         current.skipped = false;
         setStep(i);
         if (send) await wait(900); // read first, then watch
-        if (set) await configurePrinter(printer.id, set);
+        if (set) await changeForExample(printer.id, set);
         if (send) {
           await type(send);
           checkStopped();
@@ -97,8 +83,9 @@ export default function useWatch({ command, paper, printsLabels, steps }, { onTy
     } catch (err) {
       if (err !== STOPPED) notify(`The example stopped: ${err.message}`, 'error');
     } finally {
-      removeEventListener('pagehide', leave);
-      await restore().catch((err) => notify(`The settings of the printer were not restored: ${err.message}`, 'error'));
+      await endExample().catch((err) =>
+        notify(`The settings of the printer were not restored: ${err.message}`, 'error')
+      );
       setQuiet(false);
       run.current = null;
       setStep(null);
@@ -121,6 +108,10 @@ export default function useWatch({ command, paper, printsLabels, steps }, { onTy
 
   // Another example, printer or tab was chosen
   useEffect(() => stop, []);
+  // The server has put the settings back
+  useEffect(() => {
+    if (!connected) stop();
+  }, [connected]);
 
   return { step, paused, play, stop, togglePaused, next };
 }

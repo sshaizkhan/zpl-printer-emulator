@@ -1,5 +1,5 @@
 // The examples that show what each command does
-const { button, copied, expect, notice, test, view } = require('./app');
+const { beforeReload, button, copied, expect, notice, test, view } = require('./app');
 
 const article = (page, name) => page.getByRole('article', { name });
 const commands = (page) => page.getByRole('navigation', { name: 'Examples' });
@@ -54,20 +54,50 @@ test('plays the steps of a linked example, and restores the settings', async ({ 
   expect(server.printer.settings.density).toBe('12');
 });
 
+/** Play an example with other settings than those of the printer. Resolves once it has changed them. */
+async function playWithChanges(page, { printer }) {
+  await printer.configure({ width: '4', height: '6', zplPaperOut: true });
+  await button(article(page, 'Font'), 'Watch').click();
+  await expectSettings(printer, ['2', 'false']);
+}
+const expectSettings = (printer, expected) =>
+  expect.poll(() => [printer.settings.height, printer.settings.zplPaperOut].map(String)).toEqual(expected);
+
 for (const [how, leave] of [
-  ['closed', (page) => page.close({ runBeforeUnload: true })],
+  ['closed', (page) => page.close()],
   ['loaded again', (page) => page.reload()],
 ]) {
   test(`restores the settings when the page is ${how} during an example`, async ({ open, server }) => {
-    const { settings } = server.printer;
-    await server.printer.configure({ width: '4', height: '6', zplPaperOut: true });
     const page = await open('#examples/font');
-    await button(article(page, 'Font'), 'Watch').click();
-    await expect.poll(() => [String(settings.height), String(settings.zplPaperOut)]).toEqual(['2', 'false']);
+    await playWithChanges(page, server);
     await leave(page);
-    await expect.poll(() => [String(settings.height), String(settings.zplPaperOut)]).toEqual(['6', 'true']);
+    await expectSettings(server.printer, ['6', 'true']);
   });
 }
+
+test('an example stops when the page has lost its connection', async ({ open, server }) => {
+  const page = await open('#examples/font', { allowed: /Failed to load|WebSocket|can.t establish|access control/ });
+  await playWithChanges(page, server);
+  await server.close();
+  await expect(button(article(page, 'Font'), 'Watch')).toBeVisible();
+  await expect(notice(page, 'not restored')).toHaveCount(0);
+  await expectSettings(server.printer, ['6', 'true']);
+});
+
+test.describe('with a password', () => {
+  test.use({ serverOptions: { password: 'secret' } });
+
+  test('restores the settings after a logout during an example', async ({ open, server }) => {
+    const page = await open('#examples/font', { allowed: /401|403/ });
+    await page.getByLabel('Password').fill('secret');
+    await button(page, 'Log in').click();
+    await playWithChanges(page, server);
+    await beforeReload(page);
+    await button(page, 'Log out').click();
+    await expectSettings(server.printer, ['6', 'true']);
+    await expect(page.getByLabel('Password')).toBeVisible();
+  });
+});
 
 test('a reply is explained part by part', async ({ open }) => {
   const page = await open('#examples/host-status');
@@ -79,9 +109,11 @@ test('a reply is explained part by part', async ({ open }) => {
   await expect(example).toHaveCount(0);
 });
 
-test('tells when an example cannot go on', async ({ open }) => {
-  const page = await open('#examples/host-status', { allowed: /500/ });
-  await page.route('**/config', (route) => route.fulfill({ status: 500, json: { error: 'Out of order' } }));
+test('tells when an example cannot go on', async ({ open, server }) => {
+  const page = await open('#examples/host-status');
+  server.printer.configure = async () => {
+    throw new Error('Out of order');
+  };
   await button(article(page, 'Host status'), 'Watch').click();
   await expect(notice(page, 'The example stopped: Out of order')).toBeVisible();
   await expect(notice(page, 'were not restored: Out of order')).toBeVisible();

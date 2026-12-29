@@ -518,3 +518,8 @@ Changed settings and the odometer start again when the emulator is restarted.
 - `label` — New label rendered for a printer
 - `label-removed` — One label removed from a printer
 - `labels-cleared` — Labels cleared for a printer
+
+The web app sends two events while it plays an example. The server answers both with `{}`, or with an `error`:
+
+- `example-settings` (printer ID, settings) — Change settings for as long as the example runs. They are not saved
+- `example-end` — Put the settings back. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one
