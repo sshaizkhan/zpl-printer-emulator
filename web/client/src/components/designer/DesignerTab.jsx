@@ -78,7 +78,7 @@ export default function DesignerTab() {
   const typed = design.zpl ?? '';
   // Until the first change on the canvas, the design can have other prefixes than what is read here
   const { zpl, toOriginal: toTyped } = useMemo(() => withUsualPrefixes(typed), [typed]);
-  const values = valuesOf(design);
+  const values = useMemo(() => valuesOf(design), [design.values, design.table]);
 
   // The first visit starts with something to look at
   useEffect(() => {
@@ -101,7 +101,7 @@ export default function DesignerTab() {
     readStored();
   }, [readStored]);
 
-  const labels = parse(zpl, { density });
+  const labels = useMemo(() => parse(zpl, { density }), [zpl, density]);
   const labelNumber = Math.max(Math.min(design.labelNumber, labels.length - 1), 0);
   // Without a label, there is an empty one as soon as something is added or set
   const base = labels.length ? zpl : zpl + EMPTY_LABEL;
@@ -113,7 +113,7 @@ export default function DesignerTab() {
   const copies = parseInt(parametersOf(label.tokens, 'PQ')[0], 10) || 1;
   const fillable = [...variables.map((name) => ({ name, label: name })), ...slotsOf(labels)];
   const path = formatOf(label);
-  const { text: checked, toOriginal } = checkable(zpl, values, delimiters);
+  const { text: checked, toOriginal } = useMemo(() => checkable(zpl, values, delimiters), [zpl, values, delimiters]);
   const found = useCheck(printer, checked);
   // Their places in the ZPL with the variables. Only when they change, because the editor underlines them.
   const [problems, setProblems] = useState(null);
