@@ -13,12 +13,15 @@ const CODE_PAGE_850 =
   'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐' +
   '└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0';
 const LAST_OF_850 = 13;
-const WINDOWS = { 27: 1252, 31: 1250, 33: 1251, 34: 1253, 35: 1254, 36: 1255 };
+const LATIN = 27; // code page 1252, which some versions of Node.js decode wrongly
+const FIRST_OF_1252 = '€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ'; // 80 to 9F, and Latin-1 after them
+const WINDOWS = { 31: 1250, 33: 1251, 34: 1253, 35: 1254, 36: 1255 };
 
 /** The character of a byte that is not UTF-8. charset is the number of the ^CI that counts for it. */
 function characterOf(byte, charset) {
   if (byte < 0x80) return String.fromCharCode(byte);
   if (Number(charset) <= LAST_OF_850) return CODE_PAGE_850[byte - 0x80];
+  if (Number(charset) === LATIN) return FIRST_OF_1252[byte - 0x80] ?? String.fromCharCode(byte);
   if (WINDOWS[charset]) return new TextDecoder(`windows-${WINDOWS[charset]}`).decode(Uint8Array.of(byte));
   return String.fromCharCode(byte);
 }

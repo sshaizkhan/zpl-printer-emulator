@@ -13,6 +13,7 @@ test('codes print the characters of the character set', async () => {
     ['', 'Stra_E1e _9C5 _F1 _82', 'Straße £5 ± é'], // code page 850
     ['^CI13', '_D5 _E9 _9E', 'ı Ú ×'],
     ['^CI27', '_80 _DF _E9', '€ ß é'], // Windows
+    ['^CI31', '_8A _B9', 'Š ą'],
     ['^CI28', '_C3_A9', 'é'],
   ]) {
     assert.equal(fields(text(setup, `^FH^FD${codes}`))[0].data, expected);
