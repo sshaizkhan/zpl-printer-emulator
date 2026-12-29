@@ -45,6 +45,7 @@
 - Images in binary form (`^GFB`, `~DYE:X,B,G`) are printed as they are, over TCP and with `/api/print`. Bytes that are no UTF-8 were damaged, and bytes that look like commands were run.
 - A Set-Get-Do command such as `! U1 getvar` can arrive over TCP in pieces.
 - A client that has finished sending, but still reads, gets its replies, for example `nc -N` or `shutdown(SHUT_WR)`. The printer closed the connection first.
+- The desktop app lost all open designs, and settings such as the dark mode, when another program had its port at the start. It now takes them along to another port.
 
 ## 6.16.0
 

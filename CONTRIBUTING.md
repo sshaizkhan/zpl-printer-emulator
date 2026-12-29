@@ -227,7 +227,7 @@ The accuracy page compares the labels of all examples, and those of `site/accura
 
 ## Desktop app (`desktop/`)
 
-The app runs the web server on a free port that only its own window may use, and shows the web interface in it. Change the interface in `web/client`. What it can do only in the app is in `desktop/preload.js`.
+The app runs the web server on a free port that only its own window may use, and shows the web interface in it. Change the interface in `web/client`. What it can do only in the app is in `desktop/preload.js`. The port stays the same as long as it is free. If it is not, the app takes what the page keeps in `localStorage`, such as designs, along to the new port.
 
 ```bash
 yarn install
@@ -239,7 +239,7 @@ yarn start
 
 Both this and `yarn make` build the web interface first. `yarn make` builds installers for your operating system.
 
-With Node.js 22 or later, this checks that the packaged app starts, answers and prints. Stop anything that uses port 9100 first:
+With Node.js 22 or later, this checks that the packaged app starts, answers and prints, and keeps its settings on another port. Stop anything that uses port 9100 first:
 
 ```bash
 yarn package && node scripts/smoke-desktop.js

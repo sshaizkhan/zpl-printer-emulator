@@ -2,6 +2,7 @@
 const { randomBytes } = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
 const { updateElectronApp } = require('update-electron-app');
 const { createStore } = require('../web/server/config-store');
@@ -41,18 +42,45 @@ ipcMain.handle('choose-folder', async () => {
   return filePaths[0]; // undefined when the user cancels
 });
 
+/** Run code in a page that nobody sees, to use the localStorage of its address. */
+async function runHidden(url, code) {
+  const page = new BrowserWindow({ show: false });
+  try {
+    await page.loadURL(url);
+    return await page.webContents.executeJavaScript(code);
+  } finally {
+    page.destroy();
+  }
+}
+
 /** Resolves to the printers of an older version, or to an empty list. They also stay where they are. */
 async function readOldSettings(defaults) {
-  const reader = new BrowserWindow({ show: false });
   try {
     // Every file has the same localStorage
-    await reader.loadFile(path.join(__dirname, 'old-settings.html'));
-    return parseOldSettings(await reader.webContents.executeJavaScript('({ ...localStorage })'), defaults);
+    const file = pathToFileURL(path.join(__dirname, 'old-settings.html')).href;
+    return parseOldSettings(await runHidden(file, '({ ...localStorage })'), defaults);
   } catch (err) {
     console.error('Failed to read the old settings:', err.message);
     return [];
+  }
+}
+
+const addressOf = (port) => `http://127.0.0.1:${port}/`;
+
+/** Take what the page has kept, such as designs, along to another port. */
+async function moveStorage(from, to) {
+  const { protocol } = session.defaultSession;
+  // Empty pages, because another program has the old port now
+  protocol.handle('http', () => new Response('', { headers: { 'Content-Type': 'text/html' } }));
+  try {
+    const items = await runHidden(addressOf(from), '({ ...localStorage })');
+    await runHidden(
+      addressOf(to),
+      `localStorage.clear(); Object.assign(localStorage, ${JSON.stringify(items)}); undefined`
+    );
+    session.defaultSession.flushStorageData();
   } finally {
-    reader.destroy();
+    protocol.unhandle('http');
   }
 }
 
@@ -65,11 +93,17 @@ const listen = (server, port) =>
     });
   });
 
-// The port stays the same if it is free, because the page keeps its own settings, such as dark mode, by address
+// The port stays the same if it is free, because the browser keeps designs and settings of the page by address
 async function listenOnSavedPort(server, file) {
   const saved = fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0;
   const port = await listen(server, saved || 0).catch(() => listen(server, 0));
-  if (port !== saved) fs.writeFileSync(file, String(port));
+  if (port === saved) return port;
+  try {
+    if (saved) await moveStorage(saved, port);
+    fs.writeFileSync(file, String(port));
+  } catch (err) {
+    console.error('Failed to take the designs along to another port:', err.message); // the next start tries it again
+  }
   return port;
 }
 
@@ -94,13 +128,13 @@ async function startServer() {
     licenses: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'), 'licenses'),
   });
   const port = await listenOnSavedPort(server, path.join(folder, 'port'));
-  const address = `127.0.0.1:${port}`;
-  const urls = [`http://${address}/*`, `ws://${address}/*`];
+  const url = addressOf(port);
+  const urls = [`${url}*`, `${url.replace('http', 'ws')}*`];
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls }, ({ requestHeaders }, send) =>
     send({ requestHeaders: { ...requestHeaders, 'X-App-Key': key } })
   );
   printers.startAll();
-  return `http://${address}/`;
+  return url;
 }
 
 function openWindow(url) {

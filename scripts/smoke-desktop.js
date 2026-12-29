@@ -1,4 +1,5 @@
-// Starts the packaged desktop app, then checks that it answers a command and draws a label.
+// Starts the packaged desktop app, then checks that it answers a command and draws a label, and that what its page
+// keeps, such as designs, is still there when another program has its port at the next start.
 // Usage: node scripts/smoke-desktop.js (after `yarn package`, Node.js 22 or later)
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -69,8 +70,25 @@ async function evaluate(expression) {
 }
 
 async function main() {
-  const folder = path.join(__dirname, '..', 'out', `ZPL Printer-${process.platform}-${process.arch}`);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-desktop-'));
+  try {
+    await run(profile, check);
+    const other = net.createServer();
+    const port = Number(fs.readFileSync(path.join(profile, 'port'), 'utf8'));
+    await new Promise((resolve) => other.listen(port, '127.0.0.1', resolve));
+    await run(profile, () => checkStorage(port));
+    other.close();
+  } catch (err) {
+    console.error(err);
+    process.exitCode = 1;
+  } finally {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
+  }
+}
+
+/** Run a check while the app is open. */
+async function run(profile, checkApp) {
+  const folder = path.join(__dirname, '..', 'out', `ZPL Printer-${process.platform}-${process.arch}`);
   const args = [`--user-data-dir=${profile}`, `--remote-debugging-port=${DEBUG_PORT}`];
   if (process.platform === 'linux') args.push('--no-sandbox'); // needs root to set up
   const app = spawn(path.join(folder, EXECUTABLES[process.platform]), args, { stdio: 'inherit' });
@@ -79,10 +97,10 @@ async function main() {
     app.on('exit', (code, signal) => reject(new Error(`The app stopped by itself (${signal || code})`)));
   });
   try {
-    await Promise.race([check(), exited]);
-  } catch (err) {
-    console.error(err); // now, in case the app does not stop
-    process.exitCode = 1;
+    await Promise.race([checkApp(), exited]);
+    app.removeAllListeners('exit');
+    await evaluate('window.close()').catch(() => {}); // on Windows, kill() leaves no time to save
+    await Promise.race([new Promise((resolve) => app.once('exit', resolve)), wait(5000)]);
   } finally {
     app.removeAllListeners('exit');
     if (app.exitCode === null && app.pid) {
@@ -92,7 +110,6 @@ async function main() {
       await stopped;
       clearTimeout(force);
     }
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
   }
 }
 
@@ -110,6 +127,14 @@ async function check() {
   assert.equal(status, 403); // only the window may control the printers
   assert.equal(await evaluate('typeof window.desktop.chooseFolder'), 'function');
   console.log('Is closed to other programs');
+  await evaluate("localStorage.setItem('designUnit', 'dots')");
+}
+
+async function checkStorage(takenPort) {
+  await until('Window', () => evaluate("!!document.querySelector('nav')"));
+  assert.notEqual(await evaluate('location.port'), String(takenPort));
+  assert.equal(await evaluate("localStorage.getItem('designUnit')"), 'dots');
+  console.log('Keeps designs and settings on another port');
 }
 
 main().catch((err) => {
