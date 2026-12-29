@@ -33,7 +33,7 @@ class Printers {
 
   /** Add a printer on the first port from 9100 that is free, also of other programs. It is held until the start. */
   async add(requested) {
-    const { name } = refuseInvalid(() => parseSettings({ name: requested ?? undefined }));
+    const { name } = refuseInvalid(() => parseSettings({ name: requested || undefined }));
     const busyPorts = [];
     let held = null;
     for (;;) {

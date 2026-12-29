@@ -160,6 +160,7 @@
 - Waiting labels, and what is stored on `E:`, are tried again when they cannot be saved, for example on a full disk, and at the latest when the emulator stops. `saveErrors` in [`/api/status`](docs/api.md#faults-and-waiting-labels) names them until then. Only the log did, and they were lost.
 - The README tells how to install the Java and the .NET client from a copy of the repository. They are not on Maven Central and NuGet yet.
 - VS Code: "Save PNG" saves up to 500 labels, and not only 50. It tells which labels cannot be printed, and the others keep their numbers.
+- A misspelled [setting](docs/api.md#settings), such as `zplPaperout`, is refused with its name, and so is an empty name of a printer. The answer was `success`, and nothing had changed.
 
 ## 6.16.0
 

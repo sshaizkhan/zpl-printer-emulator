@@ -21,6 +21,15 @@ const isSet = (value) => value !== null && value !== undefined;
 const SERVER_MANAGED = ['isOn', 'counter', 'rollSize', 'labelsLeft'];
 const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_MANAGED.includes(key))];
 
+// Tests would believe that a misspelled one counts
+function findUnknown(names, known) {
+  const unknown = names.find((name) => !known.includes(name));
+  if (unknown === undefined) return null;
+  const lettersOf = (name) => name.toLowerCase().replace(/[^a-z]/g, '');
+  const meant = CONFIGURABLE.find((name) => lettersOf(name) === lettersOf(unknown));
+  return `There is no setting ${JSON.stringify(unknown)}${meant ? `, only "${meant}"` : ''}`;
+}
+
 /**
  * A virtual printer with its settings and the labels it has printed.
  *
@@ -106,13 +115,18 @@ class HostedPrinter extends EventEmitter {
   }
 
   /**
-   * Change settings. Others than those a client may change are ignored. Changes nothing if one is not valid, or if
+   * Change settings. Those that a client may only read are ignored. Changes nothing if one is not valid, or if
    * the printer is on and cannot listen at its new address. A profile also changes the settings that it has, unless
    * they are given. onChange gets the changes and all settings before them.
    */
   configure(changes, onChange = (...change) => this.emit('configured', ...change)) {
-    const known = Object.fromEntries(CONFIGURABLE.map((key) => [key, changes?.[key]]));
-    const read = () => refuseInvalid(() => parseSettings(known, this.settings, { accepted: this.loaded }));
+    const given = changes ?? {};
+    const known = Object.fromEntries(CONFIGURABLE.map((key) => [key, given[key]]));
+    const read = () => {
+      const all = [...CONFIGURABLE, ...Object.keys(this.settings)]; // an older version may have saved others
+      this._refuse(400, findUnknown(Object.keys(given), all));
+      return refuseInvalid(() => parseSettings(known, this.settings, { accepted: this.loaded }));
+    };
     return this._change(read, onChange);
   }
 

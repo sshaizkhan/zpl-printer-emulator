@@ -60,7 +60,7 @@ The same actions are available for the first printer without its ID: `/api/confi
 
 Requests with JSON need the header `Content-Type: application/json`, or the answer is 400. Those that need no data, such as `roll`, work without a body.
 
-Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. Connections stay open too, and what they have sent is printed. A move to an address that works is like switching the printer off and on: it closes connections, and discards what it has received over TCP and not handled yet. `config` returns 400 when a [setting](#settings) is not valid, such as `{"unit":"mm"}`, or when a label of this size cannot be printed. `error` tells what is possible, and no setting is changed.
+Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. Connections stay open too, and what they have sent is printed. A move to an address that works is like switching the printer off and on: it closes connections, and discards what it has received over TCP and not handled yet. `config` returns 400 when there is no such [setting](#settings), when one is not valid, such as `{"unit":"mm"}`, or when a label of this size cannot be printed. `error` tells what is possible, and no setting is changed.
 
 ## Send ZPL
 

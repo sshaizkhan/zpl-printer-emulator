@@ -33,6 +33,10 @@ const LENGTH = {
   },
 };
 const RULES = {
+  name: {
+    expected: 'text that is not empty',
+    read: (value) => (TEXT.read(value)?.trim() ? String(value) : undefined),
+  },
   density: oneOf(['6', '8', '12', '24'], '6, 8, 12 or 24'),
   width: LENGTH,
   height: LENGTH,

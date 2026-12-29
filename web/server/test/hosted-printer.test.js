@@ -200,6 +200,11 @@ test('a setting that is not valid is refused with its reason, and changes nothin
     [{ zplPaperOut: 'yes' }, /^zplPaperOut must be true or false, not "yes"$/],
     [{ zplPaperOut: null }, /^zplPaperOut must be true or false/],
     [{ name: { a: 1 } }, /^name must be text/],
+    [{ name: '' }, /^name must be text that is not empty, not ""$/],
+    [{ name: '  ' }, /^name must be text that is not empty/],
+    [{ zplPaperout: true }, /^There is no setting "zplPaperout", only "zplPaperOut"$/],
+    [{ size_from_zpl: true }, /^There is no setting "size_from_zpl", only "sizeFromZpl"$/],
+    [{ paperOut: undefined, colour: 'red' }, /^There is no setting "paperOut"$/],
     [{ port: 0 }, /^port must be a whole number between 1 and 65535/],
     [{ profile: 'none' }, /^There is no profile none$/],
   ]) {
@@ -212,6 +217,15 @@ test('a setting that is not valid is refused with its reason, and changes nothin
   const { width, height, unit, density, zplPaperOut, path } = printer.settings;
   assert.deepEqual([width, height, unit, density, zplPaperOut, path], [50, '30', '3', '12', true, null]);
   await assert.rejects(printer.configure({ unit: '1' }), /^Error: width must be above 0 and at most 15 inches, not 50/);
+});
+
+test('all settings can be sent back, also what a client cannot change, or an older version has saved', async (t) => {
+  const settings = { ...defaults, id: 'printer-1', name: '', isOn: false, counter: 3, ofOldVersion: 1 };
+  const printer = new HostedPrinter(settings, {});
+  t.after(() => printer.remove());
+  const before = { ...printer.settings };
+  await printer.configure({ ...before, id: 'other', isOn: true, counter: 9 });
+  assert.deepEqual(printer.settings, before);
 });
 
 test('changes that are only possible one after the other are checked in their order', async (t) => {
