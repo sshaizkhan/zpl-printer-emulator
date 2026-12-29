@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.17.1
 
 ### Changed
 - The roll of labels beside the printer is as thick as the labels on it: each has the same paper thickness, so 20 labels are only a few layers. Before, every full roll had the same size.
