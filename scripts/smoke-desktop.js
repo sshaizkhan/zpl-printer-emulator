@@ -61,7 +61,12 @@ async function evaluate(expression) {
     return await new Promise((resolve, reject) => {
       socket.onopen = () =>
         socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
-      socket.onmessage = ({ data }) => resolve(JSON.parse(data).result.result.value);
+      socket.onmessage = ({ data }) => {
+        const { result, error } = JSON.parse(data);
+        if (error)
+          reject(new Error(error.message)); // such as while another page is loaded
+        else resolve(result.result.value);
+      };
       socket.onerror = () => reject(new Error('Cannot talk to the window'));
       socket.onclose = () => reject(new Error('The window was closed'));
     });
