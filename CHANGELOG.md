@@ -130,6 +130,7 @@
 - The desktop app ends when it is asked to quit while nothing is printed. It went on without a window, and could not be started again.
 - Code 93, Code 11, Codabar, EAN, UPC and other barcodes with a text look the same in millimetres and inches (`^MUM`, `^MUI`) as in dots. The text was in the wrong place, or the label was not printed.
 - `^CI` stays for later labels, as on a printer and in the designer.
+- A text with letters that are larger than any label no longer takes seconds to draw.
 - `^CF` without a size has the last one, and with only a width, the height is in proportion.
 - Without `^FS`, a text or barcode goes on after the next `^FO`, so only its last data and position count. The designer and `fields` now tell the same as the label.
 - "Send ZPL" opens files with binary images, and files that are not in UTF-8.

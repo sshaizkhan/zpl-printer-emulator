@@ -102,7 +102,7 @@ test('completes barcode data like a printer', async () => {
 
 test('rendering goes on after the renderer has crashed', async () => {
   const before = await render(LABEL, defaults);
-  await assert.rejects(render('^XA^FO1,1^A0N,99999^FDx^FS^XZ', defaults), /unreachable/);
+  await assert.rejects(render(LABEL, { ...defaults, width: '999', height: '999' }), /cannot be rendered/);
   assert.deepEqual(await render(LABEL, defaults), before);
 });
 

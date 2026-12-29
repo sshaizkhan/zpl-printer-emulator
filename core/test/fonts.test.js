@@ -30,7 +30,13 @@ test('bitmap fonts grow up to 10 times their size', async () => {
   })) {
     await assertSame(`^FO30,30${large}^FDHi^FS`, `^FO30,30${largest}^FDHi^FS`);
   }
-  assert.equal(limitFonts('^XA^A0N,900,900^FDx^FS^XZ', 8), '^XA^A0N,900,900^FDx^FS^XZ');
+  assert.equal(limitFonts('^XA^A0N,900,900^FDx^FS^XZ', 8, 5000), '^XA^A0N,900,900^FDx^FS^XZ');
+});
+
+test('a letter that is larger than any label does not take long', async () => {
+  await assertSame('^FO9,9^A0N,32000,32000^FDHello^FS', '^FO9,9^A0N,1624,1624^FDHello^FS');
+  await assertSame('^MUI^CF0,150^FO0,0^FDHello^FS', '^CF0,1624^FO0,0^FDHello^FS');
+  assert.equal(limitFonts('^XA^A0R,10000^A@N,40,40,E:X.TTF^XZ', 8, 5000), '^XA^A0R,10000^A@N,40,40,E:X.TTF^XZ');
 });
 
 test('font D is the same as font C, and font B as wide as on a printer', async () => {
@@ -46,10 +52,10 @@ test('font D is the same as font C, and font B as wide as on a printer', async (
 
 test('only a font from a file that is not stored has a largest size', () => {
   const zpl = '^XA^A@N,100,60,E:FONT.TTF^FDx^FS^XZ';
-  assert.equal(limitFonts(zpl, 8), '^XA^A@N,90,50,E:FONT.TTF^FDx^FS^XZ');
-  assert.equal(limitFonts(`~DYE:FONT,A,T,1,,00${zpl}`, 8), `~DYE:FONT,A,T,1,,00${zpl}`);
+  assert.equal(limitFonts(zpl, 8, 5000), '^XA^A@N,90,50,E:FONT.TTF^FDx^FS^XZ');
+  assert.equal(limitFonts(`~DYE:FONT,A,T,1,,00${zpl}`, 8, 5000), `~DYE:FONT,A,T,1,,00${zpl}`);
   const renamed = '^XA^CWD,E:FONT.TTF^ADN,900,900^FDx^FS^XZ';
-  assert.equal(limitFonts(renamed, 8), renamed);
+  assert.equal(limitFonts(renamed, 8, 5000), renamed);
 });
 
 test('^A without a size has the last one of ^CF', async () => {

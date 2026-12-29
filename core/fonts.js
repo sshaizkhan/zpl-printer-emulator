@@ -13,6 +13,7 @@ const BITMAP_FONTS = {
   H: [21, 13],
 };
 const LARGEST = 10;
+const LARGEST_IN_LABELS = 2; // of the other fonts, by the longer side of the label. Larger ones take seconds to draw
 const WIDTH_OF_B = 11; // Labelize multiplies the width of font B by this instead of 7
 
 const isGiven = (value) => value !== undefined;
@@ -51,16 +52,17 @@ function completeSizes(zpl, dpmm) {
 
 /**
  * Gives bitmap fonts a size that a printer has, and font D the letters of font C, which are the same on a printer.
- * A font from a file that is not stored is replaced by font A.
+ * A font from a file that is not stored is replaced by font A. longest is the longer side of the label in dots.
  */
-function limitFonts(sent, dpmm) {
+function limitFonts(sent, dpmm, longest) {
+  const limit = longest * LARGEST_IN_LABELS;
   const zpl = completeSizes(sent, dpmm);
   const hasFiles = /~D[BTUY]/i.test(zpl);
   const renamed = new Set([...zpl.matchAll(/\^CW\s*([A-Z\d])/gi)].map(([, letter]) => letter.toUpperCase()));
   let unit = DOTS;
   const toDots = (value) => Math.round(parseFloat(value) * unit.dots) || 0;
 
-  return zpl.replace(/\^(MU|CF|A[A-H@])([^^~]*)/gi, (command, code, parameters) => {
+  return zpl.replace(/\^(MU|CF|A[A-Z\d@])([^^~]*)/gi, (command, code, parameters) => {
     const name = code.toUpperCase();
     const [first, high, wide, ...others] = parameters.split(',');
     if (name === 'MU') {
@@ -70,7 +72,10 @@ function limitFonts(sent, dpmm) {
     const isUsual = name === 'CF';
     const font = isUsual ? first.trim().toUpperCase() : name[1];
     const size = BITMAP_FONTS[font === '@' && !hasFiles ? 'A' : font];
-    if (!size || renamed.has(font)) return command;
+    if (!size || renamed.has(font)) {
+      const sizes = [high, wide].map((value) => (toDots(value) > limit ? limit / unit.dots : value));
+      return [`^${code}${first}`, ...sizes, ...others].filter(isGiven).join();
+    }
 
     const letter = font === 'D' && !renamed.has('C') ? 'C' : font;
     const start = isUsual ? `^CF${letter}` : `^A${letter}${first}`;

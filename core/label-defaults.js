@@ -114,10 +114,15 @@ const USED_BY = {
   BY: 'B[^Y]|XF',
 };
 
+// Character sets that have the letters of ASCII in the same place as the first one
+const IS_EXTENSION = /^(?:13|27|28|31|3[3-6])$/;
+
 // Whether a label prints something else without this default: it can set all of it before it is used, or not use it
 function needsDefault(zpl, code, defaults, density) {
   const [, font] = /^CW(.)/.exec(code) ?? [];
   if (font) return defaults.CF?.startsWith(font) || new RegExp(`\\^(?:A${font}|CF${font}|XF)`, 'i').test(zpl);
+  if (code === 'CI' && IS_EXTENSION.test(defaults.CI) && /^[\0-\x7f]*$/.test(zpl) && !/\^(?:FH|XF)/i.test(zpl))
+    return false;
   const use = USED_BY[code] ? zpl.search(new RegExp(`\\^(?:${USED_BY[code]})`, 'i')) : zpl.length;
   if (use < 0) return false;
   const [as, without] = [defaults, {}].map((before) => readDefaults(zpl.slice(0, use), before, density).defaults[code]);
