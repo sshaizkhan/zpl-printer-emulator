@@ -119,6 +119,8 @@
 - The [GitHub Action](docs/github-action.md) and the [check for GitLab](docs/gitlab-ci.md) refuse a label size that cannot be printed, such as 101 x 152 without `unit: mm`. They checked for a label of 101 inches, and found no mistakes.
 - The printer of the GitHub Action and of the GitLab template ignores a variable `LABELARY_URL` of the workflow or job. It sent all labels there.
 - pytest: `@pytest.mark.zpl_printer(profile=...)` also changes the density, model and firmware with `--zpl-attach`.
+- Headless mode keeps how many labels are left on the roll. Each restart put in a new one. For a new roll, start it with another `ROLL_SIZE`, or once without it.
+- The [documentation](docs/api.md#faults-and-waiting-labels) says how many labels can be printed again after the emulator was killed.
 - The GitHub Action and the check for GitLab also check files that are links, or in folders that are links. They only read the folders that a pattern can match, so another one without permission does not stop them.
 - `/api/roll` refuses `left` for an endless roll. It answered with success, and did nothing.
 - A setting that somebody changes while an example plays on the same printer stays, and is saved. The end of the example undid it.

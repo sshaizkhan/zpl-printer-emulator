@@ -111,7 +111,7 @@ The emulator does not start when a value is not valid, such as `TCP_DELAY=2s`, a
 - `UNIT` - Unit of the width and height: 1 or `in`, 2 or `cm`, 3 or `mm`, 4 = pixels, 96 to the inch (default: 1)
 - `SIZE_FROM_ZPL` - Use the size in `^PW` and `^LL` instead, if the ZPL has one (default: false)
 - `PROFILE` - How a kind of printer behaves, see [Printer profiles](api.md#printer-profiles) (default: `generic`)
-- `ROLL_SIZE` - Labels on the roll, see [Paper on a roll](api.md#paper-on-a-roll) (default: endless)
+- `ROLL_SIZE` - Labels on the roll, see [Paper on a roll](api.md#paper-on-a-roll) (default: endless). A restart does not add paper
 - `SIMULATE_SPEED` - Set to `true` to print as slowly as a real printer, see [Print speed](api.md#print-speed)
 - `LABEL_SENSOR` - Set to `true` to wait until labels are taken, see [Peel off and apply labels](api.md#peel-off-and-apply-labels)
 - `MODEL`, `FIRMWARE`, `SERIAL_NUMBER` - What the printer says it is
@@ -129,9 +129,9 @@ The emulator does not start when a value is not valid, such as `TCP_DELAY=2s`, a
 - `PORT` - TCP port of the printer (default: 9100)
 - `HOST` - Bind address (default: 0.0.0.0)
 
-A headless printer keeps a fault until the container is restarted without it. It then prints the labels that waited. Only a pause ends earlier, with `~PS`.
+A headless printer keeps a fault until the container is restarted without it. It then prints the labels that waited. Only a pause ends earlier, with `~PS`. It also keeps how many labels are left on the roll. For a new one, start it with another `ROLL_SIZE`, or once without it.
 
 ## Volumes
 
-- `/app/config` - What printers have stored on drive `E:`, the labels that wait because of a fault, and the settings of the printers in the web UI
+- `/app/config` - What printers have stored on drive `E:`, the labels that wait because of a fault, how many are left on the roll, and the settings of the printers in the web UI
 - `/app/labels` - Saved labels

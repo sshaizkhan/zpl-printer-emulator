@@ -23,6 +23,7 @@ __pycache__/
 # Settings and stored files of a local server
 /stored-files/
 /waiting-labels/
+/roll/
 web/server/config.json
 web/server/stored-files/
 web/server/waiting-labels/
