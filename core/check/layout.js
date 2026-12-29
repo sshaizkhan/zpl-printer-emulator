@@ -3,6 +3,8 @@
  * fit on the label, whose text does not fit in its block, or whose barcode cannot be scanned.
  */
 const { PNG } = require('pngjs');
+const { MAX_TOP } = require('../label-defaults');
+const { halve, isDoubled } = require('../low-density');
 const { PRINTS_NOTHING, completePositions, render } = require('../render');
 const { DOTS, dpi, followUnit } = require('../units');
 const { SETUP, originOfParts } = require('../tokens');
@@ -17,7 +19,6 @@ const DARK = 128;
 const SIDES = ['left', 'top', 'right', 'bottom'];
 const WHOLE_LABEL = /^(?:LL|PM|PO|PQ|PW)$/; // what moves or mirrors all of it is left out
 const SHIFT = /^L[ST]$/; // moves all of it too, wherever it stands
-const MAX_TOP = 120; // dots. A larger ^LT is ignored
 
 const PLACEHOLDER = /\{[^}]*\}|<[^>]*>/; // of a template, such as {{name}}: its length says nothing about the text
 
@@ -94,7 +95,8 @@ function startsOutside(field, { width, height }, shift) {
   if (!origin || !field.hasContent) return null;
   const [x, y] = position(origin).map((value, i) => Math.round(value + (parts ? 0 : field.home[i]) + shift[i]));
   // ^FT places the bottom of the field, and a field aligned to the right ends at x
-  const isEdge = origin.code === 'FT' || (!parts && origin.parameters.split(',')[2]?.trim() === '1');
+  const isRight = (origin.parameters.split(',')[2]?.trim() || field.justification) === '1';
+  const isEdge = origin.code === 'FT' || (!parts && isRight);
   if (isEdge ? x > width : x >= width) return `It starts at x ${x}, but the label is ${width} dots wide`;
   if (y >= height && origin.code !== 'FT') return `It starts at y ${y}, but the label is ${height} dots long`;
   return null;
@@ -137,7 +139,11 @@ function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
  * is that of the paper in dots. Resolves to [{ index, message, severity }], where index tells which field
  * of the label it is about.
  */
-async function checkLayout(sent, { density, width, height }) {
+async function checkLayout(given, { density, ...paperSize }) {
+  // Doubled dots are checked as they are in the label, on paper that has half as many
+  const isLarge = isDoubled(given);
+  const [width, height] = [paperSize.width, paperSize.height].map((dots) => (isLarge ? halve(dots) : dots));
+  const sent = given.replace(/\^JM[^^~]*/gi, '^FX'); // the number of fields stays the same
   const size = { density, width: width / dpi(density), height: height / dpi(density), unit: '1' };
   const zpl = await completePositions(sent, size);
   const start = Math.max(zpl.search(/\^XA/i), 0);
@@ -156,13 +162,15 @@ async function checkLayout(sent, { density, width, height }) {
 
   let unit = DOTS;
   let home = [0, 0];
+  let justification = '0'; // of ^FW
   for (const [index, field] of fields.entries()) {
     for (const token of field.tokens) {
       if (token.code === 'MU') unit = followUnit(token.parameters, dpmm, unit);
       token.dots = unit.dots; // in one unit
+      if (token.code === 'FW') justification = token.parameters.split(',')[1]?.trim() || justification;
       if (token.code === 'LH') home = [...position(token), 0].slice(0, 2);
     }
-    Object.assign(field, { index, home });
+    Object.assign(field, { index, home, justification });
   }
   const shift = shiftOf(fields.flatMap(({ tokens }) => tokens));
   let visible = [];
@@ -272,7 +280,7 @@ async function checkLayout(sent, { density, width, height }) {
     const drawable = visible.filter((field) => !isBroken(field));
     // What cannot be printed cannot be scanned either
     const tryDraw = (chosen) => draw(chosen).catch(() => null);
-    await scanBarcodes({ fields, visible: drawable, canScan, draw: tryDraw, dpmm, report });
+    await scanBarcodes({ fields, visible: drawable, canScan, draw: tryDraw, dpmm: isLarge ? dpmm / 2 : dpmm, report });
   }
   return { problems, fieldCount: fields.length };
 }

@@ -29,6 +29,15 @@
 - `^BU` with `N` for the check digit no longer has it in the text below the bars.
 - UPC-A, UPC-E, EAN-13 and EAN-8 as GS1 DataBar (`^BR` with 7 to 10) have the right height. They were 25 dots high.
 - The GitHub Action and the GitLab template only warn about a format (`^XF`) that is stored in another file, as [their guide](docs/github-action.md) says.
+- `^JMB` [doubles the size of a label](docs/api.md#settings-for-later-labels), as on a printer. It was ignored.
+- `^LT` also counts for the labels after it, like `^LS`.
+- A character that belongs to no image in the data of `^GF`, `~DG` or `~DY` is ignored, and the check tells about it. The whole label was not printed.
+- A QR code that is one of several (`^FDD0304...`) keeps every `|` too, and `fields` has its data without the instructions before it.
+- The check tells which characters font 0 does not have in all character sets, and not only with `^CI28`.
+- The check reads the width of bars and squares in mm and inches (`^MU`). It said that wide bars are too thin, and nothing about thin ones.
+- The check accepts a field at the right edge of the label that `^FW` justifies to the right.
+- The AppImage gets its icon also when another entry of the app menu cannot be read, such as a link to an app that was removed.
+- The HTTP API refuses other values than `true` and `false` for `escapes` and `data`, and a `text` or `barcode` that is given twice. They were ignored.
 
 ## 6.17.0
 

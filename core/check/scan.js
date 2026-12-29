@@ -48,16 +48,21 @@ function describe(alone, label, box, free) {
     : `A scanner cannot read it, because something is too close. Leave ${free} dots free beside it`;
 }
 
-/** The barcodes among the fields that the reader knows: { field, code, size }, with the size of its bars in dots */
+/**
+ * The barcodes among the fields that the reader knows: { field, code, size }, with the size of its bars in dots. The dots
+ * of a token are those in one unit of ^MU.
+ */
 function findBarcodes(fields) {
   let width = DEFAULT_SIZE;
   const barcodes = [];
   for (const field of fields) {
-    for (const { code, parameters } of field.tokens) if (code === 'BY') width = parseInt(parameters, 10) || width;
-    const { code, parameters } = field.tokens.findLast((token) => /^B[^Y]$/.test(token.code)) ?? {};
+    for (const { code, parameters, dots } of field.tokens)
+      if (code === 'BY') width = Math.round(parseFloat(parameters) * dots) || width;
+    const { code, parameters, dots } = field.tokens.findLast((token) => /^B[^Y]$/.test(token.code)) ?? {};
     if (!formatsOf(code)) continue;
     if (code === 'BX' && parameters.split(',')[2]?.trim() !== '200') continue; // old, and reported anyway
-    const size = SIZE[code] ? parseInt(parameters.split(',')[SIZE[code]], 10) || null : width;
+    const own = SIZE[code] && parseFloat(parameters.split(',')[SIZE[code]]) * (code === 'BX' ? dots : 1); // ^MU counts for ^BX
+    const size = SIZE[code] ? Math.round(own) || null : width;
     barcodes.push({ field, code, size: code === 'BD' ? null : size }); // MaxiCode has one size
   }
   return barcodes;

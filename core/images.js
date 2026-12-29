@@ -5,8 +5,8 @@ const { checksum } = require('./image-data');
 
 const DARK = 128;
 
-/** What to render for the image: turning, mirroring and shifting are left to the label that recalls it. */
-const imageSource = (zpl) => zpl.replace(/\^(?:IS|PO|PM|LT|LS)[^^~]*/gi, '');
+/** What to render for the image: turning, mirroring, shifting and doubling are left to the label that recalls it. */
+const imageSource = (zpl) => zpl.replace(/\^(?:IS|JM|PO|PM|LT|LS)[^^~]*/gi, '');
 
 /** The parameters of ~DG after the name. Compressed, because a whole label can have a megabyte. */
 function toGraphic(png) {

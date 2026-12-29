@@ -59,6 +59,11 @@ test('bars and squares that are very thin are mentioned', async () => {
   await assertFound('^FO60,60^BQN,2,1^FDQA,Text^FS', /^info \^BQ Its squares are 0\.13 mm wide/);
   // ^BY counts for the fields after it, and dots are smaller on other printers
   await assertFound('^BY1^FO9,9^GB9,9^FS^FO60,60^BCN,80^FDPACK-42^FS', /0\.13 mm/);
+  // In mm and inches too
+  await assertFound('^MUM^BY0.125^FO9,9^BCN,10,N^FDPACK-42^FS', /^info \^BC Its thinnest bars are 0\.13 mm wide/);
+  await assertFound('^MUM^FO9,9^BXN,0.125,200^FDText^FS', /^info \^BX Its squares are 0\.13 mm wide/);
+  await assertFound('^MUM^BY0.25^FO9,9^BCN,10,N^FDPACK-42^FS');
+  await assertFound('^MUM^BY1^FO9,9^BCN,10,N^FD1^FS');
   assert.match((await scan(CODE_128, { density: '24' }))[0], /^info \^BC Its thinnest bars are 0\.08 mm wide/);
   assert.deepEqual(await scan('^FO60,60^BD4^FDText^FS', { density: '24' }), []); // MaxiCode has one size
 });

@@ -1,9 +1,10 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
 const { serialCharacters } = require('../copies');
-const { findMisread, readCharset } = require('../character-sets');
-const { UTF_8, decodeHex } = require('../hex');
+const { findMisread, printText, readCharset } = require('../character-sets');
+const { decodeHex } = require('../hex');
 const { addDefaults } = require('../label-defaults');
 const { hasBinary } = require('../prefixes');
+const { findForeign } = require('../image-data');
 const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
 const { findMissing } = require('./characters');
@@ -150,6 +151,8 @@ function checkImage(token, report) {
     if (!/^A?$/i.test(values[0].trim())) return;
     [total, perRow, data] = [values[2], values[3], values.slice(4).join(',')];
   }
+  const foreign = findForeign(data);
+  if (foreign) report.add('warning', token, `${quote(foreign)} is no part of an image, so it is ignored`);
   [total, perRow] = [Number(total), Number(perRow)];
   if (!(total > 0 && perRow > 0)) {
     report.add('error', token, 'It needs the number of bytes, and the number of bytes in a row');
@@ -211,12 +214,13 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     state.warnedUnicode = true;
     report.add('warning', data, misread);
   }
-  if (!drawn && state.charset === UTF_8) {
+  if (!drawn) {
     const [named] = tokens.findLast(({ code }) => /^A@?$/.test(code))?.parameters.toUpperCase() ?? '';
     const isOwn = !!find(/^A@$/); // from a file, or it is only known in the label that recalls this
     const font = /[A-Z0-9]/.test(named) ? named : state.font;
     if (!isOwn && !(isTemplate && !named) && BUILT_IN_FONTS.test(font) && !state.fonts.has(font)) {
-      state.texts.push({ token: data, font, text });
+      const written = data.code === 'SN' ? data.parameters.split(',')[0] : data.parameters;
+      state.texts.push({ token: data, font, text: printText(written, tokens, state.charset) });
     }
   }
   // What a placeholder stands for is not known. ^BX has a parameter to check

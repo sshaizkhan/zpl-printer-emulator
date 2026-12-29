@@ -102,13 +102,13 @@ class Media {
     let late = null; // its length, if it comes too late for this label
     let { defaults } = this; // for this label, which has its own in its ZPL already
     let media = null; // once it is known what applies to this label
-    let read = { position: 0, unit }; // how far the defaults of the format are read
+    let read = { position: 0, unit, afterField }; // how far the defaults of the format are read
     const readDefaultsUntil = (position) => {
       const part = format.slice(read.position, position);
-      const result = readDefaults(part, this.defaults, this.configs.density, read.unit);
+      const result = readDefaults(part, this.defaults, this.configs.density, read);
       this.defaults = result.defaults;
       changes.push(...result.changes);
-      read = { position, unit };
+      read = { position, unit, afterField };
     };
     // Returns whether it changes
     const setValue = (name, value) => {

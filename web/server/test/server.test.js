@@ -741,6 +741,28 @@ test('a client may give up while it waits for a label', async () => {
   assert.equal((await api('GET', '/api/labels')).status, 200);
 });
 
+test('values that would be ignored are refused', async () => {
+  for (const [method, url, body, type] of [
+    ['POST', '/print?escapes=TRUE', '^XA^XZ', 'text/plain'],
+    ['POST', '/check?escapes=1', '^XA^XZ', 'text/plain'],
+    ['POST', '/diagnostics', { data: 'yes' }],
+    ['POST', '/recording', { data: 1 }],
+  ]) {
+    const answer = await api(method, `/api${url}`, body, type);
+    assert.equal(answer.status, 400, url);
+    assert.match(answer.body.error, /^(?:escapes|data) must be true or false, not /, url);
+  }
+  for (const url of ['/labels?text=A&text=B', '/labels/wait?barcode=A&barcode=B&timeout=1']) {
+    const answer = await api('GET', `/api${url}`);
+    assert.equal(answer.status, 400, url);
+    assert.match(answer.body.error, /^(?:text|barcode) must be given once$/, url);
+  }
+  assert.equal((await api('POST', '/api/print?escapes=false', '^XA^XZ', 'text/plain')).status, 200);
+  // As text, like in the settings
+  assert.equal((await api('POST', '/api/diagnostics', { data: 'true' })).body.data, true);
+  assert.equal((await api('POST', '/api/diagnostics', { data: 'false' })).body.data, false);
+});
+
 test('names that a request does not know are refused', async () => {
   const requests = [
     ['GET', '/labels?txt=B'],

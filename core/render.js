@@ -9,8 +9,9 @@ const { linkBoxFont } = require('./box-font');
 const { localTime } = require('./clock');
 const { fixEscapes } = require('./data-matrix');
 const { limitFonts } = require('./fonts');
-const { decodeImages, findDamage } = require('./image-data');
+const { decodeImages, findDamage, removeForeign } = require('./image-data');
 const { readLabelize } = require('./labelize');
+const { doubleDots, halve, halvePrintWidth, isDoubled } = require('./low-density');
 const { omitBarcodes } = require('./omissions');
 const { readCodes } = require('./code128');
 const { keepBars } = require('./qr-codes');
@@ -101,12 +102,14 @@ async function prepare({ density }, { width, height }) {
     dpmm,
     side: Math.round(side * dpmm),
     draw: (label, isPdf) => draw(label, mm(width), mm(height), isPdf),
+    drawOn: (size, label, isPdf) => draw(label, mm(size.width), mm(size.height), isPdf),
     measure,
     findProblem,
   };
 }
 
-const readTexts = (zpl) => linkBoxFont(toUtf8(fixEscapes(completeRetail(printSerials(decodeImages(zpl))))));
+const readTexts = (zpl) =>
+  linkBoxFont(toUtf8(fixEscapes(completeRetail(printSerials(decodeImages(removeForeign(zpl)))))));
 
 const HAS_OPEN_TYPESET = /\^FT(?!\s*[^\s,^~][^,^~]*,\s*[^\s,^~])/i;
 
@@ -125,15 +128,29 @@ async function completePositions(zpl, settings) {
   }
 }
 
+// The paper of a label whose dots are doubled
+const halveSize = (size, { density }) => {
+  const [width, height] = [size.width, size.height].map(
+    (inches) => halve(inchesToDots(inches, density)) / dpi(density)
+  );
+  return { width, height };
+};
+
 async function renderOffline(sent, settings, size, { format, time, onOmitted }) {
   const damage = findDamage(sent);
   if (damage) throw new Error(damage);
-  const zpl = readTexts(sent);
-  const { dpmm, side, draw, measure, findProblem } = await prepare(settings, size);
+  const isLarge = isDoubled(sent);
+  const paper = isLarge ? halveSize(size, settings) : size;
+  const zpl = readTexts(isLarge ? halvePrintWidth(sent) : sent);
+  const { dpmm, side, draw, drawOn, measure, findProblem } = await prepare(settings, paper);
   printTime = time; // nothing below waits, so no other label can change it
   const print = (label) => {
     const { zpl: placed } = placeFields(completeSizes(label, dpmm, measure), dpmm, measure);
-    return draw(placed, format === 'pdf');
+    return isLarge ? drawDoubled(draw(placed)) : draw(placed, format === 'pdf');
+  };
+  const drawDoubled = (png) => {
+    const [width, height] = [size.width, size.height].map((inches) => inchesToDots(inches, dpmm));
+    return drawOn(size, doubleDots(PNG.sync.read(png), { width, height }), format === 'pdf');
   };
   const printRest = (label, problem) => {
     if (!onOmitted || problem instanceof WebAssembly.RuntimeError) throw problem;

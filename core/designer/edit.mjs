@@ -205,7 +205,7 @@ export function removeFields(zpl, fields, chosen) {
   return replaceFields(zpl, changes);
 }
 
-const FOR_LABEL = ['PO', 'PM', 'LS', 'PW', 'LL']; // the settings of the whole label
+const FOR_LABEL = ['PO', 'PM', 'LS', 'LT', 'JM', 'PW', 'LL']; // the settings of the whole label
 
 // The letter of the font that a field uses, as in the settings for ^CW, or null
 function fontOf(field) {

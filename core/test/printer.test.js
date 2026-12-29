@@ -1006,6 +1006,10 @@ test('the texts and barcodes of a label are listed', () => {
     ['qrcode', 'https://x.y'],
     ['qrcode', 'hi'],
   ]);
+  assert.deepEqual(list('^XA^BQN,2,6^FDD03048F,QA,ab^FS^BQN,2,6^FDD03048F,LM,N01,A1A,K亜,B0003a,b^FS^XZ'), [
+    ['qrcode', 'ab'],
+    ['qrcode', '011A亜a,b'],
+  ]);
   assert.deepEqual(list('^XA^CI28^FO1,1^FH^FDCaf_C3_A9 _5E^FS^FO1,1^FH#^FD#41_42^FS^XZ'), [
     ['text', 'Café ^'],
     ['text', 'A_42'],

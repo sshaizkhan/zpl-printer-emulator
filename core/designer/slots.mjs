@@ -101,13 +101,13 @@ export function previewOfLabel(zpl, labelNumber, values, delimiters) {
   ].join('');
 }
 
-/** The commands that move, turn or mirror the whole label, such as ^POI. Fields are drawn without them. */
+/** The commands that move, turn, mirror or double the whole label, such as ^POI. Fields are drawn without them. */
 export const shiftsOf = ({ before, recalled, tokens }) =>
-  ['LT', 'LS', 'PO', 'PM']
+  ['LT', 'LS', 'JM', 'PO', 'PM']
     .map((code) =>
       [...before, ...recalled.flatMap((format) => format.tokens), ...tokens].findLast((token) => token.code === code)
     )
-    .filter((token) => /^(?:L[TS]\s*[+-]?0*[1-9]|PO\s*I|PM\s*Y)/i.test(token?.text.slice(1) ?? ''))
+    .filter((token) => /^(?:L[TS]\s*[+-]?0*[1-9]|JM\s*B|PO\s*I|PM\s*Y)/i.test(token?.text.slice(1) ?? ''))
     .map((token) => token.text.trim());
 
 /** A path such as SHIP or E:SHIP.ZPL with its drive and extension, or null if it cannot be one. */

@@ -25,7 +25,13 @@ function isInMenu(folder, appImage) {
   return fs
     .readdirSync(folder)
     .filter((file) => file.endsWith('.desktop') && file !== `${ID}.desktop`)
-    .some((file) => fs.readFileSync(path.join(folder, file), 'utf8').includes(appImage));
+    .some((file) => {
+      try {
+        return fs.readFileSync(path.join(folder, file), 'utf8').includes(appImage);
+      } catch {
+        return false; // such as a link to an app that was removed
+      }
+    });
 }
 
 /** appImage: the path of the file. name: what the window has as its class. options: for its next start. */

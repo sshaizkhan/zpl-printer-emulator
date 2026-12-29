@@ -9,7 +9,7 @@ import { breakLines, DEFAULT_HEX, needsHex, placeholders, QR_PREFIX, readData, w
 import { afterLabel, defaultSettings, follow, followAll, inUnit, isSame, unitOf } from './settings.mjs';
 
 const RECALLS = /^(?:XG|IM|IL)$/;
-const KEPT_SHIFT = /^(?:LS|PO|PM)$/; // move or turn a whole label, and those after it
+const KEPT_SHIFT = /^(?:LS|LT|JM|PO|PM)$/; // move, turn or double a whole label, and those after it
 const BETWEEN = /^(?:FX|DF|LL|LS|LT|MC|MD|MM|MN|MT|PM|PO|PQ|PR|PW|JM|JU|JZ|SD|PH|PP|PF|PS|LF|HT|FL|SE)$/;
 const BARCODE = /^B(?!Y)[A-Z0-9]$/;
 const FONT = /^(?:A@|CW)$/;

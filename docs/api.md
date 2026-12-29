@@ -66,7 +66,7 @@ Errors are JSON with the reason in `error`, such as `{ "error": "Printer not fou
 
 ## Send ZPL
 
-`print` and `check` take the ZPL as it is, like the TCP port, so `^FDRack\north^FS` prints the backslash. For ZPL that is copied from source code, with line breaks as `\n`, add `?escapes=true`: `\n`, `\r`, `\t` and `\b` are then control characters, everywhere in the ZPL. Up to version 6.14 they always were.
+`print` and `check` take the ZPL as it is, like the TCP port, so `^FDRack\north^FS` prints the backslash. For ZPL that is copied from source code, with line breaks as `\n`, add `?escapes=true`: `\n`, `\r`, `\t` and `\b` are then control characters, everywhere in the ZPL. Up to version 6.14 they always were. Other values than `true` and `false` are refused.
 
 Text that is pasted in the web app is only changed where `\n` or `\r` is before a command or at the end.
 
@@ -456,7 +456,7 @@ curl -X POST localhost:4000/api/print -H 'Content-Type: text/plain' -d '^XA^IDR:
 
 What is kept is in the folder `stored-files` beside the settings file, with one file for each printer, and is deleted with the printer. Headless mode keeps it too, for its one printer. `^JBE` clears drive `E:`.
 
-An image has the size of the label in dots, up to its `^PW`, and only black and white. `^PO`, `^PM`, `^LT` and `^LS` are left out of it, because the label that recalls it can have its own. It is also stored while a fault holds labels.
+An image has the size of the label in dots, up to its `^PW`, and only black and white. `^PO`, `^PM`, `^LT`, `^LS` and `^JM` are left out of it, because the label that recalls it can have its own. It is also stored while a fault holds labels.
 
 A label that recalls something that is not stored is printed without it, and the reason is in `renderErrors`.
 
@@ -483,7 +483,9 @@ All three commands stay for later labels, until other ZPL changes them, the size
 
 ## Settings for later labels
 
-`^LH`, `^LS`, `^PO`, `^PM`, `^LR`, `^CI`, `^FW`, `^CF`, `^BY`, `^CW` and `^PW` also count for the labels after them, as on a printer. What a label needs of them, and does not set itself, is written into its `zpl`: after `^XA^LH50,40^XZ`, the next one starts with `^XA^LH50,40`. A `^BY` that no barcode of the label uses is left out, for example.
+`^LH`, `^LS`, `^LT`, `^JM`, `^PO`, `^PM`, `^LR`, `^CI`, `^FW`, `^CF`, `^BY`, `^CW` and `^PW` also count for the labels after them, as on a printer. What a label needs of them, and does not set itself, is written into its `zpl`: after `^XA^LH50,40^XZ`, the next one starts with `^XA^LH50,40`. A `^BY` that no barcode of the label uses is left out, for example.
+
+`^JMB` prints with half the dots per mm: each dot of the label is two dots wide and high on the paper, so everything is twice as large and twice as far from the corner. It counts before the first `^FS` of a label, and until a `^JMA`. The width of `^PW` stays the same on the paper. Positions in `fields` and in the check are those of the label.
 
 - `^JUS` saves these settings, the length, the speed and the print mode. `^JUR` goes back to what was saved, and `^JUF` to the start. Each counts at its place in the label, so what comes after `^JUS` is not saved.
 - `~JR` resets the printer: it goes back to what was saved, or to the start, cancels the waiting labels and deletes the files on `R:`. Faults and a pause stay.

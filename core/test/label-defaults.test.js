@@ -34,6 +34,10 @@ test('a setting counts for the labels after it, as if it were in them', async ()
     ['^LH50,40'],
     ['^LH50,40^LH10', '^LH10,40'],
     ['^LS-30'],
+    ['^LT30'],
+    ['^LT-9'],
+    ['^LT30^LT500', '^LT30'], // too far, so it does not count
+    ['^MUM^LT4', '^LT32'],
     ['^POI'],
     ['^PMY'],
     ['^LRY'],
@@ -153,6 +157,11 @@ test('only what a label needs is written into it, so that equal labels stay equa
     ['^LH5,6', '^LH0,0^GB9,9,9^FS', ''],
     ['^LRY', `${text}^LRN`, '^LRY'],
     ['^POI', `${text}^PON`, ''],
+    ['^LT9', text, '^LT9'],
+    ['^LT9', `${text}^LT0`, ''],
+    ['^JMB', text, '^JMB'],
+    ['^JMB', `^JMA${text}`, ''],
+    ['^JMB', `${text}^JMA`, '^JMB'], // after the first ^FS, it does not count for this label
     ['^CFQ,30^CWQ,E:A.TTF', '^FO9,9^FDx^FS', '^CFQ,30,^CWQ,E:A.TTF'],
     ['^CWQ,E:A.TTF', text, ''],
   ]) {
