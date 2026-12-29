@@ -1,4 +1,5 @@
 // Client of the HTTP API, see docs/api.md
+import { LABELS_PER_ROLL } from '@core/roll.js';
 
 async function request(method, path, body, type = 'application/json') {
   let response;
@@ -23,7 +24,12 @@ export const logOut = () => request('POST', '/logout');
 
 const printerPath = (printerId) => `/printers/${encodeURIComponent(printerId)}`;
 
-export const addPrinter = async () => (await request('POST', '/printers', {})).printer;
+/** Add a printer with a roll of paper. Programs that add one get an endless roll. */
+export const addPrinter = async () => {
+  const { printer } = await request('POST', '/printers', {});
+  await refill(printer.id, LABELS_PER_ROLL);
+  return printer;
+};
 export const removePrinter = (printerId) => request('DELETE', printerPath(printerId));
 export const configurePrinter = (printerId, changes) => request('POST', `${printerPath(printerId)}/config`, changes);
 export const startPrinter = (printerId) => request('POST', `${printerPath(printerId)}/tcp/start`);

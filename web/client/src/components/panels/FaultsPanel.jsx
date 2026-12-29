@@ -51,7 +51,7 @@ export default function FaultsPanel() {
           <AmountInput
             value={printer.labelsLeft}
             none={null}
-            placeholder="Endless"
+            placeholder="Infinite"
             onChange={(labels) => attempt(() => refill(printer.id, labels), 'Roll not changed')}
           />
         </Field>

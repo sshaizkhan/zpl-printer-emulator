@@ -376,13 +376,85 @@ test('simulates faults, and prints what waited once they are gone', async ({ pag
   await expect(faults).toHaveCount(0);
 });
 
+test('the roll beside the printer turns with each label, and gets thinner until it is empty', async ({
+  page,
+  server,
+}) => {
+  const roll = page.locator('.printer').locator('..').getByRole('img');
+  const rotor = page.getByTestId('rotor');
+  const angle = async () => Number(/[\d.]+/.exec((await rotor.getAttribute('transform')) ?? '0'));
+  const paper = page.locator('rect.roll-paper');
+  const height = async () => (await paper.boundingBox()).height;
+  await expect(roll).toHaveAccessibleName('Infinite roll');
+  const full = await height();
+  expect(await angle()).toBe(0);
+  await server.printer.print(label('One'));
+  await expect(button(page, 'Tear off')).toBeEnabled();
+  const first = await angle();
+  expect(first).toBeGreaterThan(0);
+  expect(await height()).toBeCloseTo(full, 0); // an infinite one stays as it is
+
+  server.printer.refill(4, 2);
+  await expect(roll).toHaveAccessibleName('2 of 4 labels left');
+  await expect.poll(height).toBeLessThan(full * 0.8);
+  await server.printer.print(label('Two'));
+  await expect(roll).toHaveAccessibleName('1 of 4 labels left');
+  await expect.poll(angle).not.toBe(first);
+  await server.printer.print(label('Three').repeat(2));
+  await expect(roll).toHaveAccessibleName('The roll is empty');
+  await expect(paper).toHaveCount(0);
+  await button(page, 'New roll').click();
+  await expect(roll).toHaveAccessibleName('3 of 4 labels left');
+});
+
+test('a printer that is added has a roll of 500 labels, and the settings make it infinite', async ({
+  page,
+  server,
+}) => {
+  await button(page, 'Add printer').click();
+  await expect(display(page)).toContainText('500 labels left');
+  const { settings } = server.printers.list[1];
+  const form = await openPanel(page, 'Settings');
+  const infinite = form.getByLabel('Infinite roll');
+  const size = form.getByLabel('Labels on a full roll');
+  const save = async () => {
+    await button(form, 'Save changes').click();
+    await expect(form).toHaveCount(0);
+  };
+  await expect(infinite).not.toBeChecked();
+  await expect(size).toHaveValue('500');
+  await infinite.check();
+  await expect(size).toHaveCount(0);
+  await save();
+  await expect(display(page)).not.toContainText(' left');
+  expect([settings.rollSize, settings.labelsLeft]).toEqual([null, null]);
+
+  await openPanel(page, 'Settings');
+  await expect(infinite).toBeChecked();
+  await infinite.uncheck();
+  await size.fill('20');
+  await save();
+  await expect(display(page)).toContainText('20 labels left');
+
+  await expect(page.locator('.roll')).toBeVisible();
+
+  // Other settings do not add paper
+  server.printers.list[1].refill(20, 7);
+  await openPanel(page, 'Settings');
+  await form.getByLabel('Model').fill('MINE');
+  await infinite.check();
+  await infinite.uncheck();
+  await save();
+  expect([settings.model, settings.rollSize, settings.labelsLeft]).toEqual(['MINE', 20, 7]);
+});
+
 test('prints until the roll is empty, and waits for each label that peels off', async ({ page, server }) => {
   const faults = await openPanel(page, 'Faults');
   const roll = faults.getByLabel('Labels left on the roll');
   await expect(roll).toHaveValue('');
   await roll.fill('2');
   await roll.press('Enter');
-  await expect(display(page)).toContainText('2 left on the roll');
+  await expect(display(page)).toContainText('2 labels left');
   await printTo(server, label('One').repeat(3));
   await expect(display(page)).toContainText('Not printing: paper out');
   await expect(display(page)).toContainText('1 label waiting');
@@ -390,10 +462,10 @@ test('prints until the roll is empty, and waits for each label that peels off', 
   await expect(faults.locator('.reply')).toContainText('ERRORS:         1 00000000 00000001');
   await button(page, 'New roll').click();
   await expect(stripOf(page)).toHaveCount(3);
-  await expect(display(page)).toContainText('1 left on the roll');
+  await expect(display(page)).toContainText('1 label left');
   await roll.fill('');
   await roll.press('Enter');
-  await expect(display(page)).not.toContainText('on the roll');
+  await expect(display(page)).not.toContainText(' left');
 
   await faults.getByLabel('Wait until each label is taken').check();
   await expect.poll(() => String(server.printer.settings.labelSensor)).toBe('true');

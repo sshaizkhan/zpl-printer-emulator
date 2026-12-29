@@ -2,6 +2,7 @@
 import './globals';
 import { renderPreview } from '../../../server/preview';
 import { describeCommands, findRecordingProblem, replay } from '../../../../core';
+import { LABELS_PER_ROLL } from '../../../../core/roll';
 import { Printers } from '../../../server/printers';
 import store from './store';
 
@@ -36,6 +37,7 @@ const api = {
   },
   addPrinter: async () => {
     const printer = await printers.add();
+    printer.refill(LABELS_PER_ROLL);
     await start(printer);
     return printer.settings;
   },
