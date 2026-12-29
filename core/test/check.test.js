@@ -87,7 +87,12 @@ test('parameters are compared with what a printer accepts', async () => {
 });
 
 test('data that does not suit its field is found', async () => {
-  await assertFound(inLabel('^FO9,9^BEN,50^FD123^FS'), /^error \^BE It cannot be printed: .*12 digits/);
+  await assertFound(
+    inLabel('^FO9,9^BEN,50^FD123^FS'),
+    /does not fit/,
+    /12 digits .* but there are 3\. .*zeros in front/
+  );
+  await assertFound(inLabel('^FO50,9^BUN,50^FD012345678901234^FS'), /only uses the first 11/);
   await assertFound(
     inLabel('^FO50,9^BEN,50^FD4006381333930^FS'),
     /check digit of this EAN-13 number should be 1, not 0/

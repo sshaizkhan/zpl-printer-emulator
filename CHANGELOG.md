@@ -51,6 +51,11 @@
 - The settings of the printer are put back also when an example is interrupted: when the page is closed, loaded again or logged out, or loses its connection. If the server or the desktop app stops meanwhile, it starts with the settings from before the example.
 - Diagnostics show new events after a restart of the server, without opening them again. `/api/diagnostics` has the time when the numbers of the events [started](docs/api.md#diagnostics).
 - The web app shows when it has no connection to the server, and when it is back. The printer still said "Ready".
+- `^LH`, `^LS`, `^PO`, `^PM`, `^LR`, `^FW`, `^CF` and `^BY` also count for the labels after the one that sets them, until other ZPL does, as Zebra describes it. Each label was printed as on a new printer.
+- `^SN` without leading zeros goes on with 10 after a 9 with a space before it, and `fields` in the API has the same numbers as the label.
+- The characters STX and ETX (02 and 03 hexadecimal) are read as `^XA` and `^XZ`.
+- `^BE`, `^B8` and `^BU` with too few digits get zeros in front, and only use the first ones of too many. The whole label was not printed. [The check](docs/api.md#check-zpl) tells about both.
+- Images with `:B64:` data in `^GF`, `~DG` and `~DY` are printed. A wrong checksum of `:B64:` or `:Z64:` data is an error that names it.
 
 ## 6.16.0
 

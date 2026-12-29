@@ -5,6 +5,8 @@
 const USUAL = Object.freeze({ CC: '^', CT: '~', CD: ',' });
 const HEADERS = { GF: 4, DG: 3, DY: 5 }; // delimiters before the data of an image, which can contain commas
 const BINARY = /^(?:GF\s*[BC]\s*,\s*(\d+)[^,]*,[^,]*,[^,]*,|DY[^,]*,\s*[BC]\s*,[^,]*,\s*(\d+)[^,]*,[^,]*,)/i; // gives the number of bytes
+const CONTROL = { '\x02': '^XA', '\x03': '^XZ' }; // STX and ETX, which can be sent instead
+const HAS_CONTROL = /[\x02\x03]/;
 const HAS_BINARY = /[\^~](?:GF\s*[BC]|DY[^,^~]*,\s*[BC])/i;
 const SGD = /(! U1\s+(?:getvar|setvar|do)\s+"[^"\r\n]*"(?:[ \t]+"[^"\r\n]*")?)/i;
 
@@ -36,6 +38,9 @@ function findAny(characters, text, start) {
   return end;
 }
 
+// Where text ends that belongs to no other command
+const findEnd = (prefixes, text, start) => findAny([...prefixes, ...Object.keys(CONTROL)], text, start);
+
 /**
  * One text, written with the usual characters. isBytes: each character is a byte (latin1), so the data of images can be
  * written as hexadecimal digits instead. Nothing has to know binary data after that.
@@ -60,16 +65,30 @@ class Translation {
   *add(text) {
     for (let position = 0; position < text.length;) {
       const { CC, CT } = this.prefixes.current;
+      if (CONTROL[text[position]]) {
+        this.addControl(CONTROL[text[position++]]);
+        if (this.isFormatOver) yield;
+        continue;
+      }
       const prefix = { [CT]: '~', [CC]: '^' }[text[position]];
       if (prefix) {
         position = this.addCommand(prefix, text, position + 1);
         if (this.isFormatOver) yield;
       } else {
-        const end = findAny([CC, CT], text, position);
+        const end = findEnd([CC, CT], text, position);
         this.zpl += this.parameters(text.slice(position, end), 0);
         position = end;
       }
     }
+  }
+
+  // ^XA or ^XZ, which was sent as a single character
+  addControl(command) {
+    this.zpl += command[0];
+    this.insert(command.slice(1));
+    this.hex = null;
+    this.isFormatOver = command === '^XZ';
+    if (!this.isFormatOver) this.beforeFormat ??= this.prefixes.state;
   }
 
   // Returns where the command ends
@@ -80,7 +99,7 @@ class Translation {
     const code = name.toUpperCase();
     const from = start + name.length;
     const isData = prefix === '^' && /^F[DVX]$/.test(code);
-    const end = findAny(isData ? [CC] : [CC, CT], text, from); // data and comments can contain a tilde
+    const end = findEnd(isData ? [CC] : [CC, CT], text, from); // data and comments can contain a tilde
     this.isFormatOver = prefix + code === '^XZ';
     if (this.isFormatOver) {
       this.zpl += prefix + name;
@@ -244,8 +263,8 @@ class Prefixes {
 
   // Whether text has the usual characters, and leaves them as they are
   _stays(text, isBytes) {
-    const isSame = isUsual(this.current) && isUsual(this.saved) && !/[\^~]C[CDT]/i.test(text);
-    return isSame && !(isBytes && HAS_BINARY.test(text));
+    if (!isUsual(this.current) || !isUsual(this.saved) || /[\^~]C[CDT]/i.test(text)) return false;
+    return !HAS_CONTROL.test(text) && !(isBytes && HAS_BINARY.test(text));
   }
 
   *_translate(text, translation) {

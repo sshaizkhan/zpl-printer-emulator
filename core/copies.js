@@ -70,6 +70,9 @@ function advanceMaskedField(field, times) {
   });
 }
 
+/** Whether ^SN prints leading zeros. parameters: those after the value */
+const hasLeadingZeros = (parameters) => parameters.split(',')[2]?.trim()[0]?.toUpperCase() === 'Y';
+
 /** The label after its serial numbers have advanced so many times. */
 function advanceSerials(zpl, times) {
   if (times === 0) return zpl;
@@ -80,11 +83,13 @@ function advanceSerials(zpl, times) {
   }
   return advanced.replace(/(\^SN)([^,^~]*)([^^~]*)/gi, (_, command, value, parameters) => {
     const step = /^,\s*([+-]?\d+)/.exec(parameters)?.[1] ?? '1';
-    // The last digits count. They keep their length, so 99 is followed by 00.
-    const next = (value || '1').replace(/\d+(?=\D*$)/, (digits) => {
+    // The last digits count, without leading zeros with the spaces before them. They keep their length, so 99 is
+    // followed by 00.
+    const number = hasLeadingZeros(parameters) ? /\d+(?=\D*$)/ : / *\d+(?=\D*$)/;
+    const next = (value || '1').replace(number, (digits) => {
       const size = 10n ** BigInt(digits.length);
       const sum = (BigInt(digits) + BigInt(step) * BigInt(times)) % size;
-      return String((sum + size) % size).padStart(digits.length, '0');
+      return String((sum + size) % size).padStart(digits.length, digits[0] === ' ' ? ' ' : '0');
     });
     return command + next + parameters;
   });

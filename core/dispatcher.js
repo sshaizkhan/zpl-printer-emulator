@@ -1,6 +1,7 @@
 /** Reads what a printer has received, and gives each part of it to whom it is for: commands, stored files and labels. */
 const { MAX_COPIES, printQuantity } = require('./copies');
 const { isUnfinished, lastOf, splitFormats } = require('./formats');
+const { addDefaults } = require('./label-defaults');
 const { imageSource, toGraphic } = require('./images');
 const { partsOf } = require('./storage');
 
@@ -173,7 +174,12 @@ class Dispatcher {
     const { media } = this.commands;
     const settings = media.imageSettingsFor(forMedia);
     const { error, key, ready } = this.storage.addImage(path, media.dotsFor(forMedia), async (name) => {
-      const image = await copies.render(imageSource((await parts).join('\n')), settings, 'png', job);
+      const image = await copies.render(
+        imageSource(addDefaults((await parts).join('\n'), forMedia.defaults)),
+        settings,
+        'png',
+        job
+      );
       return `~DG${name},${toGraphic(image)}`;
     });
     if (!error) events.tell({ command: '^IS', message: `Stored as ${key}` }, job);

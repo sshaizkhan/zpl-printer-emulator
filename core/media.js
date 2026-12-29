@@ -1,8 +1,10 @@
 /**
  * The size of the next label. It starts as the paper in the printer's settings. ZPL can change it with
  * ^PW (print width), ^LL (label length) and ^MN (kind of paper), until other ZPL or the settings do.
- * It also has the speed (^PR) and the print mode (^MM), because they count for the labels that are sent after them.
+ * It also has the speed (^PR), the print mode (^MM) and the defaults (see label-defaults.js), because they count for the
+ * labels that are sent after them.
  */
+const { addDefaults, readDefaults } = require('./label-defaults');
 const { isTruthy } = require('./faults');
 const { dpi, inchesToDots, labelSize } = require('./render');
 
@@ -26,6 +28,7 @@ class Media {
   constructor(configs, sgd) {
     this.configs = configs;
     this.sgd = sgd;
+    this.defaults = {}; // see label-defaults.js
     this._reset();
   }
 
@@ -56,6 +59,7 @@ class Media {
       usesLength: lengthForAll || sgd.get('ezpl.media_type') === 'continuous',
       speed: Number(sgd.get('media.speed')),
       mode: sgd.get('media.printmode'),
+      defaults: this.defaults,
     };
   }
 
@@ -123,7 +127,12 @@ class Media {
       }
     }
 
-    const media = this.current;
+    const media = this.current; // its own defaults are in the label already
+    if (/^\^XA/i.test(format)) {
+      const read = readDefaults(format, this.defaults, this.configs.density);
+      this.defaults = read.defaults;
+      changes.push(...read.changes);
+    }
     this.length = late ?? this.length;
     if (sent) {
       const unused = this._describeUnused(sent.dots);
@@ -165,10 +174,11 @@ class Media {
     return { ...this.settingsFor(media), width: toInches(width, this.configs.density) };
   }
 
-  /** The label with a print width that was set by an earlier one. */
-  addPrintWidth(zpl, { printWidth }) {
-    if (!printWidth || /\^PW/i.test(zpl)) return zpl;
-    return zpl.replace(/\^XA/i, `^XA^PW${printWidth}`);
+  /** The label with what earlier ones have set for it. */
+  complete(zpl, { printWidth, defaults }) {
+    const label = addDefaults(zpl, defaults);
+    if (!printWidth || /\^PW/i.test(zpl)) return label;
+    return label.replace(/\^XA/i, `^XA^PW${printWidth}`);
   }
 
   /** The width and length of a label, in dots. */

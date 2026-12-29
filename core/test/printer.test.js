@@ -359,8 +359,14 @@ test('^PQ prints copies with serial numbers', async () => {
   assert.deepEqual(await serials('3'), ['BOX0009A', 'BOX0010A', 'BOX0011A']);
   assert.deepEqual(await serials('3,0,2,Y'), ['BOX0009A', 'BOX0009A', 'BOX0010A']);
   assert.equal(rendered, 2); // the same label is not rendered again
-  assert.deepEqual(await serials('3', '01,-1'), ['01', '00', '99']);
+  assert.deepEqual(await serials('3', '01,-1,Y'), ['01', '00', '99']);
   assert.deepEqual(await serials('2', '7'), ['7', '8']);
+  // Without leading zeros, those of the value and the spaces before it still make room for more digits
+  assert.deepEqual(await serials('3', '008,1,N'), ['8', '9', '10']);
+  assert.deepEqual(await serials('3', '   8,1,N'), ['   8', '   9', '  10']);
+  assert.deepEqual(await serials('3', 'A  98B,1'), ['A  98B', 'A  99B', 'A 100B']);
+  assert.deepEqual(await serials('2', '1000,-1'), ['1000', '999']);
+  assert.deepEqual(await serials('2', ''), ['1', '2']);
   for (const one of ['', '0', '1,0,1,Y']) assert.deepEqual(await serials(one), ['BOX0009A']);
   assert.equal((await serials('5000')).length, 1000);
 });
@@ -407,7 +413,7 @@ test('^SF counts through the characters of its mask', async () => {
 
 test('^SF counts per serial number of ^PQ, only in its own field', async () => {
   const printer = createPrinter();
-  await printer.receive('^XA^FO9,9^FD08^SFdd,1^FS^FO9,90^FD08^FS^SN08^FS^PQ4,0,2^XZ');
+  await printer.receive('^XA^FO9,9^FD08^SFdd,1^FS^FO9,90^FD08^FS^SN08,1,Y^FS^PQ4,0,2^XZ');
   const data = printer.log.map(([, { zpl }]) => fields(zpl).map((field) => field.data));
   assert.deepEqual(data, [
     ['08', '08', '08'],

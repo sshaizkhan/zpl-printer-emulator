@@ -210,7 +210,7 @@ A label is everything from `^XA` to `^XZ`, if it has something to print. Each co
 
 ### Everything else
 
-Other commands, and formats that only change settings such as `^XA^MNW^JUS^XZ`, are ignored and print nothing. Fields outside `^XA` and `^XZ` are reported as an error, so that a mistake in your ZPL does not go unnoticed.
+Settings such as `^LH`, `^PW`, `^FW` or `^BY` count for the labels after them too, as on a printer, until other ZPL or a restart. Other commands are ignored, and formats without anything to print, such as `^XA^MNW^JUS^XZ`, print nothing. Fields outside `^XA` and `^XZ` are reported as an error, so that a mistake in your ZPL does not go unnoticed.
 
 ## Limitations
 

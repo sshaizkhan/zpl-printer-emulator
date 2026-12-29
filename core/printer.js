@@ -181,11 +181,11 @@ class VirtualPrinter extends EventEmitter {
   /** What a printer forgets when it is switched off: what ZPL has set, and how much it has printed. */
   get memory() {
     const { media, prefixes, sgd } = this.commands;
-    const { printWidth, length, lengthForAll, typeBefore, paper } = media;
+    const { printWidth, length, lengthForAll, typeBefore, paper, defaults } = media;
     const { queue, sensor } = this.engine;
     const { active, first } = queue;
     return {
-      media: { printWidth, length, lengthForAll, typeBefore, paper },
+      media: { printWidth, length, lengthForAll, typeBefore, paper, defaults },
       prefixes: { current: prefixes.current, saved: prefixes.saved },
       sgd: { ...sgd.values },
       odometer: { ...this.copies.odometer },

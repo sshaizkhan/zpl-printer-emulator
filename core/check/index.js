@@ -219,10 +219,13 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
   }
   if (!zpl || errors.length || !tokens.some(({ code }) => PRINTS.test(code ?? ''))) return;
 
-  const { problems, fieldCount } = await checkLayout(await withGraphics(zpl, graphics), {
-    density: configs.density,
-    ...media.dotsFor(paper),
-  });
+  const { problems, fieldCount } = await checkLayout(
+    media.complete(await withGraphics(zpl, graphics), { defaults: paper.defaults }),
+    {
+      density: configs.density,
+      ...media.dotsFor(paper),
+    }
+  );
   // Fields that a stored format or ^FN fills in cannot be found in what was sent
   const fields = groupFields(tokens);
   for (const { index, severity, message } of problems) {
