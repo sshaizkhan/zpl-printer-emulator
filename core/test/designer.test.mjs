@@ -924,3 +924,18 @@ test('properties write what the command has', async () => {
   assert.match(resizeField(text, [box], box, 'e', { dx: 10, dy: 0, drawn }), /\^TBR,200,70/);
   assert.match(resizeField(text, [box], box, 's', { dx: 0, dy: 10, drawn }), /\^TBR,210,60/);
 });
+
+test('the lower handle of a PDF417 follows the pointer', async () => {
+  for (const [commands, handle, dx, dy] of [
+    ['^FO20,20^BY2^B7N,5,3^FDabcdefg^FS', 's', 0, 21],
+    ['^FO20,20^BY2^B7R,5,3^FDabcdefg^FS', 'e', 21, 0],
+  ]) {
+    const [zpl, field] = only(commands);
+    const drawn = await print(zpl);
+    const resized = await print(resizeField(zpl, [field], field, handle, { dx, dy, drawn }));
+    assert.deepEqual([resized.width - drawn.width, resized.height - drawn.height], [dx, dy]);
+  }
+  // Without a height of its own, all rows together have that of ^BY
+  const [, auto] = only('^BY2,3,100^B7N^FDabcdefg^FS');
+  assert.deepEqual([property(auto, 'barHeight').get(auto), handlesOf(auto)], [0, ['e']]);
+});

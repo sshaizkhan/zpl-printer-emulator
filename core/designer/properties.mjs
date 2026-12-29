@@ -552,7 +552,12 @@ export function resizeField(zpl, fields, field, handle, { dx, dy, drawn }) {
     const [along, across, length] = isTurned ? [dy, dx, drawn.height] : [dx, dy, drawn.width];
     const [changesWidth, changesHeight] = isTurned ? [high, wide] : [wide, high];
     const width = limit(properties.moduleWidth, (get('moduleWidth') * (length + along)) / length);
-    const height = limit(properties.barHeight, get('barHeight') + across);
+    const drawnHeight = isTurned ? drawn.width : drawn.height;
+    // That of one row of a PDF417, which has several
+    const height = limit(
+      properties.barHeight,
+      has(field, 'B7') ? get('barHeight') * (1 + across / drawnHeight) : get('barHeight') + across
+    );
     return edit.setBarcodeSize(zpl, fields, field, {
       width: changesWidth && width !== get('moduleWidth') ? width : undefined,
       height: changesHeight ? height : undefined,
