@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { draw } from '../../api';
 
-const MAX_CACHED = 1000;
+const MAX_CACHED = 1000; // more only when that many are on the canvas
 const AT_ONCE = 6; // so that a large label appears bit by bit
 
 /**
@@ -26,7 +26,10 @@ export function usePieces(printerId, density, zpls, fields, { width, height }, {
       .catch((err) => missing.map(() => ({ error: err.message })))
       .then((pieces) => {
         busy.current = false;
-        if (cache.current.size > MAX_CACHED) cache.current.clear();
+        if (cache.current.size > MAX_CACHED) {
+          const isShown = new Set(zpls.map((zpl) => prefix + zpl));
+          for (const key of cache.current.keys()) if (!isShown.has(key)) cache.current.delete(key);
+        }
         missing.forEach((zpl, i) => cache.current.set(prefix + zpl, pieces[i]));
         setVersion((version) => version + 1);
       });

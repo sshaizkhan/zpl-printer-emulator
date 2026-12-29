@@ -143,6 +143,7 @@
 - Designer: line breaks stay in the data of QR codes, Data Matrix, PDF417 and Aztec codes, also those in the values of variables. They became spaces.
 - Designer: a QR code keeps its error correction when it is filled in when printed (`^FN`), and is printed with it.
 - Designer: a new format field gets a number that no other label of the design has. Both had the same value.
+- Designer: labels with more than 1000 elements are drawn completely. The designer drew them again and again, without end.
 
 ## 6.16.0
 
