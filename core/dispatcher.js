@@ -1,4 +1,5 @@
 /** Reads what a printer has received, and gives each part of it to whom it is for: commands, stored files and labels. */
+const { findMisreadText } = require('./character-sets');
 const { MAX_COPIES, printQuantity } = require('./copies');
 const { isUnfinished, lastOf, splitFormats } = require('./formats');
 const { addDefaults } = require('./label-defaults');
@@ -27,6 +28,7 @@ const shorten = (zpl) => (zpl.length > 40 ? `${zpl.slice(0, 40)}...` : zpl);
 class Dispatcher {
   constructor({ configs, clock, commands, storage, engine, copies, capacity, events }) {
     Object.assign(this, { configs, clock, commands, storage, engine, copies, capacity, events });
+    this.misread = null; // the last warning about it, which is told once, not for every label
     this.labelCount = 0; // since the start, for the numbers in trace events
   }
 
@@ -136,6 +138,7 @@ class Dispatcher {
     const labels = images.map((image) => this._storeImage(image, parts, media, received));
     if (prints) {
       for (const warning of warnings) events.tell(warning, received);
+      this._warnOfMisread(complete, received);
       labels.push(this._addLabel(zpl, parts, media, received));
     } else if (changes.length) {
       for (const change of changes) events.tell(change, received);
@@ -143,6 +146,13 @@ class Dispatcher {
       events.tell({ command: shorten(zpl.trim()), message: 'Ignored, it prints nothing' }, received);
     }
     return labels;
+  }
+
+  // UTF-8 without ^CI28 is easy to overlook in tests, and wrong on each label
+  _warnOfMisread(zpl, received) {
+    const misread = findMisreadText(zpl);
+    if (misread && misread.message !== this.misread) this.events.tell({ ...misread, type: 'warning' }, received);
+    this.misread = misread?.message ?? null;
   }
 
   // What Storage.process() returns, and as problem why the printer is too full for the label. Then no file has changed.

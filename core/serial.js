@@ -46,13 +46,13 @@ function advanceSerial(parameters, indicator, times) {
   return restore(next) + parameters.slice(value.length);
 }
 
-/** Writes ^SN with codes as ^FD, because Labelize does not read them in ^SN. */
+/** Writes ^SN with codes or special characters as ^FD, because Labelize does not read them in ^SN as a printer does. */
 function printSerials(zpl) {
-  if (!/\^FH/i.test(zpl) || !/\^SN/i.test(zpl)) return zpl;
+  if (!/\^SN/i.test(zpl) || !/\^FH|[^\0-\x7f]/i.test(zpl)) return zpl;
   const fields = groupFields(tokenize(zpl)).flatMap((tokens) => {
     const indicator = indicatorOf(tokens);
     return tokens.map(({ name, text, parameters }) =>
-      indicator && name === '^SN' ? `^FD${firstSerial(parameters, indicator)}` : text
+      name === '^SN' && (indicator || /[^\0-\x7f]/.test(parameters)) ? `^FD${firstSerial(parameters, indicator)}` : text
     );
   });
   return fields.join('');

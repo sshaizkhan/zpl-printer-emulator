@@ -32,15 +32,15 @@ const escape = (character) => character.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 
 /**
  * The characters of data, and how each is written in the ZPL: [{ text, written }]. A variable is one of them. hex is the
- * ^FH of the field, if any, and charset the number of its ^CI.
+ * ^FH of the field, if any, and charset and isUtf8 are for readCodes().
  */
-export function readData(data, { hex, delimiters, charset }) {
+export function readData(data, { hex, delimiters, charset, isUtf8 }) {
   const mark = escape(markOf(hex));
   const parts = new RegExp(`${hex ? `((?:${mark}[0-9A-F]{2})+)|` : '()'}[^]`, 'giu');
   const found = [];
   const read = (text) => {
     for (const [written, codes] of text.matchAll(parts))
-      found.push(...(codes ? readCodes(codes.match(/.{3}/g), charset) : [{ text: written, written }]));
+      found.push(...(codes ? readCodes(codes.match(/.{3}/g), charset, { isUtf8 }) : [{ text: written, written }]));
     return text;
   };
   let from = 0;

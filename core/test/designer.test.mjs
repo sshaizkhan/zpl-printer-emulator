@@ -182,7 +182,7 @@ test('texts are shown as they are printed', () => {
   assert.equal(write('^BQN,2,3^FDHA,a^FS', 'b'), '^BQN,2,3^FDHA,b^FS');
   assert.equal(write('^BQN,2,3^FDHM,Aa^FS', 'b'), '^BQN,2,3^FDHA,b^FS'); // which are no capital letters
   assert.equal(write('^SN1,1,Y^FS', '7'), '^SN7,1,Y^FS');
-  assert.equal(edit.readContent(only('^FH^FD_C3_A9_5e^FS')[1]), 'é^');
+  assert.equal(edit.readContent(only('^CI28^FH^FD_C3_A9_5e^FS')[1]), 'é^');
   assert.equal(describeField(only('^GB90,2,2^FS')[1], ''), 'Line');
   assert.equal(describeField(only('^GB90,50,50^FS')[1], ''), 'Filled box');
   assert.equal(describeField(only('^GB90,50,2^FS')[1], ''), 'Box');
@@ -1053,13 +1053,15 @@ test('codes of ^FH that have not changed stay as they are written', async () => 
     ['^FH#^FD#82#83#D5^FS', (text) => text.replace('â', '^'), 'éâı', '^FH#^FD#82#5E#D5^FS'],
     ['^CI28^FH^FD_D5_E2_82_AC^FS', add, '\xd5\xe2\x82\xac', '^CI28^FH^FD_D5_E2_82_AC!^FS'],
     [
-      '^FH^FD_C3_A9_5E{{a_b}}_7E^FS',
+      '^CI28^FH^FD_C3_A9_5E{{a_b}}_7E^FS',
       (text) => text.replace('}}', '}}c'),
       'é^{{a_b}}~',
-      '^FH^FD_C3_A9_5E{{a_b}}c_7E^FS',
+      '^CI28^FH^FD_C3_A9_5E{{a_b}}c_7E^FS',
     ],
+    // Without ^CI28, each code is a character, except in a barcode
+    ['^FH^FD_82x_C3_A9^FS', (text) => text.replace('x', ''), 'éx├®', '^FH^FD_82_C3_A9^FS'],
+    ['^FO1,1^BQN,2,4^FH^FDQA,_C3_A9^FS', add, 'é', '^FO1,1^BQN,2,4^FH^FDQA,_C3_A9!^FS'],
     // What would be read in another way together is written anew
-    ['^FH^FD_82x_C3_A9^FS', (text) => text.replace('x', ''), 'éxé', '^FH^FDéé^FS'],
     ['^FH^FDa_x41^FS', (text) => text.replace('x', ''), 'a_x41', '^FH^FDa_5F41^FS'],
     ['^FH^FD_82^FS', () => '', 'é', '^FH^FD^FS'],
   ])

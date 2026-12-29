@@ -6,6 +6,7 @@
 - `printing` in [`/api/status`](docs/api.md#faults-and-waiting-labels) tells whether a copy is being printed, which `~JA` does not stop. Diagnostics show how many copies a `~JA` has cancelled, and the one that still comes out.
 
 ### Changed
+- UTF-8 without `^CI28` is printed [as a printer does it](docs/api.md#utf-8): `Café` becomes `Caf├®`. `fields` have these characters too, and a notification and the check tell what to do: put `^CI28` before it. Labels with `^CI28`, plain ASCII, or codes of the character set print as before.
 - Each label keeps the print mode that was set when the printer has accepted it, also over a restart. Another `^MM` later only counts for the labels after it: a peeled label must be taken also when the next one is torn off. See [peel off and apply labels](docs/api.md#peel-off-and-apply-labels).
 - What a printer receives over TCP is only read when it is its turn, in [parts of the code that each do one thing](docs/architecture.md#from-a-connection-to-the-dispatcher). `maxPendingBytes` counts for what is on the way and for the labels that wait separately, and a label that does not fit is refused after the silence that ends a job. Only a connection that sends more than the limit and 1024 bytes is reset at once.
 
@@ -130,7 +131,7 @@
 - The desktop app ends when it is asked to quit while nothing is printed. It went on without a window, and could not be started again.
 - Code 93, Code 11, Codabar, EAN, UPC and other barcodes with a text look the same in millimetres and inches (`^MUM`, `^MUI`) as in dots. The text was in the wrong place, or the label was not printed.
 - `^CI` stays for later labels, as on a printer and in the designer.
-- Codes of `^FH` such as `_E1` print the characters of code page 850 without `^CI28`, here ß, and those of Windows with `^CI27` and `^CI31` to `^CI36`. More than half of them were others. `fields` have the same characters. The check warns of UTF-8 in codes, such as `_C3_A9`, without `^CI28`.
+- Codes of `^FH` such as `_E1` print the characters of code page 850 without `^CI28`, here ß, and those of Windows with `^CI27` and `^CI31` to `^CI36`. More than half of them were others. `fields` have the same characters. With `^FH`, the national character sets `^CI1` to `^CI12` replace `\`, `~` and others too.
 - `^A` without a size has that of `^CF` also for a letter from P to V that `^CW` gives a font.
 - A text with letters that are larger than any label no longer takes seconds to draw.
 - `^CF` without a size has the last one, and with only a width, the height is in proportion.

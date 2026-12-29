@@ -47,6 +47,7 @@ test('shows what applications print, and tears it off', async ({ page, server })
 });
 
 test('tears off only what has come out, also of copies with the same time', async ({ page, server }) => {
+  await expect(page.getByRole('heading', { name: 'Waiting for a label' })).toBeVisible(); // or all are out before
   await printTo(server, '^XA^FO20,20^A0N,50^FDx^FS^PQ8^XZ');
   // Looks and clicks in one step, because the next copy comes out at any time
   const clicked = await page.waitForFunction(() => {
@@ -581,4 +582,11 @@ test('sends a file with a binary image, and one that is not in UTF-8', async ({ 
   await open('windows.zpl', Buffer.from('^XA^FDCaf\xe9^FS^XZ', 'latin1'));
   await expect(form.getByLabel('ZPL', { exact: true })).toHaveValue('^XA^FDCafé^FS^XZ');
   await expect(page.getByText(/windows.zpl is not in UTF-8/)).toBeVisible();
+});
+
+test('warns of UTF-8 that is printed as other characters', async ({ page, server }) => {
+  await expect(page.getByRole('heading', { name: 'Waiting for a label' })).toBeVisible();
+  await server.printer.virtual.receive('^XA^FO20,20^A0N,40^FDCafé^FS^XZ');
+  await expect(page.getByText('"é" is printed as "├®". Put ^CI28 before it')).toBeVisible();
+  await expect(thumbnails(page)).toHaveCount(1);
 });

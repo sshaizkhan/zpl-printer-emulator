@@ -1,6 +1,7 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
 const { serialCharacters } = require('../copies');
-const { changeCodes } = require('../hex');
+const { findMisread, readCharset } = require('../character-sets');
+const { decodeHex } = require('../hex');
 const { addDefaults } = require('../label-defaults');
 const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
@@ -134,14 +135,11 @@ function checkImage(token, report) {
   }
 }
 
-const UTF_8 = 28; // of ^CI
-const BARCODE = /^B[^Y]$/;
-
 // How the text is read, and which fonts there are. This stays for the labels after it.
 function readSettings({ code, parameters }, state) {
   const [first] = parameters.trim().toUpperCase();
   if (code === 'MU' && /[DIM]/.test(first)) state.unit = first;
-  if (code === 'CI' && /^\d+/.test(parameters)) state.charset = parseInt(parameters);
+  if (code === 'CI' && /^\d+/.test(parameters)) state.charset = readCharset(parameters);
   if (code === 'CW' && first) state.fonts.add(first);
 }
 
@@ -170,7 +168,6 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     return;
   }
 
-  let [special] = /[^\x00-\x7F]/u.exec(data.parameters) ?? [];
   let text = data.code === 'SN' ? data.parameters.split(',')[0] : data.parameters;
   const hex = find(/^FH$/);
   if (hex) {
@@ -179,15 +176,12 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     if (new RegExp(`${escaped}(?![0-9A-F]{2})`, 'i').test(text.replaceAll(mark + mark, ''))) {
       report.add('warning', data, `With ^FH, two hexadecimal digits must follow ${mark}`);
     }
-    text = changeCodes(text, mark, state.charset, (character) => {
-      const isUtf8 = character.written.length > `${mark}41`.length;
-      if (isUtf8 && !BARCODE.test(drawn?.code)) special ??= character.text; // a barcode has the bytes
-      return character.text;
-    });
+    text = decodeHex(text, mark, state.charset);
   }
-  if (special && state.charset !== UTF_8 && !state.warnedUnicode) {
+  const misread = !state.warnedUnicode && findMisread(data.parameters, tokens, state.charset);
+  if (misread) {
     state.warnedUnicode = true;
-    report.add('warning', data, `Put ^CI28 before it, or printers do not read "${special}" as UTF-8`);
+    report.add('warning', data, misread);
   }
   if (drawn && !isTemplate && !find(/^F[CE]$/)) {
     const values = drawn.parameters.split(',').map((value) => value.trim());
@@ -275,7 +269,7 @@ async function check(text, printer) {
   // Earlier labels can have given letters to fonts, and chosen the character set
   const { defaults } = printer.media;
   const letters = Object.keys(defaults).flatMap((code) => /^CW(.)/.exec(code)?.[1] ?? []);
-  const state = { unit: 'D', fonts: new Set(letters), charset: parseInt(defaults.CI) || 0, warnedUnicode: false };
+  const state = { unit: 'D', fonts: new Set(letters), charset: readCharset(defaults.CI), warnedUnicode: false };
   const tokens = tokenize(zpl);
   const labels = [];
   let label = null; // the tokens since ^XA

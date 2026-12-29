@@ -429,7 +429,7 @@ test('^SF counts through the characters of its mask', async () => {
     '^SFdd,1^FT5,5^FD08': '08 09 10 11', // the commands of a field can come before its position
     '^FH^FT5,5^FD_30_38^SFdd,1': '08 09 10 11',
     '^FH^FD0_38^SFdd,1': '08 09 10 11',
-    '^FH$^FD8$C3$A9^SFd%,1%': '8é 9é 0é 1é',
+    '^CI28^FH$^FD8$C3$A9^SFd%,1%': '8é 9é 0é 1é',
     '^FH^FD_5E8^SFdd,1': '^8 ^9 ^0 ^1',
   })) {
     assert.equal(await serials(field), expected, field);
@@ -452,7 +452,9 @@ test('^SN counts from the characters that ^FH writes', async () => {
     ['^FH^SNA_41_42,1,N', '^SNAAB,1,N'],
     ['^FH^SNA_30_39,1,N', '^SNA09,1,N'],
     ['^FH^SNA_30_39,1,Y', '^SNA09,1,Y'],
-    ['^FH$^SN9$2B$C3$A9,2,N', '^CI28^SN9+é,2,N'], // the digits of codes do not count
+    ['^CI28^FH$^SN9$2B$C3$A9,2,N', '^CI28^SN9+é,2,N'], // the digits of codes do not count
+    ['^FH^SN9_82,2,N', '^CI28^SN9é,2,N'],
+    ['^SN9é,2,N', '^CI28^SN9├®,2,N'],
     ['^BCN,40^FH^SN_31_39,1,N', '^BCN,40^SN19,1,N'],
   ]) {
     const [one, other] = await Promise.all(
@@ -957,9 +959,15 @@ test('the texts and barcodes of a label are listed', () => {
     ['qrcode', 'https://x.y'],
     ['qrcode', 'hi'],
   ]);
-  assert.deepEqual(list('^XA^FO1,1^FH^FDCaf_C3_A9 _5E^FS^FO1,1^FH#^FD#41_42^FS^XZ'), [
+  assert.deepEqual(list('^XA^CI28^FO1,1^FH^FDCaf_C3_A9 _5E^FS^FO1,1^FH#^FD#41_42^FS^XZ'), [
     ['text', 'Café ^'],
     ['text', 'A_42'],
+  ]);
+  // Without ^CI28, a printer reads UTF-8 as other characters. A barcode has its bytes
+  assert.deepEqual(list('^XA^FO1,1^FDCafé^FS^FO1,1^FH^FDCaf_C3_A9^FS^FO1,1^BQN,2,3^FDQA,é^FS^XZ'), [
+    ['text', 'Caf├®'],
+    ['text', 'Caf├®'],
+    ['qrcode', 'é'],
   ]);
   assert.deepEqual(list('^XA^FO1,1^FB200,2^FDone\\&two^FS^FO1,1^SN007,1,Y^FS^FO1,1^GB9,9,9^FS^XZ'), [
     ['text', 'one\ntwo'],

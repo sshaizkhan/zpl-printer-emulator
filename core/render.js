@@ -3,6 +3,7 @@
  * (WebAssembly), or by a Labelary server when a base URL for one is given.
  */
 const { PNG } = require('pngjs');
+const { linkBoxFont } = require('./box-font');
 const { localTime } = require('./clock');
 const { limitFonts } = require('./fonts');
 const { decodeImages, findDamage } = require('./image-data');
@@ -12,7 +13,7 @@ const { completeRetail } = require('./retail-digits');
 const { printSerials } = require('./serial');
 const { placeFields } = require('./typeset');
 const { DOTS, MAX_INCHES, dpi, followUnit, inchesToDots, labelSize } = require('./units');
-const { toUtf8 } = require('./utf8-codes');
+const { toUtf8 } = require('./character-sets');
 const { shortenUpcE } = require('./upc-e');
 
 const PRINTS_NOTHING = 'This ZPL prints nothing'; // the message of an error
@@ -60,7 +61,7 @@ function forLabelize(zpl, dpmm) {
 async function renderOffline(sent, { density }, { width, height }, { format, time }) {
   const damage = findDamage(sent);
   if (damage) throw new Error(damage);
-  const zpl = toUtf8(completeRetail(printSerials(decodeImages(sent))));
+  const zpl = linkBoxFont(toUtf8(completeRetail(printSerials(decodeImages(sent)))));
   const labelize = await loadLabelize();
   printTime = time; // nothing below waits, so no other label can change it
   const dpmm = parseInt(density, 10);

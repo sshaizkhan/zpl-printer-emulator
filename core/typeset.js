@@ -8,7 +8,7 @@ const { groupFields, tokenize } = require('./tokens');
 const { DOTS, followUnit } = require('./units');
 
 const SMALLEST = { GB: 1, GC: 3, GD: 3, GE: 3 }; // dots
-const SETUP = '\\^(MU|LH|FW|BY|CF|CI|CW|FE|PA)([^^~]*)';
+const SETUP = '\\^(MU|LH|FW|BY|CF|CI|CW|FE|FL|PA)([^^~]*)';
 const FIELD = '\\^(F[OT])([^^~]*)([^^]*(?:\\^(?!FS|FO|FT|XZ)[^^]*)*)'; // without the ^FS that ends it
 const COMES_AFTER = /^(?:A@?|B[^Y]|F[BCHPR]|TB)$/; // commands that can be before ^FO, but here only after it
 const GRAPHIC = /^\^(?:G[BCDEF]|XG|IM)$/;

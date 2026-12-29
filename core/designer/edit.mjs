@@ -8,6 +8,7 @@ import {
   correctionOf,
   dataOf,
   DELIMITERS,
+  encodingOf,
   isForLabel,
   lineBreakOf,
   parametersOf,
@@ -359,8 +360,7 @@ function qrPrefix(field, content) {
 export function writeContent(zpl, field, content, { data = dataToken(field), delimiters = DELIMITERS } = {}) {
   const isQr = barcodeOf(field)?.code === 'BQ';
   const hex = field.tokens.findLast(({ code }) => code === 'FH');
-  const [charset] = field.settings.CI;
-  const options = { hex, code: data?.code, lineBreak: lineBreakOf(field.tokens), delimiters, charset };
+  const options = { hex, code: data?.code, lineBreak: lineBreakOf(field.tokens), delimiters, ...encodingOf(field) };
   const written = writeData(content, options);
   // What has not changed stays as it is written
   if (hex) written.data = rewriteData(contentOf(field, delimiters), content, options) ?? written.data;

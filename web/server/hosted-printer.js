@@ -344,8 +344,8 @@ class HostedPrinter extends EventEmitter {
     virtual.on('dropped', ({ client, bytes }) => {
       this._notify(`Connection from ${client} dropped after ${bytes} bytes`, 'warning');
     });
-    virtual.on('command', ({ command, message }) => {
-      if (message) this._notify(`${command}: ${message}`, 'info');
+    virtual.on('command', ({ command, message, type = 'info' }) => {
+      if (message) this._notify(`${command}: ${message}`, type);
     });
     virtual.on('label', (label) => {
       this._addLabel(label);
