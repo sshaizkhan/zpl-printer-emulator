@@ -139,7 +139,7 @@ class VirtualPrinter extends EventEmitter {
       capacity,
       prefixes: commands.prefixes,
       nextJob: () => ++this.jobCount,
-      receive: (data, job, reply) => this.dispatcher.receive(data, job, reply),
+      receive: (...job) => this.dispatcher.receive(...job),
     });
     this._remember(memory);
   }

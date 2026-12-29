@@ -41,12 +41,13 @@ const EVENTS = {
     error
       ? { title: 'The reply has failed', details: error, level: 'bad' }
       : { title: 'Reply handed to the network', details: 'The client can still miss it' },
-  dropped: ({ bytes, reason }) => ({
+  // waiting: received before, but not read yet. Some of it can still be printed. Older recordings do not have it
+  dropped: ({ bytes, reason, waiting = 0 }) => ({
     title:
       reason === 'full'
-        ? `Connection reset, ${plural(bytes, 'byte')} lost`
+        ? `Connection reset, ${waiting ? 'at least ' : ''}${plural(bytes, 'byte')} lost`
         : `Connection reset after ${plural(bytes, 'byte')}`,
-    details: DROPS[reason],
+    details: DROPS[reason] + (waiting ? `. ${plural(waiting, 'byte')} received before were not read yet` : ''),
     level: 'bad',
   }),
   queued: ({ label, copies, bytes }) => ({

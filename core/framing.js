@@ -60,6 +60,15 @@ function needsNoRoom(data, prefixes) {
 }
 
 /**
+ * Whether labels in data can take more room in the printer than data has bytes: with ^XF, a stored format is added, and
+ * characters can be written in a longer way.
+ */
+function canGrow(data, prefixes) {
+  const { zpl } = prefixes.clone().normalize(data.toString('utf8'));
+  return /\^XF/i.test(zpl) || Buffer.byteLength(zpl) > data.length;
+}
+
+/**
  * How many bytes of data are commands such as ~HS, which also a full printer handles. Those within a format belong to
  * it. Counts no further than the room that they have.
  */
@@ -79,4 +88,4 @@ function commandBytes(data, prefixes) {
   return Math.min(bytes, CONTROL_BYTES);
 }
 
-module.exports = { commandBytes, completeLength, firstLength, needsNoRoom };
+module.exports = { canGrow, commandBytes, completeLength, firstLength, needsNoRoom };
