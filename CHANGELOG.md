@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- The roll of labels beside the printer is as thick as the labels on it: each has the same paper thickness, so 20 labels are only a few layers. Before, every full roll had the same size.
+
 ### Fixed
 - A QR code (`^BQ`) keeps every `|` in its data. They were left out, so `WIFI:S:My|Net;;` was read as another network. Such a code can be a little larger than on a printer when most of its data is digits or capital letters.
 - Designer: values of variables, tables and format fields with a `>` are printed as they are in Code 128, those with a `\` in a text box, and those with a `<` in a `^TB`. `A>B` was read as `A`, and `AC\DC` was printed as `ACDC`. A text keeps its backslashes when it is put into a text box.

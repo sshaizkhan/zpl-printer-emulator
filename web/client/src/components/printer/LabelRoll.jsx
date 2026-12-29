@@ -1,8 +1,9 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react';
+import { CORE_RADIUS, MAX_RADIUS, rollRadius } from '@core/roll.js';
 
 // In pixels, seen from the front left
-const RADIUS = 72; // of a full roll
-const CORE = 24;
+const RADIUS = 72; // of the largest roll
+const CORE = (RADIUS * CORE_RADIUS) / MAX_RADIUS;
 const TILT = 0.3; // how wide a circle looks
 const MIDDLE = 80;
 const FRONT = 40; // where the near end of the roll is, and the far one
@@ -15,22 +16,16 @@ const SPIRAL = Array.from({ length: 361 }, (_, i) => {
   return `${(radius * Math.cos(angle)).toFixed(1)} ${(radius * Math.sin(angle)).toFixed(1)}`;
 }).join(' ');
 
-/** How large the roll still is, from 0 to 1. Each label takes the same area of its side. */
-function scaleOf(share) {
-  const core = (CORE / RADIUS) ** 2;
-  return Math.sqrt(core + (1 - core) * share);
-}
-
 /**
  * The roll of labels beside the printer. size and left: its labels when it is full, and now. left is null for an
- * infinite one. The ref has turn(pixels), for paper that comes out of the printer.
+ * infinite one. length: of a label, in inches. The ref has turn(pixels), for paper that comes out of the printer.
  */
-const LabelRoll = forwardRef(function LabelRoll({ size, left }, ref) {
+const LabelRoll = forwardRef(function LabelRoll({ size, left, length }, ref) {
   const rotorRef = useRef(null);
   const angle = useRef(0);
   const infinite = left === null || left === undefined;
   const hasPaper = infinite || left > 0;
-  const scale = scaleOf(infinite ? 1 : Math.min(Math.max(left, 0) / (size || 1), 1));
+  const scale = rollRadius({ size, left, length }) / MAX_RADIUS;
 
   useImperativeHandle(
     ref,

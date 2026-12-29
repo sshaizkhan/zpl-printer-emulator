@@ -396,7 +396,7 @@ test('the roll beside the printer turns with each label, and gets thinner until 
 
   server.printer.refill(4, 2);
   await expect(roll).toHaveAccessibleName('2 of 4 labels left');
-  await expect.poll(height).toBeLessThan(full * 0.8);
+  await expect.poll(height).toBeLessThan(full * 0.35); // two labels are hardly thicker than the core
   await server.printer.print(label('Two'));
   await expect(roll).toHaveAccessibleName('1 of 4 labels left');
   await expect.poll(angle).not.toBe(first);
@@ -405,6 +405,20 @@ test('the roll beside the printer turns with each label, and gets thinner until 
   await expect(paper).toHaveCount(0);
   await button(page, 'New roll').click();
   await expect(roll).toHaveAccessibleName('3 of 4 labels left');
+});
+
+test('a roll is as thick as the labels on it, also when it is full', async ({ page, server }) => {
+  const paper = page.locator('rect.roll-paper');
+  const height = async () => (await paper.boundingBox()).height;
+  const full = await height(); // an infinite one
+  const share = (labels) => Math.sqrt(20 ** 2 + (labels * 152.4 * 0.15) / Math.PI) / 63.5;
+  for (const labels of [500, 250, 20]) {
+    server.printer.refill(labels);
+    await expect.poll(async () => Math.abs((await height()) / full - share(labels))).toBeLessThan(0.01);
+  }
+  await server.printer.configure({ height: '3' }); // half as long
+  server.printer.refill(500);
+  await expect.poll(async () => Math.abs((await height()) / full - share(250))).toBeLessThan(0.01);
 });
 
 test('a printer that is added has a roll of 500 labels, and the settings make it infinite', async ({

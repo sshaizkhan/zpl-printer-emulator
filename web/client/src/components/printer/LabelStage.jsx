@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, Code, Copy, Download, PenTool, Scissors, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { describeLabelSize } from '@core/label-size.mjs';
+import { labelSize } from '@core/units.js';
 import { configurePrinter, print, refill, removeLabel, startPrint, startPrinter, takeLabel } from '../../api';
 import { copyText } from '../../clipboard';
 import { useDesign } from '../../design';
@@ -154,7 +155,13 @@ function PrinterFront({ printer, printing, rollRef }) {
 
   return (
     <div className="relative z-10 w-full max-w-[440px] flex-none">
-      <LabelRoll key={printer.id} ref={rollRef} size={printer.rollSize} left={printer.labelsLeft} />
+      <LabelRoll
+        key={printer.id}
+        ref={rollRef}
+        size={printer.rollSize}
+        left={printer.labelsLeft}
+        length={labelSize(printer).height}
+      />
       <div className="printer">
         <div className="printer-display" role="status">
           <span className={`led ${held ? 'led-held' : busy ? 'led-printing' : running ? 'led-on' : ''}`} />
