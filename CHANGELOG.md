@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+### Fixed
+- A QR code (`^BQ`) keeps every `|` in its data. They were left out, so `WIFI:S:My|Net;;` was read as another network. Such a code can be a little larger than on a printer when most of its data is digits or capital letters.
+- Designer: values of variables, tables and format fields with a `>` are printed as they are in Code 128, those with a `\` in a text box, and those with a `<` in a `^TB`. `A>B` was read as `A`, and `AC\DC` was printed as `ACDC`. A text keeps its backslashes when it is put into a text box.
+- Text blocks in font 0 stay in their width in small sizes, also with several spaces or an indent. A space was read as 0 dots wide, so lines got too many words.
+- The lines of `^TB` are as far apart with an accent, several spaces or a `<` as without.
+- A `^FB` that reads upwards and is justified to the right at `^FO` stays at its place with several spaces. It was one line further left.
+- `\&` in a text without a text block is printed. It was left out.
+- `^IL` is moved by `^LH`, like all other fields.
+- A client that keeps sending over TCP, without a pause of 100 ms, gets its labels and replies after half a second. It got none before it stopped.
+- An HTTP `POST` to the printer port is answered with 507 when [the printer is full](docs/api.md#a-full-printer). It was a success, although the label was refused.
+- When the port of a printer is taken at the start, the log, the web app and `/api/printers` tell so. The printer was off without a reason.
+- Names that `/api/roll`, `labels/wait` and the other requests do not know are refused, such as `?txt=Order`. They were ignored, and a test found any label.
+- A Set-Get-Do command can arrive in pieces also after a command with parameters, such as `~SD15`.
+- Headless mode no longer writes `PRINTING RESUMED` for each label on a roll.
+- The check tells which characters of a text the emulator cannot print, such as Cyrillic ones in font 0. They were missing on the label without a word.
+- The check reads graphics and fonts in binary form (`~DYR:LOGO,B,G`) as the printer does. It had an error for each byte that looks like a command.
+- Barcodes with placeholders such as `{{ean}}` pass the check, also those that can only have digits. The GitHub Action failed.
+- Designer: a text that goes on after the last one (`^FT` without a position) is shown where it is printed, and moved from there. It was in the corner.
+- Designer: what comes after a recalled format (`^XF`) is shown with the settings of the format, as it is printed.
+- Designer: storing a label as a format keeps the font and size of all labels after it, also when another format comes between.
+- Designer: a new number of a format field (`^FN`) counts when it is typed completely. After the first digit, the field could take the value of another one.
+- Send ZPL and the designer open files in UTF-16, which Windows PowerShell and Notepad can save.
+- Diagnostics no longer show "Not printed" for a label that was printed without one barcode.
+- MicroPDF417 (`^BF`) with 6 to 8 digits in mode 0 and MaxiCode (`^BD`) in the modes 5 and 6 [are printed](README.md#limitations). They were left out.
+- `^BU` with `N` for the check digit no longer has it in the text below the bars.
+- UPC-A, UPC-E, EAN-13 and EAN-8 as GS1 DataBar (`^BR` with 7 to 10) have the right height. They were 25 dots high.
+- The GitHub Action and the GitLab template only warn about a format (`^XF`) that is stored in another file, as [their guide](docs/github-action.md) says.
+
+## 6.17.0
+
 ### Added
 - `printing` in [`/api/status`](docs/api.md#faults-and-waiting-labels) tells whether a copy is being printed, which `~JA` does not stop. Diagnostics show how many copies a `~JA` has cancelled, and the one that still comes out.
 
@@ -188,32 +218,6 @@
 - A `^FT` without `x` or `y` goes on after the last field, also after a barcode or a field with `^FO`. `fields` and the check have the position where it is printed.
 - A field without a position is at the `^LH` also after other fields. It was in the corner of the label.
 - `^FM` places a PDF417 or MicroPDF417, with [its first position](README.md#limitations).
-- A QR code (`^BQ`) keeps every `|` in its data. They were left out, so `WIFI:S:My|Net;;` was read as another network. Such a code can be a little larger than on a printer when most of its data is digits or capital letters.
-- Designer: values of variables, tables and format fields with a `>` are printed as they are in Code 128, those with a `\` in a text box, and those with a `<` in a `^TB`. `A>B` was read as `A`, and `AC\DC` was printed as `ACDC`. A text keeps its backslashes when it is put into a text box.
-- Text blocks in font 0 stay in their width in small sizes, also with several spaces or an indent. A space was read as 0 dots wide, so lines got too many words.
-- The lines of `^TB` are as far apart with an accent, several spaces or a `<` as without.
-- A `^FB` that reads upwards and is justified to the right at `^FO` stays at its place with several spaces. It was one line further left.
-- `\&` in a text without a text block is printed. It was left out.
-- `^IL` is moved by `^LH`, like all other fields.
-- A client that keeps sending over TCP, without a pause of 100 ms, gets its labels and replies after half a second. It got none before it stopped.
-- An HTTP `POST` to the printer port is answered with 507 when [the printer is full](docs/api.md#a-full-printer). It was a success, although the label was refused.
-- When the port of a printer is taken at the start, the log, the web app and `/api/printers` tell so. The printer was off without a reason.
-- Names that `/api/roll`, `labels/wait` and the other requests do not know are refused, such as `?txt=Order`. They were ignored, and a test found any label.
-- A Set-Get-Do command can arrive in pieces also after a command with parameters, such as `~SD15`.
-- Headless mode no longer writes `PRINTING RESUMED` for each label on a roll.
-- The check tells which characters of a text the emulator cannot print, such as Cyrillic ones in font 0. They were missing on the label without a word.
-- The check reads graphics and fonts in binary form (`~DYR:LOGO,B,G`) as the printer does. It had an error for each byte that looks like a command.
-- Barcodes with placeholders such as `{{ean}}` pass the check, also those that can only have digits. The GitHub Action failed.
-- Designer: a text that goes on after the last one (`^FT` without a position) is shown where it is printed, and moved from there. It was in the corner.
-- Designer: what comes after a recalled format (`^XF`) is shown with the settings of the format, as it is printed.
-- Designer: storing a label as a format keeps the font and size of all labels after it, also when another format comes between.
-- Designer: a new number of a format field (`^FN`) counts when it is typed completely. After the first digit, the field could take the value of another one.
-- Send ZPL and the designer open files in UTF-16, which Windows PowerShell and Notepad can save.
-- Diagnostics no longer show "Not printed" for a label that was printed without one barcode.
-- MicroPDF417 (`^BF`) with 6 to 8 digits in mode 0 and MaxiCode (`^BD`) in the modes 5 and 6 [are printed](README.md#limitations). They were left out.
-- `^BU` with `N` for the check digit no longer has it in the text below the bars.
-- UPC-A, UPC-E, EAN-13 and EAN-8 as GS1 DataBar (`^BR` with 7 to 10) have the right height. They were 25 dots high.
-- The GitHub Action and the GitLab template only warn about a format (`^XF`) that is stored in another file, as [their guide](docs/github-action.md) says.
 
 ## 6.16.0
 
