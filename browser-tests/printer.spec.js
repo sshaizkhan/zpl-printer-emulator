@@ -529,6 +529,35 @@ test('a warning and an error stay when many labels are saved after them', async 
   await expect(notice(page, /^Label \d+ saved$/)).toHaveCount(3);
 });
 
+test('the focus goes into a panel, and back to its button', async ({ page }) => {
+  for (const [name, close] of [
+    ['Settings', (form) => button(form, 'Cancel').click()],
+    ['Faults', () => page.keyboard.press('Escape')],
+    ['Send ZPL', (form) => button(form, 'Close').click()],
+  ]) {
+    const form = await openPanel(page, name);
+    await expect(form).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(form).not.toBeFocused();
+    await form.getByRole('button').first().focus();
+    await close(form);
+    await expect(button(page, name)).toBeFocused();
+  }
+  // From one to the other
+  await openPanel(page, 'Settings');
+  await expect(await openPanel(page, 'Diagnostics')).toBeFocused();
+});
+
+test('another printer does not take the focus away from the list of printers', async ({ page, server }) => {
+  await server.printers.add('Second');
+  await openPanel(page, 'Settings');
+  const second = page.getByRole('button', { name: /^Off Second/ });
+  await second.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel(page, 'Settings').getByLabel('Name')).toHaveValue('Second');
+  await expect(second).toBeFocused();
+});
+
 test('tells in the diagnostics that a label was not saved', async ({ page, server }) => {
   await server.printer.configure({ saveLabels: true, path: __filename }); // no folder
   await printTo(server, label('One'));
@@ -610,6 +639,33 @@ test.describe('with a password', () => {
     await beforeReload(page);
     await button(page, 'Log out').click();
     await expect(page.getByLabel('Password')).toBeVisible();
+  });
+
+  test('a tab whose session has ended goes on with a newer one of the browser', async ({ open, context, server }) => {
+    const logInAt = async (page) => {
+      await page.getByLabel('Password').fill('secret');
+      await button(page, 'Log in').click();
+      await expect(page.getByRole('heading', { name: 'Waiting for a label' })).toBeVisible();
+    };
+    const [one, two] = [await open('', { allowed: /40[13]/ }), await open('', { allowed: /40[13]/ })];
+    await logInAt(one);
+    const [{ name, value }] = await context.cookies();
+    await context.clearCookies();
+    await logInAt(two);
+    const response = await fetch(`${server.url}api/logout`, {
+      method: 'POST',
+      headers: { Cookie: `${name}=${value}` },
+    });
+    expect(response.status).toBe(200);
+    await expect(notice(one, 'Connected to the server again')).toBeVisible();
+    await expect(one.getByText('No connection to the server')).toHaveCount(0);
+    await printTo(server, label('One'));
+    await expect(stripOf(one)).toHaveCount(1);
+
+    // Logging out ends the session in both tabs
+    await button(two, 'Log out').click();
+    await expect(one.getByLabel('Password')).toBeVisible();
+    await expect(two.getByLabel('Password')).toBeVisible();
   });
 });
 

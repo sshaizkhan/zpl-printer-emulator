@@ -11,6 +11,7 @@ import SettingsPanel from './components/panels/SettingsPanel';
 import LabelsTab from './components/printer/LabelsTab';
 import ConnectionState from './components/layout/ConnectionState';
 import DemoBanner from './components/layout/DemoBanner';
+import { usePanelFocus } from './components/ui/Panel';
 import ConfirmDialog from './components/ui/ConfirmDialog';
 import Notifications from './components/ui/Notifications';
 import { IS_DEMO } from './is-demo';
@@ -26,7 +27,9 @@ export default function App() {
   useLinkedDesign();
   const Tab = TABS[useStore((state) => state.activeTab)];
   const darkMode = useStore((state) => state.darkMode);
-  const Panel = PANELS[useStore((state) => state.openPanel)];
+  const openPanel = useStore((state) => state.openPanel);
+  const Panel = PANELS[openPanel];
+  usePanelFocus(openPanel);
   const printer = useActivePrinter();
   const loggedIn = useStore((state) => state.login.loggedIn);
 

@@ -46,7 +46,7 @@ Format: `^BYw,r,h`
 Sets the point that all positions of the label are counted from.
 Move everything at once, for example away from a logo that is already on the paper.
 
-![Video: Positions count from the upper left corner. Move everything 300 dots to the right. And 200 dots down. The fields did not change. Set it back to 0,0, or a real printer keeps it.](../images/examples/label-home.webp)
+![Video: Positions count from the upper left corner. Move everything 300 dots to the right. And 200 dots down. The fields did not change. Set it back to 0,0, or the printer keeps it.](../images/examples/label-home.webp)
 
 ```zpl
 ^XA
@@ -62,7 +62,7 @@ Format: `^LHx,y`
 |---|---|
 | x | Dots from the left edge. |
 | y | Dots from the top edge. |
-| Before the fields | Put it before the first `^FO`. A real printer keeps it for the next labels. |
+| Before the fields | Put it before the first `^FO`. The printer keeps it for the next labels. |
 
 <a id="label-shift"></a>
 
@@ -115,7 +115,7 @@ Format: `^LTx`
 Prints all following fields in the opposite colour of what is below them.
 Use it for a label with much white text on black. For one field, use `^FR`.
 
-![Video: Two black texts on a black area. Nothing can be read. ^LRY turns both of them white. Turn it off at the end. A real printer keeps it for the next label.](../images/examples/label-reverse.webp)
+![Video: Two black texts on a black area. Nothing can be read. ^LRY turns both of them white. Turn it off at the end. The printer keeps it for the next label.](../images/examples/label-reverse.webp)
 
 ```zpl
 ^XA
@@ -180,7 +180,7 @@ Format: `^PMa`
 | Part | Meaning |
 |---|---|
 | a | `Y` mirrored, `N` normal. |
-| Back to normal | A real printer keeps it. Set it back with `^PMN`. |
+| Back to normal | The printer keeps it for the next labels. Set it back with `^PMN`. |
 
 <a id="print-orientation"></a>
 
@@ -204,7 +204,7 @@ Format: `^POa`
 | Part | Meaning |
 |---|---|
 | a | `N` normal, `I` upside down. |
-| Back to normal | A real printer keeps it. Set it back with `^PON`. |
+| Back to normal | The printer keeps it for the next labels. Set it back with `^PON`. |
 
 <a id="print-width"></a>
 

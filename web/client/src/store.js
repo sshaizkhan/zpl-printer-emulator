@@ -156,3 +156,9 @@ export async function attempt(action, failure) {
     return false;
   }
 }
+
+// Another link to an example, while the page is open
+addEventListener('hashchange', () => {
+  const exampleId = linkedExample();
+  if (exampleId) useStore.setState({ activeTab: 'examples', exampleId });
+});

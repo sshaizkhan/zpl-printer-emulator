@@ -72,14 +72,15 @@ class Login {
     throw new HttpError(401, 'Wrong password');
   }
 
-  /** Gives the browser a session if the password is right. */
+  /** Gives the browser a session if the password is right. All tabs share it, so that it ends for all of them. */
   start(req, res) {
     if (!this.required) throw new HttpError(400, 'This server has no password');
     refuseOtherSites(req);
     if (typeof req.body?.password !== 'string') throw new HttpError(400, 'No password provided');
     this.checkPassword(req, req.body.password);
 
-    const session = randomBytes(32).toString('base64url');
+    const session = this.sessionOf(req) ?? randomBytes(32).toString('base64url');
+    clearTimeout(this.sessions.get(session));
     this.sessions.set(session, setTimeout(() => this.end(session), this.sessionMs).unref());
     // Browsers send Origin with every login. Unlike this server, they know whether a proxy adds HTTPS.
     const secure = !!req.headers.origin?.startsWith('https:');

@@ -14,7 +14,7 @@ curl -s localhost:4000/api/config -H 'Authorization: Bearer <password>'
 
 HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without the right password, the answer is 401.
 
-- **Browsers** show a login page. They stay logged in for 24 hours, until they log out or the server is restarted.
+- **Browsers** show a login page. They stay logged in for 24 hours, until they log out, which counts for all tabs, or the server is restarted.
 - **Guessing** is limited: after 10 wrong passwords in a minute, passwords from that address are refused with 429 until the minute is over. Browsers that are logged in are not affected. Behind a reverse proxy, all clients have the same address.
 - **Other websites** are refused with 403, also with the right password.
 - **HTTPS** needs a reverse proxy, without which the password can be read on the network. The proxy must keep the header `Host`, including the port, or send it as `X-Forwarded-Host`. In nginx: `proxy_set_header Host $http_host;`
