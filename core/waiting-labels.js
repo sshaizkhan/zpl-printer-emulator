@@ -1,4 +1,5 @@
 const { MAX_COPIES } = require('./copies');
+const { isDefaults } = require('./label-defaults');
 const { PrinterFiles } = require('./printer-files');
 
 const DELAY_MS = 200; // so that a long queue is not written again for each label
@@ -16,7 +17,8 @@ const isLabel = (label) =>
   isWhole(label.pauseEvery, 0) &&
   isWhole(label.perSerial, 1) &&
   isDots(label.media?.printWidth) &&
-  isDots(label.media?.length);
+  isDots(label.media?.length) &&
+  isDefaults(label.media.defaults ?? {}); // labels of an older version have none
 
 /** Keeps the labels that wait until a printer prints again: waitingLabels of a VirtualPrinter. */
 class WaitingLabels extends PrinterFiles {

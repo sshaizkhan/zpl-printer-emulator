@@ -140,3 +140,13 @@ test('checking finds mistakes after a change, at their place in the ZPL that was
   await printer.receive('~CC/');
   assert.deepEqual(await place('/XA/FO9,9/FDx/FS/XZ'), []);
 });
+
+test('STX and ETX are ^XA and ^XZ, whatever the prefixes are', () => {
+  const prefixes = new Prefixes();
+  const { zpl, toOriginal } = prefixes.normalize('\x02^FO1,1^FDa\x03\x02^CC/^FDb\x03');
+  assert.equal(zpl, '^XA^FO1,1^FDa^XZ^XA^CC^^FDb^XZ'.replace('^^FDb', '^ FDb'));
+  assert.equal(toOriginal(zpl.lastIndexOf('^XA')), 12);
+  assert.equal(normalize('\x02/FDc\x03', prefixes), '^XA^FDc^XZ');
+  const bytes = '\x02^GFB,3,3,1,\x02\x03^^FS\x03';
+  assert.equal(new Prefixes().readUntilChange(bytes).zpl, '^XA^GFA,3,3,1,02035E^FS^XZ');
+});

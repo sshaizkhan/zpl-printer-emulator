@@ -143,12 +143,7 @@ class CopyPrinter {
     const key = JSON.stringify([zpl, density, width, height, unit]);
     if (job.last?.key !== key) job.last = { key };
     const { last } = job;
-    last[format] ??= await this.render(
-      this.commands.media.addPrintWidth(zpl, job.media),
-      settings,
-      format,
-      job.received
-    );
+    last[format] ??= await this.render(this.commands.media.complete(zpl, job.media), settings, format, job.received);
     return last[format];
   }
 

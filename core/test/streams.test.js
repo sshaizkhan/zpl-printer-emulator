@@ -84,7 +84,7 @@ test('a download is stored whole, however it is cut, or not at all', async (t) =
     printer.files.map(({ name }) => name),
     names
   );
-  assert.deepEqual(printer.errors, ['E:HALF.GRF is not stored: its data ends too early']);
+  assert.deepEqual(printer.errors, ['E:HALF.GRF is not stored. Its data ends too early']);
 });
 
 test('binary images are read as bytes, also when they contain commands', async (t) => {
@@ -104,6 +104,17 @@ test('binary images are read as bytes, also when they contain commands', async (
   const printer = await startPrinter(t);
   await printer.receive(image);
   assert.deepEqual(printer.printed, expected);
+});
+
+test('a label between STX and ETX is printed, however it is cut', async (t) => {
+  const data = `\x02^FO9,9^FDone^FS\x03\x02^FO9,9^FDtwo^FS\x03`;
+  await Promise.all(
+    cuts(data, [1, 9, 18, 19, 20]).map(async (parts) => {
+      const printer = await startPrinter(t);
+      await send(printer, parts);
+      assert.deepEqual(printer.printed, ['^XA^FO9,9^FDone^FS^XZ', '^XA^FO9,9^FDtwo^FS^XZ'], `${parts[0].length}`);
+    })
+  );
 });
 
 test('Set-Get-Do commands can be cut anywhere', async (t) => {

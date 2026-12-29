@@ -54,6 +54,15 @@ function barcodeData(type, data) {
     .replace(/>(.)/g, (_, code) => ({ 0: '>', 8: GROUP_SEPARATOR })[code] ?? '');
 }
 
+// ^SN: the value starts with 1, and only has leading zeros if the third parameter says so
+function serialNumber(parameters) {
+  const [value, , zeros = ''] = parameters.split(',');
+  const isLong = zeros.trim()[0]?.toUpperCase() === 'Y';
+  return isLong
+    ? value || '1'
+    : (value || '1').replace(/0+(?=\d+\D*$)/, (all, at, text) => (/\d$/.test(text.slice(0, at)) ? all : ''));
+}
+
 /**
  * List the texts and barcodes of a label, in the order of its ZPL:
  * [{ type: 'text', data: 'Hello', x: 50, y: 50 }, { type: 'code128', data: '123', x: 50, y: 90 }]
@@ -67,7 +76,7 @@ function fields(zpl) {
     let [type, data, hex, isBlock, x, y] = ['text', '', null, false, 0, 0];
     for (const { name, code, parameters } of tokens) {
       if (name === '^FD' || name === '^FV') data = parameters;
-      else if (name === '^SN') [data] = parameters.split(',');
+      else if (name === '^SN') data = serialNumber(parameters);
       else if (name === '^FO' || name === '^FT') {
         [x, y = 0] = parameters.split(',').map((value) => parseInt(value, 10) || 0);
       } else if (name === '^FH') hex = parameters.trim()[0] || '_';

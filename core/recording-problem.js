@@ -1,4 +1,5 @@
 /** Checks a recording before it is replayed. It comes from a file, so anything can be in it. */
+const { isDefaults } = require('./label-defaults');
 const { MAX_EVENTS, FORMAT, VERSION } = require('./recording');
 const { findProblem } = require('./scenario');
 const { isDots, isLabel, isWhole } = require('./waiting-labels');
@@ -25,7 +26,15 @@ const isJob = (label) => isLabel(label) && isSpeed(label.media.speed);
 const isSettings = (value) => isObject(value) && Object.values(value).every(isSimple);
 
 const isMemory = has({
-  media: isOptional(has({ printWidth: isDots, length: isDots, typeBefore: isNullOr(isText), paper: isNullOr(isText) })),
+  media: isOptional(
+    has({
+      printWidth: isDots,
+      length: isDots,
+      typeBefore: isNullOr(isText),
+      paper: isNullOr(isText),
+      defaults: isOptional(isDefaults),
+    })
+  ),
   prefixes: isOptional(has({ current: arePrefixes, saved: arePrefixes })),
   sgd: isOptional((values) => isObject(values) && Object.values(values).every(isNullOr(isText))),
   odometer: isOptional(has({ labels: isAmount, inches: isAmount })),

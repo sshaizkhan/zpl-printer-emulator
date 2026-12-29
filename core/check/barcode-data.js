@@ -1,7 +1,5 @@
 /** Mistakes in the data of a barcode that a printer does not complain about. */
-
-// Retail barcodes, and how many digits their data has with the check digit
-const RETAIL = { B8: ['EAN-8', 8], BE: ['EAN-13', 13], BU: ['UPC-A', 12] };
+const { RETAIL } = require('../retail-digits');
 
 function checkDigit(digits) {
   const sum = [...digits].reverse().reduce((total, digit, i) => total + digit * (i % 2 ? 1 : 3), 0);
@@ -14,7 +12,13 @@ const warn = (message) => ({ severity: 'warning', message });
 function checkBarcodeData(code, data, parameters) {
   if (RETAIL[code]) {
     const [name, length] = RETAIL[code];
-    if (!/^\d+$/.test(data) || data.length !== length) return null; // refused when it is rendered
+    if (!/^\d+$/.test(data)) return null; // refused when it is rendered
+    if (data.length === length) return null; // the printer adds the check digit
+    if (data.length !== length + 1) {
+      const what =
+        data.length < length ? 'The printer puts zeros in front' : `The printer only uses the first ${length}`;
+      return warn(`${name} needs ${length} digits and the check digit, but there are ${data.length}. ${what}`);
+    }
     const expected = checkDigit(data.slice(0, -1));
     return data.at(-1) === expected
       ? null

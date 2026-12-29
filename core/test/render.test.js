@@ -1,7 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { PNG } = require('pngjs');
+const { deflateSync } = require('node:zlib');
 const { VirtualPrinter, defaults, render } = require('..');
+const { checksum } = require('../image-data');
 
 const settings = { ...defaults, width: '2', height: '2' };
 const draw = (zpl) => render(`^XA${zpl}^XZ`, settings);
@@ -137,4 +139,44 @@ test('a T from a stored format has no stripes, and the ZPL of the label stays as
   await printer.receive('^XA^DFR:T.ZPL^FS^FO50,50^A0N,40^FN1^FS^XZ^XA^XFR:T.ZPL^FS^FN1^FDTest^FS^XZ');
   assert.equal(inspect(labels[0].image).striped, false);
   assert.match(labels[0].zpl, /\^A0N,40/);
+});
+
+test('an image is the same as hexadecimal digits, in Base64 and compressed', async () => {
+  const bytes = Buffer.from('ff818181818181ff'.repeat(4), 'hex');
+  const encode = (name, data) => `:${name}64:${data.toString('base64')}:${checksum(data.toString('base64'))}`;
+  const forms = [bytes.toString('hex'), encode('B', bytes), encode('Z', deflateSync(bytes))];
+  const draws = (make) => Promise.all(forms.map(async (data) => (await render(make(data), settings)).toString('hex')));
+  const [expected] = await draws((data) => `^XA^FO9,9^GFA,32,32,4,${data}^FS^XZ`);
+  assert.deepEqual(new Set(await draws((data) => `^XA^FO9,9^GFA,32,32,4,${data}^FS^XZ`)), new Set([expected]));
+  assert.deepEqual(
+    new Set(await draws((data) => `~DGR:A.GRF,32,4,${data}\n^XA^FO9,9^XGR:A.GRF^FS^XZ`)),
+    new Set([expected])
+  );
+  assert.deepEqual(
+    new Set(await draws((data) => `~DYR:A,A,G,32,4,${data}\n^XA^FO9,9^XGR:A.GRF^FS^XZ`)),
+    new Set([expected])
+  );
+
+  for (const data of forms.slice(1)) {
+    const wrong = data.replace(/.{4}$/, '0000');
+    await assert.rejects(
+      draw(`^FO9,9^GFA,32,32,4,${wrong}^FS`),
+      /checksum of the image data is [0-9A-F]{4}, but the ZPL has 0000/
+    );
+    const printer = new VirtualPrinter({ ...settings });
+    const errors = [];
+    printer.on('render-error', ({ message }) => errors.push(message));
+    await printer.receive(`~DGR:A.GRF,32,4,${wrong}`);
+    assert.match(errors[0], /^R:A\.GRF is not stored\. The checksum .* has 0000$/);
+  }
+});
+
+test('retail barcodes get the number of digits that they have', async () => {
+  const same = async (code, short, long) =>
+    assert.deepEqual(await draw(`^FO60,9^${code}N,50^FD${short}^FS`), await draw(`^FO60,9^${code}N,50^FD${long}^FS`));
+  await same('BE', '40063813339', '040063813339');
+  await same('BE', '12345678901234567', '123456789012');
+  await same('B8', '1', '0000001');
+  await same('BU', '123456789012345', '12345678901');
+  await assert.rejects(draw('^FO60,9^BEN,50^FD12a^FS'));
 });

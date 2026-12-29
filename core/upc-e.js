@@ -1,5 +1,6 @@
 /** The digits and the bars of UPC-E barcodes. */
 const { fields } = require('./fields');
+const { mapFields, withDigits } = require('./retail-digits');
 
 // The bars of the digits 0 to 9 with odd parity. With even parity they are inverted and mirrored.
 const ODD = [
@@ -49,19 +50,13 @@ function codeOf(field) {
   return digits && toUpcE(digits);
 }
 
-/** The field with other digits */
-const withDigits = (field, digits) => `${field.replace(/\^(?:FH|SN)[^^~]*|\^F[DV][^^]*/gi, '')}^FD${digits}`;
-
 /** Gives all UPC-E of a label the digits of a printer. Labelize shortens some long numbers in another way. */
 function shortenUpcE(zpl) {
   if (!/\^B9/i.test(zpl)) return zpl;
-  return zpl
-    .split(/(?=\^(?:F[OST]|X[AZ]))/i)
-    .map((field) => {
-      const code = /\^B9/i.test(field) && codeOf(field);
-      return code ? withDigits(field, code) : field;
-    })
-    .join('');
+  return mapFields(zpl, (field) => {
+    const code = /\^B9/i.test(field) && codeOf(field);
+    return code ? withDigits(field, code) : field;
+  });
 }
 
 const invert = (bars) => bars.replace(/./g, (bar) => 1 - bar);

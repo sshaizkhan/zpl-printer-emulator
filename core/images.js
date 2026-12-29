@@ -1,18 +1,9 @@
 /** The images of ^IS: a rendered label in the form in which ~DG sends a graphic. */
 const { PNG } = require('pngjs');
 const zlib = require('zlib');
+const { checksum } = require('./image-data');
 
 const DARK = 128;
-
-// The checksum that ends data in Z64 (CRC-16/XMODEM)
-function checksum(text) {
-  let crc = 0;
-  for (const byte of Buffer.from(text)) {
-    crc ^= byte << 8;
-    for (let bit = 0; bit < 8; bit++) crc = ((crc << 1) ^ (crc & 0x8000 ? 0x1021 : 0)) & 0xffff;
-  }
-  return crc.toString(16).toUpperCase().padStart(4, '0');
-}
 
 /** What to render for the image: turning, mirroring and shifting are left to the label that recalls it. */
 const imageSource = (zpl) => zpl.replace(/\^(?:IS|PO|PM|LT|LS)[^^~]*/gi, '');

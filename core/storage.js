@@ -5,6 +5,7 @@
  */
 const { isComplete, readDownload } = require('./downloads');
 const { isLabel } = require('./formats');
+const { findDamage } = require('./image-data');
 const { RAM_KB, FLASH_BYTES_FREE } = require('./replies');
 const { groupFields, tokenize } = require('./tokens');
 
@@ -129,7 +130,7 @@ class Storage {
       errors,
     });
 
-    let rest = zpl.replace(/~D([GUY])([^,^~]*),([^^~]*)/gi, (_, kind, path, parameters) => {
+    let rest = zpl.replace(/~D([GUY])([^,^~]*),([^^~]*)/gi, (all, kind, path, parameters) => {
       const type = kind.toUpperCase();
       const {
         values,
@@ -137,9 +138,10 @@ class Storage {
         size: told,
       } = readDownload(type, parameters) ?? { values: parameters.split(','), size: 0 };
       const extension = { G: 'GRF', U: 'FNT' }[type] ?? OBJECT_TYPES[values[1]?.trim().toUpperCase()] ?? 'GRF';
-      if (!isComplete(type, parameters)) {
+      const problem = isComplete(type, parameters) ? findDamage(all) : 'Its data ends too early';
+      if (problem) {
         const { drive = 'R', ...file } = parsePath(path, extension);
-        errors.push(`${keyOf({ drive, ...file })} is not stored: its data ends too early`);
+        errors.push(`${keyOf({ drive, ...file })} is not stored. ${problem}`);
         return '';
       }
       const size = Math.max(told, Math.ceil(data.length / 2));

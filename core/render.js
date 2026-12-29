@@ -4,7 +4,9 @@
  */
 const { PNG } = require('pngjs');
 const { limitFonts } = require('./fonts');
+const { decodeImages, findDamage } = require('./image-data');
 const { readLabelize } = require('./labelize');
+const { completeRetail } = require('./retail-digits');
 const { placeFields } = require('./typeset');
 const { shortenUpcE } = require('./upc-e');
 
@@ -51,7 +53,10 @@ function forLabelize(zpl) {
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }
 
-async function renderOffline(zpl, { density }, { width, height }, format) {
+async function renderOffline(sent, { density }, { width, height }, format) {
+  const damage = findDamage(sent);
+  if (damage) throw new Error(damage);
+  const zpl = completeRetail(decodeImages(sent));
   const labelize = await loadLabelize();
   const dpmm = parseInt(density, 10);
   const mm = (inches) => Math.max(1, inchesToDots(inches, dpmm)) / dpmm;
