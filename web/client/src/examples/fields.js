@@ -249,7 +249,10 @@ export default [
     parts: {
       a: { name: 'a', text: 'The character before each code. `%` is usual.' },
       date: { name: 'Date', text: '`%d` day, `%m` month, `%Y` year, `%y` its last two digits.' },
-      time: { name: 'Time', text: '`%H` hour, `%M` minute, `%S` second.' },
+      time: {
+        name: 'Time',
+        text: '`%H` hour, `%M` minute, `%S` second. The emulator uses the time zone of its computer. In Docker, set it with `-e TZ=Europe/Berlin`.',
+      },
     },
     steps: [
       { say: 'Without `^FC`, the codes are printed as text.', send: label('^FO50,60^A0N,80', '^FD%Y-%m-%d^FS') },

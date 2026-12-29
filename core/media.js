@@ -2,15 +2,16 @@
  * The size of the next label. It starts as the paper in the printer's settings. ZPL can change it with
  * ^PW (print width), ^LL (label length) and ^MN (kind of paper), until other ZPL or the settings do.
  * It also has the speed (^PR), the print mode (^MM) and the defaults (see label-defaults.js), because they count for the
- * labels that are sent after them.
+ * labels that are sent after them. ^JU saves all of this for a reset, or puts it back.
  */
 const { addDefaults, readDefaults } = require('./label-defaults');
 const { isTruthy } = require('./faults');
-const { MAX_INCHES, dpi, inchesToDots, labelSize } = require('./units');
+const { DOTS, MAX_INCHES, dpi, followUnit, inchesToDots, labelSize } = require('./units');
 
 const TOLERANCE = 0.02; // 1200 instead of 1218 dots is no mistake worth telling
 const MEDIA_TYPES = { N: 'continuous', V: 'continuous', Y: 'gap/notch', W: 'gap/notch', A: 'gap/notch', M: 'mark' };
 const SPEEDS = { A: '2', B: '3', C: '4', D: '6', E: '8' }; // inches per second
+const SETTINGS = ['ezpl.media_type', 'media.printmode', 'media.speed']; // those of SGD that ZPL changes
 const COMMANDS = /\^(PW|LL|MN|MU|MM|PR|FS)([^^~]*)/gi;
 
 /** The paper that is set for the printer, in dots. */
@@ -28,7 +29,28 @@ class Media {
     this.configs = configs;
     this.sgd = sgd;
     this.defaults = {}; // see label-defaults.js
+    this.saved = null; // see save()
     this._reset();
+  }
+
+  /** What labels have set, for recall(). */
+  save() {
+    const { defaults, printWidth, length, lengthForAll, typeBefore, paper } = this;
+    const values = Object.fromEntries(SETTINGS.map((name) => [name, this.sgd.get(name)]));
+    this.saved = { defaults, printWidth, length, lengthForAll, typeBefore, paper, values };
+  }
+
+  /** Go back to what was saved, or without that and with isFactory to how it is at the start. */
+  recall({ isFactory = false } = {}) {
+    this.typeBefore = null;
+    this._reset();
+    this.defaults = {};
+    this.sgd.reset(SETTINGS);
+    if (isFactory || !this.saved) return;
+    const { values, defaults, printWidth, length, lengthForAll, typeBefore, paper } = this.saved;
+    Object.assign(this, { defaults, printWidth, length, lengthForAll, typeBefore, paper });
+    for (const name of SETTINGS) this.sgd.values[name] = values[name] ?? this.sgd.values[name];
+    this._checkPaper();
   }
 
   _reset() {
@@ -73,7 +95,14 @@ class Media {
     const changes = [];
     const warnings = [];
     const format = zpl.slice(Math.max(zpl.search(/\^XA/i), 0));
-    let unit = 1; // dots
+    const update = /^\^XA/i.test(format)
+      ? [...format.matchAll(/\^JU\s*([AFRS])/gi)].at(-1)?.[1].toUpperCase()
+      : undefined;
+    if (update && update !== 'S') {
+      this.recall({ isFactory: update !== 'R' });
+      changes.push({ command: `^JU${update}`, message: 'The settings are as they were saved, or at the start' });
+    }
+    let unit = DOTS;
     let afterField = false;
     let sent = null; // the last ^LL
     let late = null; // its length, if it comes too late for this label
@@ -85,14 +114,13 @@ class Media {
 
     for (const [, name, parameters] of /^\^XA/i.test(format) ? format.matchAll(COMMANDS) : []) {
       const [first, second = ''] = parameters.split(',').map((value) => value.trim().toUpperCase());
-      const dots = Math.round(parseFloat(first) * unit);
-      const density = parseFloat(this.configs.density);
+      const dots = Math.round(parseFloat(first) * unit.dots);
       switch (name.toUpperCase()) {
         case 'FS':
           afterField = true;
           break;
         case 'MU':
-          unit = { D: 1, M: density, I: density * 25.4 }[first] ?? unit;
+          unit = followUnit(parameters, this.configs.density, unit);
           break;
         case 'PW':
           if (!(dots >= 2)) break;
@@ -133,6 +161,10 @@ class Media {
       changes.push(...read.changes);
     }
     this.length = late ?? this.length;
+    if (update === 'S') {
+      this.save();
+      changes.push({ command: '^JUS', message: 'The settings are saved for a reset' });
+    }
     if (sent) {
       const unused = this._describeUnused(sent.dots);
       const message = unused ?? `The label length is now ${sent.dots} dots`;
@@ -175,8 +207,9 @@ class Media {
 
   /** The label with what earlier ones have set for it. */
   complete(zpl, { printWidth, defaults }) {
-    const label = addDefaults(zpl, defaults);
-    if (!printWidth || /\^PW/i.test(zpl)) return label;
+    const label = addDefaults(zpl, defaults, this.configs.density);
+    const isWhole = !printWidth || printWidth === paperDots(this.configs).width; // the usual one, so nothing to write
+    if (isWhole || /\^PW/i.test(zpl)) return label;
     return label.replace(/\^XA/i, `^XA^PW${printWidth}`);
   }
 

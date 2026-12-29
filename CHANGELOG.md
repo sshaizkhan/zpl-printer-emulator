@@ -10,6 +10,21 @@
 - What a printer receives over TCP is only read when it is its turn, in [parts of the code that each do one thing](docs/architecture.md#from-a-connection-to-the-dispatcher). `maxPendingBytes` counts for what is on the way and for the labels that wait separately, and a label that does not fit is refused after the silence that ends a job. Only a connection that sends more than the limit and 1024 bytes is reset at once.
 
 ### Fixed
+- `^BC` in the modes A and U reads the codes in its data, such as `>;` and `>8`, when the data starts with one. They were printed as characters.
+- A barcode of EAN-13, EAN-8, UPC-A or UPC-E whose command comes before its `^FO` gets the right number of digits too.
+- The text that Zebra's drivers send around a label no longer damages a graphic that was stored just before it, nor one that the label recalls.
+- An HTTP `POST` to the printer port can have a body in chunks, and a client can send more than one over the same connection. The second one failed with a connection reset.
+- Lengths in inches have the right size at 300 and 600 dpi, `^MUD,150,300` changes all lengths, also those that count for later labels, and numbers such as `.5` and `+20` are read.
+- Many small labels in one job no longer keep the emulator from answering until all are printed. `~JA` stops them, and the ones that are left are kept at a stop.
+- A letter that `^CW` gives a font also counts for the labels after it, as on a printer.
+- `~JR` [resets the printer](docs/api.md#settings-for-later-labels), and `^JUS`, `^JUR` and `^JUF` save its settings and go back to them. They only did so for the prefixes.
+- The `zpl` of a label, and raw files, have [what earlier labels have set](docs/api.md#settings-for-later-labels) for it. Printed elsewhere, they looked different.
+- `^FC` prints the time of the time zone that the emulator runs in, and not UTC. The replay of a [recording](docs/api.md#record-and-replay) prints the time of the recording.
+- Complete labels that arrived over TCP just before the emulator is stopped are printed at the next start. They were lost.
+- `^SN` counts with the last 12 digits, as a printer does.
+- `setvar` takes `up` and `down` for `media.speed`, and steps such as `+2.5` for `print.tone`.
+- `~HM` and `memory.ram_free` tell what is free on drive `R:`.
+- A recording that ends just before a full printer resets a connection can be replayed.
 - `^A` without a height, such as `^A0N`, has the size of the last `^CF`, as Zebra describes it. It was printed 9 dots high.
 - `^FR` counts for a graphic also when it comes after it in the field, as it does for texts.
 - The codes of `^FH` in a serial number (`^SN`) are printed as characters, and counting starts from those. In the designer, a counter can have commas, `^` and `~`, which it left out.

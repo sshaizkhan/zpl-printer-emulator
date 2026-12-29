@@ -41,6 +41,12 @@ class Intake {
     this.schedule.run();
   }
 
+  /** Handle everything that waits now. */
+  flush() {
+    for (const connection of this.connections) connection.flush();
+    this.schedule.flush();
+  }
+
   /** Forget all data. */
   clear() {
     for (const connection of this.connections) connection.stop();

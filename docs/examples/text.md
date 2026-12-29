@@ -113,7 +113,7 @@ Format: `^CWa,d:f.x`
 |---|---|
 | a | The letter or digit for the font: `A` to `Z`, `0` to `9`. |
 | d:f.x | Drive, name and type of the font file. |
-| ^A | Uses the letter like any other font. |
+| ^A | Uses the letter like any other font. It also counts for the labels after this one. |
 
 <a id="field-block"></a>
 

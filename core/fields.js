@@ -1,3 +1,4 @@
+const { START, hasCodes, modeOf } = require('./code128');
 const { decodeHex, indicatorOf } = require('./hex');
 const { firstSerial } = require('./serial');
 const { groupFields, tokenize } = require('./tokens');
@@ -37,11 +38,11 @@ const BARCODES = {
 const GROUP_SEPARATOR = '\x1d'; // what a scanner returns for FNC1
 
 // Remove the parts that instruct the printer and are not in the barcode
-function barcodeData(type, data) {
+function barcodeData(type, data, mode) {
   if (type === 'qrcode') return data.replace(/^[HQML]?(?:A,|M,[NAK]|M,B\d{4})/i, '');
-  if (type !== 'code128') return data;
+  if (type !== 'code128' || !hasCodes(mode, data)) return data;
   return data
-    .replace(/^>[9:;]/, '')
+    .replace(START, '')
     .replace(/^>8/, '')
     .replace(/>(.)/g, (_, code) => ({ 0: '>', 8: GROUP_SEPARATOR })[code] ?? '');
 }
@@ -57,19 +58,22 @@ function fields(zpl) {
   const found = [];
   for (const tokens of groupFields(tokenize(zpl))) {
     const hex = indicatorOf(tokens);
-    let [type, data, isBlock, x, y] = ['text', '', false, 0, 0];
+    let [type, data, mode, isBlock, x, y] = ['text', '', '', false, 0, 0];
     for (const { name, code, parameters } of tokens) {
       if (name === '^FD' || name === '^FV') data = parameters;
       else if (name === '^SN') data = firstSerial(parameters, hex);
       else if (name === '^FO' || name === '^FT') {
         [x, y = 0] = parameters.split(',').map((value) => parseInt(value, 10) || 0);
       } else if (name === '^FB') isBlock = true;
-      else if (name?.[0] === '^' && Object.hasOwn(BARCODES, code)) type = BARCODES[code];
+      else if (name?.[0] === '^' && Object.hasOwn(BARCODES, code)) {
+        type = BARCODES[code];
+        if (code === 'BC') mode = modeOf(parameters);
+      }
     }
     data = data.replace(/[\r\n]/g, '');
     if (!data) continue;
     if (hex) data = decodeHex(data, hex);
-    if (type !== 'text') data = barcodeData(type, data);
+    if (type !== 'text') data = barcodeData(type, data, mode);
     else if (isBlock) data = data.replace(/\\&/g, '\n');
     found.push({ type, data, x, y });
   }

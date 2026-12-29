@@ -3,7 +3,7 @@
  * which later labels recall.
  * They stay until they are deleted. This only keeps them in memory: see kept for what must survive a restart.
  */
-const { isComplete, readDownload } = require('./downloads');
+const { isComplete, readDownload, withoutRest } = require('./downloads');
 const { isLabel } = require('./formats');
 const { findDamage } = require('./image-data');
 const { RAM_KB, FLASH_BYTES_FREE } = require('./replies');
@@ -91,6 +91,11 @@ class Storage {
     return used.reduce((free, { size }) => free - size, capacity);
   }
 
+  /** Delete all files of a drive. */
+  clear(drive) {
+    for (const file of [...this.files.values()].filter((each) => each.drive === drive)) this._remove(file);
+  }
+
   get graphics() {
     return this.list('R', '*', 'GRF').length;
   }
@@ -130,15 +135,18 @@ class Storage {
       errors,
     });
 
-    let rest = zpl.replace(/~D([GUY])([^,^~]*),([^^~]*)/gi, (all, kind, path, parameters) => {
+    let rest = zpl.replace(/~D([GUY])([^,^~]*),([^^~]*)/gi, (all, kind, path, sentParameters) => {
       const type = kind.toUpperCase();
+      const parameters = withoutRest(type, sentParameters);
       const {
         values,
         data = '',
         size: told,
       } = readDownload(type, parameters) ?? { values: parameters.split(','), size: 0 };
       const extension = { G: 'GRF', U: 'FNT' }[type] ?? OBJECT_TYPES[values[1]?.trim().toUpperCase()] ?? 'GRF';
-      const problem = isComplete(type, parameters) ? findDamage(all) : 'Its data ends too early';
+      const problem = isComplete(type, parameters)
+        ? findDamage(`~D${type}${path},${parameters}`)
+        : 'Its data ends too early';
       if (problem) {
         const { drive = 'R', ...file } = parsePath(path, extension);
         errors.push(`${keyOf({ drive, ...file })} is not stored. ${problem}`);
@@ -148,7 +156,7 @@ class Storage {
       store(`~D${type}`, path, extension, size, (key) => {
         // ~DY names the type in a parameter of its own
         const target = type === 'Y' ? key.slice(0, key.lastIndexOf('.')) : key;
-        return `~D${type}${target},${parameters.trimEnd()}`;
+        return `~D${type}${target},${parameters}`;
       });
       return '';
     });
@@ -261,7 +269,7 @@ class Storage {
       graphics.add(file);
       return command + key;
     });
-    for (const { file } of this.fontsOf(label)) if (file) graphics.add(file);
+    for (const file of this.fontFilesOf(label)) graphics.add(file);
     return { label, graphics: [...graphics] };
   }
 
@@ -272,6 +280,11 @@ class Storage {
       .filter(Boolean)
       .map((path) => this._find(path, 'FNT'))
       .filter(({ key }) => !/^Z:/.test(key) && !key.includes(`${FONT.name}.`));
+  }
+
+  /** The files of the fonts that earlier labels have given a letter with ^CW. */
+  fontFilesOf(zpl) {
+    return this.fontsOf(zpl).flatMap(({ file }) => file ?? []);
   }
 
   _delete(zpl, messages) {
@@ -292,7 +305,9 @@ class Storage {
 /** The graphics that a label recalls, and then the label, so that they print the same without the storage. */
 async function partsOf(zpl, graphics) {
   await Promise.all(graphics.map(({ ready }) => ready));
-  return [...graphics.map((file) => file.zpl).filter(Boolean), zpl];
+  const files = graphics.map((file) => file.zpl).filter(Boolean);
+  // For Labelize, the data of a file only ends with the next command. Printers ignore text before the first one
+  return files.length ? [...files, zpl.replace(/^[^^~]+/, '')] : [zpl];
 }
 
 /** The same as one text. */

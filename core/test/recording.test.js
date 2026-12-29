@@ -416,6 +416,38 @@ test('data that had not been handled when the recording ended is no difference',
   assert.deepEqual((await replay(save(recorder), { render })).mismatch, null);
 });
 
+test('a connection that is only reset after the end of the recording is no difference, but another one is', async (t) => {
+  const printer = await startPrinter(t, { zplPaperOut: true, maxPendingBytes: 60 });
+  await printer.receive(label('Waits'));
+  const sock = await connect(printer);
+  await until(printer, 'connected');
+  const recorder = new Recorder(printer, { redacted: false });
+  sock.write(label('Too long for the rest'));
+  await until(printer, 'received', 2);
+  recorder.stop();
+  assert.deepEqual(typesOf(recorder.events, 'dropped', 'job'), []);
+  const recording = save(recorder);
+  assert.deepEqual((await replay(recording, { render })).mismatch, null);
+
+  await until(printer, 'dropped');
+  const later = structuredClone(recording);
+  later.duration += 5000; // so it should have been told
+  assert.equal((await replay(later, { render })).mismatch.type, 'dropped');
+});
+
+test('the replay of a label with ^FC prints the time of the recording', async (t) => {
+  const printer = new VirtualPrinter({ ...defaults, width: '2', height: '1' });
+  t.after(() => printer.remove());
+  await printer.receive(label('warm up'));
+  const recorder = new Recorder(printer, { redacted: false });
+  for (let i = 0; i < 3; i++) await printer.receive('^XA^FO9,9^A0N,30^FC%^FD%Y-%m-%d %H:%M^FS^XZ');
+  recorder.stop();
+  const recording = save(recorder);
+  assert.deepEqual((await replay(recording)).mismatch, null);
+  recording.time -= 3600 * 1000;
+  assert.equal((await replay(recording)).mismatch.type, 'printed');
+});
+
 test('a cancelled scenario is cancelled in a replay too', async () => {
   const steps = [
     { after: 200, set: { zplHeadOpen: true } },

@@ -26,6 +26,14 @@ class Schedule {
     }
   }
 
+  /** Handle everything, also what is not due. */
+  flush() {
+    const { getDelay } = this;
+    this.getDelay = () => 0;
+    this.run();
+    this.getDelay = getDelay;
+  }
+
   // Whether the first one is. Otherwise, run() is called when it is.
   _isDue() {
     this.stopTimer();

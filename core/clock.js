@@ -12,6 +12,9 @@ const realClock = {
   },
 };
 
+/** What a clock on the wall shows at a time, in the time zone of this computer: the time whose UTC is that. */
+const localTime = (now = Date.now()) => now - new Date(now).getTimezoneOffset() * 60_000;
+
 /** A clock that only moves with advance(), for tests that must not depend on how fast the computer is. */
 class ManualClock {
   constructor(now = 0) {
@@ -44,4 +47,4 @@ class ManualClock {
   }
 }
 
-module.exports = { ManualClock, realClock };
+module.exports = { ManualClock, localTime, realClock };

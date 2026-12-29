@@ -10,7 +10,7 @@ const { SgdSettings } = require('./sgd');
 
 const CONTROL = [
   '~HQ[A-Z]{0,2}',
-  '~(?:HS|HI|HM|WC|WD|JA|PP|PS)',
+  '~(?:HS|HI|HM|WC|WD|JA|JR|PP|PS)',
   '! U1\\s+(?:getvar|setvar|do)\\s+"[^"\\r\\n]*"(?:[ \\t]+"[^"\\r\\n]*")?(?:\\r?\\n|\\s)?',
 ];
 const COMMANDS = new RegExp(`(${[...CONTROL, '\\^HH', '\\^HW[^~^]*'].join('|')})`, 'i');
@@ -81,7 +81,7 @@ class ZplCommands {
       case '~HI':
         return { response: `${replies.frame([replies.hostIdentification(configs)])}\r\n` };
       case '~HM':
-        return { response: replies.memory() };
+        return { response: replies.memory(storage) };
       case '^HH':
         return { response: replies.configuration(configs, getSetting, dots, this.prefixes.current) };
       case '~WC':
@@ -90,6 +90,11 @@ class ZplCommands {
         return { response: replies.SAMPLE_DIRECTORY };
       case '~JA':
         return { message: 'All pending formats cancelled' };
+      case '~JR':
+        sgd.reset();
+        this.media.recall();
+        storage.clear('R');
+        return { message: 'The printer is reset' };
       case '~PP':
         configs.zplPrinterPaused = true;
         return { message: 'Printer paused' };

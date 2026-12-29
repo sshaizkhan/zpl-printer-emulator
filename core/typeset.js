@@ -5,6 +5,7 @@
 const { drawBarcode } = require('./barcode-parts');
 const { toGraphicField, turnRows } = require('./raster');
 const { groupFields, tokenize } = require('./tokens');
+const { DOTS, followUnit } = require('./units');
 
 const SMALLEST = { GB: 1, GC: 3, GD: 3, GE: 3 }; // dots
 const SETUP = '\\^(MU|LH|FW|BY|CF|CI|CW|FE|PA)([^^~]*)';
@@ -105,7 +106,7 @@ function movePositions(zpl) {
 function placeFields(zpl, dpmm, draw) {
   const files = zpl.slice(0, Math.max(zpl.search(/\^XA/i), 0));
   const moduleSize = DEFAULT_MODULE.find(([density]) => dpmm >= density)?.[1] ?? 2;
-  let unit = 1; // dots
+  let unit = DOTS;
   let home = [0, 0];
   let turn = 'N'; // of ^FW
   let justification = '0'; // of ^FW
@@ -113,13 +114,13 @@ function placeFields(zpl, dpmm, draw) {
   let ratio = 3; // of the bars, of ^BY
   let setup = ''; // commands that change the size of the fields after them
   let restore = ''; // the ^LH to go back to after a field
-  const toDots = (value) => Math.round(parseFloat(value) * unit) || 0;
-  const inUnit = ([x, y]) => `${x / unit},${y / unit}`;
+  const toDots = (value) => Math.round(parseFloat(value) * unit.dots) || 0;
+  const inUnit = ([x, y]) => `${x / unit.dots},${y / unit.dots}`;
   const drawField = (field, height) => draw(`${files}^XA${setup}^FWN^LH0,0${field}^FS^XZ`, height);
 
   function follow(name, parameters) {
     const values = split(parameters);
-    if (name === 'MU') unit = { D: 1, M: dpmm, I: dpmm * 25.4 }[values[0]] ?? unit;
+    if (name === 'MU') unit = followUnit(parameters, dpmm, unit);
     if (name === 'LH') home = [toDots(values[0]), toDots(values[1])];
     if (name === 'FW') [turn, justification] = [values[0] ?? turn, values[1] ?? justification];
     if (name === 'CF') fontHeight = toDots(values[1]) || fontHeight || toDots(values[2]);
@@ -217,7 +218,7 @@ function placeFields(zpl, dpmm, draw) {
   // A centred block that is narrower on both sides, if that does not change its lines
   function narrowBlock(field, missing) {
     const narrow = field.replace(/(\^FB)([^,^~]*)/i, (_, command, width) => {
-      return command + (toDots(width) - 2 * missing) / unit;
+      return command + (toDots(width) - 2 * missing) / unit.dots;
     });
     const [before, after] = [field, narrow].map((block) => inkOf(drawField(`^FO0,0${block}`)));
     return before.width - before.left === after.width - after.left && before.height === after.height ? narrow : field;
@@ -288,7 +289,7 @@ function placeFields(zpl, dpmm, draw) {
     const corner = [...home];
     const oldUnit = unit;
     for (const [, name, parameters] of field.matchAll(new RegExp(SETUP, 'gi'))) follow(name.toUpperCase(), parameters);
-    const isMoved = unit !== oldUnit || corner.some((value, i) => value !== home[i]);
+    const isMoved = unit.dots !== oldUnit.dots || corner.some((value, i) => value !== home[i]);
     const placed = isMoved ? null : place(origin.toUpperCase(), split(position), field);
     if (!placed) return before + command;
     restore = `^LH${inUnit(home)}`;

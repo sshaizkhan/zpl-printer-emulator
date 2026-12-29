@@ -1,17 +1,18 @@
 /**
  * What a label sets for the labels after it too, until other ZPL does or the printer is switched off: its home, shift,
- * orientation, mirroring and reversal, and the defaults of its fields. Zebra tells so about each of these commands.
+ * orientation, mirroring and reversal, the defaults of its fields, and the letters of fonts. Zebra tells so about each
+ * of these commands.
  *
- * A label is rendered by itself, so the ones that differ from those at the start are written into it.
+ * A label is rendered by itself, so the ones that it needs are written into it.
  */
-const { dpi } = require('./units');
+const { DOTS, followUnit } = require('./units');
 
 const numbers = (values) => values.map((value) => (value === '' ? value : Number(value)));
-const areNumbers = (values) => values.every((value) => /^(?:-?\d+(?:\.\d+)?)?$/.test(value));
+const areNumbers = (values) => values.every((value) => /^(?:[+-]?(?:\d+\.?\d*|\.\d+))?$/.test(value));
 const letter = (allowed) => (values) => (allowed.includes(values[0]) && values[0] ? [values[0]] : null);
 
 // Lengths are written in dots, because the unit (^MU) of another label can differ
-const inDots = (values, unit) => values.map((value) => (value === '' ? value : Math.round(value * unit)));
+const inDots = (values, unit) => values.map((value) => (value === '' ? value : Math.round(value * unit.dots)));
 
 /**
  * By command: the values at the start, what the label calls it, and read(values, before, unit), which returns the new
@@ -62,22 +63,28 @@ const COMMANDS = {
     },
   },
 };
-const EXPRESSION = /\^(LH|LS|PO|PM|LR|FW|CF|BY|MU)([^^~]*)/gi;
+const EXPRESSION = /\^(LH|LS|PO|PM|LR|FW|CF|BY|CW|MU)([^^~]*)/gi;
 
 /**
- * The defaults after a format: { LH: '100,100', ... } with only those that differ from the start. before: those before
- * it. changes: what to tell about a format that only has settings.
+ * The defaults after a format: { LH: '100,100', CWT: ',E:LOGO.TTF', ... } with only those that differ from the start.
+ * before: those before it. changes: what to tell about a format that only has settings.
  */
 function readDefaults(format, before, density) {
   const after = { ...before };
   const changes = [];
-  const dotsPerMm = parseFloat(density);
-  let unit = 1;
+  let unit = DOTS;
   for (const [, name, parameters] of format.matchAll(EXPRESSION)) {
     const code = name.toUpperCase();
     const values = parameters.split(',').map((value) => value.trim().toUpperCase());
     if (code === 'MU') {
-      unit = { D: 1, M: dotsPerMm, I: dpi(dotsPerMm) }[values[0]] ?? unit;
+      unit = followUnit(parameters, density, unit);
+      continue;
+    }
+    if (code === 'CW') {
+      const [letter, path] = values;
+      if (!/^[A-Z0-9]$/.test(letter) || !path || after[code + letter] === `,${path}`) continue;
+      after[code + letter] = `,${path}`;
+      changes.push({ command: `^CW${parameters.trim()}`, message: `Font ${letter} is now ${path}` });
       continue;
     }
     const { start, name: what, read } = COMMANDS[code];
@@ -90,9 +97,30 @@ function readDefaults(format, before, density) {
   return { defaults: after, changes };
 }
 
-/** A label with the defaults that counted when it was sent. */
-function addDefaults(zpl, defaults = {}) {
-  const commands = Object.entries(defaults).map(([code, value]) => `^${code}${value}`);
+// The commands that a default counts for, by its command. Those without any count for the whole label
+const CONTENT = 'F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF';
+const USED_BY = {
+  LH: `F[OT]|${CONTENT}`,
+  LR: CONTENT,
+  FW: `A|B[^Y]|${CONTENT}`,
+  CF: `A|${CONTENT}`,
+  BY: 'B[^Y]|XF',
+};
+
+// Whether a label prints something else without this default: it can set all of it before it is used, or not use it
+function needsDefault(zpl, code, defaults, density) {
+  const [, font] = /^CW(.)/.exec(code) ?? [];
+  if (font) return defaults.CF?.startsWith(font) || new RegExp(`\\^(?:A${font}|CF${font}|XF)`, 'i').test(zpl);
+  const use = USED_BY[code] ? zpl.search(new RegExp(`\\^(?:${USED_BY[code]})`, 'i')) : zpl.length;
+  if (use < 0) return false;
+  const [as, without] = [defaults, {}].map((before) => readDefaults(zpl.slice(0, use), before, density).defaults[code]);
+  return as !== without;
+}
+
+/** A label with the defaults that counted when it was sent, as far as it needs them to print the same. */
+function addDefaults(zpl, defaults = {}, density) {
+  const needed = Object.entries(defaults).filter(([code]) => needsDefault(zpl, code, defaults, density));
+  const commands = needed.map(([code, value]) => `^${code}${value}`);
   return commands.length ? zpl.replace(/\^XA/i, `$&${commands.join('')}`) : zpl;
 }
 
@@ -101,7 +129,11 @@ const isDefaults = (value) =>
   typeof value === 'object' &&
   value !== null &&
   Object.entries(value).every(
-    ([code, text]) => Object.hasOwn(COMMANDS, code) && typeof text === 'string' && /^[A-Z0-9,.-]*$/.test(text)
+    ([code, text]) =>
+      typeof text === 'string' &&
+      (/^CW[A-Z0-9]$/.test(code)
+        ? /^,[^^~,]+$/.test(text)
+        : Object.hasOwn(COMMANDS, code) && /^[A-Z0-9,.-]*$/.test(text))
   );
 
 module.exports = { addDefaults, isDefaults, readDefaults };

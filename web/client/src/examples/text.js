@@ -126,7 +126,7 @@ export default [
     parts: {
       a: { name: 'a', text: 'The letter or digit for the font: `A` to `Z`, `0` to `9`.' },
       file: { name: 'd:f.x', text: 'Drive, name and type of the font file.' },
-      use: { name: '^A', text: 'Uses the letter like any other font.' },
+      use: { name: '^A', text: 'Uses the letter like any other font. It also counts for the labels after this one.' },
     },
     steps: [
       {

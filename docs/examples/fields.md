@@ -231,7 +231,7 @@ Format: `^FCa,b,c`
 |---|---|
 | a | The character before each code. `%` is usual. |
 | Date | `%d` day, `%m` month, `%Y` year, `%y` its last two digits. |
-| Time | `%H` hour, `%M` minute, `%S` second. |
+| Time | `%H` hour, `%M` minute, `%S` second. The emulator uses the time zone of its computer. In Docker, set it with `-e TZ=Europe/Berlin`. |
 
 <a id="serial-number"></a>
 

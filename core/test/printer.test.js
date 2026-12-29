@@ -7,8 +7,10 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { promisify } = require('node:util');
+const zlib = require('node:zlib');
 const { PNG } = require('pngjs');
 const { VirtualPrinter, defaults, fields, render } = require('..');
+const { checksum } = require('../image-data');
 
 const LABEL = '^XA^FO50,50^A0N,50,50^FDHello^FS^XZ';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -116,8 +118,8 @@ test('ZPL that prints nothing is reported, and the next label still prints', asy
 });
 
 test('only ^XA...^XZ with something to print becomes a label', async () => {
-  const setup = '^XA~TA000~JSN^LT0^MNW^MTT^PON^LH0,0^PR4,4^JUS^LRN^CI0^XZ';
-  for (const zpl of ['~JR', '^XA^XZ', '^XA^PH^XZ', setup, '^XA^LLx^PW^MNX^XZ', 'no ZPL', '^XZ', '^PW812']) {
+  const setup = '^XA~TA000~JSN^LT0^MNW^MTT^PON^LH0,0^PR4,4^LRN^CI0^XZ';
+  for (const zpl of ['^XA^XZ', '^XA^PH^XZ', setup, '^XA^LLx^PW^MNX^XZ', 'no ZPL', '^XZ', '^PW812']) {
     const printer = createPrinter({ zplPaperOut: true, saveLabels: true, path: folder, filetype: '3' });
     await printer.receive(zpl);
     assert.deepEqual(printer.names(), ['command'], zpl);
@@ -144,6 +146,29 @@ test('fields outside ^XA and ^XZ are reported and not printed', async () => {
       ['label', LABEL],
     ]
   );
+});
+
+test('the text that drivers send does not change a stored graphic, nor the label that recalls it', async () => {
+  const [driver, data] = ['CT~~CD,~CC^~CT~', 'FF818181818181FF'];
+  const compressed = `:Z64:${zlib.deflateSync(Buffer.from(data, 'hex')).toString('base64')}:`;
+  const label = '^XA^FO5,5^XGE:A.GRF,9,9^FS^XZ';
+  const draw = async (...sent) => {
+    const printer = createPrinter();
+    for (const zpl of sent) await printer.receive(zpl);
+    return printer.log.at(-1)[1].image;
+  };
+  const expected = await draw(`~DGE:A.GRF,8,1,${data}`, label);
+  assert.ok(isPng(expected));
+  for (const download of [
+    `~DGE:A.GRF,8,1,${data}`,
+    `~DYE:A,A,G,8,1,${data}`,
+    '~DGE:A.GRF,8,1,FF81:::::!',
+    `~DGE:A.GRF,8,1,${compressed}${checksum(compressed.slice(5, -1))}`,
+  ]) {
+    assert.deepEqual(await draw(download + driver, label), expected, download);
+    assert.deepEqual(await draw(download, driver + label), expected, download);
+    assert.deepEqual(await draw(`${download}\r\n`, `${driver}\r\n${label}`), expected, download);
+  }
 });
 
 test('the output of a Zebra driver prints one label, with the graphic sent before it', async () => {
@@ -411,6 +436,17 @@ test('^SF counts through the characters of its mask', async () => {
   }
 });
 
+test('only the last 12 digits of ^SN count', async () => {
+  const printer = createPrinter({}, { render: async () => Buffer.from('image') });
+  const second = async (serial) => {
+    await printer.receive(`^XA^FO5,5^SN${serial}^FS^PQ2^XZ`);
+    return /\^SN([^,]*)/.exec(printer.log.at(-1)[1].zpl)[1];
+  };
+  assert.equal(await second('123456999999999999,1,Y'), '123456000000000000');
+  assert.equal(await second('A999999999999B,1,Y'), 'A000000000000B');
+  assert.equal(await second('123456000000000009,1,N'), '123456000000000010');
+});
+
 test('^SN counts from the characters that ^FH writes', async () => {
   for (const [codes, characters] of [
     ['^FH^SNA_41_42,1,N', '^SNAAB,1,N'],
@@ -624,6 +660,62 @@ test('labels can be sent by HTTP POST, and other HTTP requests are refused', asy
   assert.equal(printer.names().at(-1), 'rejected');
 });
 
+test('codes of the usual ^BC mode also count in the modes A and U, when the data starts with one', async () => {
+  const data = '>;>80204017773003486100008535>8910001>837252';
+  const draw = (mode, text) => render(`^XA^FO33,40^BY2^BCN,100,,,,${mode}^FD${text}^FS^XZ`, defaults);
+  const plain = await draw('N', data);
+  for (const mode of ['A', 'U', ' a ']) assert.deepEqual(await draw(mode, data), plain, mode);
+  assert.deepEqual(await render(`^XA^FO33,40^BY2^BCN,100,,,,A^FH^FD_3E;${data.slice(2)}^FS^XZ`, defaults), plain);
+  assert.notDeepEqual(await draw('A', 'AB>5x'), await draw('N', 'AB>5x')); // the first has a >
+  const read = (mode, text) => fields(`^XA^FO1,1^BCN,,,,,${mode}^FD${text}^FS^XZ`)[0].data;
+  assert.equal(read('A', 'AB>5x'), 'AB>5x');
+  assert.equal(read('N', 'AB>5x'), 'ABx');
+  assert.equal(read('A', '>:PACK42'), 'PACK42');
+});
+
+test('the digits of a retail barcode are completed wherever its position is', async () => {
+  for (const code of ['BE', 'B8', 'BU', 'B9']) {
+    const [before, after] = [`^${code}N,80^FO50,50^FD123^FS`, `^FO50,50^${code}N,80^FD123^FS`];
+    const more = '^FO9,300^A0N,30^FDtext^FS';
+    assert.deepEqual(
+      await render(`^XA${before}${more}^XZ`, defaults),
+      await render(`^XA${after}${more}^XZ`, defaults),
+      code
+    );
+  }
+});
+
+test('^FC prints the time of this computer, or the one that is given', async () => {
+  const draw = (field, time) => render(`^XA^FO50,50^A0N,50${field}^FS^XZ`, defaults, { time });
+  const clock = '^FC%^FD%Y-%m-%d %H:%M';
+  assert.deepEqual(await draw(clock, Date.UTC(2031, 1, 3, 4, 5)), await draw('^FD2031-02-03 04:05'));
+  const code = `const { render, defaults } = require(${JSON.stringify(path.join(__dirname, '..'))});
+    const draw = (field) => render('^XA^FO50,50^A0N,50' + field + '^FS^XZ', defaults);
+    (async () => {
+      const two = (number) => String(number).padStart(2, '0');
+      const texts = [0, 60000].map((ms) => new Date(Date.now() + ms)); // the minute can change meanwhile
+      const image = await draw('^FC%^FD%d %H:%M');
+      const expected = texts.map((now) => draw('^FD' + two(now.getDate()) + ' ' + two(now.getHours()) + ':' + two(now.getMinutes())));
+      console.log((await Promise.all(expected)).some((one) => one.equals(image)));
+    })();`;
+  for (const TZ of ['Pacific/Kiritimati', 'America/New_York']) {
+    const { stdout } = await promisify(execFile)(process.execPath, ['-e', code], { env: { ...process.env, TZ } });
+    assert.equal(stdout.trim(), 'true', TZ);
+  }
+});
+
+test('lengths have the same size with another unit or density', async () => {
+  const at300 = { ...defaults, density: '12' };
+  const draw = (zpl, settings = at300) => render(`^XA${zpl}^XZ`, settings);
+  const inDots = '^FO300,150^GB600,300,30^FS^FO300,600^A0N,150^FDtext^FS';
+  assert.deepEqual(await draw(`^MUI^FO1,.5^GB2,1,.1^FS^FO1,2^A0N,.5^FDtext^FS`), await draw(inDots));
+  assert.deepEqual(await draw(`^MUD,150,300^FO150,75^GB300,150,15^FS^FO150,300^A0N,75^FDtext^FS`), await draw(inDots));
+  assert.deepEqual(
+    await draw(`^MUD,150,300^MUD^FO150,75^GB300,150,15^FS^FO150,300^A0N,75^FDtext^FS`),
+    await draw(inDots)
+  );
+});
+
 test('the connection is closed after a job when it is not kept alive', async () => {
   const printer = createPrinter({ keepTcpSocket: 'false' });
   let closed = false;
@@ -742,6 +834,11 @@ test('the printer identifies itself with its settings', async () => {
   const printer = createPrinter({ model: 'ZD420', firmware: 'V84.1', serialNumber: 'ABC1' });
   assert.equal(await ask(printer, '~HI'), '\x02ZD420,V84.1,8,8192KB\x03\r\n');
   assert.equal(await ask(printer, '~HM'), '\x028192,6144,6144\x03\r\n');
+  const free = async () => Number(JSON.parse(await ask(printer, '! U1 getvar "memory.ram_free"\r\n')));
+  assert.equal(await free(), 6144 * 1024);
+  await printer.receive(`~DGR:LARGE.GRF,2048000,100,${'0'.repeat(4096000)}`);
+  assert.equal(await free(), 6144 * 1024 - 2048000);
+  assert.equal(await ask(printer, '~HM'), '\x028192,6144,4144\x03\r\n');
   assert.equal(await ask(printer, '~HQSN'), '\x02SERIAL NUMBER\r\nABC1\x03');
   assert.equal(await ask(printer, '! U1 getvar "device.unique_id"\r\n'), '"ABC1"');
   assert.match(await ask(printer, '^XA^HH^XZ'), /\r\n {2}V84.1 <- {12}FIRMWARE\r\n/);
@@ -804,6 +901,35 @@ test('Set-Get-Do settings can be read and changed', async () => {
   assert.equal(await get('media.speed'), '"6"');
   assert.match(await ask(printer, '! U1 do "file.dir" "E:"\r\n'), /TT0003M_/);
   assert.ok(!printer.names().includes('render-error'));
+});
+
+test('the speed and the darkness can be changed by a step', async () => {
+  const printer = createPrinter();
+  const values = async (name, ...changes) => {
+    const all = [];
+    for (const value of changes) {
+      all.push(await ask(printer, `! U1 setvar "${name}" "${value}"\r\n! U1 getvar "${name}"\r\n`));
+    }
+    return all.map((answer) => JSON.parse(answer));
+  };
+  assert.deepEqual(await values('media.speed', '11', 'up', 'UP', 'down', '2', 'down', 'faster'), [
+    '11',
+    '12',
+    '12',
+    '11',
+    '2',
+    '2',
+    '2',
+  ]);
+  assert.deepEqual(await values('print.tone', '12', '+2.5', '-1.0', '+99', '-99', '+', 'up'), [
+    '12.0',
+    '14.5',
+    '13.5',
+    '30.0',
+    '0.0',
+    '0.0',
+    '0.0',
+  ]);
 });
 
 test('a Set-Get-Do command without a line end is not answered', async () => {
@@ -918,7 +1044,7 @@ test('^PW cuts off what does not fit, also on the labels after it', async () => 
   ]);
   const [first, second] = labels;
   assert.deepEqual(second.image, first.image);
-  assert.equal(second.zpl, LABEL);
+  assert.equal(second.zpl, LABEL.replace('^XA', '^XA^PW400')); // so that it prints the same elsewhere
   assert.equal(await ask(printer, '! U1 getvar "ezpl.print_width"\r\n'), '"400"');
 });
 

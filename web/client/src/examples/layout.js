@@ -127,11 +127,15 @@ export default [
     id: 'units',
     command: '^MU',
     name: 'Set units of measurement',
-    format: '^MUa',
+    format: '^MUa,b,c',
     summary: 'Lets you write positions and sizes in millimetres or inches instead of dots.',
     when: 'The same ZPL then has the same size on printers with 203, 300 and 600 dpi.',
     parts: {
       a: { name: 'a', text: '`D` dots, `M` millimetres, `I` inches.' },
+      density: {
+        name: 'b, c',
+        text: 'For ZPL that was made for another density: `^MUD,150,300` doubles all lengths in dots.',
+      },
       back: { name: 'Back to dots', text: 'A real printer keeps the unit. Set it back with `^MUD`.' },
     },
     steps: [

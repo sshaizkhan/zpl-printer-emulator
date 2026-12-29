@@ -2,6 +2,7 @@
 const { randomUUID } = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { localTime } = require('./clock');
 const { advanceSerials } = require('./copies');
 const { isTruthy } = require('./faults');
 const { withoutFonts } = require('./storage');
@@ -20,7 +21,7 @@ function writeNew(file, content) {
   }
 }
 
-const zplOf = ({ parts, perSerial }, copy) => advanceSerials(parts.join('\n'), Math.floor((copy - 1) / perSerial));
+const sentZpl = ({ parts, perSerial }, copy) => advanceSerials(parts.join('\n'), Math.floor((copy - 1) / perSerial));
 
 /** The options are those of VirtualPrinter. */
 class CopyPrinter {
@@ -55,8 +56,9 @@ class CopyPrinter {
   /** Print the next copy of a job. Resolves to the ID of the label, or to null if none came out. */
   async print(job) {
     await job.ready;
-    const zpl = zplOf(job, job.printed + 1);
-    const labelId = await this._print(zpl, job).catch((err) => console.error('Print error:', err));
+    const labelId = await this._print(sentZpl(job, job.printed + 1), job).catch((err) =>
+      console.error('Print error:', err)
+    );
     this.active = null;
     return this.removed ? null : (labelId ?? null);
   }
@@ -64,14 +66,21 @@ class CopyPrinter {
   /** Render again what an earlier printer had rendered for a job. size: that of its active copy */
   async prepare(job, size) {
     const settings = { ...this.commands.media.settingsFor(job.media), ...size };
-    await this._draw(job, zplOf(job, size ? job.printed + 1 : job.printed), settings, 'png').catch(() => {});
+    const zpl = this._complete(sentZpl(job, size ? job.printed + 1 : job.printed), job);
+    await this._draw(job, zpl, settings, 'png').catch(() => {});
+  }
+
+  // With what earlier labels have set for it, so that it prints the same anywhere
+  _complete(zpl, { media }) {
+    return this.commands.media.complete(zpl, media);
   }
 
   async render(zpl, settings, format, job) {
     const started = this.clock.now();
     const finish = (error) => this.events.trace('rendered', { job, ms: Math.round(this.clock.now() - started), error });
     try {
-      const image = await this.renderer(zpl, settings, { format, labelaryUrl: this.labelaryUrl });
+      const { labelaryUrl } = this;
+      const image = await this.renderer(zpl, settings, { format, labelaryUrl, time: localTime(started) });
       finish();
       return image;
     } catch (err) {
@@ -106,7 +115,8 @@ class CopyPrinter {
     return { ...settings, ...this.active.size };
   }
 
-  async _print(zpl, job) {
+  async _print(sent, job) {
+    const zpl = this._complete(sent, job);
     const settings = this._begin(job);
     const { active } = this;
     const { width, height } = active.size;
@@ -130,7 +140,7 @@ class CopyPrinter {
       this.odometer.labels++;
       this.odometer.inches += height;
       label.finished = this.clock.now(); // once, so that everybody tells the same time
-      this._tracePrinted(label, job, { zpl, image, width, height });
+      this._tracePrinted(label, job, { zpl: sent, image, width, height });
     }
     if (image) this.events.emit('label', { ...label, zpl: withoutFonts(zpl), image, width, height });
     await this._saveLabel(job, zpl, image, settings);
@@ -143,7 +153,7 @@ class CopyPrinter {
     const key = JSON.stringify([zpl, density, width, height, unit]);
     if (job.last?.key !== key) job.last = { key };
     const { last } = job;
-    last[format] ??= await this.render(this.commands.media.complete(zpl, job.media), settings, format, job.received);
+    last[format] ??= await this.render(zpl, settings, format, job.received);
     return last[format];
   }
 
