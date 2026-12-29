@@ -11,6 +11,7 @@ const { VirtualPrinter } = require('./printer');
 const { heldBy } = require('./faults');
 const { Recorder } = require('./recording');
 const { render: renderHere } = require('./render');
+const { withNewNames } = require('./settings');
 const { SETTINGS } = require('./trace');
 
 const LATE_MS = 1000; // timers of the real printer are not exact, so what is missing gets more time
@@ -97,7 +98,7 @@ class Unprinted {
     if (active?.isOut || active?.hasFailed) this.take(this._activeOf(active, waiting));
     for (const event of events) {
       if (event.type === 'queued') this.labels.set(event.label, { from: 1, to: event.copies });
-      if (event.type === 'printed' || event.type === 'error') this.take(event);
+      if (event.type === 'printed' || (event.type === 'error' && !event.isPrinted)) this.take(event);
       if (event.type === 'cancelled') {
         this.labels.clear();
         if (event.active) this._add(event.active.label, event.active.copy);
@@ -150,6 +151,10 @@ class UnprintedCount {
     }
   }
 
+  has() {
+    return this.copies > 0;
+  }
+
   take() {
     return this.copies-- > 0;
   }
@@ -187,7 +192,8 @@ function findLateOutputs(recording) {
     if (type === 'printed') return unprinted.take(event);
     if (type === 'dropped') return event.reason === 'full' && unhandled.delete(event.connection);
     if (type === 'error' && /^The connection from \S+ was reset, /.test(event.message)) return resets-- > 0;
-    return type === 'error' && event.label !== undefined && unprinted.take(event); // it was not rendered yet
+    if (type !== 'error' || event.label === undefined) return false;
+    return event.isPrinted ? unprinted.has(event) : unprinted.take(event); // it was not rendered yet
   };
 }
 
@@ -228,7 +234,9 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
   let working = 0;
   let lastWork = 0;
 
-  const known = Object.entries(settings).filter(([key]) => SETTINGS.includes(key) || key === 'labelsLeft');
+  const known = Object.entries(withNewNames(settings)).filter(
+    ([key]) => SETTINGS.includes(key) || key === 'labelsLeft'
+  );
   const printer = new VirtualPrinter(
     { ...defaults, ...Object.fromEntries(known) },
     {
@@ -299,7 +307,8 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
     disconnected: ({ connection }) => lines.get(connection)?.destroy(),
     settings({ by, changes }) {
       if (by !== 'user') return;
-      for (const key of SETTINGS) if (Object.hasOwn(changes, key)) printer.configs[key] = changes[key];
+      const changed = withNewNames(changes);
+      for (const key of SETTINGS) if (Object.hasOwn(changed, key)) printer.configs[key] = changed[key];
       printer.update();
     },
     'zpl-settings': ({ settings }) => printer.restoreZplSettings(settings),

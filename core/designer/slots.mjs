@@ -89,6 +89,7 @@ export function previewOfLabel(zpl, labelNumber, values, delimiters) {
   const files = tokenize(text).filter(({ code, end }) => end <= label.start && /^D[GUY]$/.test(code));
   return [
     ...files.map((token) => `${token.text}\n`),
+    ...label.recalled.map((format) => `${text.slice(format.start, format.end)}\n`),
     '^XA',
     ...label.before.map((token) => token.text),
     own.slice(3),
@@ -96,9 +97,11 @@ export function previewOfLabel(zpl, labelNumber, values, delimiters) {
 }
 
 /** The commands that move, turn or mirror the whole label, such as ^POI. Fields are drawn without them. */
-export const shiftsOf = ({ before, tokens }) =>
+export const shiftsOf = ({ before, recalled, tokens }) =>
   ['LT', 'LS', 'PO', 'PM']
-    .map((code) => [...before, ...tokens].findLast((token) => token.code === code))
+    .map((code) =>
+      [...before, ...recalled.flatMap((format) => format.tokens), ...tokens].findLast((token) => token.code === code)
+    )
     .filter((token) => /^(?:L[TS]\s*[+-]?0*[1-9]|PO\s*I|PM\s*Y)/i.test(token?.text.slice(1) ?? ''))
     .map((token) => token.text.trim());
 

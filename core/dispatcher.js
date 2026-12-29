@@ -159,7 +159,7 @@ class Dispatcher {
   _process(sent) {
     let processed;
     this.storage.attempt(() => {
-      processed = this.storage.process(sent);
+      processed = this.storage.process(sent, this.commands.media.defaults.CI);
       const { zpl, prints } = processed;
       if (prints) processed.problem = this.capacity.findProblem(printQuantity(zpl).copies, Buffer.byteLength(zpl));
       return !processed.problem;

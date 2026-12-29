@@ -37,6 +37,11 @@ test('the single printer of version 4 is taken over', () => {
   assert.deepEqual([printer.id, printer.name, printer.port, printer.density], ['printer-1', 'Printer 1', '9300', '12']);
 });
 
+test('settings with an old name count under the new one', () => {
+  const [printer] = load('{"printers":[{"id":"a","hqesRibbonNearEnd":true}]}');
+  assert.deepEqual([printer.hqesNeedToCalibrateMedia, printer.hqesRibbonNearEnd], [true, undefined]);
+});
+
 test('there is a printer even if the file is damaged or has none', (t) => {
   const log = t.mock.method(console, 'error', () => {});
   assert.equal(load('{"printers":[').at(0).port, '9200');

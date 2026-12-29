@@ -1,16 +1,20 @@
 /**
  * Places fields like a printer where Labelize does not: graphics, barcodes and images that would start outside the
- * label, and lines that are centred. Some barcodes become an image, because Labelize draws them in another way.
+ * label, lines that are centred, and fields without a complete position. Some barcodes and text blocks become an image,
+ * because Labelize draws them in another way.
  */
 const { drawBarcode } = require('./barcode-parts');
 const { toGraphicField, turnRows } = require('./raster');
-const { groupFields, tokenize } = require('./tokens');
+const { groupFields, originOfParts, tokenize } = require('./tokens');
+const { Font, drawLines, fontOf, layOutBlock, textOf, writeText } = require('./text-block');
 const { DOTS, followUnit } = require('./units');
 
+const DIRECTIONS = { N: [1, 0], R: [0, 1], I: [-1, 0], B: [0, -1] }; // of reading
 const SMALLEST = { GB: 1, GC: 3, GD: 3, GE: 3 }; // dots
 const SETUP = '\\^(MU|LH|FW|BY|CF|CI|CW|FE|FL|PA)([^^~]*)';
-const FIELD = '\\^(F[OT])([^^~]*)([^^]*(?:\\^(?!FS|FO|FT|XZ)[^^]*)*)'; // without the ^FS that ends it
+const FIELD = '\\^(F[OTM])([^^~]*)([^^]*(?:\\^(?!FS|FO|FT|XZ)[^^]*)*)'; // without the ^FS that ends it
 const COMES_AFTER = /^(?:A@?|B[^Y]|F[BCHPR]|TB)$/; // commands that can be before ^FO, but here only after it
+const PRINTS = /^(?:A@?|B[^Y]|F[BDV]|SN|TB|G[BCDEFS]|XG|IM)$/; // in a field that has a position
 const GRAPHIC = /^\^(?:G[BCDEF]|XG|IM)$/;
 const BARCODE = /\^B([^Y])([^^~]*)/i;
 // The parameter of a barcode that prints its text
@@ -40,6 +44,15 @@ const DEFAULT_MODULE = [
   [12, 3],
 ]; // dots, from this many dots per mm. Otherwise 2.
 
+// Whether the next field with a position is a ^FT that leaves out x or y
+const isContinued = (rest) => {
+  const [, name, x, y] = /\^(F[OTM])([^,^~]*),?([^,^~]*)/i.exec(rest) ?? [];
+  return name?.toUpperCase() === 'FT' && !(x.trim() && y.trim());
+};
+// From the top left corner of a field to where ^FT is. What ^FT places by its middle has a baseline from its top.
+const baseOf = ({ length, thickness, baseline = thickness, turn }) =>
+  ({ R: [thickness - baseline, 0], I: [length, thickness - baseline], B: [baseline, length] })[turn] ?? [0, baseline];
+
 const split = (parameters) => parameters.split(',').map((value) => value.trim().toUpperCase() || undefined);
 const find = (field, code) => {
   const found = [...field.matchAll(new RegExp(`\\^${code}([^^~]*)`, 'gi'))].at(-1);
@@ -61,15 +74,18 @@ function inkOf({ width, height, data }) {
   return ink;
 }
 
-// The width of an image in dots. files is the ZPL that stores the graphics which ^XG and ^IM recall.
-function widthOfImage(kind, values, files) {
-  if (kind === 'GF') return values[3] * 8;
+// The width and height of an image in dots. files is the ZPL that stores the graphics which ^XG and ^IM recall.
+function sizeOfImage(kind, values, files) {
+  if (kind === 'GF') return [values[3] * 8, values[2] / values[3]];
   const nameOf = (file) => file.replace(/^.*:/, '').replace(/\..*$/, '').trim().toUpperCase();
-  for (const [, name, bytesPerRow] of files.matchAll(/~DG([^,~^]*),[^,]*,\s*(\d+)/gi)) {
-    if (nameOf(name) === nameOf(values[0] ?? '')) return bytesPerRow * 8 * (kind === 'XG' ? values[1] || 1 : 1);
+  const [across, down] = kind === 'XG' ? [values[1] || 1, values[2] || 1] : [1, 1];
+  for (const [, name, bytes, bytesPerRow] of files.matchAll(/~DG([^,~^]*),([^,]*),\s*(\d+)/gi)) {
+    if (nameOf(name) === nameOf(values[0] ?? '')) return [bytesPerRow * 8 * across, (bytes / bytesPerRow) * down];
   }
-  return 0;
+  return [0, 0];
 }
+
+const isPosition = ({ name }) => name === '^FO' || name === '^FT';
 
 // ^FR counts for its whole field. Labelize only reverses the graphics after it.
 function moveReversal(tokens) {
@@ -80,14 +96,25 @@ function moveReversal(tokens) {
   return [...others.slice(0, graphic), tokens[reversal], ...others.slice(graphic)];
 }
 
-/** Moves ^FO and ^FT to the start of their fields, and ^FR before their graphics. */
+// Labelize forgets ^LH after the first field that has no position
+function addPosition(tokens) {
+  const start = tokens.findIndex(({ code }) => PRINTS.test(code));
+  if (start < 0 || tokens.some(isPosition)) return tokens;
+  return [...tokens.slice(0, start), { text: '^FO0,0', name: '^FO', code: 'FO' }, ...tokens.slice(start)];
+}
+
+/** Moves the position to the start of its field, where ^FM counts more than ^FO and ^FT, and ^FR before its graphic. */
 function movePositions(zpl) {
-  const isPosition = ({ name }) => name === '^FO' || name === '^FT';
+  const hasHome = /\^LH/i.test(zpl);
   const others = (tokens) => tokens.filter((token) => !isPosition(token));
   const fields = groupFields(tokenize(zpl))
     .map(moveReversal)
-    .map((tokens) => {
+    .map((all) => {
+      const origin = originOfParts(all);
+      const own = all.filter(({ name }) => name !== '^FM');
+      const tokens = hasHome && !origin ? addPosition(own) : own;
       const start = tokens.findIndex(({ code }) => COMES_AFTER.test(code));
+      if (origin) return [...others(tokens.slice(0, start)), { text: `^FM${origin}` }, ...others(tokens.slice(start))];
       const position = tokens.findLast(isPosition);
       const between = start < 0 ? [] : tokens.slice(start, tokens.indexOf(position) + 1);
       // These change what the position means
@@ -99,11 +126,12 @@ function movePositions(zpl) {
 }
 
 /**
- * Returns the ZPL of a label with such fields in the right place. dpmm is the number of dots per mm, and
- * draw(zpl, height) returns the image { width, height, data } of a label, which tells how large a field is. height is
- * that of the paper in dots, and can be left out.
+ * Returns the ZPL of a label with such fields in the right place, and as typeset the [x, y] of each ^FT, also where the
+ * label leaves them out. dpmm is the number of dots per mm, and draw(zpl, height, width) returns the image
+ * { width, height, data } of a label, which tells how large a field is. height and width are those of the paper in dots,
+ * and can be left out. isDrawn: whether zpl is needed, or only typeset.
  */
-function placeFields(zpl, dpmm, draw) {
+function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
   const files = zpl.slice(0, Math.max(zpl.search(/\^XA/i), 0));
   const moduleSize = DEFAULT_MODULE.find(([density]) => dpmm >= density)?.[1] ?? 2;
   let unit = DOTS;
@@ -117,7 +145,7 @@ function placeFields(zpl, dpmm, draw) {
   const toDots = (value) => Math.round(parseFloat(value) * unit.dots) || 0;
   const inUnit = ([x, y]) => `${x / unit.dots},${y / unit.dots}`;
   const setUnit = ({ letter, conversion }) => `^MU${letter},1,${conversion}`;
-  const drawField = (field, height) => draw(`${files}^XA${setup}^FWN^LH0,0${field}^FS^XZ`, height);
+  const drawField = (field, height, width) => draw(`${files}^XA${setup}^FWN^LH0,0${field}^FS^XZ`, height, width);
 
   function follow(name, parameters) {
     const values = split(parameters);
@@ -163,7 +191,7 @@ function placeFields(zpl, dpmm, draw) {
     if (!width) return null;
     const step = type === 'Q' ? QR_STEP * (values[2] ?? moduleSize) : 1;
     const thickness = height - (LONG_BARS[type] ?? 0);
-    return { length: Math.ceil(width / step) * step, thickness, turn: direction };
+    return { length: Math.ceil(width / step) * step, thickness, turn: direction, advance: width };
   }
 
   /**
@@ -196,12 +224,66 @@ function placeFields(zpl, dpmm, draw) {
     return null;
   }
 
-  // Only blocks of centred lines, as { turn, shift, parts }. shift is how far they have to move to the right and down.
-  function measureText(field, isRight) {
-    const block = find(field, 'FB');
-    if (!toDots(block?.[0]) || block[3] !== 'C' || find(field, 'FP')?.[0]) return null;
+  const fonts = new Map();
+  function createFont(field) {
+    const commands = setUnit(unit) + fontOf(field) + setUnit(DOTS); // only its size is in the unit of the field
+    const key = setup + commands;
+    if (!fonts.has(key))
+      fonts.set(key, new Font(commands, (text, ...size) => drawField(setUnit(DOTS) + text, ...size)));
+    return fonts.get(key);
+  }
+
+  // The lengths and the direction of a text block, or null for another text. See layOutBlock().
+  function readBlock(field, isRight) {
+    const fixed = find(field, 'TB');
+    if (fixed) {
+      const [direction = directionOf(field), ...size] = fixed;
+      const [width, height] = size.map((value) => toDots(value));
+      return { isFixed: true, width, height, spacing: 0, align: isRight ? 'R' : 'L', indent: 0, turn: direction };
+    }
+    const [width, lines, spacing, align = 'L', indent] = find(field, 'FB') ?? [];
+    if (!toDots(width)) return null;
+    return {
+      width: toDots(width),
+      lines: Math.max(parseInt(lines, 10) || 1, 1),
+      spacing: toDots(spacing),
+      align: align[0],
+      indent: toDots(indent),
+      turn: directionOf(field),
+    };
+  }
+
+  const directionOf = (field) => {
     const [, parameters = ''] = [...field.matchAll(/\^A[A-Z\d@]([^^~]*)/gi)].at(-1) ?? [];
-    const direction = (split(parameters)[0] ?? turn)[0];
+    return (split(parameters)[0] ?? turn)[0];
+  };
+
+  // The size of a text, with where the baseline of its last line is
+  function sizeOfText(field, isRight) {
+    const font = createFont(field);
+    const { ascent, pitch } = font;
+    const block = readBlock(field, isRight);
+    if (block?.isFixed) return { length: block.width, thickness: block.height, turn: block.turn };
+    const { width, lines = 1, spacing = 0, turn: direction = directionOf(field) } = block ?? {};
+    const others = (lines - 1) * (pitch + spacing);
+    return {
+      length: width ?? font.widthOf(textOf(field)),
+      thickness: Math.round(pitch + spacing * Math.min(lines - 1, 1) + others),
+      baseline: Math.round(ascent + others),
+      turn: direction,
+    };
+  }
+
+  // Only blocks that Labelize does not lay out like a printer. Those of centred lines are { turn, shift, parts }: shift
+  // is how far they have to move to the right and down.
+  function measureText(field, isRight) {
+    const layout = readBlock(field, isRight);
+    if (!layout || find(field, 'FP')?.[0]?.match(/[VR]/)) return null;
+    const lines = layOutBlock(field, layout, () => createFont(field));
+    if (lines) return { ...sizeOfText(field, isRight), lines, isText: true };
+    const block = find(field, 'FB');
+    if (block?.[3] !== 'C' || find(field, 'FP')?.[0]) return null;
+    const direction = directionOf(field);
     const isSplit = field.includes('\\&');
     const parts = isSplit && !isRight && direction !== 'I' && splitLastLine(field);
     return isSplit && !parts ? null : { turn: direction, shift: shiftCentred(field, direction), parts };
@@ -213,8 +295,8 @@ function placeFields(zpl, dpmm, draw) {
     if (SMALLEST[graphic]) return isRight || origin === 'FT' ? measureGraphic(graphic, split(size)) : null;
     if (graphic === 'GS') return null;
     if (graphic) {
-      const length = isRight && widthOfImage(graphic, split(size), files);
-      return length ? { length, thickness: 0, turn: 'N' } : null;
+      const [length, height] = isRight ? sizeOfImage(graphic, split(size), files) : [];
+      return length ? { length, thickness: 0, height, turn: 'N' } : null;
     }
 
     if (!/\^(?:F[DV]|SN)/i.test(field)) return null;
@@ -242,35 +324,78 @@ function placeFields(zpl, dpmm, draw) {
     const visible = turnRows(rows, direction)
       .slice(Math.max(-y, 0))
       .map((row) => row.slice(Math.max(-x, 0)));
-    const others = field.replace(/\^(?:B[^Y]|FH|GS|SN)[^^~]*|\^F[DV][^^]*/gi, '');
     const graphic = visible[0]?.length ? toGraphicField(visible) : '';
-    return `^LH0,0^FO${inUnit([Math.max(x, 0), Math.max(y, 0)])},0${others}${graphic}`;
+    return `^LH0,0^FO${inUnit([Math.max(x, 0), Math.max(y, 0)])},0${withoutData(field)}${graphic}`;
+  }
+
+  const withoutData = (field) => field.replace(/\^(?:B[^Y]|FH|GS|SN|[FT]B)[^^~]*|\^F[DV][^^]*/gi, '');
+
+  // Lines as texts of their own, or as a picture if a part of them is cut off. corner: see placePicture()
+  function placeLines(corner, field, { lines, thickness }, size) {
+    const { width, height, turn: direction } = size;
+    const { isFixed } = readBlock(field);
+    const font = createFont(field);
+    const { ascent, pitch } = font;
+    const texts = lines.map(({ x, y, text }) => {
+      const base = y + ascent;
+      const place = { R: [width - base, x], I: [width - x, height - base], B: [base, height - x] }[direction] ?? [
+        x,
+        base,
+      ];
+      return { place: place.map((value, i) => corner[i] + value), text };
+    });
+    const isCut = isFixed && lines.some(({ y }) => y + pitch > thickness);
+    if (isCut || directionOf(field) !== direction || texts.some(({ place }) => Math.min(...place) < 0))
+      return placePicture(corner, field, drawLines(lines, font, isFixed ? thickness : null), size);
+    const others = withoutData(field);
+    return texts.map(({ place, text }) => `^LH0,0^FT${inUnit(place)},0${others}${writeText(text)}`).join('^FS');
+  }
+
+  // ^GS, or a field that prints nothing
+  const sizeOfSymbol = (field) => {
+    const { width, height } = inkOf(drawField(`^FO0,0${field}`));
+    return { length: width, thickness: height };
+  };
+
+  /**
+   * Where a ^FT without coordinates goes on after a field: at the end of what ^FT places, in the direction of reading, or
+   * at its start if it is justified to the right.
+   */
+  function endOf(name, start, field, isRight) {
+    const isBarcode = BARCODE.test(field);
+    const isText = !isBarcode && !/\^(?:G[BCDEFS]|XG|IM)/i.test(field);
+    if (isText && !textOf(field)) return start;
+    const size = isText ? sizeOfText(field, isRight) : (measure(name, field, true) ?? sizeOfSymbol(field));
+    const { length, thickness, turn: direction = 'N' } = { ...size, thickness: size.height ?? size.thickness };
+    const base = baseOf({ ...size, length, thickness, turn: direction });
+    const along = DIRECTIONS[direction] ?? DIRECTIONS.N;
+    const advance = isRight ? 0 : (size.advance ?? length);
+    if (name === 'FT') return start.map((value, i) => value + along[i] * (isRight ? -length : advance));
+    const left = isRight ? (/[RB]/.test(direction) ? thickness : length) : 0;
+    return start.map((value, i) => value + base[i] - (i ? 0 : left) + along[i] * advance);
   }
 
   // The field at the place where a printer puts it, or null if Labelize does that
-  function place(name, [x, y, aligned = justification], field) {
-    // Without a position, ^FT continues after the last field, and only Labelize knows where that is
-    if (name === 'FT' && !(x && y)) return null;
-    const isRight = aligned === '1';
+  function place(name, start, field, { isRight, isExplicit }) {
     const size = measure(name, field, isRight);
-    if (!size) return null;
+    if (!size) return isExplicit ? `^LH0,0^${name}${inUnit(start)},${isRight ? 1 : 0}${field}` : null;
 
     const isUpright = !/[RB]/.test(size.turn);
-    const start = [home[0] + toDots(x), home[1] + toDots(y)];
     if (size.shift) return placeCentred(name, start, field, size, { isRight, isUpright });
 
-    const { length, thickness, picture, turn: direction } = size;
+    const { length, thickness, picture, lines, isText, turn: direction } = size;
     const [width, height] = isUpright ? [length, thickness] : [thickness, length];
-    if (isRight && name === 'FO') start[0] -= width;
-    // From the top left corner to where ^FT is
-    const base = name === 'FT' ? [/[IB]/.test(direction) ? width : 0, /[NB]/.test(direction) ? height : 0] : [0, 0];
-    if (isRight && name === 'FT') start[isUpright ? 0 : 1] -= /[IB]/.test(direction) ? -length : length;
-    start.forEach((value, i) => (start[i] = value - base[i]));
-    // A printer moves what would start outside the label to its edge, but cuts off what is read from there
+    const wanted = [...start];
+    if (isRight && name === 'FO') wanted[0] -= width;
+    const base = name === 'FT' ? baseOf(size) : [0, 0];
+    if (isRight && name === 'FT') wanted[isUpright ? 0 : 1] -= /[IB]/.test(direction) ? -length : length;
+    wanted.forEach((value, i) => (wanted[i] = value - base[i]));
+    // A printer moves what would start outside the label to its edge, but cuts off texts and what is read from there
     const isCut = [direction === 'I' || (isRight && name === 'FO' && direction === 'R'), direction === 'B'];
-    const corner = start.map((value, i) => (isCut[i] ? value : Math.max(value, 0)));
+    const corner = wanted.map((value, i) => (isText || isCut[i] ? value : Math.max(value, 0)));
+    if (lines) return placeLines(corner, field, size, { width, height, turn: direction });
     if (picture) return placePicture(corner, field, picture, { width, height, turn: direction });
-    if (corner.every((value, i) => value === start[i])) return null;
+    if (!isExplicit && corner.every((value, i) => value === wanted[i])) return null;
     return `^LH0,0^${name}${inUnit(corner.map((value, i) => value + base[i]))},0${field}`;
   }
 
@@ -284,8 +409,11 @@ function placeFields(zpl, dpmm, draw) {
     return `^LH0,0^${name}${inUnit(corner)},0${missing ? narrowBlock(field, missing) : field}`;
   }
 
+  const typeset = []; // [x, y] of each ^FT, relative to ^LH, in the unit that counts there
+  let last = null; // where the last field ends, and whether Labelize knows that
   const commands = new RegExp(`${FIELD}|${SETUP}|\\^FS`, 'gi');
-  return movePositions(zpl).replace(commands, (command, origin, position, field, code, rest) => {
+  const label = movePositions(zpl);
+  const placed = label.replace(commands, (command, origin, position, field, code, rest, offset) => {
     if (code) {
       follow(code.toUpperCase(), rest);
       return command;
@@ -298,11 +426,50 @@ function placeFields(zpl, dpmm, draw) {
     const oldUnit = unit;
     for (const [, name, parameters] of field.matchAll(new RegExp(SETUP, 'gi'))) follow(name.toUpperCase(), parameters);
     const isMoved = unit.dots !== oldUnit.dots || corner.some((value, i) => value !== home[i]);
-    const placed = isMoved ? null : place(origin.toUpperCase(), split(position), field);
-    if (!placed) return before + command;
+    const [x, y, aligned = justification] = split(position);
+    const isRight = aligned === '1';
+    const isPart = origin.toUpperCase() === 'FM';
+    const name = isPart ? 'FO' : origin.toUpperCase();
+    if (name === 'FT') typeset.push([x ?? 0, y ?? 0]);
+    if (isMoved) {
+      last = null;
+      return before + command;
+    }
+    if (isPart && (x === 'E' || y === 'E')) return before;
+    const start = [x, y].map((value, i) => (isPart ? 0 : home[i]) + toDots(value));
+    const isOpen = name === 'FT' && last && !(x && y);
+    if (isOpen) [x, y].forEach((value, i) => value ?? (start[i] = last.end[i]));
+    if (isOpen) typeset.splice(-1, 1, inUnit(start.map((value, i) => value - home[i])).split(','));
+    // Labelize goes on by itself after a text with ^FT, and counts parts of a dot
+    const isExplicit = isPart || (isOpen && !(last.isKnown && !x && !y));
+    const isText = !BARCODE.test(field) && !/\^(?:G[BCDEFS]|XG|IM)/i.test(field);
+    const moved = isDrawn && place(name, start, field, { isRight, isExplicit: isExplicit || (isOpen && !isText) });
+    last = null;
+    if (isContinued(label.slice(offset + command.length))) {
+      const isKnown = name === 'FT' && isText && !isRight && !(moved && moved.includes('^FH')) && textOf(field) !== '';
+      last = { end: endOf(name, start, field, isRight), isKnown };
+    }
+    if (!moved) return before + command;
     restore = `^LH${inUnit(home)}`;
-    return before + placed;
+    return before + moved;
   });
+  return { zpl: placed, typeset };
 }
 
-module.exports = { placeFields };
+/** A label whose ^FT all have both coordinates. typeset: see placeFields(). */
+function completeTypeset(zpl, typeset) {
+  const fields = groupFields(tokenize(zpl));
+  const positions = fields.map((tokens) => (originOfParts(tokens) ? undefined : tokens.findLast(isPosition)));
+  const isTypeset = (token) => token?.name === '^FT';
+  if (positions.filter(isTypeset).length !== typeset.length) return zpl;
+  const complete = new Map(positions.filter(isTypeset).map((token, i) => [token, typeset[i]]));
+  return fields
+    .flat()
+    .map((token) => {
+      if (!complete.has(token)) return token.text;
+      return `${token.text.slice(0, 3)}${[...complete.get(token), ...token.parameters.trimEnd().split(',').slice(2)]}`;
+    })
+    .join('');
+}
+
+module.exports = { completeTypeset, placeFields };

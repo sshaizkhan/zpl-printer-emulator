@@ -15,6 +15,7 @@ import {
   Trash2,
   Ungroup,
 } from 'lucide-react';
+import { isRecall } from '@core/designer/parse.mjs';
 import { propertiesOf } from '@core/designer/properties.mjs';
 import { useDesign } from '../../design';
 import { Checkbox, DraftInput, Field, Select } from '../ui/fields';
@@ -42,6 +43,11 @@ const KINDS = {
   image: 'Image',
   symbol: 'Symbol',
   other: 'Other element',
+};
+
+const kindOf = (field) => {
+  if (isRecall(field)) return 'Stored format';
+  return field.isFixed ? 'Value for a stored format' : KINDS[field.kind];
 };
 
 export function IconButton({ icon: Icon, label, className = '', ...props }) {
@@ -85,7 +91,7 @@ export default function Inspector({ items, actions, density, variables, fonts })
     <div className="flex flex-col gap-4 p-4">
       <div className="flex items-center gap-0.5">
         <h3 className="mr-auto truncate font-semibold">
-          {count > 1 ? `${isGroup ? 'Group of ' : ''}${count} elements` : KINDS[field.kind]}
+          {count > 1 ? `${isGroup ? 'Group of ' : ''}${count} elements` : kindOf(field)}
         </h3>
         {count === 1 && (
           <>
@@ -101,15 +107,17 @@ export default function Inspector({ items, actions, density, variables, fonts })
         <IconButton icon={Trash2} label="Delete (Del)" className="btn-danger" onClick={actions.remove} />
       </div>
 
-      <div className="flex justify-between rounded-lg bg-sunken p-0.5" role="group" aria-label="Align">
-        {ALIGNMENTS.map(([side, label, icon]) => (
-          <IconButton key={side} icon={icon} label={label} onClick={() => actions.align(side)} />
-        ))}
-        {actions.countUnits() > 2 &&
-          DISTRIBUTIONS.map(([axis, label, icon]) => (
-            <IconButton key={axis} icon={icon} label={label} onClick={() => actions.distribute(axis)} />
+      {items.some((item) => !item.field.isFixed) && (
+        <div className="flex justify-between rounded-lg bg-sunken p-0.5" role="group" aria-label="Align">
+          {ALIGNMENTS.map(([side, label, icon]) => (
+            <IconButton key={side} icon={icon} label={label} onClick={() => actions.align(side)} />
           ))}
-      </div>
+          {actions.countUnits() > 2 &&
+            DISTRIBUTIONS.map(([axis, label, icon]) => (
+              <IconButton key={axis} icon={icon} label={label} onClick={() => actions.distribute(axis)} />
+            ))}
+        </div>
+      )}
 
       {count === 1 && (
         <div className="grid grid-cols-2 gap-x-3 gap-y-3.5">
@@ -125,6 +133,11 @@ export default function Inspector({ items, actions, density, variables, fonts })
             />
           ))}
         </div>
+      )}
+      {count === 1 && isRecall(field) && (
+        <p className="text-xs leading-relaxed text-muted">
+          This label only gives it values. To change the rest, open the label that stores it.
+        </p>
       )}
       {count === 1 && field.kind === 'image' && (
         <p className="text-xs leading-relaxed text-muted">
@@ -148,7 +161,8 @@ function Property({ property, value, onChange, density, variables, fonts }) {
     const files = value.length === 1 || fonts.includes(value) ? fonts : [value, ...fonts];
     options = [...options, ...files.map((path) => [path, path || 'No file'])];
   }
-  if (type === 'content') return <ContentInput label={label} value={value} onChange={onChange} variables={variables} />;
+  if (type === 'content')
+    return <ContentInput id={`property-${id}`} label={label} value={value} onChange={onChange} variables={variables} />;
   if (type === 'toggle') {
     return (
       <div className="col-span-2 -my-1.5">
@@ -210,7 +224,7 @@ export function Buttons({ options, value, onChange }) {
   );
 }
 
-function ContentInput({ label, value, onChange, variables }) {
+function ContentInput({ id, label, value, onChange, variables }) {
   // The next name that is not used yet
   const newName = () => {
     let number = 1;
@@ -223,7 +237,7 @@ function ContentInput({ label, value, onChange, variables }) {
   return (
     <div className="col-span-2">
       <div className="mb-1 flex items-center justify-between">
-        <label htmlFor="property-content" className="text-xs text-muted">
+        <label htmlFor={id} className="text-xs text-muted">
           {label}
         </label>
         <span className="relative inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
@@ -248,7 +262,7 @@ function ContentInput({ label, value, onChange, variables }) {
         </span>
       </div>
       <textarea
-        id="property-content"
+        id={id}
         rows={Math.min(Math.max(value.split('\n').length, Math.ceil(value.length / 30), 2), 6)}
         value={value}
         onChange={(event) => onChange(event.target.value)}

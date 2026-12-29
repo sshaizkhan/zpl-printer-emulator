@@ -6,8 +6,8 @@ import Menu from '../ui/Menu';
 import { download } from '../../files';
 import { IconButton } from './Inspector';
 
-/** The name of the design, and what can be done with all of it. onDraw resolves to an image of the label, a Blob. */
-export default function DocumentBar({ items, onDraw, onNew, onLink, onPrint }) {
+/** The name of the design, and what can be done with all of it. canPrint tells whether any label has elements. onDraw resolves to an image of the label, a Blob. */
+export default function DocumentBar({ canPrint, onDraw, onNew, onLink, onPrint }) {
   const { name, zpl, past, future, change, undo, redo, markSaved } = useDesign();
   const notify = useStore((state) => state.notify);
 
@@ -72,7 +72,7 @@ export default function DocumentBar({ items, onDraw, onNew, onLink, onPrint }) {
         >
           <Share2 size={16} /> Share
         </Menu>
-        <button onClick={onPrint} disabled={!items.length} className="btn btn-primary h-8">
+        <button onClick={onPrint} disabled={!canPrint} className="btn btn-primary h-8">
           <Printer size={16} /> Print
         </button>
       </div>

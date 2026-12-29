@@ -6,11 +6,11 @@ const {
   VirtualPrinter,
   defaults,
   describeFaults,
-  fields,
   findProblem,
   parseSettings,
   parseWhole,
   unescapeZpl,
+  withNewNames,
 } = require('../../core');
 const { HttpError, refuseInvalid } = require('./http-error');
 
@@ -20,6 +20,15 @@ const isSet = (value) => value !== null && value !== undefined;
 // The server keeps these itself; clients must not overwrite them with stale copies
 const SERVER_MANAGED = ['isOn', 'counter', 'rollSize', 'labelsLeft'];
 const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_MANAGED.includes(key))];
+
+// Tests would believe that a misspelled one counts
+function findUnknown(names, known) {
+  const unknown = names.find((name) => !known.includes(name));
+  if (unknown === undefined) return null;
+  const lettersOf = (name) => name.toLowerCase().replace(/[^a-z]/g, '');
+  const meant = CONFIGURABLE.find((name) => lettersOf(name) === lettersOf(unknown));
+  return `There is no setting ${JSON.stringify(unknown)}${meant ? `, only "${meant}"` : ''}`;
+}
 
 /**
  * A virtual printer with its settings and the labels it has printed.
@@ -35,7 +44,7 @@ const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_M
  * - removed
  */
 class HostedPrinter extends EventEmitter {
-  constructor(settings, { labelaryUrl, savePath, files, waiting }) {
+  constructor(settings, { labelaryUrl, savePath, files, waiting, storeErrors = () => [] }) {
     super();
     this.setMaxListeners(0); // every request that waits for a label listens
     this.settings = settings;
@@ -43,7 +52,7 @@ class HostedPrinter extends EventEmitter {
     this.labels = []; // newest first
     this.renderErrors = []; // since the labels were last cleared, like the next one
     this.saveErrors = []; // of labels
-    this.settingsError = null; // until they are saved
+    this.storeErrors = storeErrors; // returns why settings, stored files and waiting labels are not saved
     this.heldPort = null; // of a new printer, see held-port.js
     this.lastChange = Promise.resolve(); // of the settings, see _inTurn()
     this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath, files, waiting });
@@ -75,12 +84,12 @@ class HostedPrinter extends EventEmitter {
   }
 
   /**
-   * The same, with printing: whether a copy is being printed, which ~JA does not stop. saveErrors tells why labels
-   * and settings were not saved, if there are any.
+   * The same, with printing: whether a copy is being printed, which ~JA does not stop. saveErrors tells why
+   * something was not saved, if there is any.
    */
   get currentStatus() {
-    const { printStatus, virtual, settingsError } = this;
-    const saveErrors = settingsError ? [settingsError, ...this.saveErrors] : this.saveErrors;
+    const { printStatus, virtual } = this;
+    const saveErrors = [...this.storeErrors(), ...this.saveErrors];
     return { ...printStatus, printing: virtual.printing !== null, ...(saveErrors.length && { saveErrors }) };
   }
 
@@ -106,13 +115,18 @@ class HostedPrinter extends EventEmitter {
   }
 
   /**
-   * Change settings. Others than those a client may change are ignored. Changes nothing if one is not valid, or if
+   * Change settings. Those that a client may only read are ignored. Changes nothing if one is not valid, or if
    * the printer is on and cannot listen at its new address. A profile also changes the settings that it has, unless
    * they are given. onChange gets the changes and all settings before them.
    */
   configure(changes, onChange = (...change) => this.emit('configured', ...change)) {
-    const known = Object.fromEntries(CONFIGURABLE.map((key) => [key, changes?.[key]]));
-    const read = () => refuseInvalid(() => parseSettings(known, this.settings, { accepted: this.loaded }));
+    const given = withNewNames(changes ?? {});
+    const known = Object.fromEntries(CONFIGURABLE.map((key) => [key, given[key]]));
+    const read = () => {
+      const all = [...CONFIGURABLE, ...Object.keys(this.settings)]; // an older version may have saved others
+      this._refuse(400, findUnknown(Object.keys(given), all));
+      return refuseInvalid(() => parseSettings(known, this.settings, { accepted: this.loaded }));
+    };
     return this._change(read, onChange);
   }
 
@@ -317,12 +331,12 @@ class HostedPrinter extends EventEmitter {
     this._message('notification', { text, type, timestamp: Date.now() });
   }
 
-  _addLabel({ id, zpl, image, width, height, density, queued, started, finished }) {
+  _addLabel({ id, zpl, fields, image, width, height, queued, started, finished }) {
     const label = {
       id,
       image: `data:image/png;base64,${image.toString('base64')}`,
       zpl,
-      fields: fields(zpl, density),
+      fields,
       timestamp: new Date(finished).toISOString(),
       queuedAt: new Date(queued).toISOString(),
       startedAt: new Date(started).toISOString(),

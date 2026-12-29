@@ -160,6 +160,8 @@ export default [
       j: { name: 'j', text: '`L` left, `C` centre, `R` right, `J` both edges.' },
       i: { name: 'i', text: 'Indent of all lines but the first, in dots.' },
       br: { name: '\\&', text: 'Starts a new line in the text.' },
+      hy: { name: '\\-', text: 'Where a word can be divided. The hyphen is only printed there.' },
+      bs: { name: '\\\\', text: 'Prints one backslash.' },
     },
     steps: [
       {
@@ -199,6 +201,7 @@ export default [
       o: { name: 'o', text: 'Orientation: `N`, `R`, `I` or `B`.' },
       w: { name: 'w', text: 'Width of the block in dots.' },
       h: { name: 'h', text: 'Height of the block in dots. Lines below it are not printed.' },
+      lt: { name: '<<>', text: 'Prints `<`. Other text between `<` and `>` is not printed.' },
     },
     steps: [
       {

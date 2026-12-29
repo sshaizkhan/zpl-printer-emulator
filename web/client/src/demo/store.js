@@ -1,7 +1,7 @@
 import { defaults } from '../../../../core';
 
 const forget = () => {};
-const nothing = { load: () => [], save: forget, remove: forget };
+const nothing = { load: () => [], save: forget, remove: forget, errorOf: forget };
 
 /** Replaces web/server/config-store.js. It keeps nothing, so every visit starts with a new printer. */
 export default {

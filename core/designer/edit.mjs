@@ -23,7 +23,6 @@ import { slotToken } from './slots.mjs';
 const DATA = /^(?:F[DV]|SN)$/;
 const BARCODE = /^B[^Y]$/;
 const LENGTHS = /^(?:PW|LL)$/;
-const NUMERIC = /^B[E8U912KR]$/; // barcodes
 
 const apply = (zpl, edits) => replaceWithOffsets(zpl, edits).text;
 
@@ -73,8 +72,12 @@ export const addCommand = insertInField;
 /** Replace a command of a field by other ZPL. */
 export const replaceCommand = (zpl, token, text) => apply(zpl, [{ ...token, text }]);
 
-/** Move fields. moves: [{ field, dx, dy }] in dots. Those that move equally far keep their distances at the edge. */
-export function moveFields(zpl, moves) {
+/**
+ * Move fields. moves: [{ field, dx, dy }] in dots. Those that move equally far keep their distances at the edge. A
+ * coordinate with a variable gets its number later, so only one that a person has typed (isTyped) replaces it.
+ */
+export function moveFields(zpl, all) {
+  const moves = all.filter(({ field }) => !field.isFixed);
   // How far they can go before the first one would leave the label
   const limits = { x: new Map(), y: new Map() };
   for (const { field, dx, dy } of moves) {
@@ -83,13 +86,17 @@ export function moveFields(zpl, moves) {
   }
   return apply(
     zpl,
-    moves.map(({ field, dx, dy }) => {
+    moves.map(({ field, dx, dy, isTyped }) => {
       const token = field.tokens.findLast(({ code }) => /^F[OT]$/.test(code));
-      const [, , ...rest] = token ? parametersOf([token], token.code) : [];
+      const [oldX, oldY, ...rest] = token ? parametersOf([token], token.code) : [];
       const { unit } = token ?? field.tokens[0];
-      const [x, y] = [field.x + limits.x.get(dx), field.y + limits.y.get(dy)].map((value) =>
-        inUnit(Math.max(value, 0), unit)
-      );
+      const [x, y] = [
+        [oldX, dx, field.x + limits.x.get(dx)],
+        [oldY, dy, field.y + limits.y.get(dy)],
+      ].map(([old, by, dots]) => {
+        const stays = old && (Number.isNaN(parseFloat(old)) ? !isTyped || !by : !by);
+        return stays ? old : inUnit(Math.max(dots, 0), unit);
+      });
       const text = `${token?.name ?? '^FO'}${[x, y, ...rest].join(',')}`;
       return token ? { ...token, text } : { start: field.start, end: field.start, text };
     })
@@ -244,7 +251,8 @@ function addAtEnd(zpl, label, parts) {
 /** Add a new field at the end of a label. x and y are its place on the label, and all lengths are in dots. */
 export function addField(zpl, label, commands, { x, y }) {
   const [left, top] = [x, y].map((value, i) => Math.max(value - label.settings.LH[i], 0));
-  const text = `^FO${left},${top}${commands}`;
+  const justified = label.settings.FW[1] === '0' ? '' : ',0'; // else it would end where it is put
+  const text = `^FO${left},${top}${justified}${commands}`;
   return addAtEnd(zpl, label, [{ text, settings: afterLabel(label.settings), codes: ['MU'] }]);
 }
 
@@ -466,9 +474,7 @@ export function changeBarcode(zpl, field, code, { delimiters = DELIMITERS } = {}
   const edits = [{ ...token, text: `^${code}${join(parameters)}` }];
   if (data) {
     const content = token.code === 'BQ' ? data.parameters.replace(QR_PREFIX, '') : data.parameters;
-    const isKept =
-      variablesOf(content, delimiters).length > 0 ||
-      (code === 'B3' ? /^[\dA-Z\-. $/+%]*$/ : NUMERIC.test(code) ? /^$/ : /./).test(content);
+    const isKept = variablesOf(content, delimiters).length > 0 || (next.holds?.(content) ?? content !== '');
     edits.push({ ...data, text: `^FD${code === 'BQ' ? 'QA,' : ''}${isKept ? content : next.sample}` });
   }
   return apply(zpl, edits);

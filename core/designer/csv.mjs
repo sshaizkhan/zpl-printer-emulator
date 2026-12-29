@@ -7,10 +7,14 @@ function separatorOf(text) {
   return [',', ';', '\t', '|'].reduce((best, separator) => (count(separator) > count(best) ? separator : best));
 }
 
-/** Read CSV with the names of its columns in the first row. Returns { columns, rows }, all of them texts. */
+/**
+ * Read CSV with the names of its columns in the first row, after a line such as sep=; for Excel, if there is one.
+ * Returns { columns, rows }, all of them texts.
+ */
 export function parseCsv(csv) {
-  const text = csv.replace(/^\uFEFF/, '');
-  const separator = separatorOf(text);
+  const [start, told] = /^\uFEFF?(?:"?sep=([^\w\r\n])"?[^\S\t\n]*(?:\n|$))?/i.exec(csv);
+  const text = csv.slice(start.length);
+  const separator = told ?? separatorOf(text);
   const lines = [[]];
   let value = '';
   let isQuoted = false;

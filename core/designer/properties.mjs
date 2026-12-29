@@ -2,8 +2,8 @@
 import { BARCODES, DATABAR_TYPES, isTurnable, sampleOfDatabar } from './barcodes.mjs';
 import * as edit from './edit.mjs';
 import { LIMITS, resizeGraphicField, sizeOfGraphicField } from './image.mjs';
-import { nextSlot, openSlot } from './slots.mjs';
-import { barcodeOf, boxStyle, correctionOf, lengthsOf, parametersOf } from './parse.mjs';
+import { describeSlot, nextSlot, openSlot, slotName } from './slots.mjs';
+import { barcodeOf, boxStyle, correctionOf, isRecall, lengthsOf, parametersOf } from './parse.mjs';
 
 export const FONTS = [
   ['0', '0: smooth, any size'],
@@ -109,7 +109,8 @@ const POSITION = ['x', 'y'].map((axis) => ({
   type: 'length',
   min: 0,
   get: (field) => field[axis],
-  set: (zpl, field, value) => edit.moveFields(zpl, [{ field, dx: 0, dy: 0, [`d${axis}`]: value - field[axis] }]),
+  set: (zpl, field, value) =>
+    edit.moveFields(zpl, [{ field, dx: 0, dy: 0, [`d${axis}`]: value - field[axis], isTyped: true }]),
 }));
 
 const CONTENT = {
@@ -469,6 +470,16 @@ export function stretchOf(field, handle, { dx, dy, drawn }) {
   return [factor, factor];
 }
 
+// The values that a label gives to the format that a field recalls
+const givenProperties = ({ given }) =>
+  given.map(({ field, prompt }, i) => ({
+    ...CONTENT,
+    id: `value${i}`,
+    label: `${describeSlot({ ...field.slot, prompt })} (${slotName(field.slot.number)})`,
+    get: (_, delimiters) => CONTENT.get(field, delimiters),
+    set: (zpl, _, value, options) => CONTENT.set(zpl, field, value, options),
+  }));
+
 /**
  * The properties of a field. Each is { id, label, type, get, set }, with options, min and max where they apply:
  * - type: content, text, length (in dots), number, select, buttons or toggle
@@ -479,6 +490,8 @@ export function stretchOf(field, handle, { dx, dy, drawn }) {
  * - waits: whether it takes so long that it should wait until the whole value is typed
  */
 export function propertiesOf(field) {
+  if (isRecall(field)) return givenProperties(field);
+  if (field.isFixed) return [{ ...CONTENT, label: 'Value' }, SLOT_NUMBER];
   if (field.kind === 'text') return [...POSITION, ...textProperties(field), REVERSED];
   if (field.kind === 'symbol') return [...POSITION, ...SYMBOL, REVERSED];
   if (field.kind === 'barcode') return [...POSITION, ...barcodeProperties(field)];
@@ -488,6 +501,7 @@ export function propertiesOf(field) {
 
 /** The handles for resizing a field: e on the right, s at the bottom, and se in the corner. */
 export function handlesOf(field) {
+  if (field.isFixed) return [];
   if (field.kind === 'text') {
     if (has(field, 'TB')) return ['e', 's'];
     return has(field, 'FB') ? ['e', 'se'] : ['se'];

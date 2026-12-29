@@ -60,7 +60,7 @@ The same actions are available for the first printer without its ID: `/api/confi
 
 Requests with JSON need the header `Content-Type: application/json`, or the answer is 400. Those that need no data, such as `roll`, work without a body.
 
-Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. Connections stay open too, and what they have sent is printed. A move to an address that works is like switching the printer off and on: it closes connections, and discards what it has received over TCP and not handled yet. `config` returns 400 when a [setting](#settings) is not valid, such as `{"unit":"mm"}`, or when a label of this size cannot be printed. `error` tells what is possible, and no setting is changed.
+Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. Connections stay open too, and what they have sent is printed. A move to an address that works is like switching the printer off and on: it closes connections, and discards what it has received over TCP and not handled yet. `config` returns 400 when there is no such [setting](#settings), when one is not valid, such as `{"unit":"mm"}`, or when a label of this size cannot be printed. `error` tells what is possible, and no setting is changed.
 
 ## Send ZPL
 
@@ -72,7 +72,7 @@ Text that is pasted in the web app is only changed where `\n` or `\r` is before 
 
 A printer only reads texts as UTF-8 after `^CI28`. Without it, each byte is a character of code page 850, so `Café` is printed as `Caf├®`. The emulator does the same, and [`fields`](#labels) has these characters too. A notification tells so, and so does the [check](#check-zpl). To print the text as it was meant, put `^CI28` after `^XA`.
 
-The other character sets of `^CI` count as well. Barcodes are not concerned: they contain the bytes, which scanners read as UTF-8.
+The other character sets of `^CI` count as well. Barcodes are not concerned: they contain the bytes, which scanners read as UTF-8. This also counts for Code 128 (`^BC`), except in the modes `D` and `U`.
 
 ## Check ZPL
 
@@ -98,7 +98,7 @@ curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @la
 }
 ```
 
-`problems` follows the order of the ZPL, has at most 100 entries, and is empty when nothing was found.
+`problems` follows the order of the ZPL, and is empty when nothing was found. If there are more than 100, warnings are left out before errors. One more entry at the end then tells how many are missing, also as numbers in `omitted`: `{ "error": 0, "warning": 52, "info": 0 }`.
 
 - `severity` is `error` when something is not printed or not a command, `warning` when it probably prints something else than meant, and `info` for what is good to know.
 - `command` is the command it is about, or `null` for text that belongs to none.
@@ -148,8 +148,8 @@ Each label has an `id`, `zpl` (its source, including the stored formats and grap
 ```
 
 - `type` is `text` or the kind of barcode, such as `code128`, `ean13`, `qrcode` or `datamatrix`.
-- `data` is decoded from the ZPL, not [read from the image](#read-the-barcodes). A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`) is listed. A `~` ends the data, as on a printer, unless it is written as `_7E` with `^FH`.
-- `x` and `y` are the values of `^FO` or `^FT`, in dots, also with `^MUM` and `^MUI`.
+- `data` is decoded from the ZPL, not [read from the image](#read-the-barcodes). A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`), or puts into another field (`^FE`), is listed. A `~` ends the data, as on a printer, unless it is written as `_7E` with `^FH`. A barcode that [could not be printed](#data-that-a-barcode-cannot-have) is missing.
+- `x` and `y` are the values of `^FO` or `^FT`, in dots, also with `^MUM` and `^MUI`. For a `^FT` without a coordinate they tell where the field goes on after the last one, and for a PDF417 with `^FM` they are its first position.
 
 Two filters work for `labels` and `labels/wait`. A label must match both if both are given:
 
@@ -170,7 +170,11 @@ After `timeout` milliseconds (default 10000, at most 60000) it returns 408 and w
 { "error": "0 of 2 matching labels after 5000 ms", "found": 0, "printed": 1, "renderErrors": [], "waiting": 1, "heldBy": ["zplPaperOut"], "reason": "paper out" }
 ```
 
-`printed` counts all labels, so `printed` above `found` means that labels arrived but did not match. `renderErrors` lists since the labels were last cleared what could not be rendered, and labels that miss their `^XA` or `^XZ`.
+`printed` counts all labels, so `printed` above `found` means that labels arrived but did not match. `renderErrors` lists since the labels were last cleared what could not be rendered, also a single [barcode](#data-that-a-barcode-cannot-have), and labels that miss their `^XA` or `^XZ`.
+
+### Data that a barcode cannot have
+
+A barcode whose data does not suit it, such as an EAN-13 (`^BE`) with letters, is left out. The rest of the label is printed and counts, and `renderErrors` and a notification tell which barcode is missing and why. The [check](#check-zpl) reports it as an error. A label with nothing else, or with more than 50 of them, is not printed. A real printer can print such a barcode with other data instead.
 
 ### Read the barcodes
 
@@ -246,7 +250,7 @@ While a fault is set, the printer accepts labels but does not print them. `/api/
 
 `saveErrors` is there when labels could not be saved to disk, for example because the folder is not writable. It lists the reasons since the labels were last cleared, the newest first. They are also in the log of the server, and as `not-saved` in the [diagnostics](#diagnostics). `print` does not fail then, because the label is printed.
 
-It also has a reason that starts with `Settings not saved`, for every printer, for as long as the settings file cannot be written. The settings count, but are lost when the emulator is restarted.
+It also has a reason that starts with `Settings not saved`, for every printer, for as long as the settings file cannot be written. The settings count, but are lost when the emulator is restarted. The same goes for `Waiting labels not saved` and `Stored files not saved`, which is about [stored formats and graphics](#stored-formats-and-graphics). These two are tried again every few seconds, and before the emulator stops. In headless mode, they are only in the log.
 
 Waiting labels survive a restart of the emulator, also in headless mode: they still wait if the fault is still set, and are printed otherwise. They are kept in the folder `waiting-labels` beside the settings file. If the emulator is killed while it prints them, the labels of the last moment are printed again, which can be 25 or more at full speed: what is left is only saved a few times a second.
 
@@ -476,7 +480,7 @@ All three commands stay for later labels, until other ZPL changes them, the size
 
 `^LH`, `^LS`, `^PO`, `^PM`, `^LR`, `^CI`, `^FW`, `^CF`, `^BY`, `^CW` and `^PW` also count for the labels after them, as on a printer. What a label needs of them, and does not set itself, is written into its `zpl`: after `^XA^LH50,40^XZ`, the next one starts with `^XA^LH50,40`. A `^BY` that no barcode of the label uses is left out, for example.
 
-- `^JUS` saves these settings, the length, the speed and the print mode. `^JUR` goes back to what was saved, and `^JUF` to the start.
+- `^JUS` saves these settings, the length, the speed and the print mode. `^JUR` goes back to what was saved, and `^JUF` to the start. Each counts at its place in the label, so what comes after `^JUS` is not saved.
 - `~JR` resets the printer: it goes back to what was saved, or to the start, cancels the waiting labels and deletes the files on `R:`. Faults and a pause stay.
 - All of it is lost when the emulator is restarted, also what was saved.
 
@@ -512,7 +516,7 @@ Simulated faults are `true` or `false`:
 - **Reported by `~HS`:** `zplPaperOut`, `zplPrinterPaused`, `zplHeadOpen`, `zplRibbonOut`, `zplHeadTooHot`
 - **Not reported by any command:** `zplPaperJam`, `zplCutterFault`, `zplMotorOverheat`, `zplRewindFault`
 - **Errors reported by `~HQES`:** `hqesMediaOut`, `hqesRibbonOut`, `hqesHeadOpen`, `hqesCutterFault`, `hqesPrintheadOverTemp`, `hqesMotorOverTemp`, `hqesBadPrintheadElement`, `hqesPrintheadDetectionError`
-- **Warnings reported by `~HQES`:** `hqesMediaNearEnd`, `hqesRibbonNearEnd`, `hqesReplacePrinthead`, `hqesCleanPrinthead`
+- **Warnings reported by `~HQES`:** `hqesMediaNearEnd`, `hqesNeedToCalibrateMedia` (`hqesRibbonNearEnd` up to version 6.17, which still works), `hqesReplacePrinthead`, `hqesCleanPrinthead`
 
 All of them stop printing, except `hqesBadPrintheadElement`, `hqesPrintheadDetectionError` and the warnings. `~HQES` also reports `zplPrinterPaused`. Apart from that, `~HS` and `~HQES` report only their own settings: to simulate paper out for both, set `zplPaperOut` and `hqesMediaOut`.
 

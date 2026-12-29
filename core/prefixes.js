@@ -125,7 +125,8 @@ class Translation {
       return end;
     }
 
-    const parameters = this.parameters(text.slice(from, end), isComment ? 0 : (HEADERS[code] ?? Infinity));
+    const escape = code === 'BX' ? '~' : null; // it can be a parameter of this one
+    const parameters = this.parameters(text.slice(from, end), isComment ? 0 : (HEADERS[code] ?? Infinity), escape);
     const [header, ...bytes] = BINARY.exec(name + parameters) ?? [];
     if (header) {
       const binary = start + header.length;
@@ -169,11 +170,12 @@ class Translation {
   }
 
   // Elsewhere, a space takes their place. delimiters is how many can follow.
-  parameters(text, delimiters) {
+  parameters(text, delimiters, kept) {
     const { current } = this.prefixes;
     if (isUsual(current)) return text;
     let left = delimiters;
     return text.replace(/\S/g, (character) => {
+      if (character === kept) return character;
       if (character === current.CD && left > 0) {
         left--;
         return ',';

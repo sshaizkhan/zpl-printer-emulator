@@ -1,10 +1,12 @@
 /**
  * Draws barcodes like a printer where Labelize does not: the text below or above some of them, the digits below small
- * EAN-13, EAN-8 and UPC-A, the check digit of some UPC-E, and the distances between the bars of POSTNET, PLANET and
- * Plessey.
+ * EAN-13, EAN-8 and UPC-A, the check digit of some UPC-E, the distances between the bars of POSTNET, PLANET and Plessey,
+ * and the text of Code 128 in another font or with characters that are not ASCII.
  */
+const { modeOf } = require('./code128');
 const { fields } = require('./fields');
 const { columnsOf, combine, readInk, readRows, trim } = require('./raster');
+const { checkDigit } = require('./retail-digits');
 const { barsOf, checkDigitOf, codeOf, withDigits } = require('./upc-e');
 
 const MARGIN = 160; // dots, room for what is above and beside the bars
@@ -18,6 +20,7 @@ const TEXT_PARAMETERS = {
   8: [2, 3], // EAN-8
   9: [2, 3], // UPC-E
   A: [2, 3], // Code 93
+  C: [2, 3], // Code 128
   E: [2, 3], // EAN-13
   K: [3, 4], // Codabar
   P: [3, 4], // Plessey
@@ -25,7 +28,7 @@ const TEXT_PARAMETERS = {
   U: [2, 3], // UPC-A
   Z: [2, 3], // postal
 };
-const HAS_TEXT = { 1: 'Y', 8: 'Y', 9: 'Y', A: 'Y', E: 'Y', K: 'Y', P: 'Y', S: 'Y', U: 'Y' }; // without the parameter
+const HAS_TEXT = { 1: 'Y', 8: 'Y', 9: 'Y', A: 'Y', C: 'Y', E: 'Y', K: 'Y', P: 'Y', S: 'Y', U: 'Y' }; // without the parameter
 const IS_ABOVE = { S: 'Y' };
 
 // Where each digit below a barcode starts, in modules from the first bar, and all of them in groups of equal distance:
@@ -63,6 +66,25 @@ function withCheckDigits(text, characters, ...highest) {
 
 const CODE_93 = `${DIGITS}ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%&'()`;
 const CODE_11 = `${DIGITS}-`;
+
+// The text of a Code 128 without characters of subset A, with the digits that a printer adds
+function textOfCode128(values, data) {
+  const mode = modeOf(values.join());
+  const text = data.replace(/[\0-\x1f]/g, '');
+  if (mode === 'U') {
+    const digits = text.replace(/\D/g, '').slice(0, 19).padEnd(19, '0');
+    return digits + checkDigit(digits);
+  }
+  if (mode === 'D') {
+    // The check digit of an SSCC (00) or a GTIN (01) at the start
+    return data
+      .replace(/^([( ]*0[) ]*(?:0(?:[) ]*\d){17}|1(?:[) ]*\d){13})[) ]*)\d/, (_, before) => {
+        return before + checkDigit(before.replace(/\D/g, '').slice(2));
+      })
+      .replace(/[\0-\x1f]/g, '');
+  }
+  return isYes(values[4]) && /^\d+$/.test(text) ? text + checkDigit(text) : text;
+}
 
 /** The text of a barcode: { text, mark }. mark is the sign at the start and at the end of it. */
 function textOf(type, values, data) {
@@ -167,6 +189,9 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
     const code = zpl.replace(/\^B([^Y])[^^~]*/i, `${before && `^MUD,1,1${before}${unit}`}^B$1${upright}`);
     return draw(`^FO${position}${unit}${code}`);
   }
+  const [found] = fields(`^XA${field}^XZ`);
+  const font = [...field.matchAll(/\^A[A-Z\d@][^^~]*/gi)].at(-1)?.[0];
+  if (type === 'C' && (/>[479]/.test(field) || !(font || /[^\0-\x7f]/.test(found?.data)))) return null;
   const image = drawWith('N');
   let bars = readInk(image)?.rows;
   if (!bars) return null;
@@ -183,11 +208,11 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
   } else if (isPostal && !hasText) return null;
   const [length, thickness] = [bars[0].length, bars.length];
 
-  const [found] = fields(`^XA${field}^XZ`);
   const pictures = [{ rows: bars, left: 0, top: 0 }];
   const text = hasText && found?.data;
   if (text) {
-    if (isMail) pictures.push(drawMailText(formatIntelligentMail(text)));
+    if (type === 'C') pictures.push(drawWithFont(textOfCode128(values, text)));
+    else if (isMail) pictures.push(drawMailText(formatIntelligentMail(text)));
     else if (type === 'S' && isAbove) pictures.push(...drawExtensionText(text));
     else pictures.push(...drawText(textOf(type, values, text)));
   }
@@ -197,7 +222,7 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
   function drawText({ text, mark }) {
     // Zeros beside the places of the marks tell where these are
     const shown = mark ? `0 ${text} 0` : text;
-    const data = [...shown].map((letter) => (/[\w |.-]/.test(letter) ? letter : toHex(letter))).join('');
+    const data = toCodes(shown.replaceAll('>', '>0'));
     const height = 10;
     const code = `^FO0,${isAbove ? TEXT_ROOM : 0}^BY${module}^BCN,${height},Y,${isAbove ? 'Y' : 'N'},N^FH_^FD${data}`;
     const drawn = draw(code, TEXT_ROOM + height);
@@ -224,6 +249,22 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
         top: top + ink.top + ink.rows.length - sign.length,
       })),
     ];
+  }
+
+  // In the font of ^A, which starts at the first bar, or in the usual one, which is in the middle
+  function drawWithFont(text) {
+    const upright = font?.replace(/^(\^A.)\s*[A-Z]?/i, '$1N') ?? `^MUD,1,1^AAN,${9 * module},${5 * module}`;
+    const write = (block, data) =>
+      readInk(draw(`^FO${TEXT_ROOM},${TEXT_ROOM}${unit}${upright}^CI28${block}^FH^FD${data}`));
+    const written = write('', toCodes(text));
+    if (!written) return null;
+    const left = font ? written.left - TEXT_ROOM : Math.round((length - written.rows[0].length) / 2);
+    let top = thickness + 6;
+    if (isAbove) {
+      const [one, two] = ['0', '0\\&0'].map((lines) => write('^FB999,2', lines)?.rows.length);
+      top = one - two - 8; // the height of the font
+    }
+    return { rows: written.rows, left, top: top + written.top - TEXT_ROOM };
   }
 
   // In a small font, which starts at the first bar
@@ -339,7 +380,8 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
   }
 }
 
-const toHex = (letter) =>
-  letter === '>' ? '>0' : [...Buffer.from(letter)].map((byte) => `_${byte.toString(16).padStart(2, '0')}`).join('');
+// For ^FH
+const toCodes = (text) =>
+  text.replace(/[^A-Za-z\d |.-]+/g, (letters) => `_${Buffer.from(letters).toString('hex').match(/../g).join('_')}`);
 
 module.exports = { drawBarcode };

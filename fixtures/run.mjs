@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
 const require = createRequire(new URL('../core/index.js', import.meta.url));
-const { VirtualPrinter, defaults, fields } = require('./index.js');
+const { VirtualPrinter, defaults } = require('./index.js');
 const { loadZxing } = require('./zxing.js');
 const { PNG } = require('pngjs');
 
@@ -111,10 +111,9 @@ export async function runCase(fixture, { update = false } = {}) {
     if (fixture.query) check('reply', printer.reply, wanted.reply);
     check('number of labels', images.length, wanted.labels.length);
 
-    for (const [i, { zpl, image }] of images.entries()) {
+    for (const [i, { fields: printed, image }] of images.entries()) {
       const { texts, barcodes = [], reference } = wanted.labels[i] ?? {};
       const checkLabel = (what, ...values) => check(`${what} of label ${i + 1}`, ...values);
-      const printed = fields(zpl);
       const sent = printed.filter(({ type }) => type !== 'text').map(({ type, data }) => ({ type, data }));
       const decoded = await decode(PNG.sync.read(Buffer.from(image)));
       labels.push({ barcodes: sent, decoded });

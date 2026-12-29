@@ -10,7 +10,7 @@
  * when the scenario was started: printed is a number of labels, and after a time in milliseconds.
  */
 const { errors, status, warnings } = require('./flags.json');
-const { LIMITS } = require('./settings');
+const { LIMITS, withNewNames } = require('./settings');
 
 const VERSION = 1;
 const MAX_STEPS = 100;
@@ -34,7 +34,7 @@ function describeProblem(step) {
   const range = TRIGGERS[trigger];
   if (!isWithin(step[trigger], range)) return `"${trigger}" must be a whole number from ${range.join(' to ')}`;
   if (!isObject(step.set) || !Object.keys(step.set).length) return '"set" must have the faults to change';
-  for (const [key, value] of Object.entries(step.set)) {
+  for (const [key, value] of Object.entries(withNewNames(step.set))) {
     if (Object.hasOwn(NUMBERS, key)) {
       if (!isWithin(value, NUMBERS[key])) return `"${key}" must be a whole number from ${NUMBERS[key].join(' to ')}`;
     } else if (FLAGS.includes(key) || key === 'tcpNoReply') {
@@ -115,7 +115,7 @@ class Scenario {
     const { set } = this.steps[this.doneAt.length];
     this.doneAt.push(this.clock.now());
     this._next();
-    this.change(set);
+    this.change(withNewNames(set));
   }
 }
 

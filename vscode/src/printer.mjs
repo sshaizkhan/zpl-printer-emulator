@@ -12,9 +12,9 @@ export class Printer {
     this.lastId = 0;
   }
 
-  /** Resolves to { labels, errors, isCut }, see print.mjs */
-  print(zpl, settings) {
-    return this.#run('print', zpl, settings);
+  /** See print.mjs */
+  print(zpl, settings, maxLabels) {
+    return this.#run('print', zpl, settings, maxLabels);
   }
 
   /** Resolves to the problems of core/check */
@@ -26,12 +26,12 @@ export class Printer {
     this.#stop(new Error('The printer was stopped'));
   }
 
-  #run(task, zpl, settings) {
+  #run(task, ...values) {
     this.worker ??= this.#start();
     const id = ++this.lastId;
     return new Promise((resolve, reject) => {
       this.tasks.set(id, { resolve, reject });
-      this.worker.postMessage({ id, task, zpl, settings });
+      this.worker.postMessage({ id, task, values });
       this.#watch();
     });
   }

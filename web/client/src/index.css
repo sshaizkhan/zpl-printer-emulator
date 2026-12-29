@@ -177,8 +177,16 @@
   .designer-inspector {
     @apply flex-none border-t border-line bg-surface;
   }
-  .designer-zpl {
+  .designer-zpl,
+  .designer-zpl-button {
     @apply hidden;
+  }
+  /* The text has a line of its own where there is no room beside the buttons */
+  .designer-status {
+    @apply flex flex-none flex-wrap items-center gap-x-1 border-t border-line bg-surface px-2 py-1 text-xs text-muted;
+  }
+  .designer-status-text {
+    @apply flex h-6 w-full min-w-0 items-center gap-2 px-1;
   }
   @container (min-width: 720px) {
     .designer-body {
@@ -204,6 +212,9 @@
     .designer-zpl {
       @apply flex h-[clamp(130px,26cqh,260px)] flex-none border-t border-line bg-surface;
     }
+    .designer-zpl-button {
+      @apply flex;
+    }
   }
   @container (min-width: 960px) {
     .designer-side {
@@ -220,6 +231,11 @@
     }
     .designer-inspector {
       @apply w-72;
+    }
+  }
+  @container (min-width: 1160px) {
+    .designer-status-text:not(.w-full) {
+      @apply w-auto flex-1;
     }
   }
   .designer-handle {

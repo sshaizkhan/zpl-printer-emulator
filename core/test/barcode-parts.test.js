@@ -42,6 +42,30 @@ function barsOf(image, y) {
 const BELOW = [0, 161, 812, 300]; // the bars are from 100 to 159
 const ABOVE = [0, 0, 812, 100];
 
+test('the text of Code 128 is in the font of ^A, turned like the barcode', async () => {
+  const field = '^FO100,100^BY2^A0N,60^BC';
+  await assertInk(`${field}N,60,Y^FD12345^FS`, [100, 100, 279, 211]);
+  await assertInk(`${field}N,60,Y,Y^FD12345^FS`, [100, 32, 279, 159]);
+  await assertInk(`${field}R,60,Y^FD12345^FS`, [48, 100, 159, 279]);
+  await assertInk(`${field}N,60,Y^FD>;123456^FS`, [100, 100, 270, 211]);
+  await assertInk('^FO100,100^BY2^CF0,60^BCN,60,Y^FD12345^FS', [100, 100, 279, 179]); // ^CF does not count
+});
+
+test('what is left out of ^BX, ^BF and ^B7 follows from ^BY and the data', async () => {
+  for (const [field, width, height] of [
+    ['^BY2,3,100^BX?,,200^FDHELLO', 96, 96],
+    ['^BY2,3,100^BX?,0,200^FDHELLO', 96, 96],
+    ['^MUM^BY0.25,3,12.5^BX?,,200^FDHELLO^MUD', 96, 96],
+    ['^BX?,4,200^FDHELLO', 48, 48],
+    ['^BY2,3,100^BF?^FDHELLO', 76, 99],
+    ['^BY2^B7?,8,5^FDABC123 xyz ABC123 xyz', 274, 160],
+    ['^BY2^B7?,8,5,4^FDABC123 xyz ABC123 xyz', 274, 160],
+  ]) {
+    await assertInk(`^FO100,100${field.replace('?', 'N')}^FS`, [100, 100, 99 + width, 99 + height]);
+    await assertInk(`^FO100,100${field.replace('?', 'B')}^FS`, [100, 100, 99 + height, 99 + width]);
+  }
+});
+
 // All positions are as measured with Labelary
 test('the text of Codabar, Code 11 and Code 93 has the start and stop characters', async () => {
   await assertInk('^FO300,300^BY2^BKN,N,60,Y^FD123456^FS', [300, 300, 497, 379]);

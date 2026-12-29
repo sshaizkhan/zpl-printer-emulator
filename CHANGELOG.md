@@ -155,6 +155,34 @@
 - Designer: a new format field gets a number that no other label of the design has. Both had the same value.
 - Designer: labels with more than 1000 elements are drawn completely. The designer drew them again and again, without end.
 - Designer: a table that was too large to be kept is kept as soon as there is room for it, for example when another label is closed.
+- An error in ZPL is no longer left out of the [check](docs/api.md#check-zpl) when more than 100 warnings come before it, so the GitHub Action and GitLab CI fail then. If there are more than 100 problems, it tells how many are missing.
+- What commands such as `~HS` in an HTTP `POST` to the printer port reply is now in `response` of the answer. It followed the answer before, so the next request over the same connection failed.
+- Waiting labels, and what is stored on `E:`, are tried again when they cannot be saved, for example on a full disk, and at the latest when the emulator stops. `saveErrors` in [`/api/status`](docs/api.md#faults-and-waiting-labels) names them until then. Only the log did, and they were lost.
+- The README tells how to install the Java and the .NET client from a copy of the repository. They are not on Maven Central and NuGet yet.
+- VS Code: "Save PNG" saves up to 500 labels, and not only 50. It tells which labels cannot be printed, and the others keep their numbers.
+- A misspelled [setting](docs/api.md#settings), such as `zplPaperout`, is refused with its name, and so is an empty name of a printer. The answer was `success`, and nothing had changed.
+- The warning "Need to Calibrate Media" of `~HQES` is set with `hqesNeedToCalibrateMedia`. Its name was `hqesRibbonNearEnd`, which still works, but has nothing to do with the ribbon.
+- `^JUS`, `^JUR` and `^JUF` count at their place in a label: what comes after `^JUS` is not saved, and what comes before `^JUR` is lost.
+- The Docker image gets healthy with an empty `PORT` too.
+- JavaScript client: a timeout can have a fraction, and an address without `http://` is refused with a message that says so. Both told that the emulator cannot be reached.
+- Designer: a resize ends when the button is released, also outside of the canvas or when a touch is cancelled. It could go on later and overwrite other edits, or the label in another tab.
+- Designer: a label that recalls a stored format (`^XF`) is shown filled in, with a format from the same file or from the printer. Select it to change its values.
+- Designer: a file opens with the first label that has something to print, and **Print** works when any of its labels has. Files of printer drivers opened as an empty label that could not be printed.
+- Designer: digits stay when the kind of a barcode changes to one that can have them, each paste is a little further than the one before, and Ctrl + Z works right after a checkbox or a list.
+- Designer: a position with a variable, such as `^FO{{x}},20`, keeps it when the element is moved. New elements are where they are put, also after `^FWN,1`.
+- Designer: tables that Excel saves as Unicode text (UTF-16), or with a first line such as `sep=;`, are read correctly.
+- Designer: in small windows, the variables are below the properties, and the notice about commands that the canvas leaves out can be read. A second finger no longer moves an element.
+- A `_` in the data of a Data Matrix (`^BX`) is printed as it is, unless the command names `_` as the escape character. `PART_123` became other data, and `user_name` lost the label. `~` can be the escape character too.
+- A barcode with data that it cannot have no longer keeps the whole label from printing. It is [left out](docs/api.md#data-that-a-barcode-cannot-have), and an error tells which one and why.
+- Code 128 (`^BC`) takes characters that are not ASCII, as UTF-8.
+- The text of `^BC` has the font of `^A` in the same field. Without a size, the squares of `^BX` and the rows of `^BF` follow from the height of `^BY`, and `^B7` without columns has the shape that Labelary gives it.
+- `^FE` puts the data of numbered fields, or parts of it, into a text or barcode. Stored formats with it printed the marks.
+- Data for a stored format with `^CI28` before it, such as `Café`, is printed as it is written. It got the character set of the format.
+- `^CI3` prints `IJ` and `ij` for `\` and `|`, and the replaced characters of all character sets are also printed in text blocks, where `\\` stands for a backslash.
+- Text blocks are printed as on a printer in more cases: `^FB` indents the lines after the first one, and has the codes `\\` and `\-`. `^TB` prints `<<>` as `<`, and no longer cuts off accents. Both keep several spaces in a row.
+- A `^FT` without `x` or `y` goes on after the last field, also after a barcode or a field with `^FO`. `fields` and the check have the position where it is printed.
+- A field without a position is at the `^LH` also after other fields. It was in the corner of the label.
+- `^FM` places a PDF417 or MicroPDF417, with [its first position](README.md#limitations).
 
 ## 6.16.0
 

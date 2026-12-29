@@ -219,13 +219,31 @@ test('thousands of problems take no longer than their number', async () => {
   const names = Array.from({ length: 10000 }, (_, i) => `^FO9,9^XGR:A${i}.GRF^FS`).join('');
   const start = performance.now();
   const problems = await createPrinter().check(many);
+  assert.deepEqual(problems.at(-1).omitted, { error: 39900, warning: 0, info: 0 });
   assert.deepEqual(
-    problems.map(({ line, column, start: from }) => [line, column, from]),
+    problems.slice(0, 100).map(({ line, column, start: from }) => [line, column, from]),
     Array.from({ length: 100 }, (_, i) => [i + 1, 1, i * 9])
   );
-  assert.equal((await createPrinter().check('^'.repeat(200000))).length, 100);
-  assert.equal((await createPrinter().check(inLabel(names))).length, 100);
+  const last = async (zpl) => (await createPrinter().check(zpl)).at(-1).message;
+  assert.equal(await last('^'.repeat(200000)), 'Only 100 problems are listed. Left out: 199900 errors');
+  assert.equal(await last(inLabel(names)), 'Only 100 problems are listed. Left out: 9900 errors');
   assert.ok(performance.now() - start < 5000);
+});
+
+test('an error is listed however many warnings come before it', async () => {
+  const warnings = (count) => '^XA stray^XZ\n'.repeat(count);
+  const count = (problems, severity) => problems.filter((problem) => problem.severity === severity).length;
+  const all = await createPrinter().check(`${warnings(99)}^XA^F050,50^XZ`);
+  assert.deepEqual([all.length, count(all, 'warning'), all.at(-1).line], [100, 99, 100]);
+
+  const cut = await createPrinter().check(`${warnings(150)}^XA^F050,50^XZ\n${warnings(1)}`);
+  assert.deepEqual([cut.length, count(cut, 'warning'), count(cut, 'error')], [101, 99, 1]);
+  const [error, note] = cut.slice(-2);
+  assert.deepEqual([error.severity, error.line], ['error', 151]);
+  assert.deepEqual(
+    [note.severity, note.message, note.line],
+    ['info', 'Only 100 problems are listed. Left out: 52 warnings', 151]
+  );
 });
 
 test('a PDF417 that is too small for its data is found', async () => {
@@ -301,6 +319,14 @@ test('images without a size, text blocks without a width and odd numbers are fou
   await assertFound(inLabel('^FO9,9^GFA,3,3,2,FFFFFF^FS'), /^warning \^GF 3 bytes cannot be split into rows of 2/);
   await assertFound(inLabel('^FO9,9^A0N,30^FB^FDx^FS'), /^warning \^FB Without a width/);
   await assertFound(inLabel('^FO9,9^B2N,50^FD123^FS'), /^info \^FD The number of digits is odd/);
+});
+
+test('fields without a complete position are checked where they are printed', async () => {
+  const name = '^FO50,100^A0N,40^FDName:^FS';
+  await assertFound(inLabel(`${name}^FT^BCN,50^FD123^FS^FT200^GB9,9,9^FS`));
+  await assertFound(inLabel(`${name}^FT^A0N,40^FD${'x'.repeat(60)}^FS`), /^warning \^FD .*at the right$/);
+  await assertFound(inLabel('^LH20,20^FM50,50,50,200^B7N,5,2,4^FDabc^FS'));
+  await assertFound(inLabel('^FM900,50,50,200^B7N,5,2,4^FDabc^FS'), /^warning \^B7 It starts at x 900/);
 });
 
 test('a label that does not fit on a full drive is an error', async () => {

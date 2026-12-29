@@ -17,6 +17,7 @@ class Printers {
     this.labelaryUrl = labelaryUrl;
     this.list = [];
     this.examples = new ExampleSettings();
+    for (const files of [store.files, store.waiting]) files.onError = (error) => this._tellError(error);
     for (const settings of store.load()) this._host(settings);
   }
 
@@ -32,7 +33,7 @@ class Printers {
 
   /** Add a printer on the first port from 9100 that is free, also of other programs. It is held until the start. */
   async add(requested) {
-    const { name } = refuseInvalid(() => parseSettings({ name: requested ?? undefined }));
+    const { name } = refuseInvalid(() => parseSettings({ name: requested || undefined }));
     const busyPorts = [];
     let held = null;
     for (;;) {
@@ -94,12 +95,15 @@ class Printers {
   }
 
   _host(settings) {
-    const { files, waiting, defaults } = this.store;
+    const { store } = this;
+    const { files, waiting, defaults } = store;
     const printer = new HostedPrinter(settings, {
       labelaryUrl: this.labelaryUrl,
       savePath: defaults.path,
       files: files.load(settings.id),
       waiting: waiting.load(settings.id),
+      storeErrors: () =>
+        [store.saveError, ...[files, waiting].map((lists) => lists.errorOf(settings.id))].filter(Boolean),
     });
     printer.on('message', this.broadcast);
     printer.on('configured', (...change) => this.examples.keep(printer, ...change));
@@ -123,10 +127,11 @@ class Printers {
   _save() {
     const { store, list } = this;
     store.save(list.map((printer) => this.examples.before(printer)));
-    for (const printer of list) printer.settingsError = store.saveError;
-    if (store.saveError) {
-      this.broadcast('notification', { text: store.saveError, type: 'error', timestamp: Date.now() });
-    }
+    if (store.saveError) this._tellError(store.saveError);
+  }
+
+  _tellError(text) {
+    this.broadcast('notification', { text, type: 'error', timestamp: Date.now() });
   }
 
   _listChanged() {

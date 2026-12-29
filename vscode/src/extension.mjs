@@ -7,10 +7,28 @@ import { toPrinter, withSize } from './settings.mjs';
 
 const LANGUAGE = 'zpl';
 const DELAY = 200; // ms after the last change
+const MAX_TOLD = 3; // problems in a message
+const MAX_SAVED = 500; // labels, which must be drawn before the printer counts as hung
 const { Uri, window, workspace } = vscode;
 
 const isZpl = (document) => document?.languageId === LANGUAGE;
 const nameOf = (uri) => uri.path.split('/').at(-1);
+
+const noLabels = ({ message }) => ({ labels: [], failed: [], errors: [message], isCut: false, left: 0 });
+
+// What of the ZPL was not printed, or an empty text
+function describeMissing({ failed, errors, left }) {
+  const known = new Set(failed.map(({ message }) => message));
+  const problems = [
+    ...failed.map(({ number, message }) => `Label ${number} is missing: ${message}`),
+    ...errors.filter((message) => !known.has(message)),
+  ];
+  const more = problems.length > MAX_TOLD ? [`${problems.length - MAX_TOLD} more problems`] : [];
+  const cut = left
+    ? [`${left} more ${left === 1 ? 'label is' : 'labels are'} not saved, because there are too many`]
+    : [];
+  return [...problems.slice(0, MAX_TOLD), ...more, ...cut].join('. ');
+}
 
 class Extension {
   constructor(context) {
@@ -97,9 +115,7 @@ class Extension {
   async show(document) {
     if (!this.preview || document !== this.shown) return;
     const size = this.sizeOf(document);
-    const result = await this.printer
-      .print(document.getText(), toPrinter(size))
-      .catch((err) => ({ labels: [], errors: [err.message], isCut: false }));
+    const result = await this.printer.print(document.getText(), toPrinter(size)).catch(noLabels);
     if (document !== this.shown) return;
     this.preview?.show({ name: nameOf(document.uri), uri: String(document.uri), size, result });
   }
@@ -153,7 +169,10 @@ class Extension {
   }
 
   async saveImages(document) {
-    const { labels, errors } = await this.printer.print(document.getText(), toPrinter(this.sizeOf(document)));
+    const result = await this.printer
+      .print(document.getText(), toPrinter(this.sizeOf(document)), MAX_SAVED)
+      .catch(noLabels);
+    const { labels, failed, errors } = result;
     if (!labels.length) {
       window.showErrorMessage(errors[0] ?? 'This ZPL prints no label');
       return;
@@ -168,7 +187,8 @@ class Extension {
     });
     if (!target) return;
     const path = target.path.replace(/\.png$/i, '');
-    const files = labels.map((_, i) => target.with({ path: `${path}${labels.length > 1 ? `-${i + 1}` : ''}.png` }));
+    const isNumbered = labels.length + failed.length > 1;
+    const files = labels.map(({ number }) => target.with({ path: `${path}${isNumbered ? `-${number}` : ''}.png` }));
     if (files.length > 1) {
       // The dialog has only asked about the name without a number
       const states = await Promise.all(
@@ -186,7 +206,9 @@ class Extension {
     }
     await Promise.all(files.map((file, i) => workspace.fs.writeFile(file, labels[i].image)));
     const what = files.length > 1 ? `${files.length} labels` : nameOf(files[0]);
-    window.setStatusBarMessage(`Saved ${what}`, 5000);
+    const missing = describeMissing(result);
+    if (missing) window.showWarningMessage(`Saved ${what}. ${missing}`);
+    else window.setStatusBarMessage(`Saved ${what}`, 5000);
   }
 }
 

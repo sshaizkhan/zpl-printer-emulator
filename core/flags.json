@@ -21,7 +21,7 @@
     { "key": "hqesPrintheadDetectionError", "label": "Printhead Detection Error", "bit": 7 }
   ],
   "warnings": [
-    { "key": "hqesRibbonNearEnd", "label": "Need to Calibrate Media", "bit": 0 },
+    { "key": "hqesNeedToCalibrateMedia", "label": "Need to Calibrate Media", "bit": 0 },
     { "key": "hqesCleanPrinthead", "label": "Clean Printhead", "bit": 1 },
     { "key": "hqesReplacePrinthead", "label": "Replace Printhead", "bit": 2 },
     { "key": "hqesMediaNearEnd", "label": "Media Near End", "bit": 3 }

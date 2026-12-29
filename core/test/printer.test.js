@@ -11,6 +11,7 @@ const zlib = require('node:zlib');
 const { PNG } = require('pngjs');
 const { VirtualPrinter, defaults, fields, render } = require('..');
 const { checksum } = require('../image-data');
+const { Storage } = require('../storage');
 
 const LABEL = '^XA^FO50,50^A0N,50,50^FDHello^FS^XZ';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -236,6 +237,52 @@ test('field numbers are merged like the documentation says', async () => {
     await merge('^XA^DFA^FS^FO1,1^BCN,9^FN1^FS^XFB^FS^XZ', '^XA^DFB^FS^FO2,2^FN2^FS^XFA^XZ', '^XA^XFA^FN2^FDx^FS^XZ'),
     '^XA^FO1,1^FS^FO2,2^FDx^FS^FS^XZ'
   );
+});
+
+test('^FE puts numbered fields, or parts of them, into the data of others', async () => {
+  const numbered = '^FO1,1^FN1^FDab^FS^FN2^FDXYZ^FS';
+  const print = async (field) => {
+    const printer = createPrinter();
+    await printer.receive(`^XA${numbered}^FO9,9${field}^FS^XZ`);
+    return fields(printed(printer)[0]).at(-1).data;
+  };
+  assert.equal(await print('^A0N,30^FE#^FD#1#-#2#'), 'ab-XYZ');
+  assert.equal(await print('^BCN,60^FE#^FD#1#-#2#'), 'ab-XYZ');
+  assert.equal(await print('^BQN,2,3^FE%^FDQA,%2%/%1%'), 'XYZ/ab');
+  assert.equal(await print('^FE#^FD#2,f,2,1##2,b,1,2#'), 'YYZ');
+  assert.equal(await print('^FE#^FD<#7#> #1# 50#'), '<> ab 50#'); // no field 7, and a mark without a second one
+  assert.equal(await print('^FN3^FE#^FD#1#!^FS^FO9,50^FE#^FD(#3#)'), '(ab!)');
+
+  // Only what has no position is not printed, also in a stored format
+  const printer = createPrinter();
+  await printer.receive('^XA^DFR:E.ZPL^FS^FN1^FS^FO9,9^FE#^FD#1#^FS^XZ^XA^XFR:E.ZPL^FS^FN1^FDab^FS^XZ');
+  await printer.receive(`^XA${numbered}^FO9,9^FE#^FD#1##2#^FS^XZ`);
+  assert.deepEqual(
+    printed(printer).map((zpl) => fields(zpl).map(({ data }) => data)),
+    [['ab'], ['ab', 'abXYZ']]
+  );
+});
+
+test('fields have the text of a block as it is printed', () => {
+  const read = (block, data) => fields(`^XA^FO9,9${block}^FD${data}^FS^XZ`)[0].data;
+  assert.equal(read('^FB300,3', 'C:\\\\dir so\\-ft\\&two\\x'), 'C:\\dir soft\ntwox');
+  assert.equal(read('^TBN,300,99', 'a<<>b<c>\\&d\\-e'), 'a<b\nd\\-e');
+  assert.equal(read('', 'a\\-b<c>'), 'a\\-b<c>');
+});
+
+test('the data of a ^FN is read with the character set that counts where it stands', async () => {
+  const format = '^XA^DFR:C.ZPL^FS^FO50,50^A0N,40^FN1^FS^FO50,99^FN2^FS^XZ';
+  const print = async (data, stored = format) => {
+    const printer = createPrinter();
+    await printer.receive(`${stored}^XA^XFR:C.ZPL^FS${data}^FS^XZ`);
+    return fields(printed(printer)[0]).map((field) => field.data);
+  };
+  assert.deepEqual(await print('^CI28^FN1^FDCafé'), ['Café']);
+  assert.deepEqual(await print('^CI28^FN1^FH^FDCaf_C3_A9'), ['Café']);
+  assert.deepEqual(await print('^CI28^FN1^FDé^FS^CI0^FN2^FH^FD_82'), ['é', 'é']);
+  // What the format prints after such a field still has its own
+  assert.deepEqual(await print('^CI28^FN1^FDé', format.replace('^XZ', '^FO9,9^FH^FD_82^FS^XZ')), ['é', 'é']);
+  assert.deepEqual(await print('^CI28^FN1^FDé', format.replace('^FO', '^CI0^FO')), ['é']); // the set of the format
 });
 
 test('stored graphics are kept until they are deleted', async () => {
@@ -1130,6 +1177,12 @@ test('a format that only changes the size tells what it does', async () => {
     'The print width is now 600 dots',
     'The label length is now 400 dots',
   ]);
+});
+
+test('fields that embed each other do not get longer than a field can be', async () => {
+  const fields = Array.from({ length: 40 }, (_, i) => `^FN${i + 2}^FE#^FD#${i + 1}##${i + 1}#^FS`).join('');
+  const { zpl } = new Storage().process(`^XA^FN1^FDabcdefgh^FS${fields}^FO9,9^FE#^FD#41#^FS^XZ`);
+  assert.equal(/\^FO9,9\^FD([a-h]+)\^FS/.exec(zpl)[1].length, 3072);
 });
 
 test('a port that does not exist is reported', async () => {

@@ -12,7 +12,7 @@ const TOLERANCE = 0.02; // 1200 instead of 1218 dots is no mistake worth telling
 const MEDIA_TYPES = { N: 'continuous', V: 'continuous', Y: 'gap/notch', W: 'gap/notch', A: 'gap/notch', M: 'mark' };
 const SPEEDS = { A: '2', B: '3', C: '4', D: '6', E: '8' }; // inches per second
 const SETTINGS = ['ezpl.media_type', 'media.printmode', 'media.speed']; // those of SGD that ZPL changes
-const COMMANDS = /\^(PW|LL|MN|MU|MM|PR|FS)([^^~]*)/gi;
+const COMMANDS = /\^(PW|LL|MN|MU|MM|PR|FS|JU)([^^~]*)/gi;
 
 /** The paper that is set for the printer, in dots. */
 function paperDots(configs) {
@@ -94,25 +94,29 @@ class Media {
     this._checkPaper();
     const changes = [];
     const warnings = [];
-    const format = zpl.slice(Math.max(zpl.search(/\^XA/i), 0));
-    const update = /^\^XA/i.test(format)
-      ? [...format.matchAll(/\^JU\s*([AFRS])/gi)].at(-1)?.[1].toUpperCase()
-      : undefined;
-    if (update && update !== 'S') {
-      this.recall({ isFactory: update !== 'R' });
-      changes.push({ command: `^JU${update}`, message: 'The settings are as they were saved, or at the start' });
-    }
+    const start = zpl.search(/\^XA/i);
+    const format = start < 0 ? '' : zpl.slice(start);
     let unit = DOTS;
     let afterField = false;
     let sent = null; // the last ^LL
     let late = null; // its length, if it comes too late for this label
+    let { defaults } = this; // for this label, which has its own in its ZPL already
+    let media = null; // once it is known what applies to this label
+    let read = { position: 0, unit }; // how far the defaults of the format are read
+    const readDefaultsUntil = (position) => {
+      const part = format.slice(read.position, position);
+      const result = readDefaults(part, this.defaults, this.configs.density, read.unit);
+      this.defaults = result.defaults;
+      changes.push(...result.changes);
+      read = { position, unit };
+    };
     // Returns whether it changes
     const setValue = (name, value) => {
       const before = this.sgd.get(name);
       return this.sgd.set(name, value) && this.sgd.get(name) !== before;
     };
 
-    for (const [, name, parameters] of /^\^XA/i.test(format) ? format.matchAll(COMMANDS) : []) {
+    for (const { 1: name, 2: parameters, index } of format.matchAll(COMMANDS)) {
       const [first, second = ''] = parameters.split(',').map((value) => value.trim().toUpperCase());
       const dots = Math.round(parseFloat(first) * unit.dots);
       switch (name.toUpperCase()) {
@@ -151,20 +155,26 @@ class Media {
           sent = { dots, command: `^LL${first}` };
           if (afterField) late = dots;
           else this.length = dots;
+          break;
+        case 'JU':
+          if (!/^[AFRS]/.test(first)) break;
+          readDefaultsUntil(index);
+          if (first[0] === 'S') {
+            this.save();
+            this.saved.length = late ?? this.length;
+            changes.push({ command: '^JUS', message: 'The settings are saved for a reset' });
+            break;
+          }
+          if (afterField) media ??= { ...this.current, defaults };
+          this.recall({ isFactory: first[0] !== 'R' });
+          ({ defaults } = this);
+          sent = late = null;
+          changes.push({ command: `^JU${first[0]}`, message: 'The settings are as they were saved, or at the start' });
       }
     }
-
-    const media = this.current; // its own defaults are in the label already
-    if (/^\^XA/i.test(format)) {
-      const read = readDefaults(format, this.defaults, this.configs.density);
-      this.defaults = read.defaults;
-      changes.push(...read.changes);
-    }
+    media ??= { ...this.current, defaults };
+    readDefaultsUntil(format.length);
     this.length = late ?? this.length;
-    if (update === 'S') {
-      this.save();
-      changes.push({ command: '^JUS', message: 'The settings are saved for a reset' });
-    }
     if (sent) {
       const unused = this._describeUnused(sent.dots);
       const message = unused ?? `The label length is now ${sent.dots} dots`;

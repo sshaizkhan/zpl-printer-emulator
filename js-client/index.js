@@ -145,6 +145,8 @@ class Label {
 class ZplPrinter {
   // Not localhost: Node.js 18 only tries its first address, which can be ::1
   constructor(url = 'http://127.0.0.1:4000', { printerId, password } = {}) {
+    if (!/^https?:\/\/./i.test(url))
+      throw new TypeError(`The address must start with http:// or https://, not "${url}"`);
     this.url = url.replace(/\/+$/, '');
     this.printerId = printerId;
     Object.defineProperty(this, 'password', { value: password }); // not shown when a printer is logged
@@ -204,8 +206,9 @@ class ZplPrinter {
   /** Wait until count labels match, and return all that do, oldest first. */
   async waitForLabels(count, { text, barcode, timeout = 10000 } = {}) {
     try {
-      const path = `/labels/wait${query({ count, text, barcode, timeout })}`;
-      return this._labels(await this._request('GET', path, undefined, undefined, timeout + REPLY_MARGIN_MS));
+      const ms = Math.round(timeout); // it can be the result of a division
+      const path = `/labels/wait${query({ count, text, barcode, timeout: ms })}`;
+      return this._labels(await this._request('GET', path, undefined, undefined, ms + REPLY_MARGIN_MS));
     } catch (err) {
       if (err.status !== 408) throw err;
       throw await this._explain(err, { text, barcode });

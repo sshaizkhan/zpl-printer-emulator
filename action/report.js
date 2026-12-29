@@ -19,7 +19,9 @@ function annotation({ file, severity, line, column, ...problem }) {
 const count = (number, name) => `${number} ${name}${number === 1 ? '' : 's'}`;
 
 function countProblems(problems) {
-  const only = (severity) => problems.filter((problem) => problem.severity === severity).length;
+  // The check only lists some if there are many, and tells how many others there are
+  const only = (name) =>
+    problems.reduce((sum, { severity, omitted }) => sum + (severity === name) + (omitted?.[name] ?? 0), 0);
   return { errors: only('error'), warnings: only('warning') };
 }
 
