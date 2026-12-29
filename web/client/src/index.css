@@ -339,11 +339,32 @@
 
   /* The front of the virtual printer. It is dark in both themes, like the real one. */
   .printer {
-    @apply relative z-10 w-full max-w-[440px] flex-none rounded-2xl bg-[#2b2f34] px-4 pb-3 pt-3.5 text-white;
+    @apply relative rounded-2xl bg-[#2b2f34] px-4 pb-3 pt-3.5 text-white;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.14),
       inset 0 -10px 0 #1b1e22,
       0 10px 24px rgb(0 0 0 / 0.22);
+  }
+  /* Beside the printer, unless the stage is very narrow */
+  .roll {
+    @apply absolute -left-24 -top-5 hidden w-[120px];
+    filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.2));
+  }
+  .roll-paper {
+    transition: transform 0.4s ease-out;
+  }
+  .stage-printer {
+    @apply flex min-h-full flex-col items-center overflow-clip pb-10 pr-4 pt-6;
+    padding-left: var(--space-left, 16px);
+  }
+  @container (min-width: 460px) {
+    .roll {
+      @apply block;
+    }
+    /* The printer is in the middle, or as far to the right as the roll needs */
+    .stage-printer {
+      --space-left: clamp(16px, 656px - 100cqw, 100px);
+    }
   }
   .printer-display {
     @apply flex min-h-[52px] items-center gap-3 rounded-lg bg-[#0f1215] px-3.5 py-2 font-mono text-[13px];
@@ -376,7 +397,7 @@
   .paper {
     @apply block bg-white;
     --fit-height: max(300px, calc(100cqh - 226px));
-    width: min(392px, 100cqw - 72px, var(--fit-height) * var(--ratio), var(--inches) * 203px);
+    width: min(392px, 100cqw - 56px - var(--space-left, 16px), var(--fit-height) * var(--ratio), var(--inches) * 203px);
     aspect-ratio: var(--ratio);
   }
   /* Hides only what is still in the printer, above the top edge */

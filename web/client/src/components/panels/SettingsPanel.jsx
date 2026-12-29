@@ -1,4 +1,5 @@
 import profiles from '@core/profiles.json';
+import { LABELS_PER_ROLL } from '@core/roll.js';
 import { MAX_INCHES, UNITS_PER_INCH } from '@core/units.js';
 import { isTruthy } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
@@ -29,7 +30,7 @@ const FILE_TYPES = [
 export default function SettingsPanel() {
   const togglePanel = useStore((state) => state.togglePanel);
   const close = () => togglePanel(null);
-  const { settings, change, save } = useSettingsForm(close);
+  const { printer, settings, change, save } = useSettingsForm(close);
 
   const input = (key) => ({
     value: settings[key] ?? '',
@@ -43,6 +44,7 @@ export default function SettingsPanel() {
     for (const [key, value] of Object.entries(profiles.find((other) => other.id === id).settings)) change(key, value);
   };
   const maxOf = (side) => Number((MAX_INCHES[side] * (UNITS_PER_INCH[settings.unit] ?? 1)).toFixed(2));
+  const isInfinite = settings.rollSize === null;
   const saveLabels = isTruthy(settings.saveLabels);
 
   // Only the desktop app can do this, see desktop/preload.js
@@ -103,6 +105,23 @@ export default function SettingsPanel() {
           <Checkbox {...checkbox('sizeFromZpl')}>Use the size in the ZPL (^PW and ^LL) if it has one</Checkbox>
           <Checkbox {...checkbox('simulateSpeed')}>Print as slowly as a real printer, at the speed of ^PR</Checkbox>
         </div>
+      </Section>
+
+      <Section title="Roll">
+        <div className="col-span-2">
+          <Checkbox
+            checked={isInfinite}
+            onChange={(checked) => change('rollSize', checked ? null : (printer.rollSize ?? LABELS_PER_ROLL))}
+          >
+            Infinite roll, which never has to be refilled
+          </Checkbox>
+        </div>
+        {!isInfinite && (
+          <Field label="Labels on a full roll" className="col-span-2">
+            <Input {...input('rollSize')} type="number" min="0" max="1000000" required />
+            <span className="mt-1 block text-xs text-muted">Another number puts in a new roll.</span>
+          </Field>
+        )}
       </Section>
 
       {!IS_DEMO && (

@@ -5,7 +5,11 @@
 ### Added
 - `printing` in [`/api/status`](docs/api.md#faults-and-waiting-labels) tells whether a copy is being printed, which `~JA` does not stop. Diagnostics show how many copies a `~JA` has cancelled, and the one that still comes out.
 
+- The web page and the desktop app show the roll of labels beside the printer. It turns with each label that comes out, and gets thinner until it is empty.
+- "Infinite roll" in the settings, or how many labels a full roll has.
+
 ### Changed
+- A new printer of the desktop app and the online demo, and one that is added in the web page, starts with 500 labels, and then waits for a [new roll](docs/api.md#paper-on-a-roll). Printers that exist already, in Docker, in the GitHub Action, or added through the API keep an endless roll.
 - UTF-8 without `^CI28` is printed [as a printer does it](docs/api.md#utf-8): `Café` becomes `Caf├®`. `fields` have these characters too, and a notification and the check tell what to do: put `^CI28` before it. Labels with `^CI28`, plain ASCII, or codes of the character set print as before.
 - Each label keeps the print mode that was set when the printer has accepted it, also over a restart. Another `^MM` later only counts for the labels after it: a peeled label must be taken also when the next one is torn off. See [peel off and apply labels](docs/api.md#peel-off-and-apply-labels).
 - What a printer receives over TCP is only read when it is its turn, in [parts of the code that each do one thing](docs/architecture.md#from-a-connection-to-the-dispatcher). `maxPendingBytes` counts for what is on the way and for the labels that wait separately, and a label that does not fit is refused after the silence that ends a job. Only a connection that sends more than the limit and 1024 bytes is reset at once.
