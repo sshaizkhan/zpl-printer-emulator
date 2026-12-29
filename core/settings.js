@@ -27,7 +27,10 @@ const SWITCH = {
 const TEXT = { expected: 'text', read: (value) => (isText(value) ? String(value) : undefined) };
 const LENGTH = {
   expected: 'a number above 0',
-  read: (value) => (isText(value) && Number(value) > 0 && Number(value) < Infinity ? String(Number(value)) : undefined),
+  read(value) {
+    if (!isText(value) || !(Number(value) > 0 && Number(value) < Infinity)) return undefined;
+    return typeof value === 'number' ? value : String(Number(value)); // clients read back what they have sent
+  },
 };
 const RULES = {
   density: oneOf(['6', '8', '12', '24'], '6, 8, 12 or 24'),

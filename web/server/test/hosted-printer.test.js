@@ -210,7 +210,7 @@ test('a setting that is not valid is refused with its reason, and changes nothin
   // As they can come from forms and other languages
   await printer.configure({ width: 50, height: '30.0', unit: 3, density: 12, zplPaperOut: 'true', path: null });
   const { width, height, unit, density, zplPaperOut, path } = printer.settings;
-  assert.deepEqual([width, height, unit, density, zplPaperOut, path], ['50', '30', '3', '12', true, null]);
+  assert.deepEqual([width, height, unit, density, zplPaperOut, path], [50, '30', '3', '12', true, null]);
   await assert.rejects(printer.configure({ unit: '1' }), /^Error: width must be above 0 and at most 15 inches, not 50/);
 });
 
