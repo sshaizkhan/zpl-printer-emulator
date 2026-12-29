@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { draw } from '../../api';
 
 const MAX_CACHED = 1000; // more only when that many are on the canvas
-const AT_ONCE = 6; // so that a large label appears bit by bit
+// A large label appears bit by bit, but all elements on the canvas are updated each time
+const AT_ONCE = 6;
+const STEPS = 20;
+const MAX_AT_ONCE = 100; // so that the server can answer others in between
 
 /**
  * What the printer draws for each field: { piece, dx, dy, error }, with the printed part of the label and how far
@@ -16,7 +19,8 @@ export function usePieces(printerId, density, zpls, fields, { width, height }, {
   const busy = useRef(false);
   const [, setVersion] = useState(0);
   const prefix = `${printerId} ${files} ${density} ${width}x${height} `;
-  const missing = [...new Set(zpls.filter((zpl) => !cache.current.has(prefix + zpl)))].slice(0, AT_ONCE);
+  const all = [...new Set(zpls.filter((zpl) => !cache.current.has(prefix + zpl)))];
+  const missing = all.slice(0, Math.min(Math.max(AT_ONCE, Math.ceil(all.length / STEPS)), MAX_AT_ONCE));
 
   // One request at a time. After it, the effect runs again for what has changed meanwhile.
   useEffect(() => {
