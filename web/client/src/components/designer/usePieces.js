@@ -19,12 +19,13 @@ export function usePieces(printerId, density, zpls, fields, { width, height }, {
   const busy = useRef(false);
   const [, setVersion] = useState(0);
   const prefix = `${printerId} ${files} ${density} ${width}x${height} `;
-  const all = [...new Set(zpls.filter((zpl) => !cache.current.has(prefix + zpl)))];
-  const missing = all.slice(0, Math.min(Math.max(AT_ONCE, Math.ceil(all.length / STEPS)), MAX_AT_ONCE));
 
   // One request at a time. After it, the effect runs again for what has changed meanwhile.
   useEffect(() => {
-    if (busy.current || !missing.length) return;
+    if (busy.current) return;
+    const all = [...new Set(zpls.filter((zpl) => !cache.current.has(prefix + zpl)))];
+    const missing = all.slice(0, Math.min(Math.max(AT_ONCE, Math.ceil(all.length / STEPS)), MAX_AT_ONCE));
+    if (!missing.length) return;
     busy.current = true;
     draw(printerId, missing, { width, height })
       .catch((err) => missing.map(() => ({ error: err.message })))
