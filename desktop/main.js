@@ -7,6 +7,7 @@ const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('e
 const { updateElectronApp } = require('update-electron-app');
 const { createStore } = require('../web/server/config-store');
 const { createWebServer } = require('../web/server/server');
+const { addToAppMenu } = require('./app-menu');
 const { parseOldSettings } = require('./old-settings');
 
 // The Windows installer starts the app to create or remove shortcuts
@@ -109,6 +110,18 @@ async function listenOnSavedPort(server, file) {
   return port;
 }
 
+/** Only an AppImage has to do this itself. It works without too. */
+function showInAppMenu() {
+  const appImage = process.env.APPIMAGE; // set by its runtime
+  if (process.platform !== 'linux' || !app.isPackaged || !appImage) return;
+  try {
+    // Where it needs this option to start, it also does from the menu
+    addToAppMenu({ appImage, name: app.name, options: process.argv.filter((arg) => arg === '--no-sandbox') });
+  } catch (err) {
+    console.error('Failed to add the app to the menu:', err.message);
+  }
+}
+
 async function startServer() {
   const folder = app.getPath('userData');
   const store = createStore({
@@ -167,6 +180,7 @@ app
   .whenReady()
   .then(async () => {
     if (process.platform !== 'darwin' && app.isPackaged) Menu.setApplicationMenu(null); // macOS copies and pastes with it
+    showInAppMenu(); // before the window, which gets its icon from there
     openWindow(await startServer());
   })
   .catch((err) => {
