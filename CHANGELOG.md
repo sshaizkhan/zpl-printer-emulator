@@ -7,6 +7,7 @@
 
 ### Changed
 - Each label keeps the print mode that was set when the printer has accepted it, also over a restart. Another `^MM` later only counts for the labels after it: a peeled label must be taken also when the next one is torn off. See [peel off and apply labels](docs/api.md#peel-off-and-apply-labels).
+- What a printer receives over TCP is only read when it is its turn, in [parts of the code that each do one thing](docs/architecture.md#from-a-connection-to-the-dispatcher). `maxPendingBytes` counts for what is on the way and for the labels that wait separately, and a label that does not fit is refused after the silence that ends a job. Only a connection that sends more than the limit is reset at once.
 
 ### Fixed
 - A label that a full printer refused could still change the print mode, and so print a label that waits for the start signal of an applicator. It changes nothing any more: no settings, no [prefixes](docs/api.md#prefixes), and no files on the drives. A `^CT` in it could make the next `~JA` do nothing, and an `^ID` or `^IS` in it deleted or stored files for good. `~JA`, `~PP` and `~PS` in it still count, [like on a printer](docs/api.md#a-full-printer).
@@ -15,6 +16,11 @@
 - With `tcpDelay`, a command such as `~HS` after `~JA` and a new label no longer resets the connection of a full printer. Commands also have their own room while the label waits for the `~JA`.
 - A label that arrives over TCP in parts was lost when the label before it changed the [prefixes](docs/api.md#prefixes), and was refused or still delayed. It is now read with the prefixes that count once the one before it is handled.
 - Over TCP, a `^CC` or `^CT` at the very end of the data did not change the prefix.
+- A command such as `~HS` right after a label that replaces another one (`~JA`, the label, `~HS`) no longer resets the connection of a full printer and loses the label, however soon it follows.
+- Queries that `tcpDelay` holds behind a change of a prefix no longer take room from labels. An empty printer could answer with 507.
+- `tcpDropAfter` counts from zero again when it was switched off and on, also for a connection that sent nothing meanwhile.
+- A recording that starts while a connection is open can be replayed with `tcpDropAfter`. It now has how much each connection had sent.
+- When a full printer resets a connection, the complete labels that fit are printed, also if more followed in the same moment.
 - A replay could stand still for ever at a job that `tcpDelay` holds.
 - A [replay](docs/api.md#record-and-replay) finds a label that is printed too often also after a `~JA` that had nothing to stop.
 - A recording can start in the middle of a copy, or after the start signal for one. Its replay waited for another signal, or printed the copy again.

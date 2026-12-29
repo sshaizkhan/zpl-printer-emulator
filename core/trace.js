@@ -10,7 +10,7 @@
  * - reply { job, connection, bytes, data, result }
  *     result: "sending", "returned" (not over TCP), "suppressed" (tcpNoReply) or "not connected" any more
  * - reply-sent { connection, bytes, error }  the operating system has taken it, or why not. The client may still miss it
- * - dropped { connection, bytes, reason }    the printer has reset the connection
+ * - dropped { connection, bytes, reason }    the printer has reset the connection. bytes: tcpDropAfter, or what did not fit
  * - queued { job, label, copies, bytes }     label is a number, for all copies
  * - rendered { job, ms, error }              not for a copy that looks like the one before it
  * - printed { job, label, copy, id, waited, took, zpl, image, width, height }   waited and took are in milliseconds

@@ -37,6 +37,8 @@ function findRecordingProblem(recording) {
   const active = recording.memory?.active;
   if (active?.cancelled ? !isLabel(active.cancelled) : active && !waiting.length) return 'The recording is damaged';
   if (!waiting.every(isLabel)) return 'The recording is damaged';
+  const { connections = [] } = recording; // missing in those of older versions
+  if (!isList(connections) || !connections.every(({ counted }) => counted > 0)) return 'The recording is damaged';
   const missing = files.filter(({ zpl }) => typeof zpl !== 'string');
   if (missing.length) {
     const names = missing.map(({ drive, name, extension }) => `${drive}:${name}.${extension}`);
@@ -241,7 +243,7 @@ function findMismatch(recorded, replayed, isLate) {
  * - render: replaces render() from render.js
  */
 async function replay(recording, { ignore = [], render = renderHere } = {}) {
-  const { settings, memory, waiting, files, events, duration } = recording;
+  const { settings, memory, waiting, connections = [], files, events, duration } = recording;
   const clock = new ManualClock();
   const rendered = events.filter(({ type }) => type === 'rendered').map(({ at }) => at);
   let isPreparing = true;
@@ -298,7 +300,8 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
   const connect = (connection) => {
     const line = new Line();
     lines.set(connection, line);
-    numbers.set(printer.tcp.accept(line), connection);
+    const { counted } = connections.find((open) => open.connection === connection) ?? {};
+    numbers.set(printer.tcp.accept(line, { counted }), connection);
     return line;
   };
   const inputs = {

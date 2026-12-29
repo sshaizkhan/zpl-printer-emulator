@@ -14,8 +14,8 @@ const CONTROL = [
   '! U1\\s+(?:getvar|setvar|do)\\s+"[^"\\r\\n]*"(?:[ \\t]+"[^"\\r\\n]*")?(?:\\r?\\n|\\s)?',
 ];
 const COMMANDS = new RegExp(`(${[...CONTROL, '\\^HH', '\\^HW[^~^]*'].join('|')})`, 'i');
-/** Those at the start of ZPL that are not part of a label. It always matches. */
-const CONTROL_COMMANDS = new RegExp(`^(?:\\s|${CONTROL.join('|')})*`, 'i');
+/** One of those that are not part of a label, or space between them. Set its lastIndex to where it has to be. */
+const CONTROL_COMMAND = new RegExp(`\\s+|${CONTROL.join('|')}`, 'iy');
 
 // These Set-Get-Do commands are the same as a tilde command
 const SGD_ALIASES = new Map([
@@ -104,4 +104,4 @@ class ZplCommands {
   }
 }
 
-module.exports = { CONTROL_COMMANDS, ZplCommands };
+module.exports = { CONTROL_COMMAND, ZplCommands };

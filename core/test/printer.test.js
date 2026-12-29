@@ -577,13 +577,6 @@ test('saving without a folder is reported', async () => {
   assert.deepEqual(printer.names(), ['save-error']);
 });
 
-test('a job can arrive in pieces, and its status query is answered', async () => {
-  const printer = createPrinter();
-  const reply = await send(printer, [LABEL.slice(0, 20), LABEL.slice(20), '~HS'], { gap: 20 });
-  assert.match(reply, /^\x02030,/);
-  assert.deepEqual(printer.names(), ['command', 'label']);
-});
-
 test('a label that arrives slowly is printed once, and complete', async () => {
   const printer = createPrinter();
   await send(printer, [LABEL.slice(0, 20), LABEL.slice(20)], { gap: 250 });

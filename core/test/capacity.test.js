@@ -122,7 +122,7 @@ test('delayed data counts until it is handled, and is gone when the printer is s
   const sock = await connect(t, printer);
   sock.write('^XA'); // three bytes, one fits
   await closed(sock);
-  assert.equal(printer.pendingBytes, size);
+  assert.equal(printer.pendingBytes, size + 1);
   printer.stop();
   assert.equal(printer.pendingBytes, 0);
 });
@@ -198,17 +198,18 @@ test('a full printer still tells its status, goes on and cancels over TCP', asyn
 test('commands that come together with labels are handled first when the printer is full', async (t) => {
   const label2 = PRINT.replace('abc', 'xyz');
   const [cancelled, refused, before, tooMany, commands] = await Promise.all([
-    sendWhenFull(t, [`~JA${label2}~PS`]), // cancelling makes room, but not for more than that
+    sendWhenFull(t, [`~JA${label2}~PS`]),
     sendWhenFull(t, [`~HS${label2}`]),
     sendWhenFull(t, [`${label2}~JA`]), // these are print data, up to the first command
-    sendWhenFull(t, [`~JA${label2.repeat(3)}`]),
+    sendWhenFull(t, [`~JA${label2.repeat(3)}`]), // cancelling makes room, but only for one
     sendWhenFull(t, ['~HS'.repeat(1000)]),
   ]);
-  assert.deepEqual([cancelled.isReset, cancelled.full.status.waiting], [true, 0]);
+  assert.deepEqual([cancelled.isReset, cancelled.full.printed], [false, ['xyz']]);
   assert.deepEqual([refused.isReset, refused.full.status.waiting, refused.full.errors.length], [true, 1, 1]);
   assert.deepEqual([before.isReset, before.full.status.waiting], [true, 1]);
-  assert.deepEqual([tooMany.isReset, tooMany.full.status.waiting], [true, 0]);
-  assert.ok(commands.highest <= PRINT.length + 1024);
+  assert.deepEqual([tooMany.isReset, tooMany.full.status.waiting], [true, 1]);
+  assert.match(tooMany.full.waitingLabels[0].parts[0], /xyz/);
+  assert.ok(commands.highest <= 2 * PRINT.length + 1024);
   for (const { full } of [cancelled, refused, before, tooMany, commands]) {
     assert.ok(full.pendingBytes <= PRINT.length);
   }
@@ -264,7 +265,7 @@ async function sendWithDelay(t, parts, { pause = 0, other, ...configs } = {}) {
   const whenClosed = closed(sock.resume());
   full.on('trace', ({ type, reason }) => (isReset ||= type === 'dropped' && reason === 'full'));
   let highest = 0;
-  full.on('trace', () => (highest = Math.max(highest, full.pendingBytes + full.tcp.heldBytes)));
+  full.on('trace', () => (highest = Math.max(highest, full.pendingBytes)));
   for (const part of parts) {
     const arrived = new Promise((resolve) => full.on('trace', ({ type }) => type === 'received' && resolve()));
     sock.write(part);
@@ -276,10 +277,10 @@ async function sendWithDelay(t, parts, { pause = 0, other, ...configs } = {}) {
   const { errors } = full;
   change(full, { zplPrinterPaused: false });
   await full.printing;
-  const { heldBytes } = full.tcp;
+  const { pendingBytes } = full;
   if (isReset) await whenClosed;
   sock.destroy();
-  return { full, isReset, printed: full.printed, errors, highest, heldBytes };
+  return { full, isReset, printed: full.printed, errors, highest, pendingBytes };
 }
 
 test('with a delay, it is only known after a cancel whether a label fits', async (t) => {
@@ -297,19 +298,22 @@ test('with a delay, it is only known after a cancel whether a label fits', async
     sendWithDelay(t, [`~HS${next}`]), // makes no room
     sendWithDelay(t, [`~JA${next}`], { tcpDelay: 0 }),
   ]);
-  for (const { printed, errors, heldBytes, highest } of [together, apart, inPieces, later, short, second, gone]) {
-    assert.deepEqual([printed, errors, heldBytes], [['xyz'], [], 0]);
+  for (const { printed, errors, pendingBytes, highest } of [together, apart, inPieces, later, short, second, gone]) {
+    assert.deepEqual([printed, errors, pendingBytes], [['xyz'], [], 0]);
     assert.ok(highest <= 2 * PRINT.length + 1024);
   }
   assert.equal(together.isReset, false);
-  for (const { printed, errors, isReset, heldBytes } of [large, twice]) {
-    assert.deepEqual([printed, isReset, errors.length, heldBytes], [[], true, 1, 0]);
+  for (const [{ printed, errors, isReset, pendingBytes }, complete] of [
+    [large, []],
+    [twice, ['xyz']], // the first one fits
+  ]) {
+    assert.deepEqual([printed, isReset, errors.length, pendingBytes], [complete, true, 1, 0]);
     assert.match(errors[0], /was reset, because the printer is full/);
   }
   assert.deepEqual([refused.printed, refused.isReset, refused.errors.length], [['abc'], true, 1]);
 });
 
-test('what connections hold behind a delay is limited for all of them together', async (t) => {
+test('what connections send while the printer is full is limited for all of them together', async (t) => {
   const printer = create({ zplPrinterPaused: true, maxPendingBytes: 60, tcpDelay: 60000, keepTcpSocket: true });
   await printer.receive(PRINT);
   await printer.receive(PRINT);
@@ -326,13 +330,14 @@ test('what connections hold behind a delay is limited for all of them together',
   assert.equal(resetCount, 4);
   await Promise.all(socks.slice(2).map((sock) => sock.destroyed || closed(sock))); // the first two stay open
   assert.deepEqual([socks[0].destroyed, socks[1].destroyed], [false, false]);
-  assert.equal(printer.tcp.heldBytes, 60);
+  assert.equal(printer.pendingBytes, 60 + 2 * `~JA${PRINT}`.length + 4 * '~JA'.length);
   printer.stop();
-  assert.equal(printer.tcp.heldBytes, 0);
+  assert.equal(printer.pendingBytes, 60);
 });
 
 test('a recording of a connection that a full printer has reset can be replayed', async (t) => {
   const printer = create({ zplPrinterPaused: true, maxPendingBytes: PRINT.length });
+  printer.update();
   const recorder = new Recorder(printer, { redacted: false });
   const sock = await connect(t, printer);
   sock.write(PRINT + PRINT);

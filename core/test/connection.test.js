@@ -41,6 +41,28 @@ const change = (printer, configs) => {
   printer.update();
 };
 
+test('a job can arrive in pieces, and its status query is answered', async (t) => {
+  const printer = await startPrinter(t);
+  await printer.receive(label('first')); // loads the renderer, so that a label takes no time after that
+  printer.printed = [];
+  const steps = [];
+  printer.on('trace', ({ type, connection }) => {
+    if (type === 'command' || type === 'printed' || (type === 'job' && connection)) steps.push(type);
+  });
+  const sock = await connect(printer);
+  for (const part of [label('1').slice(0, 20), label('1').slice(20), '~HS']) {
+    sock.write(part);
+    await wait(20);
+  }
+  await until(() => printer.printed.length && sock.reply.split('\x03').length === 4);
+  await wait(50);
+  assert.match(sock.reply, /^\x02030,[^\x03]*(\x03\r\n\x02[^\x03]*){2}\x03\r\n$/);
+  assert.deepEqual([printer.printed, printer.errors], [['1'], []]);
+  // On a slow computer, the query can arrive after the silence that ends a job. See tcp-delay.test.js for both
+  const isOneJob = steps.filter((type) => type === 'job').length === 1;
+  assert.deepEqual(steps, isOneJob ? ['job', 'command', 'printed'] : ['job', 'printed', 'job', 'command']);
+});
+
 test('a delay holds back replies and labels, and keeps their order between connections', async (t) => {
   const printer = await startPrinter(t, { tcpDelay: '600' }); // text, as from an environment variable
   await printer.receive(label('first')); // loads the renderer, which can take longer than the delay
@@ -74,9 +96,9 @@ test('delayed data is handled at once when the delay is switched off', async (t)
   const printer = await startPrinter(t, { tcpDelay: 60000 });
   const sock = await connect(printer);
   sock.write(`~HI${label('1')}`);
-  await until(() => printer.tcp.jobs.length);
+  await until(() => printer.tcp.intake.schedule.items.length);
   sock.write(label('2'));
-  await until(() => printer.tcp.jobs.length === 2);
+  await until(() => printer.tcp.intake.schedule.items.length === 2);
   change(printer, { tcpDelay: 0 });
   await until(() => sock.reply && printer.printed.length === 2);
   assert.deepEqual(printer.printed, ['1', '2']);
@@ -86,7 +108,7 @@ test('a client that leaves during a delay still gets its label printed', async (
   const printer = await startPrinter(t, { tcpDelay: 300 });
   const sock = await connect(printer);
   sock.write(`~HI${label('1')}`);
-  await until(() => printer.tcp.jobs.length);
+  await until(() => printer.tcp.intake.schedule.items.length);
   sock.destroy();
   await until(() => printer.printed.length);
   assert.deepEqual(printer.printed, ['1']);
@@ -96,7 +118,7 @@ test('a printer that is switched off forgets delayed data', async (t) => {
   const printer = await startPrinter(t, { tcpDelay: 200 });
   const sock = await connect(printer);
   sock.write(label('1'));
-  await until(() => printer.tcp.jobs.length);
+  await until(() => printer.tcp.intake.schedule.items.length);
   printer.stop();
   await printer.start();
   change(printer, { tcpDelay: 0 });
@@ -112,7 +134,7 @@ test('a delay does not keep the process alive', () => {
     printer.start().then(() => {
       const sock = net.connect(printer.server.address().port, '127.0.0.1', () => sock.write('~HI'));
       const timer = setInterval(() => {
-        if (!printer.tcp.jobs.length) return;
+        if (!printer.tcp.intake.schedule.items.length) return;
         clearInterval(timer);
         sock.destroy();
         printer.server.close(); // without stop(), which clears the timer
