@@ -1,9 +1,10 @@
 /** What can be set for each kind of field, and what dragging its handles does. */
-import { BARCODES, DATABAR_TYPES, sampleOfDatabar } from './barcodes.mjs';
+import { BARCODES, DATABAR_TYPES, isTurnable, sampleOfDatabar } from './barcodes.mjs';
+import { QR_PREFIX } from './data.mjs';
 import * as edit from './edit.mjs';
 import { LIMITS, resizeGraphicField, sizeOfGraphicField } from './image.mjs';
 import { nextSlot, openSlot } from './slots.mjs';
-import { barcodeOf, boxStyle, parametersOf } from './parse.mjs';
+import { barcodeOf, boxStyle, dataOf, lengthsOf, parametersOf } from './parse.mjs';
 
 export const FONTS = [
   ['0', '0: smooth, any size'],
@@ -29,7 +30,6 @@ const COLORS = [
   ['W', 'White'],
 ];
 
-const all = (field) => [...field.before, ...field.tokens];
 const number = (value, fallback) => {
   const parsed = parseFloat(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -38,12 +38,13 @@ const limit = ({ min = 1, max = Infinity }, value) => Math.min(max, Math.max(min
 const has = (field, code) => field.tokens.some((token) => token.code === code);
 
 // The rotation that counts without one in the command
-const defaultRotation = (field) => parametersOf(all(field), 'FW')[0]?.[0]?.toUpperCase() || 'N';
+const defaultRotation = ({ settings }) => settings.FW[0];
 
 /** The font of a text: that of ^A or ^A@, and else that of ^CF. One of ^A@ is a file, such as E:ARIAL.TTF. */
 function readFont(field) {
   if (has(field, 'A@')) {
-    const [rotation, height, width, file] = parametersOf(field.tokens, 'A@');
+    const [rotation, , , file] = parametersOf(field.tokens, 'A@');
+    const [, height, width] = lengthsOf(field.tokens, 'A@');
     return {
       font: file?.toUpperCase() ?? '',
       rotation: rotation?.toUpperCase() || defaultRotation(field),
@@ -51,24 +52,24 @@ function readFont(field) {
       width: number(width, 0),
     };
   }
-  const [first = '', height, width] = parametersOf(field.tokens, 'A');
-  const [name, defaultHeight, defaultWidth] = parametersOf(all(field), 'CF');
+  const [first = ''] = parametersOf(field.tokens, 'A');
+  const [, height, width] = lengthsOf(field.tokens, 'A');
+  const [name, defaultHeight, defaultWidth] = field.settings.CF;
   const own = has(field, 'A');
   return {
-    font: (own && first[0]?.toUpperCase()) || name?.toUpperCase() || 'A',
+    font: (own && first[0]?.toUpperCase()) || name,
     rotation: first[1]?.toUpperCase() || defaultRotation(field),
-    height: number(own ? height : defaultHeight, number(defaultHeight, 9)),
+    height: number(own ? height : defaultHeight, defaultHeight),
     width: number(own ? width : defaultWidth, 0),
   };
 }
 
 function writeFont(zpl, field, changes) {
-  const { font, rotation, height, width } = { ...readFont(field), ...changes };
-  const isFile = font.length > 1;
-  const [code, parameters] = isFile
-    ? ['A@', [rotation, height, width || '', font]]
-    : ['A', [font + rotation, height, width || '']];
+  const { font, rotation, ...size } = { ...readFont(field), ...changes };
   const own = field.tokens.findLast((token) => token.code === 'A' || token.code === 'A@');
+  const [height, width] = [size.height, size.width].map((dots) => edit.lengthFor(field, own?.code, dots));
+  const [code, parameters] =
+    font.length === 1 ? ['A', [font + rotation, height, width || '']] : ['A@', [rotation, height, width || '', font]];
   if (own && own.code !== code)
     return edit.replaceCommand(zpl, own, `^${code}${parameters.join(',').replace(/,+$/, '')}`);
   return edit.setParameters(zpl, field, code, parameters);
@@ -80,14 +81,27 @@ const fontProperty = (name, options) => ({
   set: (zpl, field, value) => writeFont(zpl, field, { [name]: value }),
 });
 
+// Change parameters that are lengths in dots
+const setLengths = (zpl, field, code, changes) =>
+  edit.setParameters(
+    zpl,
+    field,
+    code,
+    Object.fromEntries(Object.entries(changes).map(([index, dots]) => [index, edit.lengthFor(field, code, dots)]))
+  );
+
 // A parameter of a command
 const parameter = (code, index, { fallback, ...options }) => ({
   ...options,
   get: (field) => {
+    if (options.type === 'length') return number(lengthsOf(field.tokens, code)[index], fallback);
     const value = parametersOf(field.tokens, code)[index];
     return options.type === 'select' ? value?.toUpperCase() || fallback : number(value, fallback);
   },
-  set: (zpl, field, value) => edit.setParameters(zpl, field, code, { [index]: value }),
+  set: (zpl, field, value) =>
+    options.type === 'length'
+      ? setLengths(zpl, field, code, { [index]: value })
+      : edit.setParameters(zpl, field, code, { [index]: value }),
 });
 
 const POSITION = ['x', 'y'].map((axis) => ({
@@ -104,7 +118,7 @@ const CONTENT = {
   label: 'Text',
   type: 'content',
   get: edit.readContent,
-  set: (zpl, field, value) => edit.writeContent(zpl, field, value),
+  set: (zpl, field, value, { delimiters } = {}) => edit.writeContent(zpl, field, value, { delimiters }),
 };
 
 const REVERSED = {
@@ -120,8 +134,8 @@ const SLOT = {
   label: 'Filled in when printed (^FN)',
   type: 'toggle',
   get: (field) => !!openSlot(field),
-  set: (zpl, field, value, { fields, prompt, content = '' }) =>
-    value ? edit.toSlot(zpl, field, nextSlot(fields), prompt) : edit.fromSlot(zpl, field, content),
+  set: (zpl, field, value, { fields, prompt, content = '', delimiters }) =>
+    value ? edit.toSlot(zpl, field, nextSlot(fields), prompt) : edit.fromSlot(zpl, field, content, delimiters),
 };
 const SLOT_NUMBER = {
   id: 'slotNumber',
@@ -150,7 +164,10 @@ const TEXT = [
   fontProperty('font', { id: 'font', label: 'Font', type: 'select', options: FONTS, wide: true }),
   fontProperty('height', { id: 'fontHeight', label: 'Height', type: 'length', min: 1 }),
   fontProperty('width', { id: 'fontWidth', label: 'Width', type: 'length', min: 0, empty: 'Auto' }),
-  fontProperty('rotation', { id: 'rotation', label: 'Rotation', type: 'buttons', options: ROTATIONS }),
+  {
+    ...fontProperty('rotation', { id: 'rotation', label: 'Rotation', type: 'buttons', options: ROTATIONS }),
+    applies: (field) => !has(field, 'TB'),
+  },
   {
     id: 'block',
     label: 'Wrap in a text box',
@@ -158,11 +175,18 @@ const TEXT = [
     applies: (field) => !has(field, 'TB') && !has(field, 'SN') && !has(field, 'FC'),
     get: (field) => has(field, 'FB'),
     set: (zpl, field, value, { width = 200 } = {}) =>
-      value
-        ? edit.addCommand(zpl, field, `^FB${Math.max(Math.round(width), 20)},2,0,L`)
-        : edit.removeCommand(zpl, field, 'FB'),
+      edit.setBlock(zpl, field, value ? `^FB${edit.lengthFor(field, 'FB', Math.max(width, 20))},2,0,L` : null),
   },
 ];
+// The direction, which is the first parameter of a command
+const turning = (code) => ({
+  id: 'rotation',
+  label: 'Rotation',
+  type: 'buttons',
+  options: ROTATIONS,
+  get: (field) => /^[NRIB]/i.exec(parametersOf(field.tokens, code)[0])?.[0].toUpperCase() ?? defaultRotation(field),
+  set: (zpl, field, value) => edit.setParameters(zpl, field, code, { 0: value }),
+});
 const BLOCK = [
   parameter('FB', 0, { id: 'blockWidth', label: 'Box width', type: 'length', min: 1, fallback: 0 }),
   parameter('FB', 1, { id: 'lines', label: 'Lines', type: 'number', min: 1, max: 9999, fallback: 1 }),
@@ -173,6 +197,7 @@ BLOCK[2].get = (field) => parametersOf(field.tokens, 'FB')[3]?.toUpperCase() || 
 
 // ^TB, which has a height instead of lines
 const TEXT_BLOCK = [
+  turning('TB'),
   parameter('TB', 1, { id: 'blockWidth', label: 'Box width', type: 'length', min: 1, fallback: 1 }),
   parameter('TB', 2, { id: 'blockHeight', label: 'Box height', type: 'length', min: 1, fallback: 1 }),
 ];
@@ -234,16 +259,16 @@ function textProperties(field) {
   ];
 }
 
-const moduleWidth = (field) => number(parametersOf(all(field), 'BY')[0], 2);
+const moduleWidth = ({ settings }) => settings.BY[0];
 
 // The height of the bars, which can come from ^BY
 function barHeight(field) {
   const { code } = barcodeOf(field);
-  return number(parametersOf(field.tokens, code)[BARCODES[code].height], number(parametersOf(all(field), 'BY')[2], 10));
+  return number(lengthsOf(field.tokens, code)[BARCODES[code].height], field.settings.BY[2]);
 }
 
 function barcodeProperties(field) {
-  const { code, parameters } = barcodeOf(field);
+  const { code } = barcodeOf(field);
   const known = BARCODES[code];
   const options = Object.entries(BARCODES).map(([value, { label }]) => [value, label]);
   const flag = (index, fallback) => ({
@@ -275,13 +300,18 @@ function barcodeProperties(field) {
         return edit.setParameters(changed, of, code, { [known.type]: value }); // before the data, so it did not move
       },
     },
-    known?.height && {
+    known?.text && {
+      ...parameter(code, known.height, { type: 'length', min: 1 }),
       id: 'barHeight',
-      label: known.text ? 'Bar height' : 'Row height',
-      type: 'length',
-      min: 1,
+      label: 'Bar height',
       get: barHeight,
-      set: (zpl, of, value) => edit.setParameters(zpl, of, code, { [known.height]: value }),
+    },
+    // Without it, the height of ^BY is that of all rows together
+    code === 'B7' && {
+      ...parameter(code, known.height, { type: 'length', min: 1, fallback: 0 }),
+      id: 'barHeight',
+      label: 'Row height',
+      empty: 'Auto',
     },
     known?.height && {
       id: 'moduleWidth',
@@ -293,7 +323,7 @@ function barcodeProperties(field) {
       set: (zpl, of, value, { fields }) => edit.setBarcodeSize(zpl, fields, of, { width: value }),
     },
     known?.module && {
-      ...parameter(code, known.module, { fallback: 1 }),
+      ...parameter(code, known.module, { fallback: 1, type: known.module === known.inUnits ? 'length' : 'number' }),
       id: 'module',
       label: known.type ? 'Thinnest bar (dots)' : 'Square (dots)',
       type: 'number',
@@ -311,26 +341,10 @@ function barcodeProperties(field) {
           ['Q', '25%'],
           ['H', '30%'],
         ],
-        get: () => /^([HQML])[AM],/i.exec(parametersOf(field.tokens, 'FD').join(','))?.[1].toUpperCase() ?? 'Q',
-        set: (zpl, of, value) => {
-          const data = of.tokens.findLast((token) => token.code === 'FD');
-          return data
-            ? edit.replaceCommand(zpl, data, data.text.replace(/^(\^FD)(?:[HQML]?([AM]),)?/i, `$1${value}A,`))
-            : zpl;
-        },
+        get: () => QR_PREFIX.exec(dataOf(field))?.[1].toUpperCase() || 'Q',
+        set: edit.setCorrection,
       },
-    {
-      id: 'rotation',
-      label: 'Rotation',
-      type: 'buttons',
-      options: ROTATIONS,
-      get: () =>
-        parameters
-          .trim()[0]
-          ?.toUpperCase()
-          .replace(/[^NRIB]/, '') || defaultRotation(field),
-      set: (zpl, of, value) => edit.setParameters(zpl, of, code, { 0: value }),
-    },
+    isTurnable(code) && turning(code),
     known?.text && { ...flag(known.text, 'Y'), id: 'text', label: 'Show the data as text' },
     known?.text && { ...flag(known.above, 'N'), id: 'above', label: 'Text above the bars' },
   ].filter(Boolean);
@@ -459,8 +473,9 @@ export function stretchOf(field, handle, { dx, dy, drawn }) {
 /**
  * The properties of a field. Each is { id, label, type, get, set }, with options, min and max where they apply:
  * - type: content, text, length (in dots), number, select, buttons or toggle
- * - get(field) returns the value
- * - set(zpl, field, value, { fields, width, prompt, content }) returns the new ZPL, or a promise of it for an image.
+ * - get(field, delimiters) returns the value
+ * - set(zpl, field, value, { fields, width, prompt, content, delimiters }) returns the new ZPL, or a promise of it for
+ *   an image.
  *   width is that of the drawn field. prompt and content are the new name or text of a field when slot is changed.
  * - waits: whether it takes so long that it should wait until the whole value is typed
  */
@@ -482,10 +497,11 @@ export function handlesOf(field) {
   if (field.kind === 'barcode') {
     const known = BARCODES[barcodeOf(field).code];
     if (!known) return [];
-    return known.module ? ['se'] : ['e', 's', 'se'];
+    if (known.module) return ['se'];
+    return propertiesOf(field).some(({ id, get }) => id === 'barHeight' && !get(field)) ? ['e'] : ['e', 's', 'se'];
   }
   if (field.kind === 'box' && boxStyle(field) === 'line') {
-    const [width, height] = parametersOf(field.tokens, 'GB').map(Number);
+    const [width, height] = lengthsOf(field.tokens, 'GB');
     return [width > (height || 1) ? 'e' : 's'];
   }
   if (field.kind === 'circle') return ['se'];
@@ -518,7 +534,11 @@ export function resizeField(zpl, fields, field, handle, { dx, dy, drawn }) {
   const high = handle.includes('s');
 
   if (field.kind === 'text') {
-    if (handle === 's') return set(zpl, 'blockHeight', get('blockHeight') + (isTurned ? dx : dy));
+    if (has(field, 'TB')) {
+      const [side, by] = handle === 'e' ? ['blockWidth', dx] : ['blockHeight', dy];
+      const other = { blockWidth: 'blockHeight', blockHeight: 'blockWidth' }[side];
+      return set(zpl, isTurned ? other : side, get(isTurned ? other : side) + by);
+    }
     if (handle === 'e') return set(zpl, 'blockWidth', get('blockWidth') + (isTurned ? dy : dx));
     const factor = Math.max((drawn.height + dy) / drawn.height, 0.05);
     const { height, width } = readFont(field);
@@ -541,15 +561,15 @@ export function resizeField(zpl, fields, field, handle, { dx, dy, drawn }) {
   if (field.kind === 'symbol') {
     const factor = (drawn.height + dy) / drawn.height;
     const [height, width] = ['height', 'width'].map((id) => limit({ min: 8 }, get(id) * factor));
-    return edit.setParameters(zpl, field, 'GS', { 1: height, 2: width });
+    return setLengths(zpl, field, 'GS', { 1: height, 2: width });
   }
   const [code] = SHAPES[field.kind];
   if (field.kind === 'circle')
-    return edit.setParameters(zpl, field, code, { 0: limit({ min: 3 }, get('width') + Math.max(dx, dy)) });
+    return setLengths(zpl, field, code, { 0: limit({ min: 3 }, get('width') + Math.max(dx, dy)) });
   const changes = {};
   if (wide) changes[0] = limit(properties.width, get('width') + dx);
   if (high) changes[1] = limit(properties.height, get('height') + dy);
   if (field.kind === 'box' && boxStyle(field) === 'filled')
     changes[2] = Math.min(changes[0] ?? get('width'), changes[1] ?? get('height'));
-  return edit.setParameters(zpl, field, code, changes);
+  return setLengths(zpl, field, code, changes);
 }

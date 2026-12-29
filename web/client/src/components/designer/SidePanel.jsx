@@ -31,7 +31,7 @@ const ICONS = {
 
 /** The elements to add, and those on the label. children are shown below. */
 export default function SidePanel({ items, onAdd, children }) {
-  const { selection, select } = useDesign();
+  const { selection, select, delimiters } = useDesign();
   const [showsMore, setShowsMore] = useState(false);
 
   return (
@@ -84,7 +84,7 @@ export default function SidePanel({ items, onAdd, children }) {
                   }`}
                 >
                   <Icon size={14} className="flex-none opacity-70" />
-                  <span className="truncate">{describeField(field, readContent(field))}</span>
+                  <span className="truncate">{describeField(field, readContent(field, delimiters))}</span>
                   {field.group && <Group size={12} className="ml-auto flex-none opacity-50" aria-hidden />}
                 </button>
               </li>

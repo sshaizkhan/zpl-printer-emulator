@@ -3,7 +3,7 @@ import { matchColumns, parseCsv } from '@core/designer/csv.mjs';
 import * as edit from '@core/designer/edit.mjs';
 import { align, distribute, unionOf } from '@core/designer/geometry.mjs';
 import { groupFields, regroup, ungroupFields, unitsOf, withGroups } from '@core/designer/groups.mjs';
-import { fillIn, parametersOf, parse, variablesOf } from '@core/designer/parse.mjs';
+import { fillText, parametersOf, parse, variablesOf } from '@core/designer/parse.mjs';
 import { resizeField } from '@core/designer/properties.mjs';
 import {
   checkable,
@@ -42,7 +42,7 @@ import { useItems } from './useItems';
 import VariablesPanel from './VariablesPanel';
 import ZplPane from './ZplPane';
 
-const NO_LABEL = { start: 0, end: 0, insertAt: 0, tokens: [], fields: [] };
+const EMPTY_LABEL = '^XA\n^CI28\n^XZ\n';
 const ARROWS = [
   ['ArrowUp', 0, -1],
   ['ArrowRight', 1, 0],
@@ -94,7 +94,9 @@ export default function DesignerTab() {
 
   const labels = parse(zpl, { density });
   const labelNumber = Math.max(Math.min(design.labelNumber, labels.length - 1), 0);
-  const label = labels[labelNumber] ?? NO_LABEL;
+  // Without a label, there is an empty one as soon as something is added or set
+  const base = labels.length ? zpl : zpl + EMPTY_LABEL;
+  const label = labels[labelNumber] ?? parse(base, { density })[0];
   const { fields } = label;
   const size = { width: label.width ?? paper.width, height: label.length ?? paper.height };
   const variables = variablesOf(zpl, delimiters);
@@ -133,8 +135,7 @@ export default function DesignerTab() {
     const boxes = items.map(({ box }) => box);
     const position = at ?? freePosition(boxes, size, mm);
     const text = `^FO${position.x},${position.y}${commands}`;
-    if (!labels.length) setZpl(finish(`${zpl}^XA\n^CI28\n${text}\n^XZ\n`), { selection: [0] });
-    else setZpl(finish(edit.addFields(zpl, label, [text])), { selection: [fields.length] });
+    setZpl(finish(edit.addField(base, label, text)), { selection: [fields.length] });
   };
   const add = (id, at) => {
     const element = findElement(id);
@@ -154,11 +155,8 @@ export default function DesignerTab() {
   const paste = (copied) => {
     if (!copied.length) return;
     // A little further, so that they do not cover the originals
-    const shifted = regroup(copied, fields).map((text) => {
-      const [{ fields: only }] = parse(`^XA${text}^XZ`, { density });
-      return edit.moveFields(`^XA${text}^XZ`, [{ field: only[0], dx: mm(2), dy: mm(2) }]).slice(3, -3);
-    });
-    setZpl(edit.addFields(zpl, label, shifted), { selection: shifted.map((_, i) => fields.length + i) });
+    const next = edit.pasteFields(base, label, regroup(copied, fields), { dx: mm(2), dy: mm(2) });
+    setZpl(next, { selection: copied.map((_, i) => fields.length + i) });
   };
 
   // Groups are aligned as one element
@@ -180,13 +178,13 @@ export default function DesignerTab() {
     const [field] = chosen;
     if (!isOn) {
       const content = values[slotName(field.slot.number)] ?? '';
-      setZpl(property.set(zpl, field, false, { content }));
+      setZpl(property.set(zpl, field, false, { content, delimiters }));
       return;
     }
-    const content = edit.readContent(field);
+    const content = edit.readContent(field, delimiters);
     const [variable] = variablesOf(content, delimiters);
     const prompt = variable && content === `${delimiters.open}${variable}${delimiters.close}` ? variable : '';
-    const value = fillIn(content, values, delimiters);
+    const value = fillText(content, values, delimiters);
     design.change({
       zpl: withFormat(property.set(zpl, field, true, { fields, prompt })),
       values: { ...design.values, [slotName(nextSlot(fields))]: value === content && prompt ? '' : value },
@@ -209,26 +207,25 @@ export default function DesignerTab() {
     group: () => setZpl(groupFields(zpl, fields, chosen)),
     ungroup: () => setZpl(ungroupFields(zpl, chosen)),
     selectGroup: () => design.select(withGroups(fields, selection)),
-    setStored: (isStored) => setZpl(isStored ? storeIt(zpl) : edit.setFormat(zpl, label, null)),
+    setStored: (isStored) => setZpl(isStored ? storeIt(base) : edit.setFormat(zpl, label, null)),
     setFormat: (next) => setZpl(edit.setFormat(zpl, label, next), { kind: 'format' }),
     duplicate: () => paste(chosen.map(edit.copyField)),
     remove: () => setZpl(edit.removeFields(zpl, fields, chosen), { selection: [] }),
     reorder: (step) => {
       const next = chosen[0].index + step;
-      if (fields[next]) setZpl(edit.reorderField(zpl, fields, chosen[0], step), { selection: [next] });
+      if (fields[next]) setZpl(edit.reorderField(zpl, label, chosen[0], step), { selection: [next] });
     },
     setSize: ({ width, height }) => {
-      let result = zpl;
+      let result = base;
       const set = (code, value) => {
-        const current = parse(result, { density })[labelNumber];
-        if (current) result = edit.setLabelCommand(result, current, code, value);
+        result = edit.setLabelCommand(result, parse(result, { density })[labelNumber], code, value);
       };
       // Both, because half a size would be mixed with that of another printer
       set('LL', height ?? size.height);
       set('PW', width ?? size.width);
       setZpl(result, { kind: 'size' });
     },
-    setCopies: (count) => setZpl(edit.setLabelCommand(zpl, label, 'PQ', count > 1 ? count : null), { kind: 'copies' }),
+    setCopies: (count) => setZpl(edit.setCopies(base, label, count), { kind: 'copies' }),
   };
 
   // Each step starts from the ZPL before the drag, so that rounding does not add up

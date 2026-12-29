@@ -1,19 +1,26 @@
 /** Changes to the ZPL of a design. All return the new ZPL, and leave the rest of it as it was. */
 import { CONTENT, SETUP } from '../tokens.js';
-import { BARCODES } from './barcodes.mjs';
-import { barcodeOf, DELIMITERS, parametersOf, variablesOf } from './parse.mjs';
+import { BARCODES, isTurnable } from './barcodes.mjs';
+import { newLines, QR_PREFIX, writeCounter, writeData } from './data.mjs';
+import {
+  barcodeOf,
+  dataOf,
+  DELIMITERS,
+  isBlock,
+  parametersOf,
+  parse,
+  replaceWithOffsets,
+  tokenize,
+  variablesOf,
+} from './parse.mjs';
+import { defaultSettings, followAll, inUnit, transition } from './settings.mjs';
+import { slotToken } from './slots.mjs';
 
 const DATA = /^(?:F[DV]|SN)$/;
+const LENGTHS = /^(?:PW|LL)$/;
 const NUMERIC = /^B[E8U912KR]$/; // barcodes
 
-/** edits: [{ start, end, text }], which do not overlap. */
-function apply(zpl, edits) {
-  let result = zpl;
-  for (const { start, end, text } of [...edits].sort((a, b) => b.start - a.start || b.end - a.end)) {
-    result = result.slice(0, start) + text + result.slice(end);
-  }
-  return result;
-}
+const apply = (zpl, edits) => replaceWithOffsets(zpl, edits).text;
 
 // An array of parameters without the empty ones at the end
 const join = (values) =>
@@ -30,9 +37,15 @@ export function setParameters(zpl, field, code, changes) {
   return insertInField(zpl, field, text);
 }
 
-// Before what the field prints, or before its barcode
+// What the field prints, or its barcode. Other commands are added before it.
+const mainToken = (field) => barcodeOf(field) ?? field.tokens.find(({ code }) => CONTENT.test(code));
+
+/** A length for a command of a field, in the unit of ^MU that counts there. */
+export const lengthFor = (field, code, dots) =>
+  inUnit(dots, (field.tokens.findLast((token) => token.code === code) ?? mainToken(field)).unit);
+
 function insertInField(zpl, field, text) {
-  const { start } = barcodeOf(field) ?? field.tokens.find(({ code }) => CONTENT.test(code));
+  const { start } = mainToken(field);
   return apply(zpl, [{ start, end: start, text }]);
 }
 
@@ -50,13 +63,13 @@ export const replaceCommand = (zpl, token, text) => apply(zpl, [{ ...token, text
 
 /** Move fields. moves: [{ field, dx, dy }] in dots. */
 export function moveFields(zpl, moves) {
-  const written = (dots, unit) => (unit === 1 ? Math.round(dots) : Math.round((dots / unit) * 1000) / 1000);
   return apply(
     zpl,
     moves.map(({ field, dx, dy }) => {
       const token = field.tokens.findLast(({ code }) => /^F[OT]$/.test(code));
       const [, , ...rest] = token ? parametersOf([token], token.code) : [];
-      const [x, y] = [field.x + dx, field.y + dy].map((value) => written(Math.max(value, 0), field.unit));
+      const { unit } = token ?? field.tokens[0];
+      const [x, y] = [field.x + dx, field.y + dy].map((value) => inUnit(Math.max(value, 0), unit));
       const text = `${token?.name ?? '^FO'}${[x, y, ...rest].join(',')}`;
       return token ? { ...token, text } : { start: field.start, end: field.start, text };
     })
@@ -71,18 +84,20 @@ export function setBarcodeSize(zpl, fields, field, { width, height }) {
   const edits = [];
   const barcode = barcodeOf(field);
   if (height !== undefined) {
-    const values = Object.assign(parametersOf([barcode], barcode.code), { [BARCODES[barcode.code].height]: height });
+    const values = Object.assign(parametersOf([barcode], barcode.code), {
+      [BARCODES[barcode.code].height]: inUnit(height, barcode.unit),
+    });
     edits.push({ ...barcode, text: `^${barcode.code}${join(values)}` });
   }
   if (width !== undefined) {
     const own = field.tokens.findLast(({ code }) => code === 'BY');
-    const [, ...rest] = parametersOf([...field.before, ...field.tokens], 'BY');
-    const text = `^BY${join([width, ...rest])}`;
+    const [, ...rest] = parametersOf(field.tokens, 'BY'); // without them, those before still count
+    const text = `^BY${join([lengthFor(field, own ? 'BY' : barcode.code, width), ...rest])}`;
     edits.push(own ? { ...own, text } : { start: barcode.start, end: barcode.start, text });
     const next = fields.slice(field.index + 1).find((other) => other.kind === 'barcode');
     if (!own && next && !hasOwnWidth(next, field)) {
-      const { start } = barcodeOf(next);
-      edits.push({ start, end: start, text: `^BY${join(parametersOf(field.before, 'BY')) || '2'}` });
+      const { start, unit } = barcodeOf(next);
+      edits.push({ start, end: start, text: `^BY${inUnit(field.settingsBefore.BY[0], unit)}` });
     }
   }
   return apply(zpl, edits);
@@ -118,81 +133,155 @@ export function removeFields(zpl, fields, chosen) {
   );
 }
 
-/** Add the ZPL of fields at the end of a label. */
-export function addFields(zpl, label, commands) {
+// The settings that change how a field looks
+function neededBy({ kind, tokens }) {
+  const hasOwnFont = tokens.some(({ code, parameters }) => /^A@?$/.test(code) && /,\s*[\d.]/.test(parameters));
+  return [
+    ...['FW', 'LH', 'LR', 'MU'],
+    ...(['text', 'other'].includes(kind) && !hasOwnFont ? ['CF'] : []),
+    ...(['barcode', 'other'].includes(kind) ? ['BY'] : []),
+  ];
+}
+
+// A field can end without ^FS, and settings after it would then count for it
+const endOf = (field) => (field && field.tokens.at(-1).code !== 'FS' ? '^FS' : '');
+const withEnd = (text) => `${text}${/\^FS\s*$/i.test(text) ? '' : '^FS'}`;
+
+// Put ZPL of fields where settings count, each with those that it needs: [{ text, settings, codes }]
+function place(settings, parts) {
+  let now = settings;
+  const texts = parts.map((part) => {
+    const text = transition(now, part.settings, part.codes) + part.text;
+    now = followAll(now, tokenize(text));
+    return text;
+  });
+  return { texts, settings: now };
+}
+
+function addAtEnd(zpl, label, parts) {
+  const { texts, settings } = place(label.settings, parts);
+  texts[texts.length - 1] += transition(settings, label.settings); // for what is added next
   const before = zpl.slice(0, label.insertAt);
-  const text = `${/\n\s*$/.test(before) ? '' : '\n'}${commands.join('\n')}\n`;
+  const text = `${endOf(label.fields.at(-1))}${/\n\s*$/.test(before) ? '' : '\n'}${texts.join('\n')}\n`;
   return apply(zpl, [{ start: label.insertAt, end: label.insertAt, text }]);
 }
 
-/** The ZPL of a field that does not need the settings before it. */
-export function copyField({ tokens, before, kind }) {
-  const relevant = { barcode: ['FW', 'BY'], text: ['FW', 'CF'] }[kind] ?? [];
-  const settings = relevant.map((code) => before.findLast((token) => token.code === code)?.text ?? '');
-  const text = tokens.map((token) => token.text).join('');
-  return `${settings.join('')}${text}${/\^FS$/i.test(text) ? '' : '^FS'}`;
+/** Add the ZPL of a new field at the end of a label. Its lengths are in dots. */
+export const addField = (zpl, label, text) =>
+  addAtEnd(zpl, label, [{ text, settings: { ...label.settings, MU: ['D'] }, codes: ['MU'] }]);
+
+/** The ZPL of a field with the settings that it needs, when nothing is set before it. */
+export function copyField(field) {
+  const { settingsBefore: settings, tokens } = field;
+  const text = withEnd(tokens.map((token) => token.text).join(''));
+  return transition(defaultSettings(settings.density), settings, neededBy(field)) + text;
+}
+
+/** Add copies of fields at the end of a label, moved by dx and dy dots. */
+export function pasteFields(zpl, label, copies, { dx, dy }) {
+  const fieldIn = (text) => parse(text, { density: label.settings.density })[0].fields[0];
+  const parts = copies.map((copy) => {
+    const text = `^XA${copy}^XZ`;
+    const moved = moveFields(text, [{ field: fieldIn(text), dx, dy }]);
+    const field = fieldIn(moved);
+    return { text: moved.slice(field.start, field.end), settings: field.settingsBefore, codes: neededBy(field) };
+  });
+  return addAtEnd(zpl, label, parts);
 }
 
 /** Swap a field with the one before (-1) or after it (1), which prints it below or above that one. */
-export function reorderField(zpl, fields, field, step) {
-  const other = fields[field.index + step];
+export function reorderField(zpl, label, field, step) {
+  const other = label.fields[field.index + step];
   if (!other) return zpl;
+  const [first, second] = step > 0 ? [field, other] : [other, field];
+  const partOf = (of) => ({
+    text: withEnd(zpl.slice(of.start, of.end)),
+    settings: of.settingsBefore,
+    codes: neededBy(of),
+  });
+  const between = label.tokens.filter(({ start }) => start >= first.end && start < second.start);
+  // Each at the place of the other one, while what is between them stays
+  const start = place(first.settingsBefore, [partOf(second)]);
+  const end = place(followAll(start.settings, between), [partOf(first)]);
   return apply(zpl, [
-    { ...field, text: zpl.slice(other.start, other.end) },
-    { ...other, text: zpl.slice(field.start, field.end) },
+    { ...first, text: endOf(label.fields[first.index - 1]) + start.texts[0] },
+    { ...second, text: end.texts[0] + transition(end.settings, second.settings) },
   ]);
 }
 
-/** Change a setting of the label, such as ^PW. null removes it. */
+/** Change a setting of the label, such as ^PW, and leave its other parameters. A size is in dots. */
 export function setLabelCommand(zpl, label, code, value) {
   const token = label.tokens.findLast((other) => other.code === code);
-  const text = value === null ? '' : `^${code}${value}`;
   if (token) {
-    const [, ...rest] = code === 'LL' ? parametersOf([token], code) : [];
-    return apply(zpl, [{ ...token, text: text && [text, ...rest].join(',') }]);
+    const [, ...rest] = parametersOf([token], code);
+    const text = [`^${code}${LENGTHS.test(code) ? inUnit(value, token.unit) : value}`, ...rest].join(',');
+    return apply(zpl, [{ ...token, text }]);
   }
   const at = label.start + 3; // after ^XA
-  return text ? apply(zpl, [{ start: at, end: at, text: `\n${text}` }]) : zpl;
+  return apply(zpl, [{ start: at, end: at, text: `\n^${code}${value}` }]);
 }
 
-const isBlock = (field) => field.tokens.some(({ code }) => code === 'FB' || code === 'TB');
+/** How often a label is printed. ^PQ goes away when it says nothing else. */
+export function setCopies(zpl, label, count) {
+  const token = label.tokens.findLast(({ code }) => code === 'PQ');
+  if (count > 1 || (token && parametersOf([token], 'PQ').slice(1).some(Boolean)))
+    return setLabelCommand(zpl, label, 'PQ', count);
+  return token ? replaceCommand(zpl, token, '') : zpl;
+}
 
 /** The text of a field as a person writes it: without the codes of ^FH, ^FB and QR codes. */
-export function readContent(field) {
-  const data = field.tokens.findLast(({ code }) => DATA.test(code));
-  if (!data) return '';
-  let text = data.parameters.replace(/[\r\n]/g, '');
-  if (data.code === 'SN') [text] = text.split(',');
-  const hex = field.tokens.find(({ code }) => code === 'FH');
-  if (hex) {
-    const mark = hex.parameters.trim()[0] ?? '_';
-    const codes = new RegExp(`(?:${mark.replace(/[^\w]/g, '\\$&')}[0-9A-F]{2})+`, 'gi');
-    const decode = (match) => Uint8Array.from(match.match(/.{3}/g), (code) => parseInt(code.slice(1), 16));
-    text = text.replace(codes, (match) => new TextDecoder().decode(decode(match)));
-  }
-  if (barcodeOf(field)?.code === 'BQ') return text.replace(/^[HQML]?[AM],/i, '');
-  return isBlock(field) ? text.replaceAll('\\&', '\n') : text;
+export function readContent(field, delimiters = DELIMITERS) {
+  const text = dataOf(field, delimiters);
+  if (barcodeOf(field)?.code === 'BQ') return text.replace(QR_PREFIX, '');
+  return isBlock(field.tokens) ? text.replaceAll('\\&', '\n') : text;
+}
+
+// What a QR code needs before its data. A mode for digits or capital letters stays as long as the data has nothing else.
+function qrPrefix(old, content) {
+  const [prefix, level, mode] = QR_PREFIX.exec(old) ?? ['QA,', 'Q', 'A,'];
+  const fits = { 'M,N': /^\d+$/, 'M,A': /^[\dA-Z $%*+\-./:]+$/ }[mode.toUpperCase()];
+  return mode.length === 2 || fits?.test(content) ? prefix : `${level}A,`;
 }
 
 /**
  * Change the text of a field. Characters that would start a command are written with ^FH. data is the command to
  * replace, which can also be ^FN.
  */
-export function writeContent(zpl, field, content, data = field.tokens.findLast(({ code }) => DATA.test(code))) {
-  let text = isBlock(field) ? content.replace(/\r?\n/g, '\\&') : content.replace(/[\r\n]+/g, ' ');
-  if (barcodeOf(field)?.code === 'BQ') text = `${/^[HQML]?[AM],/i.exec(data?.parameters ?? '')?.[0] ?? 'QA,'}${text}`;
-  const hex = field.tokens.find(({ code }) => code === 'FH');
-  const mark = hex?.parameters.trim()[0] ?? '_';
-  const needsHex = /[\^~]/.test(text);
-  if (hex || needsHex) {
-    const toHex = (character) => `${mark}${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`;
-    text = [...text]
-      .map((character) => ('^~'.includes(character) || character === mark ? toHex(character) : character))
-      .join('');
+export function writeContent(zpl, field, content, { data = dataToken(field), delimiters = DELIMITERS } = {}) {
+  if (data?.code === 'SN') {
+    const text = [writeCounter(content.replace(/[\r\n]+/g, ' ')), ...parametersOf([data], 'SN').slice(1)].join(',');
+    return replaceCommand(zpl, data, data.name + text);
   }
-  if (!data) return insertInField(zpl, field, `^FD${text}`);
-  if (data.code === 'SN') text = [text, ...parametersOf([data], 'SN').slice(1)].join(',');
-  return replaceCommand(zpl, data, `${needsHex && !hex ? '^FH' : ''}${data.code === 'FN' ? '^FD' : data.name}${text}`);
+  const isQr = barcodeOf(field)?.code === 'BQ';
+  const hex = field.tokens.findLast(({ code }) => code === 'FH');
+  const written = writeData(content, { hex, isBlock: isBlock(field.tokens), delimiters });
+  const text = `${isQr ? qrPrefix(dataOf(field), content) : ''}${written.data}`;
+  if (!data) return insertInField(zpl, field, `${written.command}^FD${text}`);
+  return replaceCommand(zpl, data, `${written.command}${data.code === 'FN' ? '^FD' : data.name}${text}`);
+}
+const dataToken = (field) => field.tokens.findLast(({ code }) => DATA.test(code));
+
+/** Change the error correction of a QR code: H, Q, M or L. */
+export function setCorrection(zpl, field, level) {
+  const data = dataToken(field);
+  if (!data) return zpl;
+  const [prefix, , mode] = QR_PREFIX.exec(data.parameters) ?? ['', '', 'A,'];
+  return replaceCommand(zpl, data, `${data.name}${level}${mode}${data.parameters.slice(prefix.length)}`);
+}
+
+/**
+ * Put a text into a box, with its ^FB, or take it out with null. Outside of one, a new line is written as a space and a
+ * line break. Printers leave out the line break, and the next box starts a new line there again.
+ */
+export function setBlock(zpl, field, command) {
+  const hex = field.tokens.findLast(({ code }) => code === 'FH');
+  const [from, to] = command ? [/ \n/g, '\\&'] : [newLines(hex), ' \n'];
+  const data = dataToken(field);
+  const edits = data ? [{ ...data, text: data.text.replace(from, to) }] : [];
+  const { start } = mainToken(field);
+  if (command) edits.push({ start, end: start, text: command });
+  else for (const token of field.tokens.filter(({ code }) => code === 'FB')) edits.push({ ...token, text: '' });
+  return apply(zpl, edits);
 }
 
 const slotCommand = (number, prompt) => `^FN${number}${prompt && `"${prompt.replace(/["^~\r\n]/g, '')}"`}`;
@@ -208,8 +297,8 @@ export function toSlot(zpl, field, number, prompt = '') {
 }
 
 /** Give such a field a text of its own again. */
-export const fromSlot = (zpl, field, content) => writeContent(zpl, field, content, slotToken(field));
-const slotToken = (field) => field.tokens.findLast(({ code }) => code === 'FN');
+export const fromSlot = (zpl, field, content, delimiters) =>
+  writeContent(zpl, field, content, { data: slotToken(field), delimiters });
 
 /** Change the number of ^FN, or what it asks for. */
 export function setSlot(zpl, field, changes) {
@@ -237,16 +326,16 @@ export function changeBarcode(zpl, field, code, { delimiters = DELIMITERS } = {}
   if (!next) return zpl;
   const values = parametersOf([token], token.code);
   const parameters = next.command ? next.command.slice(3).split(',') : [];
-  parameters[0] = values[0]?.[0] ?? 'N';
+  parameters[0] = (isTurnable(token.code) && isTurnable(code) && values[0]?.[0]) || 'N';
   if (!next.command) {
-    parameters[next.height] = old.text ? values[old.height] || '100' : '100';
+    parameters[next.height] = (old.text && values[old.height]) || inUnit(100, token.unit);
     parameters[next.text] = (old.text && values[old.text]) || 'Y';
     parameters[next.above] = (old.text && values[old.above]) || 'N';
-  }
+  } else if (next.inUnits) parameters[next.inUnits] = inUnit(parameters[next.inUnits], token.unit);
   const data = field.tokens.findLast(({ code: other }) => other === 'FD' || other === 'FV');
   const edits = [{ ...token, text: `^${code}${join(parameters)}` }];
   if (data) {
-    const content = token.code === 'BQ' ? data.parameters.replace(/^[HQML]?[AM],/i, '') : data.parameters;
+    const content = token.code === 'BQ' ? data.parameters.replace(QR_PREFIX, '') : data.parameters;
     const isKept =
       variablesOf(content, delimiters).length > 0 ||
       (code === 'B3' ? /^[\dA-Z\-. $/+%]*$/ : NUMERIC.test(code) ? /^$/ : /./).test(content);

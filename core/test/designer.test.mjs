@@ -18,8 +18,17 @@ import {
   toGraphicField,
 } from '../designer/image.mjs';
 import { fromLink, isLink, toLink } from '../designer/link.mjs';
-import { describeField, fillIn, fillInWithOffsets, parse, tokenize, variablesOf } from '../designer/parse.mjs';
+import {
+  describeField,
+  fillIn,
+  fillInWithOffsets,
+  fillText,
+  parse,
+  tokenize,
+  variablesOf,
+} from '../designer/parse.mjs';
 import { handlesOf, propertiesOf, resizeField } from '../designer/properties.mjs';
+import { inUnit } from '../designer/settings.mjs';
 import {
   checkable,
   formatOf,
@@ -105,11 +114,13 @@ test('commands are split like in the check', () => {
 test('variables', () => {
   const zpl = '^FD{{ name }} {{order.id}} {{name}}^FS';
   assert.deepEqual(variablesOf(zpl), ['name', 'order.id']);
-  assert.equal(fillIn(zpl, { name: 'A^B' }), '^FDA B {{order.id}} A B^FS');
+  assert.equal(fillIn(zpl, { name: 'A^B' }), '^FH^FDA_5EB {{order.id}} A_5EB^FS');
+  assert.equal(fillText('{{a_b}} ^ {{c}}', { a_b: '~_5E' }), '~_5E ^ {{c}}');
 });
 
 test('changes leave the rest of the ZPL as it is', () => {
-  const fields = fieldsOf(LABEL);
+  const [label] = parse(LABEL);
+  const { fields } = label;
   const [first, second, third] = fields;
   const moved = edit.moveFields(LABEL, [
     { field: first, dx: 1, dy: -50 },
@@ -117,9 +128,12 @@ test('changes leave the rest of the ZPL as it is', () => {
   ]);
   assert.equal(moved, LABEL.replace('^FO10,20', '^FO11,0').replace('^FO7,8', '^FO9,10'));
   assert.equal(edit.removeFields(LABEL, fields, [second]), LABEL.replace('^FO5,6^BCN,50^FDtwo^FS\n', ''));
-  assert.deepEqual(fieldsOf(edit.reorderField(LABEL, fields, first, 1)).map(edit.readContent), ['two', 'one', 'three']);
-  assert.equal(edit.reorderField(LABEL, fields, first, -1), LABEL);
-  const added = edit.addFields(LABEL, parse(LABEL)[0], ['^FO1,1^FDx^FS']);
+  assert.deepEqual(
+    fieldsOf(edit.reorderField(LABEL, label, first, 1)).map((field) => edit.readContent(field)),
+    ['two', 'one', 'three']
+  );
+  assert.equal(edit.reorderField(LABEL, label, first, -1), LABEL);
+  const added = edit.addField(LABEL, label, '^FO1,1^FDx^FS');
   assert.equal(added, LABEL.replace('^XZ', '^FO1,1^FDx^FS\n^XZ'));
   assert.equal(edit.copyField(second), '^BY3^FO5,6^BCN,50^FDtwo^FS');
 });
@@ -137,7 +151,12 @@ test('label settings', () => {
   const set = (zpl, code, value) => edit.setLabelCommand(zpl, parse(zpl)[0], code, value);
   assert.equal(set('^XA^FDx^FS^XZ', 'PW', 300), '^XA\n^PW300^FDx^FS^XZ');
   assert.equal(set('^XA^LL100,Y^XZ', 'LL', 300), '^XA^LL300,Y^XZ');
-  assert.equal(set('^XA^PQ3^XZ', 'PQ', null), '^XA^XZ');
+  const copies = (zpl, count) => edit.setCopies(zpl, parse(zpl)[0], count);
+  assert.equal(copies('^XA^XZ', 1), '^XA^XZ');
+  assert.equal(copies('^XA^XZ', 2), '^XA\n^PQ2^XZ');
+  assert.equal(copies('^XA^PQ3^XZ', 1), '^XA^XZ');
+  assert.equal(copies('^XA^PQ10,5,2,Y^XZ', 12), '^XA^PQ12,5,2,Y^XZ');
+  assert.equal(copies('^XA^PQ10,5,2,Y^XZ', 1), '^XA^PQ1,5,2,Y^XZ');
   assert.deepEqual(labelSizeDots({ width: '4', height: '6', unit: '1', density: '8' }), { width: 812, height: 1218 });
   assert.deepEqual(labelSizeDots({ width: '10.16', height: '1', unit: '2', density: '12' }), {
     width: 1200,
@@ -156,7 +175,8 @@ test('texts are shown as they are printed', () => {
   assert.equal(write('^FDa^FS', '5^ ~_'), '^FH^FD5_5E _7E_5F^FS');
   assert.equal(write('^FH\\^FDa^FS', 'x\\y'), '^FH\\^FDx\\5Cy^FS');
   assert.equal(write('^FB100,2^FDa^FS', 'a\nb'), '^FB100,2^FDa\\&b^FS');
-  assert.equal(write('^BQN,2,3^FDHM,a^FS', 'b'), '^BQN,2,3^FDHM,b^FS');
+  assert.equal(write('^BQN,2,3^FDHA,a^FS', 'b'), '^BQN,2,3^FDHA,b^FS');
+  assert.equal(write('^BQN,2,3^FDHM,Aa^FS', 'b'), '^BQN,2,3^FDHA,b^FS'); // which are no capital letters
   assert.equal(write('^SN1,1,Y^FS', '7'), '^SN7,1,Y^FS');
   assert.equal(edit.readContent(only('^FH^FD_C3_A9_5e^FS')[1]), 'é^');
   assert.equal(describeField(only('^GB90,2,2^FS')[1], ''), 'Line');
@@ -625,7 +645,7 @@ test('a stored format is printed with its values', async () => {
   assert.match(edit.setFormat(format, label, 'E:B.ZPL'), /\^DFE:B\.ZPL\^FS/);
   assert.equal(edit.setFormat(format, label, null), '^XA\n^CI28\n^FO20,20^A0N,30^FN1^FS\n^FO20,60^BQN,2,3^FN2^FS\n^XZ');
   assert.equal(edit.setFormat(zpl, parse(zpl)[0], null), zpl);
-  assert.equal(recall(label, { '^FN1': 'a^b' }), '^XA^CI28\n^XFR:A.ZPL^FS\n^FN1^FDa b^FS\n^XZ');
+  assert.equal(recall(label, { '^FN1': 'a^b' }), '^XA^CI28\n^XFR:A.ZPL^FS\n^FN1^FH^FDa_5Eb^FS\n^XZ');
   assert.match(
     recall(label, {}, () => 'x'),
     /\^FN2\^FDQA,x\^FS/
@@ -654,4 +674,253 @@ test('mistakes in a stored format are found where they are', async () => {
   assert.match(problem.message, /does not fit/);
   assert.deepEqual(others, []);
   assert.equal(zpl.slice(toOriginal(problem.start), toOriginal(problem.end)), '^FO20,20^A0N,60^FN1"Name"');
+});
+
+/** The dots of a whole label, as { x, y, width, height, bits }. */
+const print = async (zpl) => (await printer.draw([zpl], PAPER))[0];
+const dataIn = (zpl) => fieldsIn(zpl).map(({ data }) => data);
+
+test('values of variables are printed as they are', async () => {
+  const values = { sku: 'AB_12C', code: '1^2~3', mark: '\\5E' };
+  for (const [commands, printed] of [
+    ['^FD{{sku}}^FS', 'AB_12C'],
+    ['^FD{{sku}} _5E {{code}}^FS', 'AB_12C _5E 1^2~3'], // the ^FH must not change what is there
+    ['^FH^FD{{sku}} _5E{{code}}^FS', 'AB_12C ^1^2~3'],
+    ['^FH\\^FD{{mark}} \\5E {{sku}}^FS', '\\5E ^ AB_12C'],
+    ['^FD{{code}}^FH^FS', '1^2~3'],
+    ['^BCN,50^FD{{code}}^FS', '1^2~3'],
+    ['^BQN,2,5^FDQA,{{code}}^FS', '1^2~3'],
+    ['^FD{{code}} {{not_20}}^FS', '1^2~3 {{not_20}}'], // without a value, its name stays
+    ['^SN{{sku}},1,Y^FS', 'AB_12C'],
+  ]) {
+    const zpl = `^XA^FO20,20${commands}^XZ`;
+    assert.deepEqual(dataIn(fillIn(zpl, values)), [printed], commands);
+  }
+  assert.equal(fillIn('^SN{{n}},5,Y^FS', { n: '1,000' }), '^SN1000,5,Y^FS');
+  assert.equal(fillIn('^FXa {{n}}^FS^GB{{n}},5^FS', { n: '~1' }), '^FXa  1^FS^GB 1,5^FS');
+  assert.equal(fillIn('^FB90,2^FD{{n}}^FS^FD{{n}}^FS', { n: 'a\r\nb' }), '^FB90,2^FDa\\&b^FS^FDa b^FS');
+
+  const zpl = '^XA^FO1,1^FDa_b{{x}}c^FS^FO9,9^FDend^FS^XZ';
+  const { text, toOriginal } = fillInWithOffsets(zpl, { x: '^' });
+  assert.equal(text, '^XA^FO1,1^FH^FDa_5Fb_5Ec^FS^FO9,9^FDend^FS^XZ');
+  for (const part of ['^FO1', '^FO9', 'end']) assert.equal(toOriginal(text.indexOf(part)), zpl.indexOf(part), part);
+});
+
+test('names of variables are not read or written as codes of ^FH', () => {
+  const [zpl, field] = only('^FH^FD{{lot_20}}_5E^FS');
+  assert.equal(edit.readContent(field), '{{lot_20}}^');
+  assert.equal(inner(edit.writeContent(zpl, field, '{{lot_20}}~_')), '^FH^FD{{lot_20}}_7E_5F^FS');
+  const dollar = { open: '$', close: '$' };
+  const [other, own] = only('^FDa^FS');
+  assert.equal(inner(edit.writeContent(other, own, '$a_1$^', { delimiters: dollar })), '^FH^FD$a_1$_5E^FS');
+});
+
+test('values of ^FN are printed as they are, with any ^FH in the format', async () => {
+  const value = 'A_5E^\\5E';
+  for (const hex of ['', '^FH', '^FH\\']) {
+    const zpl = `^XA^DFR:A.ZPL^FS^FO20,20${hex}^A0N,30^FN1^FS^XZ`;
+    const own = new VirtualPrinter({ ...defaults });
+    const printed = [];
+    own.on('label', ({ zpl: source }) => printed.push(...dataIn(source)));
+    await own.receive(printable(zpl, [{ '^FN1': value }]));
+    assert.deepEqual(printed, [value], hex);
+    assert.deepEqual(dataIn(checkable(zpl, { '^FN1': value }).text), [value]);
+    assert.deepEqual(dataIn(previewOf(fieldsOf(zpl)[0], { '^FN1': value })), [value]);
+  }
+  // Data in the same label can have codes of its own
+  const [field] = fieldsOf('^XA^FO9,9^FN1^FS^FN1^FH^FDa_5Eb^FS^XZ');
+  assert.deepEqual(dataIn(previewOf(field, {})), ['a^b']);
+});
+
+const SETTINGS = {
+  FW: ['^FWR', '^FWN'],
+  CF: ['^CF0,50', '^CFD,20'],
+  BY: ['^BY3,2,40', '^BY1'],
+  LR: ['^LRY', '^LRN'],
+  MU: ['^MUM', '^MUD'],
+  LH: ['^LH30,40', '^LH0,0'],
+  'MU and CF': ['^MUM^CF0,6', '^CF0,3^MUD'],
+};
+
+test('copies and reordered fields look as before, wherever settings stand', async () => {
+  const barcode = '^BCN,,N^FD12^FS';
+  for (const [name, [on, off]] of Object.entries(SETTINGS)) {
+    // In a unit of mm, all of this is still on the label
+    for (const commands of [
+      `^FO5,5^FDab^FS${on}^FO30,30^FDcd^FS${off}^FO60,5^FDef^FS`,
+      `${on}^FO5,5^FDab^FS${off}^FO30,30^FDcd^FS^FO60,5^FDef^FS`,
+      `^FO5,5^FDab^FS^FO30,30${on}^FDcd^FS^FO60,5^FDef^FS${off}`,
+      `${on}^FO5,5${barcode}${off}^FO30,30^FDcd^FS${on}^FO60,5${barcode}`,
+      `^FO5,5${barcode}${on}^FO30,30${off}${barcode}^FO60,5${barcode}`,
+      `^FO5,5^FDab${on}^FO30,30^FDcd${off}^FO60,5^FDef`,
+    ]) {
+      const zpl = `^XA${commands}^XZ`;
+      const [label] = parse(zpl);
+      const look = (fields) =>
+        Promise.all(
+          fields.map(async (field) => [field.isReversed, field.x, field.y, await print(field.zpl), field.kind])
+        );
+      const before = await look(label.fields);
+      const whole = await print(zpl);
+      const about = `${name}: ${commands}`;
+      assert.equal(before.length, 3, about);
+      for (const index of [0, 1]) {
+        const swapped = edit.reorderField(zpl, label, label.fields[index], 1);
+        const expected = before.toSpliced(index, 2, before[index + 1], before[index]);
+        assert.deepEqual(await look(fieldsOf(swapped)), expected, `${about} -> ${swapped}`);
+        // Two reversed fields on nothing are black, and only a field with ^FS is always printed
+        if (commands.endsWith('^FS') || commands.endsWith(off)) assert.deepEqual(await print(swapped), whole, about);
+        const back = edit.reorderField(zpl, label, label.fields[index + 1], -1);
+        assert.equal(back, swapped);
+      }
+      const pasted = edit.pasteFields(zpl, label, label.fields.map(edit.copyField), { dx: 0, dy: 0 });
+      const [{ fields, settings }] = parse(pasted);
+      assert.deepEqual(await look(fields), [...before, ...before], `${about} -> ${pasted}`);
+      assert.deepEqual(settings, label.settings); // for what is added next, and for the label after it
+    }
+  }
+});
+
+test('copies only take along settings that differ', () => {
+  const zpl = '^XA^CF0,60^LRY^FO1,1^FDa^FS^FO9,9^GB9,9,9^FS^XZ';
+  const [label] = parse(zpl);
+  const copies = label.fields.map(edit.copyField);
+  assert.deepEqual(copies, ['^CF0,60^LRY^FO1,1^FDa^FS', '^LRY^FO9,9^GB9,9,9^FS']);
+  const paste = (into) => inner(edit.pasteFields(into, parse(into)[0], copies, { dx: 1, dy: 2 }));
+  assert.equal(paste(zpl), `${inner(zpl)}\n^FO2,3^FDa^FS\n^FO10,11^GB9,9,9^FS\n`);
+  assert.equal(paste('^XA^XZ'), '\n^CF0,60^LRY^FO2,3^FDa^FS\n^FO10,11^GB9,9,9^FS^CFA,9^LRN\n');
+});
+
+test('lengths are read and written in the unit of the label', async () => {
+  // [commands with lengths in mm, the property, its value in dots, a new value, the commands after it]
+  for (const [commands, id, dots, next, expected] of [
+    ['^A0N,8^FDa^FS', 'fontHeight', 64, 72, '^A0N,9^FDa^FS'],
+    ['^A0N,8,4^FDa^FS', 'fontWidth', 32, 20, '^A0N,8,2.5^FDa^FS'],
+    ['^A@N,8,4,E:A.TTF^FDa^FS', 'fontHeight', 64, 72, '^A@N,9,4,E:A.TTF^FDa^FS'],
+    ['^CF0,8^FDa^FS', 'fontHeight', 64, 72, '^CF0,8^A0N,9^FDa^FS'],
+    ['^FB30,2^FDa^FS', 'blockWidth', 240, 260, '^FB32.5,2^FDa^FS'],
+    ['^TBN,30,5^FDa^FS', 'blockHeight', 40, 48, '^TBN,30,6^FDa^FS'],
+    ['^BCN,10^FDa^FS', 'barHeight', 80, 88, '^BCN,11^FDa^FS'],
+    ['^BY0.25,3,5^BCN^FDa^FS', 'barHeight', 40, 48, '^BY0.25,3,5^BCN,6^FDa^FS'],
+    ['^BY0.25^BCN^FDa^FS', 'moduleWidth', 2, 4, '^BY0.25^BY0.5^BCN^FDa^FS'],
+    ['^BXN,.5,200^FDa^FS', 'module', 4, 8, '^BXN,1,200^FDa^FS'],
+    ['^BQN,2,5^FDQA,a^FS', 'module', 5, 6, '^BQN,2,6^FDQA,a^FS'],
+    ['^B7N,1,3^FDa^FS', 'barHeight', 8, 16, '^B7N,2,3^FDa^FS'],
+    ['^GSN,8,8^FDA^FS', 'height', 64, 72, '^GSN,9,8^FDA^FS'],
+    ['^GB20,10,.5^FS', 'thickness', 4, 8, '^GB20,10,1^FS'],
+    ['^GC10,1^FS', 'width', 80, 88, '^GC11,1^FS'],
+    ['^GD10,5,1^FS', 'height', 40, 48, '^GD10,6,1^FS'],
+    ['^FO2,3^GB9,9^FS', 'x', 16, 24, '^FO3,3^GB9,9^FS'],
+  ]) {
+    const [, field] = only(`^MUM${commands}`);
+    assert.equal(property(field, id).get(field), dots, commands);
+    assert.equal(change(`^MUM${commands}`, id, next), `^MUM${expected}`);
+  }
+  assert.equal(change('^MUI^FO1,1^A0N,1^FDa^FS', 'fontHeight', 406), '^MUI^FO1,1^A0N,2^FDa^FS');
+  assert.equal(change('^MUM^FO1,1^FDa^FS', 'block', true, { width: 100 }), '^MUM^FO1,1^FB12.5,2,0,L^FDa^FS');
+  const [inches] = parse('^XA^MUI^PW4^LL2^XZ', { density: 8 });
+  assert.deepEqual([inches.width, inches.length], [813, 406]);
+  const wide = edit.setLabelCommand('^XA^MUM^PW50^XZ', parse('^XA^MUM^PW50^XZ')[0], 'PW', 800);
+  assert.equal(wide, '^XA^MUM^PW100^XZ');
+
+  // The unit counts from its command on
+  const [, inside] = only('^FO40,40^MUM^GB20,10,1^FS');
+  assert.deepEqual([inside.x, property(inside, 'width').get(inside)], [40, 160]);
+
+  const zpl = '^XA^MUM^FO5,5^A0N,8^FDmm^FS^XZ';
+  const added = edit.addField(zpl, parse(zpl)[0], '^FO36,40^A0N,40^FDText^FS');
+  assert.equal(added, zpl.replace('^XZ', '\n^MUD^FO36,40^A0N,40^FDText^FS^MUM\n^XZ'));
+});
+
+test('any number of dots can be written in any unit', () => {
+  for (const density of [6, 8, 12, 24]) {
+    for (const unit of [1, density, density * 25.4]) {
+      for (let dots = 0; dots < 2000; dots++) {
+        const value = inUnit(dots, unit);
+        assert.equal(Math.round(value * unit), dots, `${value} x ${unit}`);
+        if (dots < 100) assert.equal(Math.ceil(value * unit - 1e-6) + 0, dots, `${value} x ${unit}`);
+      }
+    }
+  }
+  assert.deepEqual([inUnit(203, 203.2), inUnit(102, 203.2), inUnit(20, 8), inUnit(5, 12)], [1, 0.5019, 2.5, 0.4166]);
+});
+
+test('handles and other kinds of barcodes keep the unit of the label', async () => {
+  for (const [commands, handle, dx, dy, expected] of [
+    ['^FO1,1^GB20,10,1^FS', 'se', 8, 16, '^FO1,1^GB21,12,1^FS'],
+    ['^FO1,1^GC10,1^FS', 'se', 8, 0, '^FO1,1^GC11,1^FS'],
+    ['^FO1,1^BCN,10,N^FD12^FS', 's', 0, 8, '^FO1,1^BCN,11,N^FD12^FS'],
+    ['^FO1,1^BCN,10,N^FD12^FS', 'e', 114, 0, '^FO1,1^BY0.5^BCN,10,N^FD12^FS'],
+  ]) {
+    const [zpl, field] = only(`^MUM${commands}`);
+    const drawn = await print(field.zpl);
+    assert.equal(inner(resizeField(zpl, [field], field, handle, { dx, dy, drawn })), `^MUM${expected}`);
+  }
+  for (const code of Object.keys(BARCODES)) {
+    const [dots, field] = only('^FO40,40^BCN,80,N^FD12345678^FS');
+    const [mm, same] = only('^MUM^FO5,5^BCN,10,N^FD12345678^FS');
+    assert.deepEqual(
+      await print(edit.changeBarcode(mm, same, code)),
+      await print(edit.changeBarcode(dots, field, code)),
+      code
+    );
+  }
+});
+
+test('a text without its box has no \\\\&, and a new box finds the lines again', async () => {
+  for (const commands of ['^FDone\\&two^FS', '^FH^FDone_5C&\\&t_5Eo^FS', '^FH\\^FDone\\5C&two^FS', '^FDone two^FS']) {
+    const [zpl, field] = only(`^FO20,20^A0N,30^FB300,3,0,L${commands}`);
+    const off = property(field, 'block').set(zpl, field, false);
+    const [plain] = fieldsOf(off);
+    assert.doesNotMatch(dataIn(off)[0], /\\|&|\n/);
+    assert.equal(property(plain, 'block').get(plain), false);
+    assert.ok((await print(off)).height < 40);
+    const on = property(plain, 'block').set(off, plain, true, { width: 300 });
+    assert.equal(edit.readContent(fieldsOf(on)[0]), edit.readContent(field));
+    assert.deepEqual(await printer.check(off), []);
+  }
+});
+
+test('the error correction of a QR code changes nothing else', () => {
+  const read = (commands) => {
+    const [, field] = only(commands);
+    return [property(field, 'correction').get(field), edit.readContent(field), ...dataIn(commands)];
+  };
+  for (const [data, content] of [
+    ['QA,123456', '123456'],
+    ['A,123456', '123456'],
+    ['QM,N123456', '123456'],
+    ['M,N123456', '123456'],
+    ['MM,AABC', 'ABC'],
+    ['HM,B0005ab,12', 'ab,12'],
+  ]) {
+    const commands = `^FO20,20^BQN,2,5^FD${data}^FS`;
+    assert.deepEqual(read(commands).slice(1), [content, content], data);
+    assert.deepEqual(read(change(commands, 'correction', 'L')), ['L', content, content], data);
+    for (const next of ['789', 'XYZ', 'ü, 5^']) {
+      const changed = change(commands, 'content', next);
+      assert.deepEqual(read(changed).slice(1), [next, next], `${data} ${next}`);
+    }
+  }
+  assert.equal(change('^BQN,2,5^FDQM,N12^FS', 'content', '34'), '^BQN,2,5^FDQM,N34^FS');
+});
+
+test('properties write what the command has', async () => {
+  const ids = (commands) => propertiesOf(only(commands)[1]).map(({ id }) => id);
+  assert.equal(change('^SN0001,5,Y^FS', 'content', '1,000'), '^SN1000,5,Y^FS');
+  assert.equal(ids('^BD4^FDtext^FS').includes('rotation'), false);
+  assert.equal(ids('^BQN,2,5^FDQA,a^FS').includes('rotation'), false);
+  const [zpl, field] = only('^BD4^FDtext^FS');
+  assert.equal(inner(edit.changeBarcode(zpl, field, 'BC')), '^BCN,100,Y,N^FDtext^FS');
+  const [turned, code] = only('^BCR,50^FDtext^FS');
+  assert.equal(inner(edit.changeBarcode(turned, code, 'BQ')), '^BQN,2,5^FDQA,text^FS');
+  assert.equal(change('^A@N,40,40^FDtwo^FS', 'fontHeight', 48), '^A@N,48,40^FDtwo^FS');
+
+  const area = '^FO20,20^A0N,30^TBN,200,60^FDsome text here for you^FS';
+  assert.equal(change(area, 'rotation', 'R'), area.replace('^TBN', '^TBR'));
+  const [text, box] = only(area.replace('^TBN', '^TBR'));
+  const drawn = await print(text);
+  assert.ok(drawn.height > drawn.width);
+  assert.match(resizeField(text, [box], box, 'e', { dx: 10, dy: 0, drawn }), /\^TBR,200,70/);
+  assert.match(resizeField(text, [box], box, 's', { dx: 0, dy: 10, drawn }), /\^TBR,210,60/);
 });

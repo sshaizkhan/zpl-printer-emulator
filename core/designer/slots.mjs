@@ -3,18 +3,27 @@
  * Their values are kept with those of the variables, by a name such as ^FN1 that no variable can have.
  */
 import { BARCODES } from './barcodes.mjs';
-import { barcodeOf, DELIMITERS, fillInWithOffsets, parametersOf, parse, replaceWithOffsets } from './parse.mjs';
-
-const clean = (value) => value.replace(/[\^~\r\n]/g, ' ');
-const QR_PREFIX = /^[HQML]?[AM],/i; // the error correction and how to read the data, without which nothing is printed
+import { DEFAULT_HEX, QR_PREFIX, writeData } from './data.mjs';
+import {
+  barcodeOf,
+  DELIMITERS,
+  fillInWithOffsets,
+  isBlock,
+  parametersOf,
+  parse,
+  replaceWithOffsets,
+} from './parse.mjs';
 
 export const slotName = (number) => `^FN${number}`;
 /** The field that is filled in later, or null: { number, prompt, source }. */
 export const openSlot = ({ slot }) => (slot?.isOpen ? slot : null);
 export const describeSlot = ({ number, prompt }) => prompt || `Field ${number}`;
 
-const dataFor = (field, value) =>
-  `^FD${barcodeOf(field)?.code === 'BQ' && !QR_PREFIX.test(value) ? 'QA,' : ''}${clean(value)}`;
+// The data of a field for a value. hex is the ^FH that counts there, if any.
+function dataFor(field, value, hex = field.tokens.findLast(({ code }) => code === 'FH')) {
+  const { command, data } = writeData(value, { hex, isBlock: isBlock(field.tokens) });
+  return `${command}^FD${barcodeOf(field)?.code === 'BQ' && !QR_PREFIX.test(value) ? 'QA,' : ''}${data}`;
+}
 
 /** The fields to fill in, one for each number: [{ name, label, number, prompt }]. */
 export function slotsOf(labels) {
@@ -35,16 +44,30 @@ export function nextSlot(fields) {
   return number;
 }
 
-/** What to draw for a field: its ZPL with the values. A field that is filled in later shows its name without one. */
-export function previewOf(field, values, delimiters) {
-  const { text } = fillInWithOffsets(field.zpl, values, delimiters);
-  const slot = openSlot(field);
-  if (!slot) return text;
+// What a field that is filled in later shows: its value, or its name without one
+function shownData(field, values) {
+  const { slot } = field;
   const barcode = barcodeOf(field);
   const sample = barcode ? (BARCODES[barcode.code]?.sample ?? '12345678') : describeSlot(slot);
-  const value = slot.source ?? values[slotName(slot.number)] ?? sample;
-  const token = field.tokens.findLast(({ code }) => code === 'FN');
-  return text.replace(token.text, () => dataFor(field, value));
+  return dataFor(field, slot.source ?? values[slotName(slot.number)] ?? sample);
+}
+
+/** The ^FN of a field. */
+export const slotToken = (field) => field.tokens.findLast(({ code }) => code === 'FN');
+
+/** What to draw for a field: its ZPL with the values. */
+export function previewOf(field, values, delimiters) {
+  const { text } = fillInWithOffsets(field.zpl, values, delimiters);
+  return openSlot(field) ? text.replace(slotToken(field).text, () => shownData(field, values)) : text;
+}
+
+// A label that a printer stores becomes one that it prints. With its ^FS, because the size of a label must come before
+// the first one.
+function withoutFormat(label) {
+  const store = label.tokens.findIndex(({ code }) => code === 'DF');
+  if (store < 0) return [];
+  const [{ start, end }, next] = label.tokens.slice(store);
+  return [{ start, end: next?.code === 'FS' ? next.end : end, text: '' }];
 }
 
 /** A path such as SHIP or E:SHIP.ZPL with its drive and extension, or null if it cannot be one. */
@@ -75,7 +98,11 @@ export function recall(label, values, fallback = () => null) {
     const value = values[slot.name] ?? fallback(slot);
     if (value === null) continue;
     const users = label.fields.filter((field) => openSlot(field)?.number === slot.number);
-    lines.push(`${slot.name}${dataFor(users.find((field) => barcodeOf(field)?.code === 'BQ') ?? users[0], value)}^FS`);
+    const field = users.find((user) => barcodeOf(user)?.code === 'BQ') ?? users[0];
+    // The ^FH of the format would count, unless there is one here
+    const hasHex = users.some(({ tokens }) => tokens.some(({ code }) => code === 'FH'));
+    const data = hasHex ? `^FH${dataFor(field, value, DEFAULT_HEX)}` : dataFor(field, value);
+    lines.push(`${slot.name}${data}^FS`);
   }
   return [...lines, '^XZ'].join('\n');
 }
@@ -107,15 +134,9 @@ export function checkable(zpl, values, delimiters = DELIMITERS) {
   const edits = waitingFormats(parse(filled.text)).flatMap((label) => {
     const slots = label.fields.filter((field) => openSlot(field)?.source === null && slotValue(field, values) !== null);
     if (!slots.length) return [];
-    // With its ^FS, because the size of a label must come before the first one
-    const [, end] = label.tokens.filter(({ code }, i) => code === 'DF' || label.tokens[i - 1]?.code === 'DF');
-    const store = label.tokens.find(({ code }) => code === 'DF');
     return [
-      { start: store.start, end: end?.code === 'FS' ? end.end : store.end, text: '' },
-      ...slots.map((field) => {
-        const token = field.tokens.findLast(({ code }) => code === 'FN');
-        return { ...token, text: dataFor(field, slotValue(field, values)) };
-      }),
+      ...withoutFormat(label),
+      ...slots.map((field) => ({ ...slotToken(field), text: dataFor(field, slotValue(field, values)) })),
     ];
   });
   const { text, toOriginal } = replaceWithOffsets(filled.text, edits);
