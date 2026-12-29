@@ -305,12 +305,12 @@ Versions follow the changelog. Add each change that users notice to "Unreleased"
 | Under "Added" | Minor, such as 6.1.0 |
 | Only others | Patch, such as 6.0.1 |
 
-A merge into `master` releases nothing. The entries are collected, and released together every Tuesday. For an urgent correction, open **Actions**, **Release**, **Run workflow** on GitHub. This releases everything that is on `master`, not only the correction. If GitHub cancels that run because another release is going on, start it again.
+A merge into `master` releases nothing. The entries are collected, and released together once a day. For an urgent correction, open **Actions**, **Release**, **Run workflow** on GitHub. This releases everything that is on `master`, not only the correction. If GitHub cancels that run because another release is going on, start it again.
 
 Everything else happens by itself. If there are entries, the Release workflow sets the next version in all packages and the changelog, in a pull request that it merges itself. Then it runs all checks, builds every installer, creates the tag and publishes the release with the entries of the changelog. The tag of the major version, such as `v6`, moves with it, because workflows use the action with it. Only then, and after the clients on npm and PyPI and the extension are published, do the badges of the README show the new version, in another such pull request. Windows apps update themselves to it.
 
-- Without entries, there is no release that week.
-- If a check or an installer fails, nothing is published: re-run the failed job. If it needs a correction, merge that. The version is then released with it, because it has no tag yet.
+- Without entries, there is no release that day.
+- If a check or an installer fails, nothing is published: re-run the failed job. If it needs a correction, merge that. The version is then released with it, because it has no tag yet. Otherwise, the next daily run tries it again.
 - A release does not wait for the macOS workflow, because GitHub often has no free Mac.
 - The page of the run shows a table with each channel, such as npm or NuGet: whether it is turned on, whether its job has published the version, and whether everybody can get exactly that version. The job **Report where the version is available** fails if a channel that is turned on was left out. "Not visible yet" is no failure, because a registry can take longer. Run the workflow **Check a release** to look again. It publishes nothing.
 

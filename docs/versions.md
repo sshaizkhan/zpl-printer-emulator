@@ -13,7 +13,7 @@ An update can change how a label is rendered. A test that compares images can th
 | [Python client](../python-client/README.md) | `pip install zpl-printer-client` | `pip install zpl-printer-client==6.14.0` |
 | [VS Code extension](../vscode/README.md) | `code --install-extension sshaizkhan.zpl-printer` | `code --install-extension sshaizkhan.zpl-printer@6.14.0` |
 
-New versions come out once a week, on Tuesday, if there are changes. Urgent corrections come out at once. The [releases](https://github.com/sshaizkhan/zpl-printer-emulator/releases) list all versions. All parts of a release have the same version.
+New versions come out once a day, if there are changes. Urgent corrections come out at once. The [releases](https://github.com/sshaizkhan/zpl-printer-emulator/releases) list all versions. All parts of a release have the same version.
 
 - **Images depend on the emulator**, which is the action or the Docker image. The clients only ask it to compare. Use the same version for them, so that they fit together. A lock file such as `package-lock.json` also keeps it.
 - **Use the same version on your machine as in CI.** A reference image that was made with another version can differ. `docker run` without a tag starts the latest version that it has downloaded.
