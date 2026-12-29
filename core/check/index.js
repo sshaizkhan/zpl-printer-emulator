@@ -227,7 +227,7 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
   }
   if (!zpl || errors.length || !tokens.some(({ code }) => PRINTS.test(code ?? ''))) return;
 
-  const fonts = storage.fontFilesOf(addDefaults('^XA', paper.defaults)); // of earlier labels
+  const fonts = storage.fontFilesOf(addDefaults(zpl, paper.defaults, configs.density)); // also of earlier labels
   const { problems, fieldCount } = await checkLayout(
     media.complete(await withGraphics(zpl, [...new Set([...graphics, ...fonts])]), { defaults: paper.defaults }),
     {
