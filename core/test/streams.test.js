@@ -102,6 +102,33 @@ test('a client can post again over the same connection, and is told when it cann
   assert.match(await send(single, [post(label('h'))]), /\r\nConnection: close\r\n/);
 });
 
+test('what commands in a post reply is part of the answer, so that the next one can follow', async (t) => {
+  const printer = await startPrinter(t);
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+  t.after(() => agent.destroy());
+  const request = (parts, headers) =>
+    new Promise((resolve, reject) => {
+      const { port } = printer.server.address();
+      const sent = http.request({ port, host: '127.0.0.1', method: 'POST', agent, headers }, (response) => {
+        let body = '';
+        response.on('data', (data) => (body += data)).on('end', () => resolve([response.statusCode, JSON.parse(body)]));
+      });
+      sent.on('error', reject);
+      if (Array.isArray(parts)) for (const part of parts) sent.write(part); // in chunks
+      sent.end(Array.isArray(parts) ? '' : parts);
+    });
+  const queries = '~HS^XA^HH^XZ! U1 getvar "device.languages"\r\n';
+  for (let i = 0; i < 20; i++) {
+    const [status, body] = await request(i % 2 ? [label(`${i}`), queries] : label(`${i}`) + queries);
+    assert.deepEqual([status, body.success], [200, true]);
+    assert.match(body.response, /^\x02030,.*DARKNESS.*zpl/s);
+  }
+  const [status, { response }] = await request(`${label('last')}~HQES`, { Connection: 'close' });
+  assert.deepEqual([status, /PRINTER STATUS/.test(response)], [200, true]);
+  await printer.printing;
+  assert.equal(printer.printed.length, 21);
+});
+
 test('labels that have just arrived when the program ends are printed at the next start', async (t) => {
   for (const configs of [{}, { tcpDelay: 60000 }, { zplPaperOut: true }]) {
     const printer = await startPrinter(t, configs);

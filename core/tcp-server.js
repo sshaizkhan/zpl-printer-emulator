@@ -38,7 +38,7 @@ function httpResponse(status, body, isLast) {
 /**
  * - capacity   see capacity.js
  * - prefixes   those of the printer, see prefixes.js
- * - receive    async (data, job, reply): handles a job, whose number nextJob() gives
+ * - receive    async (data, job, reply): handles a job, whose number nextJob() gives. Replies before it returns
  * - events     see printer.js
  */
 class TcpServer {
@@ -181,27 +181,28 @@ class TcpServer {
       else sock.write(bytes, done);
     };
 
-    const answer = (status, message, isLast) => {
-      const body = { success: !message, message };
-      reply(httpResponse(status, body, isLast), { end: isLast });
-    };
+    const answer = (status, body, isLast) => reply(httpResponse(status, body, isLast), { end: isLast });
 
     // Labels can also be sent as the body of an HTTP POST
     const post = readPost(data);
     if (post?.problem) {
-      answer('400 Bad Request', post.problem, true);
+      answer('400 Bad Request', { success: false, message: post.problem }, true);
       return;
     }
-    if (post) {
-      if (!isKept) client.stop(); // another one could not be answered any more
-      answer('200 OK', undefined, post.isLast || !isKept);
-    } else if (['Host:', 'Connection: keep-alive', 'HTTP'].every((text) => data.includes(text))) {
+    if (!post && ['Host:', 'Connection: keep-alive', 'HTTP'].every((text) => data.includes(text))) {
       events.emit('rejected');
-      answer('500 Internal Server Error', 'Ajax call could not be handled', true);
+      answer('500 Internal Server Error', { success: false, message: 'Ajax call could not be handled' }, true);
       return;
     }
 
-    await this.receive(post?.body ?? data, job, reply, () => this.intake.refuse());
+    let response; // to the commands in a POST. It is part of the answer, because nothing may follow that
+    const onResponse = post ? (bytes) => (response = bytes.toString()) : reply;
+    const printed = this.receive(post?.body ?? data, job, onResponse, () => this.intake.refuse());
+    if (post) {
+      if (!isKept) client.stop(); // another one could not be answered any more
+      answer('200 OK', { success: true, response }, post.isLast || !isKept); // before the labels are printed
+    }
+    await printed;
     if (!isKept) sock.end();
   }
 }

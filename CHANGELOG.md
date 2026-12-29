@@ -156,6 +156,7 @@
 - Designer: labels with more than 1000 elements are drawn completely. The designer drew them again and again, without end.
 - Designer: a table that was too large to be kept is kept as soon as there is room for it, for example when another label is closed.
 - An error in ZPL is no longer left out of the [check](docs/api.md#check-zpl) when more than 100 warnings come before it, so the GitHub Action and GitLab CI fail then. If there are more than 100 problems, it tells how many are missing.
+- What commands such as `~HS` in an HTTP `POST` to the printer port reply is now in `response` of the answer. It followed the answer before, so the next request over the same connection failed.
 
 ## 6.16.0
 
