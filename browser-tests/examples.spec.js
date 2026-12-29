@@ -54,6 +54,21 @@ test('plays the steps of a linked example, and restores the settings', async ({ 
   expect(server.printer.settings.density).toBe('12');
 });
 
+for (const [how, leave] of [
+  ['closed', (page) => page.close({ runBeforeUnload: true })],
+  ['loaded again', (page) => page.reload()],
+]) {
+  test(`restores the settings when the page is ${how} during an example`, async ({ open, server }) => {
+    const { settings } = server.printer;
+    await server.printer.configure({ width: '4', height: '6', zplPaperOut: true });
+    const page = await open('#examples/font');
+    await button(article(page, 'Font'), 'Watch').click();
+    await expect.poll(() => [String(settings.height), String(settings.zplPaperOut)]).toEqual(['2', 'false']);
+    await leave(page);
+    await expect.poll(() => [String(settings.height), String(settings.zplPaperOut)]).toEqual(['6', 'true']);
+  });
+}
+
 test('a reply is explained part by part', async ({ open }) => {
   const page = await open('#examples/host-status');
   const example = article(page, 'Host status');

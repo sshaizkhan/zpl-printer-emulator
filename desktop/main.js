@@ -19,6 +19,7 @@ if (!app.requestSingleInstanceLock()) return app.quit();
 if (process.platform === 'win32') updateElectronApp();
 
 let win;
+let url; // of the page
 let store; // of the settings, see config-store.js
 
 app.on('second-instance', () => {
@@ -29,11 +30,15 @@ app.on('window-all-closed', () => {
   if (win) app.quit(); // not after the hidden window that reads the old settings
 });
 
-// Finish what is still being saved
+// Finish what the page has asked for last, such as the settings after an example, and what is still being saved
+let isFinished = false;
 app.on('will-quit', async (event) => {
-  if (!store?.files.saving && !store?.waiting.saving) return;
+  if (!store || isFinished) return;
   event.preventDefault();
+  // The answer to this comes after the requests that the page has sent before
+  await session.defaultSession.fetch(`${url}api/health`, { signal: AbortSignal.timeout(1000) }).catch(() => {});
   await store.finish();
+  isFinished = true;
   app.quit();
 });
 
@@ -128,16 +133,15 @@ async function startServer() {
     licenses: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'), 'licenses'),
   });
   const port = await listenOnSavedPort(server, path.join(folder, 'port'));
-  const url = addressOf(port);
+  url = addressOf(port);
   const urls = [`${url}*`, `${url.replace('http', 'ws')}*`];
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls }, ({ requestHeaders }, send) =>
     send({ requestHeaders: { ...requestHeaders, 'X-App-Key': key } })
   );
   printers.startAll();
-  return url;
 }
 
-function openWindow(url) {
+function openWindow() {
   win = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -164,7 +168,8 @@ app
   .whenReady()
   .then(async () => {
     if (process.platform !== 'darwin' && app.isPackaged) Menu.setApplicationMenu(null); // macOS copies and pastes with it
-    openWindow(await startServer());
+    await startServer();
+    openWindow();
   })
   .catch((err) => {
     dialog.showErrorBox('ZPL Printer could not start', err.message);

@@ -69,6 +69,14 @@ export default function useWatch({ command, paper, printsLabels, steps }, { onTy
         typeof value === 'boolean' ? isTruthy(printer[key]) : (printer[key] ?? ''),
       ])
     );
+    let restored = null;
+    const restore = () => (restored ??= configurePrinter(printer.id, before, { keepalive: true }));
+    // When the page is closed or loaded again, it does not come to the end of this function
+    const leave = () => {
+      current.stopped = true;
+      restore().catch(() => {}); // nobody is there to read it
+    };
+    addEventListener('pagehide', leave);
     try {
       setQuiet(true); // the steps already say what happens
       await configurePrinter(printer.id, { ...UNDISTURBED, ...paper });
@@ -89,9 +97,8 @@ export default function useWatch({ command, paper, printsLabels, steps }, { onTy
     } catch (err) {
       if (err !== STOPPED) notify(`The example stopped: ${err.message}`, 'error');
     } finally {
-      await configurePrinter(printer.id, before).catch((err) =>
-        notify(`The settings of the printer were not restored: ${err.message}`, 'error')
-      );
+      removeEventListener('pagehide', leave);
+      await restore().catch((err) => notify(`The settings of the printer were not restored: ${err.message}`, 'error'));
       setQuiet(false);
       run.current = null;
       setStep(null);
