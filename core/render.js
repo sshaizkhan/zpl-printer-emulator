@@ -5,6 +5,7 @@
 const { PNG } = require('pngjs');
 const { linkBoxFont } = require('./box-font');
 const { localTime } = require('./clock');
+const { fixEscapes } = require('./data-matrix');
 const { limitFonts } = require('./fonts');
 const { decodeImages, findDamage } = require('./image-data');
 const { readLabelize } = require('./labelize');
@@ -61,7 +62,7 @@ function forLabelize(zpl, dpmm) {
 async function renderOffline(sent, { density }, { width, height }, { format, time }) {
   const damage = findDamage(sent);
   if (damage) throw new Error(damage);
-  const zpl = linkBoxFont(toUtf8(completeRetail(printSerials(decodeImages(sent)))));
+  const zpl = linkBoxFont(toUtf8(fixEscapes(completeRetail(printSerials(decodeImages(sent))))));
   const labelize = await loadLabelize();
   printTime = time; // nothing below waits, so no other label can change it
   const dpmm = parseInt(density, 10);

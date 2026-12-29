@@ -6,6 +6,7 @@ const TOKENS = new RegExp(
   [
     'CT~~CD,~CC\\^~CT~', // Zebra's drivers send this before a label. It sets the usual prefixes.
     '[\\^~]C[CDT][^\\r\\n]?', // a new prefix can be ^ or ~ too
+    '\\^BX(?:[^,^~]*,){6}\\s*~(?![A-Z])[^^~]*', // the escape character can be ~
     '[\\^~][^^~]*',
     '[^^~]+',
   ].join('|'),

@@ -155,6 +155,7 @@
 - Designer: a new format field gets a number that no other label of the design has. Both had the same value.
 - Designer: labels with more than 1000 elements are drawn completely. The designer drew them again and again, without end.
 - Designer: a table that was too large to be kept is kept as soon as there is room for it, for example when another label is closed.
+- A `_` in the data of a Data Matrix (`^BX`) is printed as it is, unless the command names `_` as the escape character. `PART_123` became other data, and `user_name` lost the label. `~` can be the escape character too.
 
 ## 6.16.0
 
