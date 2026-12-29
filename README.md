@@ -13,7 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-blue" alt="License: ISC"></a>
 </p>
 
-**ZPL Printer Emulator is a free, open source virtual Zebra printer.** It listens on TCP port 9100, renders the ZPL II labels it receives, and answers printer commands such as `~HS`, `^HH` and `! U1 getvar`. Use it to develop and test label printing without a printer, by hand or in CI. When a label is missing or a reply does not come, its [Diagnostics](#see-why-a-label-did-not-print) show why.
+**ZPL Printer Emulator is a free, open source virtual Zebra printer.** It listens on TCP port 9100, renders the ZPL II labels it receives, and answers printer commands such as `~HS`, `^HH` and `! U1 getvar`. Use it to develop and test label printing without a printer, by hand or in CI. When a label is missing or a reply does not come, its [Diagnostics](#diagnostics---see-why-a-label-did-not-print) show why.
 
 **[Try it in the browser](https://sshaizkhan.github.io/zpl-printer-emulator/)**, without installing anything. The online demo is the real emulator, but your own programs cannot print to it. For that, [start it on your machine](#quick-start), or [use it in your tests and in CI](#use-it-in-automated-tests).
 
