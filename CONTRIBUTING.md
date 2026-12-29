@@ -2,7 +2,7 @@
 
 Bug reports and pull requests are welcome. For a rendering or printing bug, include the ZPL you sent.
 
-Every pull request needs an issue. File it first, and put `Closes #123` with its number in the description of the pull request. CI fails without it.
+Every pull request needs an issue. File it first, and put `Closes #123` with its number in the description of the pull request. Fill in the rest of [the template](.github/pull_request_template.md) too, and tick every item of its checklist. The check `validate-pr` fails otherwise.
 
 If you have a Zebra printer, [compare it with the emulator](docs/printer-comparison.md). This needs no programming.
 

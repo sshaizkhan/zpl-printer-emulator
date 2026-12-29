@@ -1,0 +1,91 @@
+name: Pull request template
+
+# Every pull request has to follow .github/pull_request_template.md and close an issue.
+# An issue that is linked in the sidebar counts too, but GitHub starts no run for that: re-run the job then.
+on:
+  pull_request:
+    types: [ opened, edited, reopened, synchronize, ready_for_review ]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: pr-template-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate-pr:
+    # The Release workflow makes and merges its own pull requests, see scripts/merge-changes.sh
+    if: github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      # Not from the event, so that a re-run sees the description as it is now
+      - name: Get the description
+        run: gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' | tr -d '\r' > "$RUNNER_TEMP/body.md"
+
+      - name: The description is not empty
+        id: body
+        run: |
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/body.md"; then
+            echo "::error::The description is empty. Fill in .github/pull_request_template.md"
+            exit 1
+          fi
+
+      # The next steps all run, so that one run tells everything that is wrong
+      - name: All headings are there
+        if: ${{ !cancelled() && steps.body.outcome == 'success' }}
+        run: |
+          result=0
+          for heading in "## Linked Issue" "## Description" "## Checklist"; do
+            if ! grep -q "^$heading[[:space:]]*$" "$RUNNER_TEMP/body.md"; then
+              echo "::error::The heading '$heading' is missing"
+              result=1
+            fi
+          done
+          exit "$result"
+
+      - name: The placeholder is replaced
+        if: ${{ !cancelled() && steps.body.outcome == 'success' }}
+        run: |
+          if grep -qF '<!-- Describe what changed and why' "$RUNNER_TEMP/body.md"; then
+            echo "::error::Under '## Description', describe what changed and why, and remove the placeholder comment"
+            exit 1
+          fi
+
+      - name: The checklist is complete
+        if: ${{ !cancelled() && steps.body.outcome == 'success' }}
+        run: |
+          open=$(sed -n '/^## Checklist[[:space:]]*$/,$p' "$RUNNER_TEMP/body.md" | grep -E '^[[:space:]]*[-*+] \[ \]' || true)
+          if [ -n "$open" ]; then
+            echo "$open"
+            echo "::error::$(echo "$open" | wc -l) items of the checklist are not ticked"
+            exit 1
+          fi
+
+      - name: An issue is linked
+        if: ${{ !cancelled() && steps.body.outcome == 'success' }}
+        run: |
+          # shellcheck disable=SC2016 # these are variables of GraphQL
+          query='query($owner: String!, $name: String!, $number: Int!) {
+            repository(owner: $owner, name: $name) {
+              pullRequest(number: $number) {
+                closingIssuesReferences(first: 10) { nodes { url } }
+              }
+            }
+          }'
+          for delay in 5 10 0; do # GitHub needs a moment to link the issue after an edit
+            issues=$(gh api graphql -f "query=$query" -f "owner=${GITHUB_REPOSITORY%/*}" -f "name=${GITHUB_REPOSITORY#*/}" \
+              -F "number=$NUMBER" --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[].url')
+            if [ -n "$issues" ]; then
+              echo "It closes:"
+              echo "$issues"
+              exit
+            fi
+            sleep "$delay"
+          done
+          echo "::error::No issue is linked. File one, and put 'Closes #123' with its number under '## Linked Issue'"
+          exit 1
