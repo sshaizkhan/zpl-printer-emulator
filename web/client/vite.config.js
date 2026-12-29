@@ -12,7 +12,9 @@ const server = 'http://localhost:4000';
 const sharedFiles = {
   name: 'shared-files',
   transform: (code, id) =>
-    /\/core\/(?:tokens|units)\.js$/.test(id) ? { code: code.replace('module.exports =', 'export'), map: null } : null, // the same lines
+    /\/core\/(?:tokens|units|prefixes)\.js$/.test(id)
+      ? { code: code.replace('module.exports =', 'export'), map: null }
+      : null, // the same lines
 };
 
 const config = {

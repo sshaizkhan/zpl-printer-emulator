@@ -76,6 +76,7 @@
 - Designer: a value of a variable or of a format field (`^FN`) is printed as it is, also with `^`, `~` or an underline in it. It lost them, or printed another character.
 - Designer: copies and reordered elements look as before when `^FW`, `^CF`, `^BY`, `^LR`, `^MU` or `^LH` stands between them.
 - Designer: labels in mm or inches (`^MU`) are shown and changed in their own unit. A new text could be 8 times too large.
+- Designer: ZPL with other [prefixes](docs/api.md#prefixes) or another separator (`^CC`, `^CT`, `^CD`) can be changed on the canvas. The first change writes all of it with `^`, `~` and commas.
 - Designer: a text that no longer wraps in a text box has spaces instead of `\&`. The lines are back when it wraps again.
 - Designer: pasting into an empty text, and settings such as the number of copies, make a complete label.
 - Designer: the error correction of a QR code can be changed without a change of its data, also with the modes `M,N`, `M,A` and `M,B`.

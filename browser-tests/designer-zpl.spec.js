@@ -1,6 +1,6 @@
 // The ZPL editor of the label designer
 const { button } = require('./app');
-const { expect, test } = require('./designer');
+const { Designer, expect, linkTo, test } = require('./designer');
 
 const TEXT = '^FO20,20^A0N,30^FDHello^FS';
 
@@ -66,6 +66,37 @@ test('lists mistakes, and shows where they are', async ({ design }) => {
   await cutOff.click();
   await expect(designer.elements.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(designer.editor.locator('.cm-activeLine')).toContainText('{{size}}');
+});
+
+test('reads other prefixes and separators, and writes the usual ones after a change', async ({ open, server }) => {
+  const typed =
+    '^CC/\n/CD;\n/XA\n/PW400\n/LL300\n/FO20;30/A0N;30/FD1,5 {{who}}/FS\n/FO20;90/QQ/FS\n/FO9;200/GB50;9;9/FS\n/XZ';
+  const designer = new Designer(await open(linkTo(typed)));
+  const { page, editor } = designer;
+  await designer.drawn(2);
+  await expect(page.getByText('This ZPL has other prefixes')).toBeVisible();
+  await designer.variables.getByLabel('who').fill('a^b/c;d');
+  await expect(designer.elements.nth(0)).toHaveText('1,5 {{who}}');
+  await designer.select(0);
+  await expect(editor.locator('.zpl-selected').first()).toBeVisible();
+  expect((await editor.locator('.zpl-selected').allTextContents()).join('')).toBe('/FO20;30/A0N;30/FD1,5 {{who}}/FS');
+  await editor.getByText('/GB50').click();
+  await expect(designer.elements.last()).toHaveAttribute('aria-pressed', 'true');
+  const problems = page.getByRole('region', { name: 'Problems' });
+  await expect(problems.getByRole('button').filter({ hasText: 'QQ' })).toContainText('line 7');
+
+  await button(page, 'Print').click();
+  await expect.poll(() => server.printer.labels.length).toBe(1);
+  expect(server.printer.labels[0].zpl).toContain('^FD1,5 a_5Eb/c;d^FS');
+  expect(await designer.zpl()).toBe(typed); // still as it was typed
+
+  await designer.canvas.focus();
+  await page.keyboard.press('ArrowRight');
+  await designer.expectZpl('^FO10,200^GB50,9,9^FS');
+  await designer.expectZpl('^FO20,30^A0N,30^FD1,5 {{who}}^FS');
+  await expect(page.getByText('This ZPL has other prefixes')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => designer.zpl()).toBe(typed);
 });
 
 test('puts each field on a line of its own', async ({ design }) => {

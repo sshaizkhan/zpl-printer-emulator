@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { matchColumns, parseCsv } from '@core/designer/csv.mjs';
 import * as edit from '@core/designer/edit.mjs';
 import { align, distribute, unionOf } from '@core/designer/geometry.mjs';
@@ -17,6 +17,7 @@ import {
   toFormatPath,
 } from '@core/designer/slots.mjs';
 import { labelSizeDots } from '@core/label-size.mjs';
+import { Prefixes } from '@core/prefixes.js';
 import { listFiles, print } from '../../api';
 import { useDesign, valuesOf } from '../../design';
 import { attempt, useActivePrinter, useStore } from '../../store';
@@ -51,6 +52,9 @@ const ARROWS = [
 ];
 const FONT_FILE = /\.(?:TTF|TTE|OTF|FNT)$/;
 
+// ZPL with the usual prefixes, which is what the designer can read and write
+const withUsualPrefixes = (zpl) => new Prefixes().normalize(zpl);
+
 let clipboard = []; // the ZPL of copied elements
 
 const isTyping = ({ target }) =>
@@ -68,7 +72,9 @@ export default function DesignerTab() {
   const [stored, setStored] = useState({ version: 0, fonts: [] }); // on the printer
   const resizing = useRef(null);
   const inputs = { zpl: useRef(null), image: useRef(null), table: useRef(null) };
-  const zpl = design.zpl ?? '';
+  const typed = design.zpl ?? '';
+  // Until the first change on the canvas, the design can have other prefixes than what is read here
+  const { zpl, toOriginal: toTyped } = useMemo(() => withUsualPrefixes(typed), [typed]);
   const values = valuesOf(design);
 
   // The first visit starts with something to look at
@@ -109,7 +115,10 @@ export default function DesignerTab() {
   const [problems, setProblems] = useState(null);
   useEffect(() => {
     setProblems(
-      found?.map((problem) => ({ ...problem, start: toOriginal(problem.start), end: toOriginal(problem.end) })) ?? null
+      found?.map((problem) => {
+        const [start, end] = [problem.start, problem.end].map((offset) => toTyped(toOriginal(offset)));
+        return { ...problem, start, end };
+      }) ?? null
     );
   }, [found]);
 
@@ -169,7 +178,7 @@ export default function DesignerTab() {
   const setZplLater = async (promise) => {
     let next = zpl;
     await attempt(async () => (next = await promise), 'Not resized');
-    if (next === zpl || useDesign.getState().zpl !== zpl) return false;
+    if (next === zpl || useDesign.getState().zpl !== design.zpl) return false;
     setZpl(next);
     return true;
   };
@@ -274,7 +283,7 @@ export default function DesignerTab() {
       else notify('This label has no variables for the values of a table', 'warning');
     } else {
       const text = await readText(file);
-      if (!parse(text).length) notify(`There is no label in ${file.name}`, 'error');
+      if (!parse(withUsualPrefixes(text).zpl).length) notify(`There is no label in ${file.name}`, 'error');
       else openDesign({ name: file.name.replace(/\.[^.]*$/, ''), zpl: text });
     }
   };
@@ -339,9 +348,10 @@ export default function DesignerTab() {
   });
 
   // Select the field at an offset in the ZPL, which can be newer than what is shown
-  const selectAt = (offset, text = zpl) => {
-    const all = text === zpl ? labels : parse(text, { density });
-    const contains = ({ start, end }) => offset >= start && offset <= end;
+  const selectAt = (offset, text = typed) => {
+    const { zpl: usual, toOriginal: toText } = withUsualPrefixes(text);
+    const all = usual === zpl ? labels : parse(usual, { density });
+    const contains = ({ start, end }) => offset >= toText(start) && offset <= toText(end);
     const number = all.findIndex(contains);
     if (number < 0) return;
     if (number !== labelNumber) design.showLabel(number);
@@ -402,8 +412,9 @@ export default function DesignerTab() {
           {showsZpl && (
             <ZplPane
               key={design.id}
-              zpl={zpl}
-              ranges={chosen}
+              zpl={typed}
+              usual={zpl}
+              ranges={chosen.map(({ start, end }) => ({ start: toTyped(start), end: toTyped(end) }))}
               problems={problems}
               onCaret={selectAt}
               onProblem={({ start }) => selectAt(start)}
@@ -500,7 +511,7 @@ export default function DesignerTab() {
       {dialog?.type === 'link' && <LinkDialog density={density} onClose={closeDialog} />}
       {dialog?.type === 'delimiters' && <DelimitersDialog onClose={closeDialog} />}
       {dialog?.type === 'table' && design.table && (
-        <TableDialog printer={printer} variables={fillable} onClose={closeDialog} />
+        <TableDialog printer={printer} zpl={zpl} variables={fillable} onClose={closeDialog} />
       )}
     </div>
   );

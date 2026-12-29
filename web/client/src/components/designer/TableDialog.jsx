@@ -11,11 +11,14 @@ const PRINT_AT_ONCE = 20; // labels
 const MAX_SHOWN = 200; // rows with problems
 const NONE = '-';
 
-/** Which column each variable gets, whether all rows fit on the label, and printing them. */
-export default function TableDialog({ printer, variables, onClose }) {
+/**
+ * Which column each variable gets, whether all rows fit on the label, and printing them. zpl is that of the design,
+ * with the usual prefixes.
+ */
+export default function TableDialog({ printer, zpl, variables, onClose }) {
   const design = useDesign();
   const notify = useStore((state) => state.notify);
-  const { zpl, delimiters, table, setTable } = design;
+  const { delimiters, table, setTable } = design;
   const [progress, setProgress] = useState(null); // { action, done } while something runs
   const [found, setFound] = useState(null); // [{ row, problems }]
   const isOpen = useRef(true);
