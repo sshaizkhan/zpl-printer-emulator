@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.17.0
 
 ### Added
 - `printing` in [`/api/status`](docs/api.md#faults-and-waiting-labels) tells whether a copy is being printed, which `~JA` does not stop. Diagnostics show how many copies a `~JA` has cancelled, and the one that still comes out.
