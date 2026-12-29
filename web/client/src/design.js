@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { DELIMITERS } from '@core/designer/parse.mjs';
+import { DELIMITERS, parse } from '@core/designer/parse.mjs';
+import { Prefixes } from '@core/prefixes.js';
 import { keepActive, keepDesigns, newKey, readDesigns } from './kept-designs';
 import { remember } from './storage';
 import { useStore } from './store';
@@ -8,6 +9,16 @@ const MAX_STEPS = 100; // to undo
 const TYPING_MS = 1000; // changes of the same kind within this time are undone together
 
 const snapshotOf = ({ name, zpl, values, delimiters }) => ({ name, zpl, values, delimiters });
+
+/** ZPL with the usual prefixes, which is what the designer can read and write: { zpl, toOriginal }. */
+export const withUsualPrefixes = (zpl) => new Prefixes().normalize(zpl);
+
+// Drivers send a label that only has settings before the one that is printed
+const firstWithFields = (zpl) =>
+  Math.max(
+    parse(withUsualPrefixes(zpl).zpl).findIndex(({ fields }) => fields.length),
+    0
+  );
 
 let lastId = 0;
 
@@ -35,7 +46,7 @@ const newTab = ({
     savedZpl: isSaved ? text : null,
     isStart, // comes from a template, so nothing is lost without it
     selection: [], // indexes of fields
-    labelNumber: 0,
+    labelNumber: firstWithFields(text ?? ''),
     rotation: 0, // of the view, in quarters
     zoom: null, // pixels per dot, null to fit
     past: [],

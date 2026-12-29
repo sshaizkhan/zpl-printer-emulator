@@ -22,12 +22,23 @@ export default function StatusBar({ size, density, selected, labels, shifts, lab
   const ProblemIcon = problems?.length ? AlertTriangle : CheckCircle;
 
   return (
-    <div className="flex h-9 flex-none items-center gap-1 border-t border-line bg-surface px-2 text-xs text-muted">
-      <span className="truncate px-1 tabular-nums">
-        {selected?.piece
-          ? `${show(selected.box.width)} x ${show(selected.box.height)} ${unit}`
-          : `${show(size.width)} x ${show(size.height)} ${unit}, ${density} dots/mm`}
-      </span>
+    <div className="designer-status">
+      <div className={`designer-status-text ${shifts.length ? 'w-full' : ''}`}>
+        <span className="truncate tabular-nums">
+          {selected?.piece
+            ? `${show(selected.box.width)} x ${show(selected.box.height)} ${unit}`
+            : `${show(size.width)} x ${show(size.height)} ${unit}, ${density} dots/mm`}
+        </span>
+        {shifts.length > 0 && (
+          <span
+            title="These move, turn or mirror the whole label when it is printed, and when you save it as PNG. The canvas stays upright."
+            className="flex-none border-l border-line pl-2 text-warn"
+          >
+            Shown without {shifts.join(' ')}
+          </span>
+        )}
+        <Pointer show={show} unit={unit} />
+      </div>
       {labels.length > 1 && (
         <select
           aria-label="Label"
@@ -45,15 +56,6 @@ export default function StatusBar({ size, density, selected, labels, shifts, lab
           ))}
         </select>
       )}
-      {shifts.length > 0 && (
-        <span
-          title="These move, turn or mirror the whole label when it is printed, and when you save it as PNG. The canvas stays upright."
-          className="truncate border-l border-line pl-2 text-warn"
-        >
-          Shown without {shifts.join(' ')}
-        </span>
-      )}
-      <Pointer show={show} unit={unit} />
       <div className="ml-auto flex items-center">
         <IconButton icon={Magnet} label="Snap to other elements" aria-pressed={snaps} onClick={() => toggle('snaps')} />
         <IconButton icon={RotateCw} label="Turn the view" onClick={rotate} />
@@ -70,7 +72,7 @@ export default function StatusBar({ size, density, selected, labels, shifts, lab
         <button
           onClick={() => toggle('showsZpl')}
           aria-pressed={showsZpl}
-          className="btn ml-1 h-7 px-2 text-xs"
+          className="btn designer-zpl-button ml-1 h-7 px-2 text-xs"
           title="Show the ZPL"
         >
           <Code size={15} /> ZPL

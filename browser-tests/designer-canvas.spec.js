@@ -1,6 +1,6 @@
 // Elements of the label designer: adding, moving, resizing, arranging, and their properties
 const { button, file } = require('./app');
-const { Designer, expect, linkTo, test } = require('./designer');
+const { Designer, expect, label, linkTo, test } = require('./designer');
 
 const BOX = '^FO100,100^GB80,60,60^FS';
 const BOXES = '^FO20,20^GB40,40,40^FS\n^FO120,60^GB40,40,40^FS\n^FO300,200^GB40,40,40^FS';
@@ -125,20 +125,38 @@ test('moves an element with the mouse, and snaps to the edges of others', async 
   await designer.expectZpl(/\^FO\d+,197\^GB80/);
 });
 
+/** Press the mouse button on the canvas. Resolves to the number of the mouse as a pointer, which differs by browser. */
+async function pressed({ canvas, page }) {
+  const id = canvas.evaluate(
+    (element) =>
+      new Promise((resolve) => {
+        element.addEventListener('pointerdown', (event) => resolve(event.pointerId), { once: true });
+        element.dataset.isReady = '';
+      })
+  );
+  await expect(canvas).toHaveAttribute('data-is-ready', '');
+  await page.mouse.down();
+  await canvas.evaluate((element) => delete element.dataset.isReady);
+  return id;
+}
+
 test('an element ends where the mouse button is released, however fast that is', async ({ design }) => {
   const designer = await design(BOX);
   await designer.drawn(1);
   const [from, half, to] = await Promise.all([designer.at(140, 130), designer.at(160, 150), designer.at(180, 170)]);
   await designer.page.keyboard.down('Alt'); // without snapping
   await designer.page.mouse.move(...from);
-  await designer.page.mouse.down();
+  const pointerId = await pressed(designer);
   await designer.page.mouse.move(...half);
-  await designer.page.evaluate(([x, y]) => {
-    const target = document.elementFromPoint(x, y);
-    const at = { clientX: x, clientY: y, altKey: true, bubbles: true, pointerId: 1 };
-    // Nothing is drawn between these two
-    for (const type of ['pointermove', 'pointerup']) target.dispatchEvent(new PointerEvent(type, at));
-  }, to);
+  await designer.page.evaluate(
+    ([x, y, pointerId]) => {
+      const target = document.elementFromPoint(x, y);
+      const at = { clientX: x, clientY: y, altKey: true, bubbles: true, pointerId };
+      // Nothing is drawn between these two
+      for (const type of ['pointermove', 'pointerup']) target.dispatchEvent(new PointerEvent(type, at));
+    },
+    [...to, pointerId]
+  );
   await designer.page.mouse.up();
   await designer.page.keyboard.up('Alt');
   await designer.expectZpl('^FO140,140^GB80');
@@ -575,3 +593,196 @@ test('draws each of more than a thousand elements once', async ({ design }) => {
   expect(drawn).toHaveLength(COUNT);
   expect(new Set(drawn).size).toBe(COUNT);
 });
+
+/** Take a handle of the selected element. Resolves to where it is, and the number of the pointer: [x, y, id]. */
+async function takeHandle(designer, name) {
+  const { x, y, width, height } = await designer.canvas.locator(`[data-handle=${name}]`).boundingBox();
+  const at = [x + width / 2, y + height / 2];
+  await designer.page.mouse.move(...at);
+  return [...at, await pressed(designer)];
+}
+
+test('a resize ends when the button is released, wherever that is', async ({ design }) => {
+  const designer = await design('^FO20,20^GB200,40,3^FS\n^FO20,200^A0N,30^FDOLD^FS');
+  const { mouse } = designer.page;
+  await designer.drawn(2);
+  await designer.click(21, 40);
+  // A box becomes a line, which has no handle there. Both directions end outside of the canvas.
+  const [x] = await takeHandle(designer, 's');
+  await mouse.move(x, 40);
+  await designer.expectZpl('^GB200,1,3');
+  await mouse.move(x, 20);
+  await mouse.up();
+  await mouse.move(...(await designer.at(200, 100)));
+  await mouse.move(...(await designer.at(220, 120)));
+  await designer.elements.nth(1).click();
+  await designer.property('Text').fill('NEW TEXT');
+  await designer.expectZpl('^GB200,1,3^FS\n^FO20,200^A0N,30^FDNEW TEXT^FS');
+  const written = await designer.zpl();
+  await mouse.move(...(await designer.at(200, 100)));
+  await mouse.move(...(await designer.at(220, 120)));
+  await designer.elements.nth(0).click(); // waits until all of that was handled
+  expect(await designer.zpl()).toBe(written);
+
+  await button(designer.page, 'Undo (Ctrl + Z)').click();
+  await button(designer.page, 'Undo (Ctrl + Z)').click();
+  await designer.expectZpl('^GB200,40,3');
+  await designer.elements.nth(0).click();
+  await takeHandle(designer, 'e');
+  await mouse.move(300, 400); // left of the canvas
+  await designer.expectZpl('^GB1,40,3');
+  await mouse.up();
+  await mouse.move(...(await designer.at(200, 100)));
+  await designer.elements.nth(1).click();
+  await designer.expectZpl('^GB1,40,3');
+});
+
+test('a gesture ends with a cancelled touch, another change and another label', async ({ design }) => {
+  const designer = await design(BOX);
+  const { page, canvas } = designer;
+  await designer.drawn(1);
+  const move = async (x, y) => page.mouse.move(...(await designer.at(x, y)));
+  const start = async () => {
+    await designer.elements.nth(0).click();
+    return takeHandle(designer, 'se');
+  };
+  const [, , pointerId] = await start();
+  await move(200, 200);
+  await designer.expectZpl(/\^GB(99|100|101),(99|100|101),/);
+  await canvas.dispatchEvent('pointercancel', { pointerId });
+  await move(300, 250);
+  await page.mouse.up();
+  await designer.expectZpl(/\^GB(99|100|101),(99|100|101),/);
+
+  // Something else changes the label meanwhile
+  await start();
+  await page.keyboard.press('ArrowRight');
+  await designer.expectZpl('^FO101,100');
+  await move(300, 250);
+  await page.mouse.up();
+  await designer.expectZpl(/\^FO101,100\^GB(99|100|101),(99|100|101),/);
+
+  // Another label is opened meanwhile
+  await start();
+  await page.getByLabel('ZPL file').setInputFiles([file('other.zpl', label('^FO5,5^GB9,9^FS'))]);
+  await expect(designer.tabs).toHaveCount(2);
+  await designer.expectZpl('^FO5,5^GB9,9^FS');
+  await move(200, 200);
+  await move(210, 210);
+  await page.mouse.up();
+  await designer.elements.nth(0).click();
+  await designer.expectZpl('^FO5,5^GB9,9^FS');
+  await designer.tabs.nth(0).click();
+  await designer.expectZpl('^FO101,100');
+});
+
+test('a second finger moves nothing', async ({ design }) => {
+  const designer = await design('^FO20,20^GB60,60,60^FS');
+  await designer.drawn(1);
+  const before = await designer.zpl();
+  const touch = (type, pointerId, [clientX, clientY]) =>
+    designer.canvas.dispatchEvent(type, { pointerId, pointerType: 'touch', button: 0, buttons: 1, clientX, clientY });
+  // The first one is the mouse, because a browser only captures pointers that there are
+  await designer.page.mouse.move(...(await designer.at(300, 200)));
+  await designer.page.mouse.down();
+  await touch('pointerdown', 7, await designer.at(50, 50));
+  await designer.page.mouse.move(...(await designer.at(350, 280)));
+  await touch('pointermove', 7, await designer.at(10, 10));
+  await touch('pointerup', 7, await designer.at(10, 10));
+  await designer.page.mouse.up();
+  await expect(designer.properties.getByRole('heading', { name: 'Label' })).toBeVisible();
+  expect(await designer.zpl()).toBe(before);
+  // And the next one can move it
+  await designer.page.keyboard.down('Alt');
+  await designer.drag([50, 50], [90, 90]);
+  await designer.page.keyboard.up('Alt');
+  await designer.expectZpl('^FO60,60^GB60');
+});
+
+test('each paste is a little further', async ({ design }) => {
+  const designer = await design(BOX);
+  const { keyboard } = designer.page;
+  await designer.drawn(1);
+  await designer.click(140, 130);
+  await keyboard.press('ControlOrMeta+c');
+  for (const at of ['116,116', '132,132', '148,148']) {
+    await keyboard.press('ControlOrMeta+v');
+    await designer.expectZpl(`^FO${at}^GB80`);
+  }
+  await keyboard.press('ControlOrMeta+c');
+  await keyboard.press('ControlOrMeta+v');
+  await designer.expectZpl('^FO164,164^GB80');
+});
+
+test('Ctrl + Z works after a checkbox, a list and a button', async ({ design }) => {
+  const designer = await design('^FO20,20^A0N,30^FDOld^FS');
+  const { page, properties } = designer;
+  await designer.drawn(1);
+  await designer.select(0);
+  const before = await designer.zpl();
+  for (const change of [
+    () => properties.getByLabel('White on black areas').check(),
+    () => designer.choice('Font').selectOption('D'),
+    () => button(properties, '90°').click(),
+  ]) {
+    await designer.select(0);
+    await change();
+    await expect.poll(() => designer.zpl()).not.toBe(before);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => designer.zpl()).toBe(before);
+  }
+});
+
+test('shows a recalled format filled in, and its values can be changed', async ({ open, server }) => {
+  const format = '^XA^DFR:SHIP.ZPL^FS^PW400^LL300^FO20,20^A0N,60^FN1"Name"^FS^XZ\n';
+  const recall = '^XA^PW400^LL300^XFR:SHIP.ZPL^FS^FN1^FDAlex^FS^XZ';
+  server.printer.configure({ width: '50.05', height: '37.54', unit: '3' });
+  const page = await open(linkTo(format + recall));
+  const designer = new Designer(page);
+  await page.getByLabel('Label', { exact: true }).and(page.locator('select')).selectOption('Label 2 of 2');
+  await expect(designer.elements).toHaveText(['Format R:SHIP.ZPL', 'Alex']);
+  await designer.drawn(1);
+  await expect(designer.canvas.getByTitle(/./)).toHaveCount(0); // no error
+  const before = await designer.zpl();
+  await designer.drag([50, 45], [150, 145]);
+  await expect(designer.properties.getByRole('heading', { name: 'Stored format' })).toBeVisible();
+  expect(await designer.zpl()).toBe(before);
+  const widthOf = () => designer.canvas.locator('canvas').evaluate(({ width }) => width);
+  const width = await widthOf();
+  await designer.property('Name (^FN1)').fill('Alexander');
+  await designer.expectZpl('^FN1^FDAlexander^FS');
+  await expect.poll(widthOf).toBeGreaterThan(width);
+
+  // One that is only on the printer, which Print stores there
+  const other = new Designer(await open(linkTo(recall)));
+  await expect(other.canvas.getByTitle(/SHIP\.ZPL is not stored/)).toHaveCount(1);
+  await button(page, 'Print').click();
+  await expect.poll(() => server.printer.labels.length).toBe(1);
+  await other.page.reload();
+  await other.page.getByRole('button', { name: 'Designer' }).click();
+  await other.drawn(1);
+});
+
+for (const width of [390, 1024, 1200]) {
+  test(`tells what the canvas leaves out, and has the variables, at ${width} pixels`, async ({ open }) => {
+    const page = await open(linkTo('^XA^LS5^POI^FO20,20^A0N,40^FD{{name}}^FS^XZ\n^XA^FO9,9^GB9,9^FS^XZ'));
+    await page.setViewportSize({ width, height: 800 });
+    const designer = new Designer(page);
+    const text = page.getByText('Shown without ^LS5 ^POI');
+    await text.scrollIntoViewIfNeeded();
+    // All of it is there, and nothing is above it
+    await expect
+      .poll(() =>
+        text.evaluate((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          const isSeen = [left + 2, right - 2].every(
+            (x) => document.elementFromPoint(x, (top + bottom) / 2) === element
+          );
+          return isSeen && element.scrollWidth <= element.clientWidth;
+        })
+      )
+      .toBe(true);
+    await designer.variables.getByLabel('name').fill('Alex');
+    await expect(designer.variables.getByLabel('name')).toHaveValue('Alex');
+  });
+}

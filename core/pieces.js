@@ -1,5 +1,6 @@
 /** Draws the fields of a label one by one, so that the designer can move them on its canvas. */
 const { PNG } = require('pngjs');
+const { splitFormats } = require('./formats');
 const { render } = require('./render');
 const { withGraphics } = require('./storage');
 const { dpi } = require('./units');
@@ -33,13 +34,17 @@ function crop(png) {
 }
 
 /**
- * Draw ZPL that prints one field. storage has the graphics that it recalls, and width and height are the size
- * of the label in dots. Resolves to the printed part, { error }, or null when nothing is printed.
+ * Draw ZPL that prints one field. storage has the files that it recalls, which can also stand before it, and width and
+ * height are the size of the label in dots. Resolves to the printed part, { error }, or null when nothing is printed.
  */
 async function drawPiece(zpl, { storage, density, width, height }) {
   const toInches = (dots) => Math.ceil((dots / dpi(density)) * 1000 - 1e-6) / 1000;
-  const processed = storage.clone().process(zpl);
-  if (processed.errors.length) return { error: processed.errors[0] };
+  const own = storage.clone();
+  const formats = /\^DF/i.test(zpl) ? splitFormats(zpl).map((format) => format.zpl ?? '') : [zpl];
+  const results = formats.map((format) => own.process(format));
+  const [error] = results.flatMap(({ errors }) => errors);
+  if (error) return { error };
+  const processed = results.at(-1);
   try {
     const complete = await withGraphics(processed.zpl ?? '', processed.graphics);
     return crop(await render(complete, { density, width: toInches(width), height: toInches(height), unit: '1' }));

@@ -155,7 +155,13 @@
 - Designer: a new format field gets a number that no other label of the design has. Both had the same value.
 - Designer: labels with more than 1000 elements are drawn completely. The designer drew them again and again, without end.
 - Designer: a table that was too large to be kept is kept as soon as there is room for it, for example when another label is closed.
+- Designer: a resize ends when the button is released, also outside of the canvas or when a touch is cancelled. It could go on later and overwrite other edits, or the label in another tab.
+- Designer: a label that recalls a stored format (`^XF`) is shown filled in, with a format from the same file or from the printer. Select it to change its values.
+- Designer: a file opens with the first label that has something to print, and **Print** works when any of its labels has. Files of printer drivers opened as an empty label that could not be printed.
+- Designer: digits stay when the kind of a barcode changes to one that can have them, each paste is a little further than the one before, and Ctrl + Z works right after a checkbox or a list.
+- Designer: a position with a variable, such as `^FO{{x}},20`, keeps it when the element is moved. New elements are where they are put, also after `^FWN,1`.
 - Designer: tables that Excel saves as Unicode text (UTF-16), or with a first line such as `sep=;`, are read correctly.
+- Designer: in small windows, the variables are below the properties, and the notice about commands that the canvas leaves out can be read. A second finger no longer moves an element.
 
 ## 6.16.0
 
