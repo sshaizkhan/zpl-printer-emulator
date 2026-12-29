@@ -115,6 +115,9 @@
 - Settings are saved again when only `config.json` can be written, and not its folder. The file also keeps its owner and permissions, and a link to a file that does not exist yet stays a link.
 - When the settings cannot be saved, `saveErrors` in [`/api/status`](docs/api.md#faults-and-waiting-labels) and the web app say so. Only the log had the reason.
 - A damaged `config.json` that cannot be copied is not overwritten.
+- The [GitHub Action](docs/github-action.md) and the [check for GitLab](docs/gitlab-ci.md) refuse a label size that cannot be printed, such as 101 x 152 without `unit: mm`. They checked for a label of 101 inches, and found no mistakes.
+- The printer of the GitHub Action and of the GitLab template ignores a variable `LABELARY_URL` of the workflow or job. It sent all labels there.
+- The GitHub Action and the check for GitLab also check files that are links, or in folders that are links. They only read the folders that a pattern can match, so another one without permission does not stop them.
 
 ## 6.16.0
 

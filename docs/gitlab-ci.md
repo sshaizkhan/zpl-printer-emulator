@@ -31,9 +31,9 @@ warning: labels/order.zpl:5:1: ^GB: It does not fit on the label. Cut off: 88 do
 
 | Input | Default | Meaning |
 |---|---|---|
-| `files` | | ZPL files to check, one pattern per line. `*`, `**`, `?` and `{a,b}` work. The job fails when a pattern matches no file |
+| `files` | | ZPL files to check, one pattern per line. `*`, `**`, `?` and `{a,b}` work. A link counts like the file or folder that it leads to. The job fails when a pattern matches no file |
 | `fail-on` | `error` | What fails the job: `error`, `warning` (errors too) or `never` |
-| `width`, `height` | `4`, `6` | Size of the labels |
+| `width`, `height` | `4`, `6` | Size of the labels, at most 15 x 39 inches |
 | `unit` | `in` | Unit of the size: `in`, `cm` or `mm` |
 | `density` | `8` | Dots per mm: `6` (152 dpi), `8` (203 dpi), `12` (300 dpi) or `24` (600 dpi) |
 | `image` | `ghcr.io/sshaizkhan/zpl-printer-emulator:6` | Docker image of the emulator |

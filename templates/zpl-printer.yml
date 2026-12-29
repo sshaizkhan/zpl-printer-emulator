@@ -46,6 +46,7 @@ spec:
         PASSWORD: ""
         CONFIG_DIR: /app/config
         LABELS_PATH: /app/labels
+        LABELARY_URL: ""
         IS_ON: "true"
         SIZE_FROM_ZPL: ""
         ROLL_SIZE: ""

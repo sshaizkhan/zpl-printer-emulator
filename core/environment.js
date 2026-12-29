@@ -37,6 +37,9 @@ const VARIABLES = {
   ZPL_REWIND_FAULT: 'zplRewindFault',
 };
 
+// All that the web server reads
+const SERVER_VARIABLES = [...Object.keys(VARIABLES), 'CONFIG_DIR', 'LABELARY_URL', 'PASSWORD'];
+
 const UNITS = { in: '1', cm: '2', mm: '3' };
 
 /**
@@ -53,4 +56,4 @@ function readEnvironment(env, settings) {
   return result;
 }
 
-module.exports = { UNITS, VARIABLES, readEnvironment };
+module.exports = { SERVER_VARIABLES, UNITS, VARIABLES, readEnvironment };

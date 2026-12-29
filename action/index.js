@@ -4,7 +4,7 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
-const { VARIABLES } = require('../core/environment');
+const { SERVER_VARIABLES } = require('../core/environment');
 const { ZplPrinter } = require('../js-client');
 const { checkFiles, isFailure, oneOf, readCheckInputs, readInput } = require('./check');
 const { annotation, countProblems, describeCounts, summary } = require('./report');
@@ -41,7 +41,7 @@ async function checkIsFree(port) {
 }
 
 // Variables of the workflow are for its applications, but some of them have the names of settings of the emulator
-const isForPrinter = (name) => ['PASSWORD', ...Object.keys(VARIABLES)].includes(name.toUpperCase());
+const isForPrinter = (name) => SERVER_VARIABLES.includes(name.toUpperCase());
 
 // The server keeps running after this step. GitHub stops it at the end of the job.
 async function startPrinter({ paper, port, apiPort }) {
