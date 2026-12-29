@@ -26,6 +26,14 @@ test('UTF-8 in codes needs ^CI28 too', async () => {
     await assertFound(inLabel(zpl));
 });
 
+test('characters that a font does not have are found in each character set', async () => {
+  const field = '^FO50,50^A0N,40^FH^FD';
+  const missing = /^warning \^FD Font 0 of the emulator does not have П р и\./;
+  await assertFound(inLabel(`^CI28${field}При^FS`), missing);
+  await assertFound(inLabel(`^CI33${field}_CF_F0_E8^FS`), missing);
+  await assertFound(inLabel(`^CI27${field}_80_E9^FS`));
+});
+
 test('correct ZPL has no problems', async () => {
   for (const zpl of [
     inLabel('^CI28^FO50,50^A0N,60,60^FDCafé 1^FS'),
@@ -278,6 +286,29 @@ test('fields that do not fit on the label are found', async () => {
   await assertFound(inLabel('^FT9,10^A0N,60^FDTop^FS'), /dots at the top/);
   await assertFound(inLabel('^PW400^FO390,9^GB20,9,9^FS'), /10 dots at the right/);
   assert.deepEqual(await find(inLabel('^FO0,500^GB9,9,9^FS'), createPrinter({ height: '3' })), []);
+});
+
+test('with ^JMB, a label has half as many dots', async () => {
+  await assertFound(inLabel('^JMB^FO50,50^A0N,30^FDHello^FS'));
+  await assertFound(inLabel('^JMB^FO300,50^GB200,9,9^FS'), /^warning \^GB .* Cut off: 94 dots at the right$/);
+  await assertFound(inLabel('^JMB^FO500,50^A0N,30^FDHello^FS'), /It starts at x 500, but the label is 406 dots wide/);
+  await assertFound(inLabel('^JMB^FO50,50^BY1^BCN,50,N^FDab^FS')); // its bars are 2 dots of the printer wide
+  await assertFound(inLabel('^FO500,50^A0N,30^FDHello^FS^JMB')); // too late for this label
+});
+
+test('a character that belongs to no image is found', async () => {
+  await assertFound(
+    inLabel('^FO9,9^GFA,4,4,1,FF.FFFFFF^FS'),
+    /^warning \^GF "\." is no part of an image, so it is ignored/
+  );
+  await assertFound(inLabel('^FO9,9^GFA,4,4,1,FF,!:^FS'));
+});
+
+test('a field that ends at the right edge of the label fits', async () => {
+  const text = '^A0N,30^FDHello^FS';
+  for (const zpl of [`^FO812,50,1${text}`, `^FWN,1^FO812,50${text}`, `^FWN,1^FO812,50${text}^FWN,0^FO9,9${text}`])
+    await assertFound(inLabel(zpl));
+  await assertFound(inLabel(`^FWN,1^FO812,50,0${text}`), /It starts at x 812, but the label is 812 dots wide/);
 });
 
 test('texts that need more lines than their block has are found', async () => {

@@ -171,6 +171,15 @@ test('an image is the same as hexadecimal digits, in Base64 and compressed', asy
   }
 });
 
+test('a character that belongs to no image is ignored, and the label is printed', async () => {
+  const image = (data) => `^FO9,9^GFA,32,32,4,${data}^FS`;
+  const digits = 'ff818181818181ff'.repeat(4);
+  const expected = await draw(image(digits));
+  assert.deepEqual(await draw(image(`${digits.slice(0, 9)}.${digits.slice(9, 20)}-${digits.slice(20)}`)), expected);
+  const dg = (data) => render(`~DGR:A.GRF,32,4,${data}^XA^FO9,9^XGR:A.GRF^FS^XZ`, settings);
+  assert.deepEqual(await dg(digits.replace('ff', 'f.f')), await dg(digits));
+});
+
 test('retail barcodes get the number of digits that they have', async () => {
   const same = async (code, short, long) =>
     assert.deepEqual(await draw(`^FO60,9^${code}N,50^FD${short}^FS`), await draw(`^FO60,9^${code}N,50^FD${long}^FS`));

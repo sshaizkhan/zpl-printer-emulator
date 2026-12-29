@@ -17,6 +17,8 @@ test('a QR code keeps every | of its data', async () => {
     '^FH#^BQN,2,4^FD#51A,a#7cb_7C': 'a|b_7C',
     '^BQN,2,4^FDHM,B0003a|b': 'a|b',
     '^BQN,2,4^FDHM,N0123': '0123',
+    '^BQN,2,4^FDD03048F,QA,abc|def': 'abc|def', // one of several codes that belong together
+    '^BQN,2,4^FDD03048F,LM,N0123456789,A12AABB,B0006qr|ode': '012345678912AABBqr|ode',
     '^FN1^FDa|b^FS^FO50,300^FE#^BQN,2,4^FDQA,#1#|c': 'a|b|c',
   })) {
     labels.length = 0;

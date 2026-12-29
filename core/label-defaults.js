@@ -7,6 +7,8 @@
  */
 const { DOTS, followUnit } = require('./units');
 
+const MAX_TOP = 120; // dots. A larger ^LT is ignored
+
 const numbers = (values) => values.map((value) => (value === '' ? value : Number(value)));
 const areNumbers = (values) => values.every((value) => /^(?:[+-]?(?:\d+\.?\d*|\.\d+))?$/.test(value));
 const letter = (allowed) => (values) => (allowed.includes(values[0]) && values[0] ? [values[0]] : null);
@@ -32,6 +34,15 @@ const COMMANDS = {
     name: 'label shift',
     read: ([x], _, unit) => (x && areNumbers([x]) ? inDots([Number(x)], unit) : null),
   },
+  LT: {
+    start: '0',
+    name: 'label top',
+    read: ([y], _, unit) => {
+      const [dots] = y && areNumbers([y]) ? inDots([Number(y)], unit) : [];
+      return Math.abs(dots) <= MAX_TOP ? [dots] : null;
+    },
+  },
+  JM: { start: 'A', name: 'density of the dots (^JM)', read: letter('AB') },
   PO: { start: 'N', name: 'print orientation', read: letter('NI') },
   PM: { start: 'N', name: 'mirror image', read: letter('NY') },
   LR: { start: 'N', name: 'label reverse print', read: letter('NY') },
@@ -69,14 +80,14 @@ const COMMANDS = {
     },
   },
 };
-const EXPRESSION = /\^(LH|LS|PO|PM|LR|CI|FW|CF|BY|CW|MU)([^^~]*)/gi;
+const EXPRESSION = /\^(LH|LS|LT|JM|PO|PM|LR|CI|FW|CF|BY|CW|MU|FS)([^^~]*)/gi;
 
 /**
  * The defaults after a format: { LH: '100,100', CWT: ',E:LOGO.TTF', ... } with only those that differ from the start.
  * before: those before it. changes: what to tell about a format that only has settings. unit: that of ^MU before it, if
- * it is only a part of a format.
+ * it is only a part of a format, and afterField whether ^FS was before it: then ^JM does not count.
  */
-function readDefaults(format, before, density, unit = DOTS) {
+function readDefaults(format, before, density, { unit = DOTS, afterField = false } = {}) {
   const after = { ...before };
   const changes = [];
   for (const [, name, parameters] of format.matchAll(EXPRESSION)) {
@@ -86,6 +97,8 @@ function readDefaults(format, before, density, unit = DOTS) {
       unit = followUnit(parameters, density, unit);
       continue;
     }
+    if (code === 'FS') afterField = true;
+    if (code === 'FS' || (code === 'JM' && afterField)) continue;
     if (code === 'CW') {
       const [letter, path] = values;
       if (!/^[A-Z0-9]$/.test(letter) || !path || after[code + letter] === `,${path}`) continue;
@@ -148,4 +161,4 @@ const isDefaults = (value) =>
         : Object.hasOwn(COMMANDS, code) && /^[A-Z0-9,.-]*$/.test(text))
   );
 
-module.exports = { addDefaults, isDefaults, readDefaults };
+module.exports = { MAX_TOP, addDefaults, isDefaults, readDefaults };
