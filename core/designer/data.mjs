@@ -1,4 +1,5 @@
 /** The data of fields (^FD, ^FV, ^SN): characters that are written with ^FH, line breaks, and variables such as {{name}}. */
+import { readCodes } from '../hex.js';
 
 const COMMANDS = /[\^~\r\n]/;
 const ENDS_COUNTER = /[\^~,\r\n]/; // a comma ends the first value of ^SN
@@ -28,29 +29,6 @@ export const DEFAULT_HEX = { parameters: '' };
 // The character that starts a code, by the ^FH of a field
 const markOf = (hex) => hex?.parameters.trim()[0] ?? '_';
 const escape = (character) => character.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
-
-// What the bytes 80 to AF are with ^CI0 to ^CI13. Those after them are printed as in Latin-1.
-const FIRST_SINGLE = 0x80;
-const SINGLE_BYTES = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»';
-const isSingleByte = (charset) => Number(charset) <= 13;
-
-// The characters of codes that follow each other: UTF-8 if all of them are, and else one for each byte
-function readCodes(codes, charset) {
-  const bytes = Uint8Array.from(codes, (code) => parseInt(code.slice(1), 16));
-  let characters;
-  try {
-    characters = [...new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)];
-  } catch {
-    const single = (byte) => (isSingleByte(charset) && SINGLE_BYTES[byte - FIRST_SINGLE]) || String.fromCharCode(byte);
-    return Array.from(bytes, (byte, i) => ({ text: single(byte), written: codes[i] }));
-  }
-  let from = 0;
-  return characters.map((text) => {
-    const start = from;
-    from += new TextEncoder().encode(text).length;
-    return { text, written: codes.slice(start, from).join('') };
-  });
-}
 
 /**
  * The characters of data, and how each is written in the ZPL: [{ text, written }]. A variable is one of them. hex is the

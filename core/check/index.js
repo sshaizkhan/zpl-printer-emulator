@@ -134,13 +134,13 @@ function checkImage(token, report) {
   }
 }
 
-const isUnicode = (characterSet) => /^28\b/.test(characterSet); // of ^CI
+const UTF_8 = 28; // of ^CI
 
 // How the text is read, and which fonts there are. This stays for the labels after it.
 function readSettings({ code, parameters }, state) {
   const [first] = parameters.trim().toUpperCase();
   if (code === 'MU' && /[DIM]/.test(first)) state.unit = first;
-  if (code === 'CI' && /^\d+/.test(parameters)) state.isUnicode = isUnicode(parameters);
+  if (code === 'CI' && /^\d+/.test(parameters)) state.charset = parseInt(parameters);
   if (code === 'CW' && first) state.fonts.add(first);
 }
 
@@ -177,10 +177,10 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     if (new RegExp(`${escaped}(?![0-9A-F]{2})`, 'i').test(text.replaceAll(mark + mark, ''))) {
       report.add('warning', data, `With ^FH, two hexadecimal digits must follow ${mark}`);
     }
-    text = decodeHex(text, mark);
+    text = decodeHex(text, mark, state.charset);
   }
   const [special] = /[^\x00-\x7F]/u.exec(data.parameters) ?? [];
-  if (special && !state.isUnicode && !state.warnedUnicode) {
+  if (special && state.charset !== UTF_8 && !state.warnedUnicode) {
     state.warnedUnicode = true;
     report.add('warning', data, `Put ^CI28 before it, or printers do not read "${special}" as UTF-8`);
   }
@@ -270,7 +270,7 @@ async function check(text, printer) {
   // Earlier labels can have given letters to fonts, and chosen the character set
   const { defaults } = printer.media;
   const letters = Object.keys(defaults).flatMap((code) => /^CW(.)/.exec(code)?.[1] ?? []);
-  const state = { unit: 'D', fonts: new Set(letters), isUnicode: isUnicode(defaults.CI), warnedUnicode: false };
+  const state = { unit: 'D', fonts: new Set(letters), charset: parseInt(defaults.CI) || 0, warnedUnicode: false };
   const tokens = tokenize(zpl);
   const labels = [];
   let label = null; // the tokens since ^XA

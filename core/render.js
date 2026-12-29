@@ -12,6 +12,7 @@ const { completeRetail } = require('./retail-digits');
 const { printSerials } = require('./serial');
 const { placeFields } = require('./typeset');
 const { DOTS, MAX_INCHES, dpi, followUnit, inchesToDots, labelSize } = require('./units');
+const { toUtf8 } = require('./utf8-codes');
 const { shortenUpcE } = require('./upc-e');
 
 const PRINTS_NOTHING = 'This ZPL prints nothing'; // the message of an error
@@ -59,7 +60,7 @@ function forLabelize(zpl, dpmm) {
 async function renderOffline(sent, { density }, { width, height }, { format, time }) {
   const damage = findDamage(sent);
   if (damage) throw new Error(damage);
-  const zpl = completeRetail(printSerials(decodeImages(sent)));
+  const zpl = toUtf8(completeRetail(printSerials(decodeImages(sent))));
   const labelize = await loadLabelize();
   printTime = time; // nothing below waits, so no other label can change it
   const dpmm = parseInt(density, 10);

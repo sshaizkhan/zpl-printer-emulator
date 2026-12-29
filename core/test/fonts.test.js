@@ -39,6 +39,11 @@ test('a letter that is larger than any label does not take long', async () => {
   assert.equal(limitFonts('^XA^A0R,10000^A@N,40,40,E:X.TTF^XZ', 8, 5000), '^XA^A0R,10000^A@N,40,40,E:X.TTF^XZ');
 });
 
+test('a font of ^CW has the last size of ^CF, also with a letter that has one size', async () => {
+  await assertSame('^CWT,E:X.TTF^CF0,40^FO9,9^AT^FDHi^FS', '^CWK,E:X.TTF^CF0,40^FO9,9^AK^FDHi^FS');
+  await assertSame('^CF0,90^FO9,9^AT^FDHi^FS', '^FO9,9^AT^FDHi^FS');
+});
+
 test('font D is the same as font C, and font B as wide as on a printer', async () => {
   await assertSame(
     '^FO30,30^ADN,36,20^FDHi^FS^CFD,18^FO30,90^FDHi^FS',
