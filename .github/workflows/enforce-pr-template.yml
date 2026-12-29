@@ -41,7 +41,7 @@ jobs:
         run: |
           result=0
           for heading in "## Linked Issue" "## Description" "## Checklist"; do
-            if ! grep -q "^$heading[[:space:]]*$" "$RUNNER_TEMP/body.md"; then
+            if ! grep -q "^${heading}[[:space:]]*$" "$RUNNER_TEMP/body.md"; then
               echo "::error::The heading '$heading' is missing"
               result=1
             fi
