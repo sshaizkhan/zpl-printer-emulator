@@ -47,6 +47,7 @@ test('shows what applications print, and tears it off', async ({ page, server })
 });
 
 test('tears off only what has come out, also of copies with the same time', async ({ page, server }) => {
+  await expect(page.getByRole('heading', { name: 'Waiting for a label' })).toBeVisible(); // or all are out before
   await printTo(server, '^XA^FO20,20^A0N,50^FDx^FS^PQ8^XZ');
   // Looks and clicks in one step, because the next copy comes out at any time
   const clicked = await page.waitForFunction(() => {
