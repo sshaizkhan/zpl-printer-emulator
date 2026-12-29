@@ -73,6 +73,18 @@
 - The settings of the printer are put back also when an example is interrupted: when the page is closed, loaded again or logged out, or loses its connection. If the server or the desktop app stops meanwhile, it starts with the settings from before the example.
 - Diagnostics show new events after a restart of the server, without opening them again. `/api/diagnostics` has the time when the numbers of the events [started](docs/api.md#diagnostics).
 - The web app shows when it has no connection to the server, and when it is back. The printer still said "Ready".
+- Designer: a value of a variable or of a format field (`^FN`) is printed as it is, also with `^`, `~` or an underline in it. It lost them, or printed another character.
+- Designer: copies and reordered elements look as before when `^FW`, `^CF`, `^BY`, `^LR`, `^MU` or `^LH` stands between them.
+- Designer: labels in mm or inches (`^MU`) are shown and changed in their own unit. A new text could be 8 times too large.
+- Designer: ZPL with other [prefixes](docs/api.md#prefixes) or another separator (`^CC`, `^CT`, `^CD`) can be changed on the canvas. The first change writes all of it with `^`, `~` and commas.
+- Designer: a text that no longer wraps in a text box has spaces instead of `\&`. The lines are back when it wraps again.
+- Designer: ZPL files with images in binary form (`^GFB`, `~DY`) were damaged when they were opened. Their images are now written as text, and the designer tells so. It also warns before it saves compressed images or a file that is not in UTF-8.
+- Designer: pasting into an empty text, and settings such as the number of copies, make a complete label.
+- Designer: the error correction of a QR code can be changed without a change of its data, also with the modes `M,N`, `M,A` and `M,B`.
+- Designer: a comma in a counter, the direction of a text area (`^TB`), and the size of a text in a font of `^A@` without a file are written correctly. MaxiCode and QR codes, which cannot be turned, no longer have a direction. A new number of copies keeps the other settings of `^PQ`.
+- Designer: elements that you move together keep their distances at the edge of the label.
+- Designer: a label that is saved or copied as an image is what the printer prints, with `^LT`, `^LS`, `^POI` and `^PMY`. The canvas tells which of them it leaves out.
+- Designer: the lower handle of a PDF417 follows the pointer. The code grew several times faster.
 
 ## 6.16.0
 

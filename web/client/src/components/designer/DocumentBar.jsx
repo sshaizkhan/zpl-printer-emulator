@@ -3,13 +3,12 @@ import { copyText } from '../../clipboard';
 import { useDesign } from '../../design';
 import { useStore } from '../../store';
 import Menu from '../ui/Menu';
-import { drawLabel } from './drawing';
 import { download } from './files';
 import { IconButton } from './Inspector';
 
-/** The name of the design, and what can be done with all of it. */
-export default function DocumentBar({ items, size, onNew, onLink, onPrint }) {
-  const { name, zpl, rotation, past, future, change, undo, redo, markSaved } = useDesign();
+/** The name of the design, and what can be done with all of it. onDraw resolves to an image of the label, a Blob. */
+export default function DocumentBar({ items, onDraw, onNew, onLink, onPrint }) {
+  const { name, zpl, past, future, change, undo, redo, markSaved } = useDesign();
   const notify = useStore((state) => state.notify);
 
   const save = () => {
@@ -17,17 +16,25 @@ export default function DocumentBar({ items, size, onNew, onLink, onPrint }) {
     markSaved();
   };
   const saveImage = () =>
-    drawLabel(items, size, rotation).then(
+    onDraw().then(
       (image) => download(image, name, 'png'),
       (err) => notify(`Not saved: ${err.message}`, 'error')
     );
   const copyImage = async () => {
+    const drawn = onDraw();
     try {
       // The promise inside is for Safari, which only allows this at once after a click
-      const image = new ClipboardItem({ 'image/png': drawLabel(items, size, rotation) });
-      await navigator.clipboard.write([image]);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': drawn })]);
       notify('Copied', 'success');
     } catch {
+      const problem = await drawn.then(
+        () => null,
+        (err) => err.message
+      );
+      if (problem) {
+        notify(`Not copied: ${problem}`, 'error');
+        return;
+      }
       notify('Your browser does not allow copying images on this page. Save it as PNG instead.', 'warning');
     }
   };

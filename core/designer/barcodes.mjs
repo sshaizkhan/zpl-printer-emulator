@@ -1,7 +1,8 @@
 /**
  * The barcodes of the designer, by command. height, text and above are the numbers of the parameters with the
  * height of the bars, the text line, and whether that is above the bars. Two-dimensional barcodes have module
- * instead: the size of a square. type is the parameter with one of DATABAR_TYPES. sample is data that it can hold.
+ * instead: the size of a square. inUnits is the parameter of command that ^MU counts for. type is the parameter with
+ * one of DATABAR_TYPES. sample is data that it can hold.
  */
 export const BARCODES = {
   BC: { label: 'Code 128', height: 1, text: 2, above: 3, sample: '12345678' },
@@ -14,12 +15,23 @@ export const BARCODES = {
   B1: { label: 'Code 11', height: 2, text: 3, above: 4, sample: '123456' },
   B2: { label: 'Interleaved 2 of 5', height: 1, text: 2, above: 3, sample: '1234567890' },
   BK: { label: 'Codabar', height: 2, text: 3, above: 4, sample: '123456' },
-  BR: { label: 'GS1 DataBar', type: 1, module: 2, max: 10, command: '^BRN,1,2,2,60', sample: '0123456789012' },
+  BR: {
+    label: 'GS1 DataBar',
+    type: 1,
+    module: 2,
+    max: 10,
+    inUnits: 4,
+    command: '^BRN,1,2,2,60',
+    sample: '0123456789012',
+  },
   BQ: { label: 'QR code', module: 2, max: 10, command: '^BQN,2,5', sample: 'https://example.com' },
-  BX: { label: 'Data Matrix', module: 1, max: 40, command: '^BXN,6,200', sample: '12345678' },
+  BX: { label: 'Data Matrix', module: 1, inUnits: 1, max: 40, command: '^BXN,6,200', sample: '12345678' },
   BO: { label: 'Aztec', module: 1, max: 10, command: '^BON,6', sample: '12345678' },
-  B7: { label: 'PDF417', height: 1, command: '^B7N,8,5', sample: 'PDF417 holds long texts' },
+  B7: { label: 'PDF417', height: 1, inUnits: 1, command: '^B7N,8,5', sample: 'PDF417 holds long texts' },
 };
+
+/** Whether a barcode has a direction. A QR code always stands upright, and a MaxiCode has its mode there. */
+export const isTurnable = (code) => !/^B[DQ]$/.test(code);
 
 // The kinds of GS1 DataBar that do not hold the sample above
 const DATABAR_SAMPLES = {

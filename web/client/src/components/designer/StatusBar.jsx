@@ -11,8 +11,11 @@ const ZOOM_STEP = 1.25;
 const usePointer = create(() => ({ point: null }));
 export const showPoint = (point) => usePointer.setState({ point });
 
-/** Below the canvas: sizes, the label that is shown, and how it is shown. selected is the only selected item, if any. */
-export default function StatusBar({ size, density, selected, labels, labelNumber, scale, problems }) {
+/**
+ * Below the canvas: sizes, the label that is shown, and how it is shown. selected is the only selected item, if any.
+ * shifts are the commands that move or turn the whole label, which the canvas leaves out.
+ */
+export default function StatusBar({ size, density, selected, labels, shifts, labelNumber, scale, problems }) {
   const { unit, snaps, showsZpl, toggle, select, showLabel, setZoom, rotate } = useDesign();
   const show = (dots) => fromDots(dots, unit, density);
   const zoomBy = (factor) => setZoom(limitZoom(scale * factor));
@@ -41,6 +44,14 @@ export default function StatusBar({ size, density, selected, labels, labelNumber
             </option>
           ))}
         </select>
+      )}
+      {shifts.length > 0 && (
+        <span
+          title="These move, turn or mirror the whole label when it is printed, and when you save it as PNG. The canvas stays upright."
+          className="truncate border-l border-line pl-2 text-warn"
+        >
+          Shown without {shifts.join(' ')}
+        </span>
       )}
       <Pointer show={show} unit={unit} />
       <div className="ml-auto flex items-center">

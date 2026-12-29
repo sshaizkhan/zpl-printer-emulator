@@ -78,6 +78,7 @@ export default function Inspector({ items, actions, density, variables, fonts })
   const count = items.length;
   const [{ field, box }] = items;
   const { group } = field;
+  const delimiters = useDesign((state) => state.delimiters);
   const isGroup = count > 1 && group && items.every((item) => item.field.group === group);
 
   return (
@@ -116,7 +117,7 @@ export default function Inspector({ items, actions, density, variables, fonts })
             <Property
               key={property.id}
               property={property}
-              value={property.get(field)}
+              value={property.get(field, delimiters)}
               density={density}
               variables={variables}
               fonts={fonts}

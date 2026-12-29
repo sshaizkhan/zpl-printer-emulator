@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fillIn, variablesOf } from '@core/designer/parse.mjs';
+import { fillText, variablesOf } from '@core/designer/parse.mjs';
 import { useDesign } from '../../design';
 import { Checkbox, Field, Input } from '../ui/fields';
 import Modal from '../ui/Modal';
@@ -18,7 +18,7 @@ export default function DelimitersDialog({ onClose }) {
 
   const save = () => {
     const renamed = Object.fromEntries(names.map((name) => [name, next.open + name + next.close]));
-    change({ delimiters: next, zpl: rewrites ? fillIn(zpl, renamed, delimiters) : zpl });
+    change({ delimiters: next, zpl: rewrites ? fillText(zpl, renamed, delimiters) : zpl });
     onClose();
   };
 
