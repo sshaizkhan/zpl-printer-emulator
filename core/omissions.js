@@ -3,6 +3,7 @@ const { isBarcode } = require('./character-sets');
 const { CONTENT, SETUP, groupFields, tokenize } = require('./tokens');
 
 const BARCODE = /^B[^Y]$/;
+const MAX_OMITTED = 50; // each takes time to find, and nothing else is printed meanwhile
 
 const isPrinted = ({ code }) => BARCODE.test(code) || CONTENT.test(code);
 const isSetting = ({ name, code }) => name === '^XA' || name === '^XZ' || SETUP.test(code);
@@ -15,7 +16,8 @@ const toZpl = (fields) =>
 
 /**
  * findProblem(zpl) tells why a label cannot be drawn, or null. Returns { rest, omitted }: the label without such barcodes,
- * and [{ number, command, reason }] for each of them. number counts the barcodes of the label from 0.
+ * and [{ number, command, reason }] for each of them. number counts the barcodes of the label from 0. If there are too many
+ * of them, some stay in the label.
  */
 function omitBarcodes(zpl, findProblem) {
   const start = Math.max(zpl.search(/\^XA/i), 0);
@@ -26,6 +28,7 @@ function omitBarcodes(zpl, findProblem) {
   // Only the chosen barcodes, with the settings that count for them
   const only = (chosen) => fields.map((field) => (chosen.has(field) ? field : field.filter(isSetting)));
   const search = (chosen) => {
+    if (reasons.size === MAX_OMITTED) return;
     const reason = findProblem(toZpl(only(new Set(chosen))));
     if (!reason) return;
     if (chosen.length === 1) {

@@ -107,7 +107,7 @@ async function renderOffline(sent, { density }, { width, height }, { format, tim
       const reason = findProblem(part);
       return reason === PRINTS_NOTHING ? null : reason;
     });
-    if (!omitted.length || findProblem(rest) === PRINTS_NOTHING) throw problem;
+    if (!omitted.length || findProblem(rest)) throw problem;
     const image = print(rest);
     for (const { number, command, reason } of omitted) {
       const message = `The barcode ${command} is not printed: ${reason.replace(/^Render error: (?:invalid data: )?/, '')}`;

@@ -52,3 +52,11 @@ test('~ as the escape character is no command, also with other prefixes, and els
   await printer.receive(`^XA^CC+^CT!^XZ${inLabel(field).replaceAll('^', '+')}`);
   assert.deepEqual((await readLabel(labels[0].image, [])).barcodes[0].data, GS1);
 });
+
+test('the check tells that _1 without an escape character is no FNC1', async () => {
+  const printer = new VirtualPrinter({ ...defaults });
+  const messages = async (field) => (await printer.check(inLabel(field))).map(({ message }) => message);
+  assert.match((await messages(`^BXN,6,200^FD_${DATA}`))[0], /^This prints the characters _1\. .*\^BXN,8,200,,,,_$/);
+  assert.deepEqual(await messages(`^BXN,6,200,,,,_^FD_${DATA}`), []);
+  assert.deepEqual(await messages('^BXN,6,200^FDPART_123'), []);
+});

@@ -75,9 +75,13 @@ function checkBarcodeData(code, data, parameters) {
         ? null
         : warn('The data of a QR code must start with its error correction and mode, such as ^FDQA,');
     case 'BX':
-      return parameters[2] === '200'
-        ? null
-        : warn('Most scanners cannot read this old kind of Data Matrix. Set the quality to 200, such as ^BXN,8,200');
+      if (parameters[2] !== '200')
+        return warn(
+          'Most scanners cannot read this old kind of Data Matrix. Set the quality to 200, such as ^BXN,8,200'
+        );
+      return data.startsWith('_1') && !parameters[6]
+        ? warn('This prints the characters _1. For the FNC1 of GS1, name _ as the escape character: ^BXN,8,200,,,,_')
+        : null;
     default:
       return null;
   }

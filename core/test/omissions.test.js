@@ -91,3 +91,8 @@ test('a recording of such a label can be replayed', async () => {
   const { match, mismatch } = await replay(recorder.recording);
   assert.ok(match, JSON.stringify(mismatch));
 });
+
+test('a label with more than 50 such barcodes is not printed', async () => {
+  assert.equal((await draw(inLabel(BAD.repeat(50)))).omitted.length, 50);
+  await assert.rejects(draw(inLabel(BAD.repeat(51))), /EAN-13/);
+});

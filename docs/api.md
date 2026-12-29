@@ -174,7 +174,7 @@ After `timeout` milliseconds (default 10000, at most 60000) it returns 408 and w
 
 ### Data that a barcode cannot have
 
-A barcode whose data does not suit it, such as an EAN-13 (`^BE`) with letters, is left out. The rest of the label is printed and counts, and `renderErrors` and a notification tell which barcode is missing and why. The [check](#check-zpl) reports it as an error. A label with nothing else is not printed. A real printer can print such a barcode with other data instead.
+A barcode whose data does not suit it, such as an EAN-13 (`^BE`) with letters, is left out. The rest of the label is printed and counts, and `renderErrors` and a notification tell which barcode is missing and why. The [check](#check-zpl) reports it as an error. A label with nothing else, or with more than 50 of them, is not printed. A real printer can print such a barcode with other data instead.
 
 ### Read the barcodes
 
