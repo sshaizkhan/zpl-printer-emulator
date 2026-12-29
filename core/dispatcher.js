@@ -1,6 +1,6 @@
 /** Reads what a printer has received, and gives each part of it to whom it is for: commands, stored files and labels. */
 const { MAX_COPIES, printQuantity } = require('./copies');
-const { isUnfinished, splitFormats } = require('./formats');
+const { isUnfinished, lastOf, splitFormats } = require('./formats');
 const { imageSource, toGraphic } = require('./images');
 const { partsOf } = require('./storage');
 
@@ -9,7 +9,7 @@ const REFUSED = 'refused';
 const TOO_LARGE = 'too large'; // refused because of the limit of bytes
 const isRefused = (result) => result === REFUSED || result === TOO_LARGE;
 
-// Returns the decoded text, or null when the input is not strictly base64.
+// Returns the decoded data (latin1), or null when the input is not strictly base64.
 // Buffer.from() silently skips invalid characters, so ZPL such as "CT~~CD,~CC^~CT~"
 // (the prefix sent by Zebra drivers) would otherwise be decoded into garbage.
 function decodeBase64(text) {
@@ -17,7 +17,7 @@ function decodeBase64(text) {
   if (!compact || compact.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(compact)) {
     return null;
   }
-  return Buffer.from(compact, 'base64').toString('utf8');
+  return Buffer.from(compact, 'base64').toString('latin1');
 }
 
 const shorten = (zpl) => (zpl.length > 40 ? `${zpl.slice(0, 40)}...` : zpl);
@@ -30,12 +30,12 @@ class Dispatcher {
   }
 
   /**
-   * Handle the job with this number. See receive() of VirtualPrinter. With onTooLarge, a label that maxPendingBytes
+   * Handle the job with this number. data is a Buffer. See receive() of VirtualPrinter. With onTooLarge, a label that maxPendingBytes
    * refuses ends the job: nothing after it is handled, and onTooLarge is called right away, after onResponse.
    */
   async receive(data, job, onResponse, onTooLarge) {
     const { prefixes } = this.commands;
-    let sent = data.toString('utf8');
+    let sent = data.toString('latin1'); // binary images are gone after formats(), so the rest can be read as UTF-8
     if (!prefixes.startsCommand(sent)) {
       const decoded = decodeBase64(sent);
       if (decoded && (decoded.includes(prefixes.current.CC) || decoded.includes(prefixes.current.CT))) sent = decoded;
@@ -46,7 +46,8 @@ class Dispatcher {
     const labels = [];
     let hasQuery = false; // a query such as ^HH was taken out of the current label
     const isOver = () => !!onTooLarge && labels.includes(TOO_LARGE);
-    for (const { zpl: text, undo } of prefixes.formats(sent)) {
+    for (const { zpl, undo } of prefixes.formats(sent)) {
+      const text = Buffer.from(zpl, 'latin1').toString('utf8');
       // A command applies to the labels before it, not to those after it
       const parts = this.commands.split(text);
       for (const [i, part] of parts.entries()) {
@@ -56,7 +57,7 @@ class Dispatcher {
           if (hasQuery) labelData = labelData.replace(/^\s*\^XA\s*\^XZ/i, '');
           if (/\^XZ/i.test(part)) hasQuery = false;
           if (i === parts.length - 1) break;
-          const end = isUnfinished(labelData) ? labelData.toUpperCase().lastIndexOf('^XA') : labelData.length;
+          const end = isUnfinished(labelData) ? lastOf(labelData, '^XA') : labelData.length;
           labels.push(...this._addLabels(labelData.slice(0, end), job, !!onTooLarge));
           if (isOver()) break;
           labelData = labelData.slice(end);

@@ -354,7 +354,8 @@ test('shows what happens at the printer, and records it for a replay', async ({ 
   const diagnostics = await openPanel(page, 'Diagnostics');
   const events = diagnostics.getByRole('list', { name: 'Events' }).getByRole('listitem');
   await printTo(server, '~HS');
-  await expect(events.filter({ hasText: 'Reply not sent' })).toContainText('The client has closed the connection');
+  await expect(events.filter({ hasText: 'Sends a reply' })).toHaveCount(1);
+  await expect(events.filter({ hasText: 'The client has finished sending' })).toHaveCount(1);
   await server.printer.configure({ zplPaperOut: true });
   await printTo(server, label('One'));
   await expect(events.filter({ hasText: 'Held: Paper Out' }).first()).toContainText('1 label waiting');

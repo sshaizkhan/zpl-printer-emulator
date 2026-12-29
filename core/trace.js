@@ -3,6 +3,7 @@
  *
  * - started, stopped                         the TCP server
  * - connected, disconnected                  { connection }, a number
+ * - ended { connection }                     the client has finished sending, while some of its data is not handled yet
  * - received { connection, bytes, data }     as it arrives, before it is known where a job ends. Without a connection,
  *                                            it did not come over TCP, and is a job by itself: { job, bytes, data }
  * - job { job, connection, bytes }           the printer starts to handle what it has received

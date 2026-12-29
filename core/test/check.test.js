@@ -178,7 +178,7 @@ test('images without a size, text blocks without a width and odd numbers are fou
 
 test('a label that does not fit on a full drive is an error', async () => {
   // The image of the label needs more than the 1000 bytes that are left
-  const found = await find(`~DGR:L.GRF,6290456,1,FF${inLabel('^FO9,9^GB9,9,9^FS^ISR:FORM.GRF,N^FS')}`);
+  const found = await find(`~DGR:L.GRF,6290456,6290456,FF,${inLabel('^FO9,9^GB9,9,9^FS^ISR:FORM.GRF,N^FS')}`);
   assert.ok(
     found.some((text) => /^error \^IS R:FORM\.GRF is not stored: drive R: is full/.test(text)),
     found.join('\n')

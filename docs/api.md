@@ -352,7 +352,7 @@ curl -s localhost:4000/api/diagnostics
 ```
 
 - `connection`, `job` and `label` are numbers that show what belongs together. Without `connection`, it did not come over TCP.
-- `result` of a `reply` is `sending`, `suppressed` (`tcpNoReply`), `not connected` when the client was gone, or `returned` to the HTTP API. `reply-sent` means that the operating system has taken it. The client can still miss it.
+- `result` of a `reply` is `sending`, `suppressed` (`tcpNoReply`), `not connected` when the client had closed the connection, or `returned` to the HTTP API. `reply-sent` means that the operating system has taken it. The client can still miss it.
 - `answered` is `false` for a command that this printer is set to ignore.
 - `cancelled` has how many `copies` a `~JA` has stopped, and `active`: the label and copy that still comes out, if one was being printed.
 - `printed` has how long the label `waited` and `took`, and `rendered` how long its image took, in milliseconds.

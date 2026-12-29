@@ -7,7 +7,7 @@
  */
 const { decide } = require('./admission');
 const { CONTROL_BYTES } = require('./capacity');
-const { commandBytes } = require('./framing');
+const { Reading, commandBytes } = require('./framing');
 const { Schedule } = require('./schedule');
 
 const NOTHING = Buffer.alloc(0);
@@ -50,10 +50,11 @@ class Intake {
     this.handling = null;
   }
 
-  /** Forget a connection that has closed, once its data is handled. */
+  /** Call this when a connection has closed or ended. Once its data is handled, nothing needs it any more. */
   release(connection) {
-    const isHandled = this.handling?.connection === connection;
-    if (connection.isClosed && !isHandled && !this.bytesOf(connection)) this.connections.delete(connection);
+    if (this.handling?.connection === connection || this.bytesOf(connection)) return;
+    if (connection.isClosed) this.connections.delete(connection);
+    else connection.finish();
   }
 
   _restOf(connection) {
@@ -63,16 +64,17 @@ class Intake {
   // In the order in which it was sent
   _partsOf(connection) {
     const waiting = this.schedule.items.filter((item) => item.connection === connection).map(({ data }) => data);
-    return [this._restOf(connection), ...waiting, connection.buffer];
+    return [this._restOf(connection), ...waiting, connection.received];
   }
 
   bytesOf(connection) {
-    return sum(this._partsOf(connection).map(({ length }) => length));
+    const waiting = this.schedule.items.filter((item) => item.connection === connection);
+    return this.incompleteOf(connection) + sum(waiting.map(({ data }) => data.length));
   }
 
   /** How many of these are not known to be complete: without what tcpDelay holds. */
   incompleteOf(connection) {
-    return this._restOf(connection).length + connection.buffer.length;
+    return this._restOf(connection).length + connection.receivedBytes;
   }
 
   /** Whether some of its data is not handled yet, without what comes after the last silence. */
@@ -117,14 +119,18 @@ class Intake {
 
   _handleItem({ connection, data, isEnd }) {
     const { capacity, prefixes, rests } = this;
-    const handling = { connection, data: Buffer.concat([this._restOf(connection), data]), accepted: 0 };
+    const before = this._restOf(connection);
+    const all = before.length ? Buffer.concat([before, data]) : data;
+    const handling = { connection, data: all, reading: null, accepted: 0 };
     rests.delete(connection);
     this.handling = handling;
     try {
       // The printer can also be switched off meanwhile
       while (handling.data.length && this.handling === handling) {
+        // What was read counts until nothing of it is left: only its last part can change the prefixes
+        if (!handling.reading?.first) handling.reading = new Reading(handling.data, prefixes);
         const { isRefused } = connection;
-        const { verdict, length, isCounted } = decide(handling.data, { prefixes, capacity, isEnd, isRefused });
+        const { verdict, length, isCounted } = decide(handling.reading, { capacity, isEnd, isRefused });
         if (verdict === 'accept') this._accept(connection, length);
         else {
           if (verdict === 'wait') rests.set(connection, { data: handling.data, isCounted });
@@ -142,6 +148,7 @@ class Intake {
     const { handling } = this;
     const part = handling.data.subarray(0, length);
     handling.data = handling.data.subarray(length);
+    handling.reading.take(length);
     handling.accepted = length;
     this.handle(connection, part, handling.data.length > 0 || this.bytesOf(connection) > 0);
     handling.accepted = 0;
@@ -157,7 +164,7 @@ class Intake {
     const { connection, data, accepted } = handling;
     const bytes = accepted + data.length + this.bytesOf(connection);
     handling.data = NOTHING;
-    connection.buffer = NOTHING;
+    connection.received = NOTHING;
     this.schedule.remove((item) => item.connection === connection);
     connection.refuse(bytes);
   }

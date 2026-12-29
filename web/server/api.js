@@ -14,6 +14,14 @@ const MAX_DOTS = 24000; // 1 m at 600 dpi
 
 const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64');
 
+/** The ZPL that was sent as text/plain, as a Buffer because it can have binary images. */
+function requireZpl(body) {
+  if (!Buffer.isBuffer(body) || !body.toString('latin1').trim()) {
+    throw new HttpError(400, 'No ZPL data provided (send it as text/plain)');
+  }
+  return body;
+}
+
 const requireText = (body, message) => {
   if (typeof body !== 'string' || !body.trim()) throw new HttpError(400, message);
   return body;
@@ -109,7 +117,7 @@ function createApi(printers, { labelaryUrl, login }) {
   });
 
   api.use(express.json({ limit: MAX_BODY })); // the designer sends images
-  api.use(express.text({ type: 'text/plain', limit: MAX_BODY }));
+  api.use(express.raw({ type: 'text/plain', limit: MAX_BODY }));
 
   // Answers with what the handler returns, unless it has answered itself
   const answer = (handler) => async (req, res, next) => {
@@ -218,13 +226,12 @@ function createApi(printers, { labelaryUrl, login }) {
   // ?escapes=true: the ZPL is copied from source code, with line breaks as \n
   const escapesOf = ({ escapes }) => ({ escapes: escapes === 'true' });
   route('post', '/print', async (printer, { body, query }) => {
-    const zpl = requireText(body, 'No ZPL data provided (send it as text/plain)');
-    const response = await printer.print(zpl, escapesOf(query));
+    const response = await printer.print(requireZpl(body), escapesOf(query));
     return { success: true, response, ...printer.printStatus };
   });
 
   route('post', '/check', async (printer, { body, query }) => ({
-    problems: await printer.check(requireText(body, 'No ZPL data provided (send it as text/plain)'), escapesOf(query)),
+    problems: await printer.check(requireZpl(body).toString(), escapesOf(query)),
   }));
 
   route('get', '/files', (printer) => printer.files);

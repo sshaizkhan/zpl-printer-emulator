@@ -3,6 +3,7 @@
  * which later labels recall.
  * They stay until they are deleted. This only keeps them in memory: see kept for what must survive a restart.
  */
+const { isComplete, readDownload } = require('./downloads');
 const { isLabel } = require('./formats');
 const { RAM_KB, FLASH_BYTES_FREE } = require('./replies');
 const { groupFields, tokenize } = require('./tokens');
@@ -130,10 +131,18 @@ class Storage {
 
     let rest = zpl.replace(/~D([GUY])([^,^~]*),([^^~]*)/gi, (_, kind, path, parameters) => {
       const type = kind.toUpperCase();
-      const values = parameters.split(',');
+      const {
+        values,
+        data = '',
+        size: told,
+      } = readDownload(type, parameters) ?? { values: parameters.split(','), size: 0 };
       const extension = { G: 'GRF', U: 'FNT' }[type] ?? OBJECT_TYPES[values[1]?.trim().toUpperCase()] ?? 'GRF';
-      const data = values.slice({ G: 2, U: 1, Y: 4 }[type]).join(',');
-      const size = Math.max(parseInt(values[type === 'Y' ? 2 : 0], 10) || 0, Math.ceil(data.length / 2));
+      if (!isComplete(type, parameters)) {
+        const { drive = 'R', ...file } = parsePath(path, extension);
+        errors.push(`${keyOf({ drive, ...file })} is not stored: its data ends too early`);
+        return '';
+      }
+      const size = Math.max(told, Math.ceil(data.length / 2));
       store(`~D${type}`, path, extension, size, (key) => {
         // ~DY names the type in a parameter of its own
         const target = type === 'Y' ? key.slice(0, key.lastIndexOf('.')) : key;

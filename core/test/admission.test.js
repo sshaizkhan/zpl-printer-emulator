@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { decide } = require('../admission');
 const { Capacity } = require('../capacity');
-const { commandBytes } = require('../framing');
+const { Reading, commandBytes } = require('../framing');
 const { Prefixes } = require('../prefixes');
 
 const LABEL = '^XA^FO10,10^A0N,24^FDabc^FS^XZ'; // 30 bytes
@@ -18,11 +18,8 @@ const withPrefixes = (change = '') => {
 function decideFor(zpl, { used = 0, change, ...options } = {}) {
   const counts = { countCopies: () => 0, countBytes: () => used };
   const capacity = new Capacity({ maxPendingBytes: 30, maxWaitingLabels: 0 }, counts);
-  const { verdict, length, isCounted } = decide(Buffer.from(zpl), {
-    prefixes: withPrefixes(change),
-    capacity,
-    ...options,
-  });
+  const reading = new Reading(Buffer.from(zpl), withPrefixes(change));
+  const { verdict, length, isCounted } = decide(reading, { capacity, ...options });
   return isCounted === undefined ? [verdict, length] : [verdict, length, isCounted];
 }
 

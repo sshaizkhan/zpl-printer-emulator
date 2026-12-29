@@ -4,12 +4,30 @@
  */
 const USUAL = Object.freeze({ CC: '^', CT: '~', CD: ',' });
 const HEADERS = { GF: 4, DG: 3, DY: 5 }; // delimiters before the data of an image, which can contain commas
-const BINARY = /^(?:GF[BC],(\d+),[^,]*,[^,]*,|DY[^,]*,[BC],[^,]*,(\d+),[^,]*,)/i; // gives the number of bytes
+const BINARY = /^(?:GF\s*[BC]\s*,\s*(\d+)[^,]*,[^,]*,[^,]*,|DY[^,]*,\s*[BC]\s*,[^,]*,\s*(\d+)[^,]*,[^,]*,)/i; // gives the number of bytes
+const HAS_BINARY = /[\^~](?:GF\s*[BC]|DY[^,^~]*,\s*[BC])/i;
 const SGD = /(! U1\s+(?:getvar|setvar|do)\s+"[^"\r\n]*"(?:[ \t]+"[^"\r\n]*")?)/i;
 
 const isEqual = (one, other) => Object.keys(USUAL).every((code) => one[code] === other[code]);
 const isUsual = (characters) => isEqual(characters, USUAL);
 const isSameState = (one, other) => isEqual(one.current, other.current) && isEqual(one.saved, other.saved);
+
+// inserted: what was written in addition, from front to back. Returns a function that turns an offset into one without it
+function undoInsertions(inserted) {
+  const before = [0]; // how much was inserted before each of them
+  for (const { length } of inserted) before.push(before.at(-1) + length);
+  return (offset) => {
+    let [low, high] = [0, inserted.length]; // how many of them are before the offset
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (inserted[middle].at < offset) low = middle + 1;
+      else high = middle;
+    }
+    if (!low) return offset;
+    const { at, length } = inserted[low - 1];
+    return offset - before[low - 1] - Math.min(offset - at, length);
+  };
+}
 
 // Where the first of these characters is from start on, or the end of the text
 function findAny(characters, text, start) {
@@ -18,10 +36,14 @@ function findAny(characters, text, start) {
   return end;
 }
 
-/** One text, written with the usual characters. */
+/**
+ * One text, written with the usual characters. isBytes: each character is a byte (latin1), so the data of images can be
+ * written as hexadecimal digits instead. Nothing has to know binary data after that.
+ */
 class Translation {
-  constructor(prefixes) {
+  constructor(prefixes, isBytes) {
     this.prefixes = prefixes;
+    this.isBytes = isBytes;
     this.zpl = '';
     this.inserted = []; // { at, length } of what is only in zpl
     this.hex = null; // the character of ^FH in this field
@@ -88,13 +110,24 @@ class Translation {
     if (header) {
       const binary = start + header.length;
       const binaryEnd = binary + Number(bytes.find(Boolean));
-      this.zpl += prefix + header + text.slice(binary, binaryEnd);
-      return binaryEnd;
+      this.addBinary(prefix + header, text.slice(binary, binaryEnd));
+      return Math.min(binaryEnd, text.length);
     }
     this.zpl += prefix + name + parameters;
     if (code === 'FH') this.hex = parameters.trim()[0] ?? '_';
     if (/^(?:F[OST]|XA)$/.test(code)) this.hex = null;
     return end;
+  }
+
+  // Compressed data (C) keeps its letter, because nothing here can read it
+  addBinary(header, data) {
+    if (!this.isBytes) {
+      this.zpl += header + data;
+      return;
+    }
+    this.zpl += header.replace(/^(.GF\s*|.DY[^,]*,\s*)B/i, '$1A');
+    if (data) this.inserted.push({ at: this.zpl.length, length: data.length });
+    this.zpl += Buffer.from(data, 'latin1').toString('hex').toUpperCase();
   }
 
   // Characters that only mean something by default are written as hexadecimal codes
@@ -165,57 +198,40 @@ class Prefixes {
    * still ends the data before it. Returns { zpl, toOriginal }: toOriginal turns an offset in zpl into one in text.
    */
   normalize(text) {
-    return this._write(text, false);
+    return this._write(text, {});
   }
 
   /**
-   * The same up to the end of the first format that changes the prefixes. What follows it can only be read once the
-   * printer has accepted that format or refused it.
+   * The same for received bytes, as latin1, where binary images become hexadecimal ones. Ends with the first format that
+   * changes the prefixes: what follows it can only be read once the printer has accepted that format or refused it.
    */
-  normalizeUntilChange(text) {
-    return this._write(text, true);
+  readUntilChange(bytes) {
+    return this._write(bytes, { isBytes: true, stopsAtChange: true });
   }
 
-  /** Whether other prefixes can count after text, also if any format in it is refused. */
-  isChangedBy(text) {
-    if (this._stays(text)) return false;
-    const after = this.clone();
-    const translation = new Translation(after);
-    const steps = after._translate(text, translation);
-    while (!steps.next().done) {
-      const { beforeFormat } = translation;
-      if (!isSameState(after, this) || (beforeFormat && !isSameState(beforeFormat, this))) return true;
-      translation.beforeFormat = null;
-    }
-    return !isSameState(after, this);
-  }
-
-  _write(text, stopsAtChange) {
-    if (this._stays(text)) return { zpl: text, toOriginal: (offset) => offset };
-    const translation = new Translation(this);
+  _write(text, { isBytes = false, stopsAtChange = false }) {
+    if (this._stays(text, isBytes)) return { zpl: text, toOriginal: (offset) => offset };
+    const translation = new Translation(this, isBytes);
     const steps = this._translate(text, translation);
     while (!steps.next().done) {
       const { beforeFormat } = translation;
       if (stopsAtChange && beforeFormat && !isSameState(beforeFormat, this)) break;
       translation.beforeFormat = null;
     }
-    const { zpl, inserted } = translation;
-    const toOriginal = (offset) =>
-      inserted.reduce((result, { at, length }) => result - Math.min(Math.max(offset - at, 0), length), offset);
-    return { zpl, toOriginal };
+    return { zpl: translation.zpl, toOriginal: undoInsertions(translation.inserted) };
   }
 
   /**
-   * The same in parts, which end after a format: { zpl, undo }. Each one is only read when it is asked for. undo()
+   * Received bytes in parts, which end after a format: { zpl, undo }. Each one is only read when it is asked for. undo()
    * takes back what the format has changed, from its ^XA on, and then counts for the parts after it.
    * ZPL that cannot change anything is one part.
    */
   *formats(text) {
-    if (this._stays(text)) {
+    if (this._stays(text, true)) {
       yield { zpl: text, undo() {} };
       return;
     }
-    const translation = new Translation(this);
+    const translation = new Translation(this, true);
     const next = () => {
       const { zpl, beforeFormat } = translation;
       Object.assign(translation, { zpl: '', beforeFormat: null });
@@ -227,8 +243,9 @@ class Prefixes {
   }
 
   // Whether text has the usual characters, and leaves them as they are
-  _stays(text) {
-    return isUsual(this.current) && isUsual(this.saved) && !/[\^~]C[CDT]/i.test(text);
+  _stays(text, isBytes) {
+    const isSame = isUsual(this.current) && isUsual(this.saved) && !/[\^~]C[CDT]/i.test(text);
+    return isSame && !(isBytes && HAS_BINARY.test(text));
   }
 
   *_translate(text, translation) {

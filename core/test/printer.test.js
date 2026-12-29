@@ -298,7 +298,7 @@ test('an image that cannot be stored is reported', async () => {
   let fail = false;
   const renderOrFail = (...args) => (fail ? Promise.reject(new Error('Failed')) : render(...args));
   const printer = createPrinter({}, { render: renderOrFail });
-  await printer.receive('~DGR:A.GRF,6250000,1,FF');
+  await printer.receive('~DGR:A.GRF,6250000,6250000,FF,');
   await printer.receive('^XA^FDx^FS^ISR:B.GRF,N^XZ');
   assert.equal(messages(printer).at(-1), 'R:B.GRF is not stored: drive R: is full');
   fail = true;
@@ -336,13 +336,13 @@ test('all drives but R: can be kept for a restart', async () => {
 
 test('a full drive refuses files', async () => {
   const printer = createPrinter();
-  await printer.receive('~DGR:A.GRF,6000000,1,FF~DGR:B.GRF,6000000,1,FF~DGE:B.GRF,6000000,1,FF');
+  await printer.receive('~DGR:A.GRF,6000000,6000000,FF,~DGR:B.GRF,6000000,6000000,FF,~DGE:B.GRF,6000000,6000000,FF,');
   assert.deepEqual(messages(printer), [
     'R:B.GRF is not stored: drive R: is full',
     'Stored as R:A.GRF',
     'Stored as E:B.GRF',
   ]);
-  await printer.receive('~DGR:A.GRF,6000001,1,FF'); // replaces the file
+  await printer.receive('~DGR:A.GRF,6000001,6000001,FF,'); // replaces the file
   assert.equal(messages(printer).at(-1), 'Stored as R:A.GRF');
 });
 

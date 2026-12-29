@@ -24,6 +24,7 @@ const EVENTS = {
   started: () => ({ title: 'Accepts connections' }),
   stopped: () => ({ title: 'Accepts no connections any more' }),
   connected: () => ({ title: 'Connected' }),
+  ended: () => ({ title: 'The client has finished sending' }),
   disconnected: () => ({ title: 'Disconnected' }),
   received: ({ bytes }) => ({ direction: 'in', title: `Received ${plural(bytes, 'byte')}` }),
   job: ({ bytes }) => ({ title: `Reads ${plural(bytes, 'byte')}` }),

@@ -4,7 +4,14 @@
  */
 const PRINTS = /\^(?:F[DV]|SN|G[BCDEFS]|XG|XF|IM|IL)/i; // fields, graphics and recalled images or formats
 
-const lastOf = (zpl, command) => Math.max(zpl.lastIndexOf(command), zpl.lastIndexOf(command.toLowerCase()));
+/** Where the last ^XA or ^XZ is, or -1. */
+const lastOf = (zpl, command) => {
+  const [caret, x, letter] = command;
+  const written = [x, x.toLowerCase()].flatMap((one) =>
+    [letter, letter.toLowerCase()].map((other) => caret + one + other)
+  );
+  return Math.max(...written.map((text) => zpl.lastIndexOf(text)));
+};
 
 /** Whether ZPL stops in the middle of a label. */
 const isUnfinished = (zpl) => lastOf(zpl, '^XA') > lastOf(zpl, '^XZ');
