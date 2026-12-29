@@ -31,9 +31,10 @@ test('a new printer gets a port that no other program uses', async (t) => {
   const port = Number(settings.port);
   const taken = await take(t, port + 1);
   const added = await printers.add();
+  // Lower ones can be free again, because tests in other files use ports at the same time
+  assert.notEqual(Number(added.settings.port), taken);
   await added.start();
-  assert.ok(Number(added.settings.port) > taken, `${added.settings.port} after ${taken}`);
-  // It would be the next one, but a port that somebody asks for is not changed
+  // A port that somebody asks for is not changed
   await added.stop();
   await added.configure({ port: taken });
   await assert.rejects(added.start(), { status: 409, message: /EADDRINUSE/ });
