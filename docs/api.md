@@ -280,7 +280,7 @@ To refuse connections, use `tcp/stop`.
 
 ## Paper on a roll
 
-The paper of a printer in Docker, in the GitHub Action or added through the API never ends, unless you put in a roll with a number of labels. The first printer of the desktop app and of the online demo, and one that is added in the web page, has 500 labels. The web page shows the roll beside the printer, and "Infinite roll" in its settings makes it endless.
+The paper of a printer in Docker, in the GitHub Action or added through the API never ends, unless you put in a roll with a number of labels. The first printer of the desktop app and of the online demo, and one that is added in the web page, has 500 labels. The web page shows the roll beside the printer, as thick as its labels are with 0.15 mm of paper each, and "Infinite roll" in its settings makes it endless.
 
 To put in a roll:
 
