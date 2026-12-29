@@ -768,7 +768,8 @@ test('copies and reordered fields look as before, wherever settings stand', asyn
       assert.equal(before.length, 3, about);
       for (const index of [0, 1]) {
         const swapped = edit.reorderField(zpl, label, label.fields[index], 1);
-        const expected = before.toSpliced(index, 2, before[index + 1], before[index]);
+        const expected = [...before];
+        expected.splice(index, 2, before[index + 1], before[index]);
         assert.deepEqual(await look(fieldsOf(swapped)), expected, `${about} -> ${swapped}`);
         // Two reversed fields on nothing are black, and only a field with ^FS is always printed
         if (commands.endsWith('^FS') || commands.endsWith(off)) assert.deepEqual(await print(swapped), whole, about);
