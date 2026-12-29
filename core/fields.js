@@ -52,8 +52,8 @@ function barcodeData(type, data, mode) {
  * List the texts and barcodes of a label, in the order of its ZPL:
  * [{ type: 'text', data: 'Hello', x: 50, y: 50 }, { type: 'code128', data: '123', x: 50, y: 90 }]
  *
- * x and y are the values of ^FO or ^FT in dots, for a printer with this density in dots per mm. data is what the ZPL contains, so a check digit
- * that the printer adds is missing.
+ * x and y are the values of ^FO or ^FT in dots, for a printer with this density in dots per mm. data is what the ZPL
+ * contains, so a check digit that the printer adds is missing.
  */
 function fields(zpl, density = 8) {
   const found = [];

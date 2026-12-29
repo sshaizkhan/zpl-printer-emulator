@@ -1,6 +1,7 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
 const { serialCharacters } = require('../copies');
 const { decodeHex } = require('../hex');
+const { addDefaults } = require('../label-defaults');
 const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
 const { COMMANDS, describeCommands, NUMBER, PARAMETERS, isKnown } = require('./commands');
@@ -226,8 +227,9 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
   }
   if (!zpl || errors.length || !tokens.some(({ code }) => PRINTS.test(code ?? ''))) return;
 
+  const fonts = storage.fontFilesOf(addDefaults('^XA', paper.defaults)); // of earlier labels
   const { problems, fieldCount } = await checkLayout(
-    media.complete(await withGraphics(zpl, graphics), { defaults: paper.defaults }),
+    media.complete(await withGraphics(zpl, [...new Set([...graphics, ...fonts])]), { defaults: paper.defaults }),
     {
       density: configs.density,
       ...media.dotsFor(paper),
@@ -263,7 +265,9 @@ const describe = (tokens) =>
 async function check(text, printer) {
   const { zpl, toOriginal } = printer.prefixes.normalize(text);
   const report = new Report(text, toOriginal);
-  const state = { unit: 'D', fonts: new Set(), isUnicode: false, warnedUnicode: false };
+  // Earlier labels can have given letters to fonts
+  const letters = Object.keys(printer.media.defaults).flatMap((code) => /^CW(.)/.exec(code)?.[1] ?? []);
+  const state = { unit: 'D', fonts: new Set(letters), isUnicode: false, warnedUnicode: false };
   const tokens = tokenize(zpl);
   const labels = [];
   let label = null; // the tokens since ^XA

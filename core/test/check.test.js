@@ -327,6 +327,15 @@ test('^LS and ^LT move all fields, also from an earlier label', async () => {
   await assertFound(inLabel(`^LT200${box(9, 306)}`)); // too much for a printer
 });
 
+test('a letter that an earlier label has given a font is known', async () => {
+  const text = inLabel('^FO9,9^AIN,30^FDx^FS');
+  await assertFound(text, /font "?I/i);
+  await assertFound(inLabel('^CWI,E:NONE.TTF') + text, /E:NONE\.TTF is not stored/);
+  const printer = createPrinter();
+  await printer.receive('~DYE:TEST,A,T,4,,00010000^XA^CWI,E:TEST.TTF^XZ');
+  assert.ok(!(await find(text, printer)).some((message) => /have no font/.test(message)));
+});
+
 test('the conversion of ^MU counts', async () => {
   for (const same of ['150', '200', '300', '600'])
     await assertFound(inLabel(`^MUd,${same},${same}^FO20,20^GB50,50,3^FS`));
