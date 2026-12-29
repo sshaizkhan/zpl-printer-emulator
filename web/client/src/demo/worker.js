@@ -35,7 +35,7 @@ const api = {
     return printers.snapshot();
   },
   addPrinter: async () => {
-    const printer = printers.add();
+    const printer = await printers.add();
     await start(printer);
     return printer.settings;
   },

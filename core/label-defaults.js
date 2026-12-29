@@ -4,7 +4,7 @@
  *
  * A label is rendered by itself, so the ones that differ from those at the start are written into it.
  */
-const { dpi } = require('./render');
+const { dpi } = require('./units');
 
 const numbers = (values) => values.map((value) => (value === '' ? value : Number(value)));
 const areNumbers = (values) => values.every((value) => /^(?:-?\d+(?:\.\d+)?)?$/.test(value));

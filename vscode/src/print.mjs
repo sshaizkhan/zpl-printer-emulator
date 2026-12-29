@@ -30,5 +30,11 @@ export async function print(zpl, settings) {
     }
   });
   await printer.receive(zpl);
+  // ^PQ and ~PP can pause a printer until somebody presses its button, as here
+  while (printer.configs.zplPrinterPaused && printer.status.waiting) {
+    printer.configs.zplPrinterPaused = false;
+    printer.update();
+    await printer.printing;
+  }
   return { labels, errors: [...new Set(errors)], isCut };
 }

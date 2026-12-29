@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { setTimeout } = require('node:timers/promises');
 const { createStore } = require('../config-store');
 
 let folder, file;
@@ -48,4 +49,66 @@ test('settings that cannot be saved do not stop the server', (t) => {
   fs.writeFileSync(path.dirname(file), 'a file where the folder should be');
   createStore({ file }).save([{ id: 'a' }]);
   assert.match(log.mock.calls[0].arguments[0], /Failed to save/);
+});
+
+test('a write that fails leaves the old file as it was', (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const store = createStore({ file });
+  store.save([{ id: 'a' }, { id: 'b' }]);
+  const before = fs.readFileSync(file, 'utf8');
+  const { writeFileSync } = fs;
+  // A full disk takes a part of the data
+  const full = t.mock.method(fs, 'writeFileSync', (name, text) => {
+    writeFileSync(name, text.slice(0, 20));
+    throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+  });
+  store.save([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+  assert.match(log.mock.calls[0].arguments[1], /ENOSPC/);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['config.json']);
+
+  full.mock.restore();
+  store.save([{ id: 'c' }]);
+  assert.deepEqual(
+    store.load().map(({ id }) => id),
+    ['c']
+  );
+});
+
+test('a file that cannot be read is kept under another name', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const store = createStore({ file });
+  const damaged = ['{"printers":[{"id":"a"', '{"printers":[{"id":"b"'];
+  for (const content of damaged) {
+    load(content);
+    store.save([{ id: 'c' }]);
+    await setTimeout(5); // the name has the time
+  }
+  assert.deepEqual(
+    store.load().map(({ id }) => id),
+    ['c']
+  );
+  const kept = fs.readdirSync(path.dirname(file)).filter((name) => name !== 'config.json');
+  assert.deepEqual(kept.map((name) => fs.readFileSync(path.join(path.dirname(file), name), 'utf8')).sort(), damaged);
+});
+
+test('a file that cannot be replaced is written in place', { skip: process.platform === 'win32' }, (t) => {
+  const store = createStore({ file });
+  const target = path.join(folder, 'elsewhere.json');
+  fs.mkdirSync(path.dirname(file));
+  fs.writeFileSync(target, '{}');
+  fs.symlinkSync(target, file);
+  store.save([{ id: 'a' }]);
+  assert.equal(fs.lstatSync(file).isSymbolicLink(), true);
+  assert.equal(JSON.parse(fs.readFileSync(target, 'utf8')).printers[0].id, 'a');
+
+  // Docker can mount a single file, which nothing can be renamed to
+  t.mock.method(fs, 'renameSync', () => {
+    throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
+  });
+  store.save([{ id: 'b' }]);
+  assert.equal(store.load()[0].id, 'b');
+  t.mock.method(console, 'error', () => {});
+  load('{"printers":[');
+  assert.equal(fs.readdirSync(path.dirname(file)).filter((name) => name.includes('damaged')).length, 1);
 });

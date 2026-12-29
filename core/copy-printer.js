@@ -4,8 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { advanceSerials } = require('./copies');
 const { isTruthy } = require('./faults');
-const { labelSize } = require('./render');
 const { withoutFonts } = require('./storage');
+const { labelSize } = require('./units');
 
 const EXTENSIONS = { 1: 'png', 2: 'pdf', 3: 'raw' };
 
@@ -133,7 +133,7 @@ class CopyPrinter {
       this._tracePrinted(label, job, { zpl, image, width, height });
     }
     if (image) this.events.emit('label', { ...label, zpl: withoutFonts(zpl), image, width, height });
-    await this._saveLabel(zpl, image, settings, (format) => this._draw(job, zpl, settings, format));
+    await this._saveLabel(job, zpl, image, settings);
     return isPrinted ? label.id : null;
   }
 
@@ -171,16 +171,18 @@ class CopyPrinter {
   }
 
   // image is null if it could not be rendered, or was not needed until now
-  async _saveLabel(zpl, image, settings, draw) {
+  async _saveLabel(job, zpl, image, settings) {
     const extension = EXTENSIONS[settings.filetype];
     if (!isTruthy(settings.saveLabels) || !extension) return;
     if (this.display && !image && extension !== 'raw') return; // already reported
     try {
       let content = zpl;
-      if (extension === 'png') content = image || (await draw('png'));
-      if (extension === 'pdf') content = await draw('pdf');
+      if (extension === 'png') content = image || (await this._draw(job, zpl, settings, 'png'));
+      if (extension === 'pdf') content = await this._draw(job, zpl, settings, 'pdf');
       if (!this.removed) this._save(content, extension, settings.path);
     } catch (err) {
+      const { received, label, printed } = job;
+      this.events.trace('not-saved', { job: received, label, copy: printed + 1, message: err.message });
       this.events.emit('save-error', err);
     }
   }

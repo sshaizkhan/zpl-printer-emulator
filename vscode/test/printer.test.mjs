@@ -39,6 +39,24 @@ test('equal copies are shown once, and not too many labels', async () => {
   assert.equal(serials.isCut, true);
 });
 
+test('a file that pauses the printer still gives all labels', async () => {
+  const second = label(text('B'));
+  for (const [zpl, expected] of [
+    [label(`${text('A')}^PQ4,2`) + second, [4, 1]],
+    [label(`${text('A')}^PQ4`) + second, [4, 1]],
+    [`~PP${label(text('A'))}${second}`, [1, 1]],
+    [`${label(text('A'))}~PP${second}~PP${label(text('C'))}`, [1, 1, 1]],
+    [`~PP${label(text('A'))}~PS${second}~PP`, [1, 1]],
+    [`${label(`${text('A')}^PQ9,2`)}${label(`${text('B')}^PQ3,1`)}`, [9, 3]],
+  ]) {
+    const { labels, errors, isCut } = await printer.print(zpl, settings);
+    assert.deepEqual([labels.map(({ copies }) => copies), errors, isCut], [expected, [], false], zpl);
+  }
+  // Too many, with a pause after each
+  const serials = await printer.print(label('^PQ60,1^FO20,20^A0N,40^SN001,1,Y^FS'), settings);
+  assert.deepEqual([serials.labels.length, serials.isCut], [50, true]);
+});
+
 test('files do not know what others have stored', async () => {
   const stored = `^XA^DFR:A.ZPL^FS${text('Stored')}^XZ`;
   assert.equal((await printer.print(`${stored}^XA^XFR:A.ZPL^FS^XZ`, settings)).labels.length, 1);

@@ -5,6 +5,7 @@ import shutil
 import socket
 import struct
 import tempfile
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -253,6 +254,13 @@ class Client(EmulatorTestCase):
             printer = ZplPrinter(f"http://{HOST}:{silent.getsockname()[1]}")
             with self.assertRaisesRegex(ZplPrinterError, r"no answer after 0\.1 s"):
                 printer._call("GET", "/api/config", timeout=0.1)
+
+    def test_an_emulator_that_stays_silent_is_given_up_when_the_time_is_over(self):
+        with socket.create_server((HOST, 0)) as silent:
+            start = time.monotonic()
+            with self.assertRaisesRegex(ZplPrinterError, r"no answer after 0\.\d+ s"):
+                ZplPrinter(f"http://{HOST}:{silent.getsockname()[1]}").ready(timeout=0.4)
+            self.assertLess(time.monotonic() - start, 3)
 
     def test_the_proxy_of_the_environment_is_not_used(self):
         with mock.patch.dict(os.environ, {"http_proxy": f"http://{HOST}:{free_port()}", "no_proxy": ""}):

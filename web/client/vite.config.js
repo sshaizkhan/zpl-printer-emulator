@@ -8,15 +8,15 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 const core = fileURLToPath(new URL('../../core', import.meta.url));
 const server = 'http://localhost:4000';
 
-// The designer shares this file with the printer, which needs CommonJS on Node.js 18
-const sharedTokens = {
-  name: 'shared-tokens',
+// The web app shares these files with the printer, which needs CommonJS on Node.js 18
+const sharedFiles = {
+  name: 'shared-files',
   transform: (code, id) =>
-    id.endsWith('/core/tokens.js') ? { code: code.replace('module.exports =', 'export'), map: null } : null, // the same lines
+    /\/core\/(?:tokens|units)\.js$/.test(id) ? { code: code.replace('module.exports =', 'export'), map: null } : null, // the same lines
 };
 
 const config = {
-  plugins: [react(), sharedTokens],
+  plugins: [react(), sharedFiles],
   define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: { alias: { '@core': core } }, // the label designer and the list of faults
   build: { chunkSizeWarningLimit: 1000 }, // kB. It comes from a server nearby.

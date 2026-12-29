@@ -462,6 +462,7 @@ test('copies pause the printer, wait and can be cancelled', async () => {
 });
 
 test('a Labelary server is used when one is set', async () => {
+  const image = '\x89PNG\r\n\x1a\n from-server'; // without this start, it would be no image
   const requests = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -469,7 +470,7 @@ test('a Labelary server is used when one is set', async () => {
     req.on('end', () => {
       requests.push([req.url, req.headers.accept, body]);
       if (body.includes('bad')) res.statusCode = 400;
-      res.end('from-server');
+      res.end(image, 'latin1');
     });
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -478,7 +479,7 @@ test('a Labelary server is used when one is set', async () => {
   server.close();
   assert.deepEqual(requests[0], ['/v1/printers/8dpmm/labels/15x6/0/', 'image/png', LABEL]);
   assert.deepEqual(printer.names(), ['label', 'render-error']);
-  assert.equal(printer.log[0][1].image.toString(), 'from-server');
+  assert.equal(printer.log[0][1].image.toString('latin1'), image);
 });
 
 test('commands are answered in order and separated from labels', async () => {

@@ -4,7 +4,7 @@
  */
 const { isTruthy } = require('./faults');
 const { RAM_KB, FLASH_BYTES_FREE, identity, hostIdentification, directory } = require('./replies');
-const { dpi } = require('./render');
+const { dpi } = require('./units');
 
 const PRINT_MODES = {
   T: 'tear off',

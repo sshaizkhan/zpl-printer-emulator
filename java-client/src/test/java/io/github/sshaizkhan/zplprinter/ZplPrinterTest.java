@@ -232,7 +232,9 @@ class ZplPrinterTest {
     void anEmulatorThatDoesNotAnswerIsReported() throws IOException {
         try (ServerSocket silent = new ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))) {
             ZplPrinter other = ZplPrinter.attach("http://127.0.0.1:" + silent.getLocalPort());
+            long start = System.nanoTime();
             assertContains("no answer after", fails(() -> other.ready(SHORT)).getMessage());
+            assertTrue(System.nanoTime() - start < 3_000_000_000L); // not the usual limit of a request
         }
     }
 

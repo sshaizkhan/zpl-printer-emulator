@@ -49,6 +49,7 @@ class PrintEngine {
     this.needsSaving = false; // whether the labels that wait have changed since waiting-changed
     this.isSaved = jobs.length > 0; // whether there were any then
     this.lastStatus = JSON.stringify({ waiting: 0, heldBy: [] });
+    this.isEnding = false; // see finish()
     this.removed = false;
   }
 
@@ -146,6 +147,17 @@ class PrintEngine {
     this.run();
   }
 
+  /**
+   * Print the active copy, and start no other. Resolves once waiting-changed was told for the copies that are left,
+   * so that another printer can go on with them.
+   */
+  async finish() {
+    this.isEnding = true;
+    await Promise.allSettled(this.queue.jobs.map(({ ready }) => ready));
+    this._saveLater(); // already now, in case the program is ended before the active copy is out
+    await this.printing;
+  }
+
   /** Nothing is printed or told any more. */
   remove() {
     this.removed = true;
@@ -156,7 +168,7 @@ class PrintEngine {
   async _printAll() {
     await null; // let run() store the promise first
     if (this.queue.active) await this._printActive(); // an earlier printer had started it
-    while (this.state === STATES.ready && !this.removed) await this._printNext();
+    while (this.state === STATES.ready && !this.isEnding && !this.removed) await this._printNext();
     this.printing = null;
     for (const { settle } of this.queue.jobs) settle(); // held
     this._changed();
@@ -212,8 +224,8 @@ class PrintEngine {
   // Labels that are printed right away are not worth saving
   _saveWaiting() {
     const hasLabels = this.queue.jobs.length > 0;
-    const isHeld = hasLabels && (this.copies.isSlow || this.heldBy.length > 0);
-    if (this.removed || !this.needsSaving || !(isHeld || this.isSaved)) return;
+    const isWaiting = hasLabels && (this.copies.isSlow || this.isEnding || this.heldBy.length > 0);
+    if (this.removed || !this.needsSaving || !(isWaiting || this.isSaved)) return;
     this.needsSaving = false;
     this.isSaved = hasLabels;
     this.events.emit('waiting-changed');

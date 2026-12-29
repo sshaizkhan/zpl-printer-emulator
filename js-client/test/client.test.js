@@ -313,6 +313,20 @@ test('an emulator that is not there is reported by its address', async () => {
   );
 });
 
+test('an emulator that stays silent is given up when the time is over', async (t) => {
+  const silent = net.createServer(() => {}).listen(0, '127.0.0.1');
+  await new Promise((resolve) => silent.once('listening', resolve));
+  t.after(() => silent.close());
+  const other = new ZplPrinter(`http://127.0.0.1:${silent.address().port}`);
+  const start = Date.now();
+  await assert.rejects(other.ready({ timeout: 400.5 }), /no answer after \d+ ms/);
+  assert.ok(Date.now() - start < 3000);
+});
+
+test('there can be no limit for an emulator that starts', async () => {
+  await new ZplPrinter(url).ready({ timeout: Infinity });
+});
+
 test('the package can be imported as an ES module', async () => {
   assert.equal((await import('../index.js')).ZplPrinter, ZplPrinter);
 });

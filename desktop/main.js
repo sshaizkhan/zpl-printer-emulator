@@ -19,7 +19,8 @@ if (!app.requestSingleInstanceLock()) return app.quit();
 if (process.platform === 'win32') updateElectronApp();
 
 let win;
-let store; // of the settings, see config-store.js
+let printers; // see web/server/printers.js
+let hasFinished = false;
 
 app.on('second-instance', () => {
   if (win?.isMinimized()) win.restore();
@@ -29,11 +30,12 @@ app.on('window-all-closed', () => {
   if (win) app.quit(); // not after the hidden window that reads the old settings
 });
 
-// Finish what is still being saved
+// Finish what is being printed and saved
 app.on('will-quit', async (event) => {
-  if (!store?.files.saving && !store?.waiting.saving) return;
+  if (!printers || hasFinished) return;
   event.preventDefault();
-  await store.finish();
+  await printers.finish();
+  hasFinished = true;
   app.quit();
 });
 
@@ -109,25 +111,26 @@ async function listenOnSavedPort(server, file) {
 
 async function startServer() {
   const folder = app.getPath('userData');
-  store = createStore({
+  const store = createStore({
     file: path.join(folder, 'printers.json'),
     defaults: { path: path.join(app.getPath('documents'), 'ZPL labels') },
     firstPrinter: { isOn: true },
   });
   if (!store.exists()) {
-    const printers = await readOldSettings(store.defaults);
-    if (printers.length) store.save(printers);
+    const oldPrinters = await readOldSettings(store.defaults);
+    if (oldPrinters.length) store.save(oldPrinters);
   }
 
   // Only this window knows the key, so that no web page or other program can control the printers
   const key = randomBytes(32).toString('hex');
-  const { server, printers } = createWebServer({
+  const web = createWebServer({
     store,
     key,
     labelaryUrl: process.env.LABELARY_URL,
     licenses: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'), 'licenses'),
   });
-  const port = await listenOnSavedPort(server, path.join(folder, 'port'));
+  printers = web.printers;
+  const port = await listenOnSavedPort(web.server, path.join(folder, 'port'));
   const url = addressOf(port);
   const urls = [`${url}*`, `${url.replace('http', 'ws')}*`];
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls }, ({ requestHeaders }, send) =>

@@ -30,7 +30,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | POST | `/api/logout` | Log the browser out |
 | GET | `/api/commands` | List the commands of ZPL: `[{ "name": "^LH", "label": "Origin of the label", "parameters": [{ "name": "x position", "expected": "a number from 0 to 32000" }, ...] }]` |
 | GET | `/api/printers` | List all printers and get state |
-| POST | `/api/printers` | Add a new printer |
+| POST | `/api/printers` | Add a new printer, with a `name` if you like. It gets the first port from 9100 that no printer or other program uses |
 | DELETE | `/api/printers/:printerId` | Remove a printer (requires at least one remaining) |
 | GET | `/api/printers/:printerId/config` | Get printer config |
 | POST | `/api/printers/:printerId/config` | Update printer config |
@@ -58,7 +58,9 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 
 The same actions are available for the first printer without its ID: `/api/config`, `/api/tcp/start`, `/api/tcp/stop`, `/api/print`, `/api/check`, `/api/files`, `/api/status`, `/api/roll`, `/api/label-taken`, `/api/start-print`, `/api/scenario`, `/api/diagnostics`, `/api/recording` and `/api/labels`, including everything below `labels`.
 
-Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. Connections stay open too, and what they have sent is printed. A move to an address that works is like switching the printer off and on: it closes connections, and discards what it has received over TCP and not handled yet. `config` returns 400 for an invalid port or [connection fault](#connection-faults).
+Requests with JSON need the header `Content-Type: application/json`, or the answer is 400. Those that need no data, such as `roll`, work without a body.
+
+Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. Connections stay open too, and what they have sent is printed. A move to an address that works is like switching the printer off and on: it closes connections, and discards what it has received over TCP and not handled yet. `config` returns 400 when a [setting](#settings) is not valid, such as `{"unit":"mm"}`, or when a label of this size cannot be printed. `error` tells what is possible, and no setting is changed.
 
 ## Send ZPL
 
@@ -236,7 +238,11 @@ While a fault is set, the printer accepts labels but does not print them. `/api/
 
 `printing` tells whether a copy is being printed. `~JA` does not stop that one, and it no longer counts in `waiting`. So nothing comes out any more once `waiting` is 0 and `printing` is `false`.
 
+`saveErrors` is there when labels could not be saved to disk, for example because the folder is not writable. It lists the reasons since the labels were last cleared, the newest first. They are also in the log of the server, and as `not-saved` in the [diagnostics](#diagnostics). `print` does not fail then, because the label is printed.
+
 Waiting labels survive a restart of the emulator, also in headless mode: they still wait if the fault is still set, and are printed otherwise. They are kept in the folder `waiting-labels` beside the settings file. If the emulator is killed while it prints them, the last label can be printed again.
+
+When the emulator is asked to stop, as with Ctrl + C or `docker stop`, it finishes the copy that is being printed, and keeps the others for the next start in the same way. Only headless mode without [print speed](#print-speed) goes on for up to 5 seconds before that, because nobody may start it again.
 
 ## Connection faults
 
@@ -474,7 +480,7 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 |---|---|
 | `name`, `host`, `port` | Printer name and TCP address |
 | `density` | Dots per mm: 6, 8, 12 or 24 |
-| `width`, `height`, `unit` | Label size. Units: 1 = inches, 2 = cm, 3 = mm, 4 = pixels |
+| `width`, `height`, `unit` | Label size, at most 15 x 39 inches. Units: 1 = inches, 2 = cm, 3 = mm, 4 = pixels, 96 to the inch |
 | `sizeFromZpl` | `true` uses the size in the ZPL instead, see [Label size](#label-size) |
 | `keepTcpSocket` | Keep the connection open after a label |
 | `tcpDelay`, `tcpNoReply`, `tcpDropAfter` | Simulate a bad connection, see [Connection faults](#connection-faults) |

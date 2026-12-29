@@ -20,6 +20,7 @@ const AMOUNTS = { delay: 'tcpDelay', dropAfter: 'tcpDropAfter' };
 const FAULT_NAMES = [...Object.keys(FAULTS), ...Object.keys(AMOUNTS)];
 
 const REPLY_MARGIN_MS = 10000; // how long the emulator may take on top of a requested wait
+const REQUEST_MS = 30000; // of any other request
 
 class ZplPrinterError extends Error {
   constructor(message, { status, details, cause } = {}) {
@@ -169,8 +170,9 @@ class ZplPrinter {
   async ready({ timeout = 30000 } = {}) {
     const end = Date.now() + timeout;
     for (;;) {
+      const left = Math.ceil(Math.max(end - Date.now(), 100)); // a server can accept a request, and stay silent
       try {
-        await this.config();
+        await this._request('GET', '/config', undefined, undefined, Math.min(left, REQUEST_MS));
         return this;
       } catch (err) {
         if (err.status || Date.now() >= end) throw err; // it answers, or never will
@@ -293,7 +295,7 @@ class ZplPrinter {
     return this._call(method, base + path, ...rest);
   }
 
-  async _call(method, path, body, type = 'application/json', timeout = 30000) {
+  async _call(method, path, body, type = 'application/json', timeout = REQUEST_MS) {
     const headers = body === undefined ? {} : { 'Content-Type': type };
     // Unlike a bearer token, this can hold any character
     if (this.password) headers.Authorization = `Basic ${Buffer.from(`:${this.password}`).toString('base64')}`;

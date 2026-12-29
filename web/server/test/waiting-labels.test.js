@@ -1,9 +1,13 @@
 // Labels that wait because of a fault survive a restart of the server
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { setTimeout } = require('node:timers/promises');
 const { createStore } = require('../config-store');
 const { createWebServer } = require('../server');
 
@@ -83,7 +87,7 @@ test('a label keeps its size, its graphics and the copies that are left', async 
 
 test('~JA and removing the printer delete them', async () => {
   const { store, printers, printer } = start();
-  const second = printers.add('Second');
+  const second = await printers.add('Second');
   for (const each of [printer, second]) await each.print(`~PP${label('A')}`);
   await store.finish();
   assert.equal(fs.readdirSync(path.dirname(file)).length, 2);
@@ -131,4 +135,54 @@ test('damaged labels are left out', async (t) => {
   const bad = [{ parts: [1] }, { parts: [] }, { copies: 1 }, { copies: 1e9 }, { perSerial: 0 }, { media: null }];
   const labels = [null, {}, ...bad.map((change) => ({ ...good, ...change })), good];
   assert.equal(waiting(JSON.stringify({ texts: [label('A')], labels })), 1);
+});
+
+const windows = process.platform === 'win32'; // there, a signal ends a process at once
+
+test('a server that is stopped keeps the labels that it is printing', { skip: windows }, async (t) => {
+  const other = net.createServer().listen(0, '127.0.0.1');
+  await once(other, 'listening');
+  const { port } = other.address();
+  await new Promise((resolve) => other.close(resolve));
+  const labels = path.join(folder, 'labels');
+  const serials = () =>
+    fs.existsSync(labels)
+      ? fs.readdirSync(labels).map((name) => /SN(\d+)/.exec(fs.readFileSync(path.join(labels, name), 'utf8'))?.[1])
+      : [];
+  const variables = { CONFIG_DIR: folder, SAVE_LABELS: 'true', LABELS_PATH: labels, PORT: port, PASSWORD: '' };
+  const until = async (isTrue) => {
+    for (let i = 0; !(await isTrue()); i++) {
+      assert.ok(i < 400, 'It took too long');
+      await setTimeout(50);
+    }
+  };
+  const url = `http://127.0.0.1:${port}/api`;
+  const run = async () => {
+    const server = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
+      env: { ...process.env, ...variables },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    t.after(() => server.kill('SIGKILL'));
+    await until(() => fetch(`${url}/health`).catch(() => false));
+    return async () => {
+      server.kill('SIGTERM');
+      await once(server, 'exit');
+    };
+  };
+
+  const stop = await run();
+  const body = '^XA^FO10,10^A0N,30^SN001,1,Y^FS^PQ200^XZ';
+  fetch(`${url}/print`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body }).catch(() => {});
+  await until(() => serials().length > 5);
+  await stop();
+  const before = serials().length;
+  assert.ok(before < 200, 'it printed everything before it ended');
+
+  const stopAgain = await run();
+  await until(() => serials().length >= 200);
+  await stopAgain();
+  assert.deepEqual(
+    serials(),
+    Array.from({ length: 200 }, (_, i) => String(i + 1).padStart(3, '0'))
+  );
 });

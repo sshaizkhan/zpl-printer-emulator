@@ -97,9 +97,12 @@ public sealed class ZplPrinter : IAsyncDisposable
         var waiting = Stopwatch.StartNew();
         while (true)
         {
+            // A server can accept a request, and stay silent
+            var left = Math.Clamp((limit - waiting.Elapsed).TotalSeconds, 0.1, RequestTimeout.TotalSeconds);
             try
             {
-                await RequestAsync(HttpMethod.Get, "/config", cancellationToken: cancellationToken).ConfigureAwait(false);
+                await RequestAsync(HttpMethod.Get, "/config", null, TimeSpan.FromSeconds(left), cancellationToken)
+                    .ConfigureAwait(false);
                 return;
             }
             // Otherwise it answers, or never will
@@ -379,7 +382,7 @@ public sealed class ZplPrinter : IAsyncDisposable
             // The HttpClient can have a shorter timeout of its own
             var passed = limit.IsCancellationRequested ? timeout : http.Timeout;
             var reason = error is OperationCanceledException
-                ? FormattableString.Invariant($"no answer after {passed.TotalSeconds} s")
+                ? FormattableString.Invariant($"no answer after {passed.TotalSeconds:0.###} s")
                 : error.Message;
             throw new ZplPrinterException(
                 $"Cannot reach the ZPL printer emulator at {Url}: {reason}", inner: error);

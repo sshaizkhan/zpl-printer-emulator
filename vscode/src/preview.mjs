@@ -1,16 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
+import { dpi } from '../../core/units.js';
 import { DENSITIES } from './settings.mjs';
 
 export const VIEW_TYPE = 'zplPrinter.preview';
-
-const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
 
 function html(webview, extensionUri) {
   const media = (name) => webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', name));
   const nonce = randomBytes(16).toString('hex');
   const policy = `default-src 'none'; img-src data:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'`;
-  const densities = DENSITIES.map((value) => `<option value="${value}">${DPI[value]} dpi</option>`);
+  const densities = DENSITIES.map((value) => `<option value="${value}">${dpi(value)} dpi</option>`);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>

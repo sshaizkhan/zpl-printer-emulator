@@ -20,6 +20,7 @@
  * - cancelled { copies, active }             by ~JA: how many copies do not start any more, and { label, copy } of the one
  *                                            that still comes out
  * - error { job, label, copy, message }      what could not be printed. Only with a label and copy if it was one
+ * - not-saved { job, label, copy, message }  why a printed copy was not saved to disk
  * - status { waiting, heldBy, ... }          what stops the printer, or that it goes on
  * - settings { by, changes }                 by: "user", "printer" or "scenario"
  * - roll { labels, left }, label-taken { id }, start-print, scenario { scenario }, scenario-cancelled

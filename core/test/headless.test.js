@@ -51,6 +51,13 @@ async function start(t, folder, variables) {
   return { stop, kill, send, output: () => output };
 }
 
+async function until(isDone) {
+  for (let i = 0; !isDone(); i++) {
+    assert.ok(i < 200, 'It took too long');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
 const DIRECTORY = '^XA^HWE:*.*^XZ';
 
 test('what is on drive E: survives a restart, and is saved before the end', { skip: windows }, async (t) => {
@@ -81,12 +88,6 @@ test('labels that wait are printed after a restart without the fault', async (t)
   const labels = path.join(folder, 'labels');
   const variables = { SAVE_LABELS: 'true', FILETYPE: '3', LABELS_PATH: labels };
   const waiting = path.join(folder, 'config', 'waiting-labels', 'printer-1.json');
-  const until = async (isDone) => {
-    for (let i = 0; !isDone(); i++) {
-      assert.ok(i < 200, 'It took too long');
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-  };
 
   const first = await start(t, folder, { ...variables, ZPL_PAPER_OUT: 'true' });
   await first.send('^XA^FO9,9^SN001,1,Y^FS^PQ3^XZ~HI');
@@ -124,6 +125,12 @@ test('it ends when it is switched off, and when the port is in use', async (t) =
   assert.match(output, /^Server error: .*in use/);
 });
 
+test('it does not start with a setting that is not valid', async () => {
+  const { code, output } = await run({ TCP_DELAY: '2s' });
+  assert.equal(code, 1);
+  assert.match(output, /TCP_DELAY must be a whole number between 0 and 60000, not "2s"/);
+});
+
 test('it writes what happens to labels', { skip: windows }, async (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-headless-'));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -132,6 +139,7 @@ test('it writes what happens to labels', { skip: windows }, async (t) => {
   const server = await start(t, folder, { SAVE_LABELS: 'true', LABELS_PATH: labels });
   await server.send('^XA^FO9,9^GB50,50,3^FS^XZ~PP^XA^FO9,9^GB50,50,3^FS^XZ~HI');
   await server.send('~PS~HI');
+  await until(() => fs.readdirSync(labels).length === 2);
   await server.stop();
   assert.equal(fs.readdirSync(labels).length, 2);
   for (const line of [
@@ -142,4 +150,28 @@ test('it writes what happens to labels', { skip: windows }, async (t) => {
     /^Label .* saved$/m,
   ])
     assert.match(server.output(), line);
+});
+
+const serialsIn = (folder) =>
+  fs.readdirSync(folder).map((name) => /SN(\d+)/.exec(fs.readFileSync(path.join(folder, name), 'utf8'))[1]);
+
+test('it prints a queue before it ends, or only one copy if printing takes time', { skip: windows }, async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-headless-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const labels = path.join(folder, 'labels');
+  const variables = { SAVE_LABELS: 'true', LABELS_PATH: labels, HEIGHT: '2' };
+  const slow = await start(t, folder, { ...variables, SIMULATE_SPEED: 'true' }); // half a second for each
+  await slow.send('^XA^FO9,9^SN001,1,Y^FS^PQ20^XZ~HI');
+  await until(() => fs.existsSync(labels) && fs.readdirSync(labels).length);
+  const stopping = Date.now();
+  await slow.stop();
+  assert.ok(Date.now() - stopping < 3000);
+  assert.ok(serialsIn(labels).length < 6);
+
+  const fast = await start(t, folder, variables);
+  await fast.stop();
+  assert.deepEqual(
+    serialsIn(labels),
+    Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(3, '0'))
+  );
 });

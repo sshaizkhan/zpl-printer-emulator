@@ -47,7 +47,7 @@ test('shows what applications print, and tears it off', async ({ page, server })
 });
 
 test('remembers what was torn off in two browser tabs', async ({ open, server }) => {
-  const second = server.printers.add('Second');
+  const second = await server.printers.add('Second');
   const pages = [await open(), await open()];
   await server.printer.print(label('One'));
   await second.print(label('Two'));
@@ -287,6 +287,12 @@ test('changes the settings', async ({ page, server }) => {
   await form.getByLabel('Model').fill('ZT411');
   await form.getByLabel('Width').fill('100');
   await form.getByLabel('Height').fill('50');
+  await button(form, 'Save changes').click(); // still in inches
+  expect(await form.getByLabel('Width').evaluate((input) => [input.max, input.validity.rangeOverflow])).toEqual([
+    '15',
+    true,
+  ]);
+  await expect(form).toBeVisible();
   await form.getByRole('combobox', { name: 'Unit' }).selectOption('millimeters (mm)');
   await form.getByRole('combobox', { name: 'Print density' }).selectOption('12 dpmm (300 dpi)');
   await expect(form.getByLabel('Folder')).toHaveCount(0);
@@ -463,6 +469,13 @@ test('shows what happens at the printer, and records it for a replay', async ({ 
   await expect(diagnostics.getByRole('alert')).toContainText('The replay differs at event');
   await replay('Not JSON');
   await expect(notice(page, 'Not replayed: This is not a recording')).toBeVisible();
+});
+
+test('tells in the diagnostics that a label was not saved', async ({ page, server }) => {
+  await server.printer.configure({ saveLabels: true, path: __filename }); // no folder
+  await printTo(server, label('One'));
+  const events = (await openPanel(page, 'Diagnostics')).getByRole('list', { name: 'Events' }).getByRole('listitem');
+  await expect(events.filter({ hasText: 'Label 1 not saved' })).toContainText('EEXIST');
 });
 
 test('tells how much a full printer has lost, and what it had not read yet', async ({ page, server }) => {

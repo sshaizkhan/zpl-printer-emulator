@@ -46,6 +46,7 @@ AMOUNTS = {"delay": ("tcpDelay", 1000), "drop_after": ("tcpDropAfter", 1)}
 FAULT_NAMES = [*FAULTS, *AMOUNTS]
 
 REPLY_MARGIN = 10  # seconds that the emulator may take on top of a requested wait
+REQUEST_SECONDS = 30  # of any other request
 
 
 class ZplPrinterError(Exception):
@@ -315,8 +316,9 @@ class ZplPrinter:
         """Wait until the emulator answers, for example while its container starts."""
         end = time.monotonic() + timeout
         while True:
+            left = max(end - time.monotonic(), 0.1)  # a server can accept a request, and stay silent
             try:
-                self.config()
+                self._request("GET", "/config", timeout=min(left, REQUEST_SECONDS))
                 return self
             except ZplPrinterError as error:
                 if error.status or time.monotonic() >= end:  # it answers, or never will
@@ -453,7 +455,12 @@ class ZplPrinter:
         return self._call(method, base + path, *args, **options)
 
     def _call(
-        self, method: str, path: str, body: Any = None, content_type: str = "application/json", timeout: float = 30
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        content_type: str = "application/json",
+        timeout: float = REQUEST_SECONDS,
     ) -> Any:
         headers = {} if body is None else {"Content-Type": content_type}
         if body is not None and not isinstance(body, bytes):
@@ -473,7 +480,7 @@ class ZplPrinter:
             status, content = response.status, response.read()
         except (OSError, HTTPException) as error:
             reason = (
-                f"no answer after {timeout} s" if isinstance(error, socket.timeout) else error
+                f"no answer after {timeout:.3g} s" if isinstance(error, socket.timeout) else error
             )  # TimeoutError since 3.10
             raise ZplPrinterError(f"Cannot reach the ZPL printer emulator at {self.url}: {reason}") from error
         finally:

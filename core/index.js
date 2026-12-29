@@ -13,11 +13,13 @@ const { replay } = require('./replay');
 const { Timeline } = require('./timeline');
 const { newPrinter, unescapeZpl } = require('./helpers');
 const { render } = require('./render');
+const { LIMITS, parseSettings, parseWhole } = require('./settings');
 const { StoredFiles } = require('./stored-files');
 const { WaitingLabels } = require('./waiting-labels');
 const defaults = require('./defaults');
 
 module.exports = {
+  LIMITS,
   Recorder,
   StoredFiles,
   Timeline,
@@ -36,6 +38,8 @@ module.exports = {
   fields,
   isTruthy,
   newPrinter,
+  parseSettings,
+  parseWhole,
   readEnvironment,
   readLabel,
   render,

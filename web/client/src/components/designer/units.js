@@ -1,4 +1,4 @@
-import { dotsPerInch } from '@core/label-size.mjs';
+import { dpi } from '@core/units.js';
 
 /** Lengths on labels are whole dots. The designer shows them in the unit that the user likes. */
 export const UNITS = [
@@ -8,8 +8,7 @@ export const UNITS = [
 ];
 const DECIMALS = { mm: 1, in: 2, dots: 0 };
 
-export const dotsPer = (unit, density) =>
-  ({ mm: dotsPerInch(density) / 25.4, in: dotsPerInch(density), dots: 1 })[unit];
+export const dotsPer = (unit, density) => ({ mm: dpi(density) / 25.4, in: dpi(density), dots: 1 })[unit];
 
 export const toDots = (value, unit, density) => Math.round(value * dotsPer(unit, density));
 

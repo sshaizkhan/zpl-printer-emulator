@@ -6,9 +6,8 @@
  */
 const { addDefaults, readDefaults } = require('./label-defaults');
 const { isTruthy } = require('./faults');
-const { dpi, inchesToDots, labelSize } = require('./render');
+const { MAX_INCHES, dpi, inchesToDots, labelSize } = require('./units');
 
-const MAX_INCHES = { width: 15, height: 39 };
 const TOLERANCE = 0.02; // 1200 instead of 1218 dots is no mistake worth telling
 const MEDIA_TYPES = { N: 'continuous', V: 'continuous', Y: 'gap/notch', W: 'gap/notch', A: 'gap/notch', M: 'mark' };
 const SPEEDS = { A: '2', B: '3', C: '4', D: '6', E: '8' }; // inches per second

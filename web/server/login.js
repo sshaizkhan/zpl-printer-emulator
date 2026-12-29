@@ -1,14 +1,11 @@
 const { createHash, randomBytes, timingSafeEqual } = require('crypto');
 const { HttpError } = require('./http-error');
 
-const COOKIE = 'zpl-session';
 const SESSION_MS = 24 * 60 * 60 * 1000;
 const MAX_WRONG = 10; // passwords per address and minute
 
 // Digests have the same length, whatever the password is
 const digest = (password) => createHash('sha256').update(password).digest();
-
-const cookieOf = ({ headers }) => headers.cookie?.match(new RegExp(`(?:^|; *)${COOKIE}=([\\w-]+)`))?.[1];
 
 /** The password in the header Authorization as a buffer, or undefined. Basic can have any user name. */
 function passwordOf({ headers }) {
@@ -38,13 +35,16 @@ class Login {
     this.expected = digest(password ?? '');
     this.sessionMs = sessionMs;
     this.onEnd = onEnd;
+    // Browsers send the cookies of a host to all of its ports, so each server needs a name of its own. It cannot be
+    // made from the port, because a reverse proxy can change that. Sessions do not survive a restart either.
+    this.cookie = `zpl-session-${randomBytes(6).toString('hex')}`;
     this.sessions = new Map(); // token => timer that ends it
     this.wrong = new Map(); // address => wrong passwords in this minute
   }
 
   /** The session of a request, or undefined. */
   sessionOf(req) {
-    const session = cookieOf(req);
+    const [, session] = req.headers.cookie?.match(new RegExp(`(?:^|; *)${this.cookie}=([\\w-]+)`)) ?? [];
     return this.sessions.has(session) ? session : undefined;
   }
 
@@ -83,7 +83,7 @@ class Login {
     this.sessions.set(session, setTimeout(() => this.end(session), this.sessionMs).unref());
     // Browsers send Origin with every login. Unlike this server, they know whether a proxy adds HTTPS.
     const secure = !!req.headers.origin?.startsWith('https:');
-    res.cookie(COOKIE, session, { httpOnly: true, sameSite: 'strict', secure, maxAge: this.sessionMs });
+    res.cookie(this.cookie, session, { httpOnly: true, sameSite: 'strict', secure, maxAge: this.sessionMs });
   }
 
   end(session) {
@@ -95,7 +95,7 @@ class Login {
   stop(req, res) {
     refuseOtherSites(req);
     this.end(this.sessionOf(req));
-    res.clearCookie(COOKIE);
+    res.clearCookie(this.cookie);
   }
 }
 

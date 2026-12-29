@@ -1,4 +1,4 @@
-const { findProfile } = require('./profiles');
+const { parseSettings } = require('./settings');
 
 // Settings of a printer from environment variables, for Docker
 const VARIABLES = {
@@ -39,23 +39,18 @@ const VARIABLES = {
 
 const UNITS = { in: '1', cm: '2', mm: '3' };
 
-// A switch only changes with "true" or "false", any other setting unless it is empty
-function readVariable(value, defaultValue) {
-  if (typeof defaultValue === 'boolean') return defaultValue ? value !== 'false' : value === 'true';
-  return value || defaultValue;
-}
-
-/** The settings with those replaced that have an environment variable. They count more than those of PROFILE. */
+/**
+ * The settings with those replaced that have an environment variable. They count more than those of PROFILE. One that
+ * is empty counts as not set. Throws if a value is not valid.
+ */
 function readEnvironment(env, settings) {
-  if (env.PROFILE && !findProfile(env.PROFILE)) throw new Error(`There is no profile ${env.PROFILE}`);
-  settings = { ...settings, ...findProfile(env.PROFILE)?.settings };
-  const result = { ...settings };
-  for (const [name, setting] of Object.entries(VARIABLES)) {
-    result[setting] = readVariable(env[name], settings[setting]);
-  }
+  const given = Object.entries(VARIABLES).filter(([name]) => env[name]);
+  const changes = Object.fromEntries(given.map(([name, setting]) => [setting, env[name]]));
+  if (Object.hasOwn(UNITS, changes.unit)) changes.unit = UNITS[changes.unit];
+  const nameOf = (setting) => Object.keys(VARIABLES).find((name) => VARIABLES[name] === setting);
+  const result = { ...settings, ...parseSettings(changes, settings, nameOf) };
   if (env.ROLL_SIZE) result.labelsLeft = result.rollSize;
-  result.unit = UNITS[result.unit] ?? result.unit;
   return result;
 }
 
-module.exports = { UNITS, readEnvironment };
+module.exports = { UNITS, VARIABLES, readEnvironment };

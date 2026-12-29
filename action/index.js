@@ -4,12 +4,14 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
+const { VARIABLES } = require('../core/environment');
 const { ZplPrinter } = require('../js-client');
 const { checkFiles, isFailure, oneOf, readCheckInputs, readInput } = require('./check');
 const { annotation, countProblems, describeCounts, summary } = require('./report');
 
 const ROOT = path.join(__dirname, '..');
 const { env } = process;
+const READY_MS = 30000;
 
 const port = (name) =>
   readInput(name, (value) => /^\d+$/.test(value) && value > 0 && value < 65536, 'a port from 1 to 65535');
@@ -38,6 +40,9 @@ async function checkIsFree(port) {
   });
 }
 
+// Variables of the workflow are for its applications, but some of them have the names of settings of the emulator
+const isForPrinter = (name) => ['PASSWORD', ...Object.keys(VARIABLES)].includes(name.toUpperCase());
+
 // The server keeps running after this step. GitHub stops it at the end of the job.
 async function startPrinter({ paper, port, apiPort }) {
   await checkIsFree(port);
@@ -51,15 +56,27 @@ async function startPrinter({ paper, port, apiPort }) {
     detached: true,
     windowsHide: true,
     stdio: ['ignore', log, log],
-    env: { ...env, PORT: apiPort, CONFIG_DIR: folder, PASSWORD: '' }, // a password of the workflow is not meant for it
+    env: {
+      ...Object.fromEntries(Object.entries(env).filter(([name]) => !isForPrinter(name))),
+      PORT: apiPort,
+      CONFIG_DIR: folder,
+    },
   });
   server.unref(); // it must not keep this step running, also when something fails below
-  const stopped = new Promise((_, reject) => {
-    server.on('exit', () => reject(new Error(`The emulator stopped:\n${fs.readFileSync(logFile, 'utf8')}`)));
-  });
+  let hasStopped = false;
+  server.on('exit', () => (hasStopped = true));
   const url = `http://127.0.0.1:${apiPort}`;
   const printer = new ZplPrinter(url);
-  await Promise.race([printer.ready(), stopped]);
+  const end = Date.now() + READY_MS;
+  for (let isReady = false; !isReady;) {
+    try {
+      await printer.ready({ timeout: 500 });
+      isReady = true;
+    } catch (err) {
+      if (hasStopped) throw new Error(`The emulator stopped:\n${fs.readFileSync(logFile, 'utf8')}`);
+      if (err.status || Date.now() > end) throw err; // it answers, or never will
+    }
+  }
   await printer.configure({ ...paper, port, saveLabels: true, filetype: '1', path: labels });
   await printer.start();
   console.log(`The printer listens on port ${port}, its HTTP API is ${url}`);

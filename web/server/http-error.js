@@ -7,4 +7,13 @@ class HttpError extends Error {
   }
 }
 
-module.exports = { HttpError };
+/** Runs a function that throws when what the client has sent is not valid. */
+function refuseInvalid(parse) {
+  try {
+    return parse();
+  } catch (err) {
+    throw new HttpError(400, err.message);
+  }
+}
+
+module.exports = { HttpError, refuseInvalid };
