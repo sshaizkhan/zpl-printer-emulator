@@ -42,7 +42,10 @@ const EVENTS = {
       ? { title: 'The reply has failed', details: error, level: 'bad' }
       : { title: 'Reply handed to the network', details: 'The client can still miss it' },
   dropped: ({ bytes, reason }) => ({
-    title: `Connection reset after ${plural(bytes, 'byte')}`,
+    title:
+      reason === 'full'
+        ? `Connection reset, ${plural(bytes, 'byte')} lost`
+        : `Connection reset after ${plural(bytes, 'byte')}`,
     details: DROPS[reason],
     level: 'bad',
   }),

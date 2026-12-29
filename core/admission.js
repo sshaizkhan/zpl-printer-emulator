@@ -2,7 +2,7 @@
  * Decides what happens next with data that it is the turn of. Everything before it is handled, so the prefixes and the
  * room in the printer are known. Nothing is changed here.
  */
-const { commandBytes, completeLength, firstLength } = require('./framing');
+const { commandBytes, completeLength, firstLength, needsNoRoom } = require('./framing');
 
 /**
  * Returns { verdict, length }:
@@ -22,10 +22,11 @@ function decide(data, { prefixes, capacity, isEnd, isRefused }) {
   // The printer tells what is wrong with an incomplete end, together with what came before it
   if (isEnd && !isRefused && !completeLength(data.subarray(length), prefixes)) length = data.length;
 
-  if (!length) return { verdict: fits(data) ? 'wait' : 'refuse', length };
+  if (!length) return { verdict: fits(data) || needsNoRoom(data, prefixes) ? 'wait' : 'refuse', length };
   if (fits(data.subarray(0, length))) return { verdict: 'accept', length };
   length = firstLength(data.subarray(0, length), prefixes);
-  return { verdict: fits(data.subarray(0, length)) ? 'accept' : 'refuse', length };
+  const first = data.subarray(0, length);
+  return { verdict: fits(first) || needsNoRoom(first, prefixes) ? 'accept' : 'refuse', length };
 }
 
 module.exports = { decide };

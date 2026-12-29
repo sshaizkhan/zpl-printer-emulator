@@ -9,13 +9,14 @@ const UNFINISHED_MS = 3000; // the same, for a label without its ^XZ or a part o
 
 /**
  * intake: see intake.js. configs, clock and events: those of the printer.
- * counted: how many bytes count for tcpDropAfter already.
+ * For one that was open when a recording started: counted is how many bytes count for tcpDropAfter already, and isKept
+ * whether it stays open after a job.
  */
 class Connection {
-  constructor(sock, number, { intake, configs, clock, events, counted = 0 }) {
+  constructor(sock, number, { intake, configs, clock, events, counted = 0, isKept }) {
     Object.assign(this, { sock, number, intake, configs, clock, events, counted });
     this.client = `${sock.remoteAddress}:${sock.remotePort}`;
-    this.isKept = isTruthy(configs.keepTcpSocket);
+    this.isKept = isKept ?? isTruthy(configs.keepTcpSocket);
     this.isOver = false; // whether what still comes is lost
     this.isRefused = false; // whether that is so because the printer is full
     this.isClosed = false;
@@ -52,11 +53,11 @@ class Connection {
     const left = this.dropLimit > 0 ? Math.max(this.dropLimit - this.counted, 0) : Infinity;
     this.counted = this.dropLimit > 0 ? this.counted + data.length : 0;
     const arrived = data.subarray(0, left);
-    const accepted = arrived.subarray(0, intake.roomFor(this, arrived));
+    const accepted = arrived.subarray(0, intake.room);
     this.buffer = Buffer.concat([this.buffer, accepted]);
     events.emit('received', { client: this.client, bytes: intake.incompleteOf(this) });
     if (accepted.length < arrived.length) {
-      this.refuse(intake.bytesOf(this) + data.length - accepted.length);
+      this.refuse(data.length - accepted.length);
       this._pass({ isEnd: true });
     } else if (data.length >= left) this._drop();
     else this.stopTimer = this.clock.after(IDLE_MS, () => this._onSilence());
@@ -83,20 +84,20 @@ class Connection {
     this._pass({ isEnd: true });
   }
 
-  /** Reset it because the printer is full. bytes: what it has sent and did not fit. */
+  /** Reset it because the printer is full. bytes: what is lost for sure. What waits is only read when it is its turn. */
   refuse(bytes) {
     if (this.isRefused) return;
-    const { client, configs, events } = this;
+    const { client, configs, events, intake } = this;
     this.isRefused = true;
-    if (!this.isOver) this._reset('full', bytes);
+    if (!this.isOver) this._reset('full', bytes, { waiting: intake.bytesOf(this) });
     const reason = `because the printer is full: it keeps at most ${configs.maxPendingBytes} bytes`;
     events.error(new Error(`The connection from ${client} was reset, ${reason}`));
   }
 
-  _reset(reason, bytes) {
+  _reset(reason, bytes, details) {
     this.stop();
     this.sock.resetAndDestroy();
-    this.events.trace('dropped', { connection: this.number, bytes, reason });
+    this.events.trace('dropped', { connection: this.number, bytes, reason, ...details });
   }
 
   /** What still comes is lost. */

@@ -58,12 +58,10 @@ class TcpServer {
     return !!this.server?.listening;
   }
 
-  /** For a recording: how many bytes of the open connections count for tcpDropAfter. */
-  get counts() {
-    const open = [...this.intake.connections].filter(
-      ({ counted, isOver, isClosed }) => counted > 0 && !isOver && !isClosed
-    );
-    return open.map(({ number, counted }) => ({ connection: number, counted }));
+  /** What a recording needs to know about the connections that are open, see Connection. */
+  get openConnections() {
+    const open = [...this.intake.connections].filter(({ isOver, isClosed }) => !isOver && !isClosed);
+    return open.map(({ number, counted, isKept }) => ({ connection: number, counted, isKept }));
   }
 
   /** Resolves to null once listening, or to an error message if the port could not be opened. */
@@ -127,12 +125,12 @@ class TcpServer {
     this.events.emit('stopped');
   }
 
-  /** A client has connected. counted: see Connection. Returns the number of the connection. */
-  accept(sock, { counted } = {}) {
+  /** A client has connected. counted and isKept: see Connection. Returns the number of the connection. */
+  accept(sock, { counted, isKept } = {}) {
     const { clock, configs, events, intake } = this;
     this.sockets.add(sock);
     sock.on('close', () => this.sockets.delete(sock));
-    return new Connection(sock, ++this.connectionCount, { intake, configs, clock, events, counted }).number;
+    return new Connection(sock, ++this.connectionCount, { intake, configs, clock, events, counted, isKept }).number;
   }
 
   _create() {

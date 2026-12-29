@@ -34,8 +34,16 @@ test('what is complete is accepted, and what is not waits', () => {
 test('a full printer accepts commands up to the first label, and refuses that', () => {
   assert.deepEqual(decideFor(`~JA${LABEL}`, { used: 30 }), ['accept', 3]);
   assert.deepEqual(decideFor(`${LABEL}~JA`, { used: 30 }), ['refuse', 30]);
-  assert.deepEqual(decideFor(LABEL.slice(0, 20), { used: 30 }), ['refuse', 0]);
+  assert.deepEqual(decideFor(LABEL.slice(0, 24), { used: 30 }), ['refuse', 0]);
   assert.deepEqual(decideFor(LABEL + LABEL), ['accept', 30]);
+});
+
+test('what prints nothing is also accepted by a full printer', () => {
+  for (const zpl of ['^XA^CT+^XZ', '^XA^MMP^LL400^XZ', '^XA^DFR:A.ZPL^FO9,9^FDx^FS^XZ', '~DGR:A.GRF,1,1,FF']) {
+    assert.deepEqual(decideFor(zpl, { used: 30 }), ['accept', zpl.length], zpl);
+    assert.deepEqual(decideFor(zpl + LABEL, { used: 30 }), ['accept', zpl.length], zpl);
+  }
+  assert.deepEqual(decideFor('^XA^DFR:A.ZPL^FO9,9^FD', { used: 30 }), ['wait', 0]);
 });
 
 test('at the end of the input, the printer gets what is incomplete, unless it was full', () => {

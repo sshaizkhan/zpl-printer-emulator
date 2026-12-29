@@ -4,7 +4,7 @@
  */
 const { CONTROL_BYTES } = require('./capacity');
 const { CONTROL_COMMAND } = require('./commands');
-const { isUnfinished, lastOf } = require('./formats');
+const { isUnfinished, lastOf, printsNothing } = require('./formats');
 
 // Commands that can go on: ~HQ is part of ~HQES, and a character follows ^CC. That one starts no command.
 const PARTIAL_COMMAND = /(?<![\^~]C[CTD])[\^~](?:[A-Z]?|HQ[A-Z]?|C[CTD])$/i;
@@ -38,15 +38,25 @@ function completeLength(data, prefixes) {
   return toOriginal(end);
 }
 
-/** The first part of complete data that can be handled by itself: the commands at its start, or one format. */
+/**
+ * The first part of complete data that can be handled by itself: the commands at its start, one format, or what is before
+ * that, such as a ~DG.
+ */
 function firstLength(data, prefixes) {
   const text = data.toString('latin1');
   if (isPost(text)) return data.length;
   const { zpl, toOriginal } = prefixes.clone().normalize(text);
   const commands = commandsAt(zpl, 0);
   if (commands) return toOriginal(commands);
+  const start = zpl.search(/\^XA/i);
+  if (start > 0) return toOriginal(start);
   const end = /\^XZ/i.exec(zpl);
   return end ? toOriginal(end.index + end[0].length) : data.length;
+}
+
+/** Whether data, which has one format at most, needs no room in the printer, because it prints nothing. */
+function needsNoRoom(data, prefixes) {
+  return printsNothing(prefixes.clone().normalize(data.toString('latin1')).zpl);
 }
 
 /**
@@ -69,4 +79,4 @@ function commandBytes(data, prefixes) {
   return Math.min(bytes, CONTROL_BYTES);
 }
 
-module.exports = { commandBytes, completeLength, firstLength };
+module.exports = { commandBytes, completeLength, firstLength, needsNoRoom };

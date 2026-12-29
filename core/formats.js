@@ -11,6 +11,9 @@ const isUnfinished = (zpl) => lastOf(zpl, '^XA') > lastOf(zpl, '^XZ');
 
 const isLabel = (zpl) => PRINTS.test(zpl.slice(Math.max(zpl.search(/\^XA/i), 0)));
 
+/** Whether so much of a format prints nothing, because it only has settings, or is stored instead. */
+const printsNothing = (zpl) => !isLabel(zpl) || /\^DF|\^IS[^,^~]*,\s*N/i.test(zpl);
+
 /**
  * Split data into its formats, in order. Each is one of:
  * - { zpl }: a format with what was sent just before its ^XA, or commands without a format
@@ -35,4 +38,4 @@ function splitFormats(data) {
   return found;
 }
 
-module.exports = { isLabel, isUnfinished, lastOf, splitFormats };
+module.exports = { isLabel, isUnfinished, lastOf, printsNothing, splitFormats };
