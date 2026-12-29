@@ -1,5 +1,6 @@
 /** The digits of EAN-13, EAN-8 and UPC-A: a printer makes them as many as the barcode has, and adds the check digit. */
 const { fields } = require('./fields');
+const { groupFields, tokenize } = require('./tokens');
 
 /** By command: the name, and the number of digits without the check digit. */
 const RETAIL = { BE: ['EAN-13', 12], B8: ['EAN-8', 7], BU: ['UPC-A', 11] };
@@ -7,11 +8,14 @@ const RETAIL = { BE: ['EAN-13', 12], B8: ['EAN-8', 7], BU: ['UPC-A', 11] };
 /** The field with other digits. */
 const withDigits = (field, digits) => `${field.replace(/\^(?:FH|SN)[^^~]*|\^F[DV][^^]*/gi, '')}^FD${digits}`;
 
-/** change is called with each field. */
+/** change is called with each field, without its ^FS. */
 const mapFields = (zpl, change) =>
-  zpl
-    .split(/(?=\^(?:F[OST]|X[AZ]))/i)
-    .map(change)
+  groupFields(tokenize(zpl))
+    .map((tokens) => {
+      const end = tokens.at(-1).name === '^FS' ? tokens.at(-1).text : '';
+      const texts = tokens.map(({ text }) => text);
+      return change((end ? texts.slice(0, -1) : texts).join('')) + end;
+    })
     .join('');
 
 /** Puts zeros in front of digits that are too few, and removes those that are too many. */

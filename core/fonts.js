@@ -1,4 +1,5 @@
 /** Corrects fonts that Labelize draws in another way than a printer. */
+const { DOTS, followUnit } = require('./units');
 
 // The size of the bitmap fonts in dots. They only grow by whole factors, up to LARGEST.
 const BITMAP_FONTS = {
@@ -15,26 +16,24 @@ const LARGEST = 10;
 const WIDTH_OF_B = 11; // Labelize multiplies the width of font B by this instead of 7
 
 const isGiven = (value) => value !== undefined;
-/** The dots in the unit of ^MU, or undefined for another parameter. */
-const unitOf = (parameter, dpmm) => ({ D: 1, M: dpmm, I: dpmm * 25.4 })[parameter.trim().toUpperCase()];
 
 /** Gives ^A without a size the last one of ^CF, except for fonts P to V, which only have one size. */
 function completeSizes(zpl, dpmm) {
-  let unit = 1; // dots
+  let unit = DOTS;
   let usual; // the height and the width of ^CF in dots, 0 for one that is not given
   return zpl.replace(/\^(MU|CF|A[A-OW-Z\d@])([^^~]*)/gi, (command, code, parameters) => {
     const [first, high, wide, ...others] = parameters.split(',');
     if (code.toUpperCase() === 'MU') {
-      unit = unitOf(first, dpmm) ?? unit;
+      unit = followUnit(parameters, dpmm, unit);
       return command;
     }
-    const size = [high, wide].map((value) => parseFloat(value) * unit || 0);
+    const size = [high, wide].map((value) => parseFloat(value) * unit.dots || 0);
     if (size.some(Boolean)) {
       if (code.toUpperCase() === 'CF') usual = size;
       return command;
     }
     if (!usual || code.toUpperCase() === 'CF') return command;
-    return [`^${code}${first}`, ...usual.map((value) => (value ? value / unit : '')), ...others].join();
+    return [`^${code}${first}`, ...usual.map((value) => (value ? value / unit.dots : '')), ...others].join();
   });
 }
 
@@ -46,14 +45,14 @@ function limitFonts(sent, dpmm) {
   const zpl = completeSizes(sent, dpmm);
   const hasFiles = /~D[BTUY]/i.test(zpl);
   const renamed = new Set([...zpl.matchAll(/\^CW\s*([A-Z\d])/gi)].map(([, letter]) => letter.toUpperCase()));
-  let unit = 1; // dots
-  const toDots = (value) => Math.round(parseFloat(value) * unit) || 0;
+  let unit = DOTS;
+  const toDots = (value) => Math.round(parseFloat(value) * unit.dots) || 0;
 
   return zpl.replace(/\^(MU|CF|A[A-H@])([^^~]*)/gi, (command, code, parameters) => {
     const name = code.toUpperCase();
     const [first, high, wide, ...others] = parameters.split(',');
     if (name === 'MU') {
-      unit = unitOf(first, dpmm) ?? unit;
+      unit = followUnit(parameters, dpmm, unit);
       return command;
     }
     const isUsual = name === 'CF';
@@ -70,7 +69,7 @@ function limitFonts(sent, dpmm) {
     const factors = dots.map((value, i) => Math.min(Math.max(Math.round(value / size[i]), 1), LARGEST));
     const [height, width] = [dots[0] ? factors[0] : factors[1], dots[1] ? factors[1] : factors[0]];
     const widthOfOne = font === 'B' ? WIDTH_OF_B : size[1];
-    return [start, (height * size[0]) / unit, (width * widthOfOne) / unit, ...others].join();
+    return [start, (height * size[0]) / unit.dots, (width * widthOfOne) / unit.dots, ...others].join();
   });
 }
 

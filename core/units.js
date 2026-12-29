@@ -7,6 +7,16 @@ const DPI = { 6: 152, 8: 203, 12: 300, 24: 600 };
 /** The dots per inch of a printer with about this many dots per mm. */
 const dpi = (density) => DPI[density] ?? density * 25.4;
 
+const DOTS = Object.freeze({ dots: 1, conversion: 1 }); // the unit at the start of a label
+
+/** The unit after a ^MU with these parameters: how many dots it has, and the conversion that counts for dots. */
+function followUnit(parameters, density, before = DOTS) {
+  const [unit, from, to] = parameters.split(',').map((value) => value.trim().toUpperCase());
+  const conversion = from > 0 && to > 0 ? to / from : before.conversion;
+  const dots = { D: conversion, M: Number(density), I: dpi(density) }[unit];
+  return { dots: dots ?? before.dots, conversion };
+}
+
 /** The label size in the settings of a printer, in inches. */
 function labelSize({ width, height, unit }) {
   const perInch = UNITS_PER_INCH[unit] ?? 1;
@@ -20,4 +30,4 @@ function labelSize({ width, height, unit }) {
  */
 const inchesToDots = (inches, density) => Math.floor(inches * dpi(density) + 1e-6);
 
-module.exports = { MAX_INCHES, UNITS_PER_INCH, dpi, inchesToDots, labelSize };
+module.exports = { DOTS, MAX_INCHES, UNITS_PER_INCH, dpi, followUnit, inchesToDots, labelSize };

@@ -130,7 +130,7 @@ const link = `http://localhost:4000/#zpl=${encodeURIComponent(btoa('^XA^FO50,50^
 
 ## Labels
 
-Each label has an `id`, `zpl` (its source, including the stored formats and graphics it recalls), `fields` (its texts and barcodes), `image` (a PNG data URL), `timestamp` (when it was printed), `queuedAt`, `startedAt`, `width`, `height` and `printerId`. Labels are listed newest first. Each printer keeps its latest 50 in memory, so they are lost on restart unless saving is turned on.
+Each label has an `id`, `zpl` (its source, including the stored formats and graphics it recalls, and [what earlier labels have set](#settings-for-later-labels) for it, so that it prints the same elsewhere), `fields` (its texts and barcodes), `image` (a PNG data URL), `timestamp` (when it was printed), `queuedAt`, `startedAt`, `width`, `height` and `printerId`. Labels are listed newest first. Each printer keeps its latest 50 in memory, so they are lost on restart unless saving is turned on.
 
 `fields` follows the order of the ZPL:
 
@@ -242,7 +242,7 @@ While a fault is set, the printer accepts labels but does not print them. `/api/
 
 Waiting labels survive a restart of the emulator, also in headless mode: they still wait if the fault is still set, and are printed otherwise. They are kept in the folder `waiting-labels` beside the settings file. If the emulator is killed while it prints them, the last label can be printed again.
 
-When the emulator is asked to stop, as with Ctrl + C or `docker stop`, it finishes the copy that is being printed, and keeps the others for the next start in the same way. Only headless mode without [print speed](#print-speed) goes on for up to 5 seconds before that, because nobody may start it again.
+When the emulator is asked to stop, as with Ctrl + C or `docker stop`, it finishes the copy that is being printed, and keeps the others for the next start in the same way, with the complete labels that had just arrived. Only headless mode without [print speed](#print-speed) goes on for up to 5 seconds before that, because nobody may start it again.
 
 ## Connection faults
 
@@ -464,6 +464,14 @@ curl -X POST localhost:4000/api/config -H 'Content-Type: application/json' -d '{
 
 All three commands stay for later labels, until other ZPL changes them, the size or density in the settings changes, or the emulator is restarted. `^LL` must come before the first `^FS`, or it counts from the next label. A label is at most 15 inches wide and 39 inches long.
 
+## Settings for later labels
+
+`^LH`, `^LS`, `^PO`, `^PM`, `^LR`, `^FW`, `^CF`, `^BY`, `^CW` and `^PW` also count for the labels after them, as on a printer. If a label does not set them itself, they are written into its `zpl`: after `^XA^LH50,40^XZ`, the next one starts with `^XA^LH50,40`. Settings that are as at the start are not.
+
+- `^JUS` saves these settings, the length, the speed and the print mode. `^JUR` goes back to what was saved, and `^JUF` to the start.
+- `~JR` resets the printer: it goes back to what was saved, or to the start, cancels the waiting labels and deletes the files on `R:`. Faults and a pause stay.
+- All of it is lost when the emulator is restarted, also what was saved.
+
 ## Copies
 
 `^PQ` prints up to 1000 copies, and each is a label of its own. When it asks for pauses, the printer pauses until `~PS` or until `zplPrinterPaused` is set to `false`. `waiting` counts the copies that are left.
@@ -508,7 +516,7 @@ A command must end with a space or a new line, or a printer does not answer it:
 printf '! U1 getvar "device.languages"\r\n' | nc -w 1 localhost 9100
 ```
 
-- **Can be changed:** `device.friendly_name`, `device.languages` (ZPL only), `device.location`, `ezpl.media_type`, `ezpl.print_method`, `media.printmode`, `media.speed`, `print.tone`. `ezpl.media_type` decides whether `^LL` counts. `media.speed` and `media.printmode` matter with [simulated speed](#print-speed) and the [label sensor](#peel-off-and-apply-labels). The others change replies, not how labels look.
+- **Can be changed:** `device.friendly_name`, `device.languages` (ZPL only), `device.location`, `ezpl.media_type`, `ezpl.print_method`, `media.printmode`, `media.speed`, `print.tone`. `media.speed` also takes `up` and `down`, and `print.tone` a step such as `+2.5` or `-1`. `ezpl.media_type` decides whether `^LL` counts. `media.speed` and `media.printmode` matter with [simulated speed](#print-speed) and the [label sensor](#peel-off-and-apply-labels). The others change replies, not how labels look.
 - **Read only:** `appl.name`, `device.host_identification`, `device.host_status`, `device.unique_id`, `ezpl.print_width`, `head.latch`, `head.resolution.in_dpi`, `memory.flash_free`, `memory.ram_free`, `memory.ram_size`, `odometer.total_label_count`, `odometer.total_print_length`, `zpl.label_length`
 - **Actions:** `device.pause`, `device.unpause`, `file.dir`
 

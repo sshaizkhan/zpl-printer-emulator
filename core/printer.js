@@ -181,11 +181,11 @@ class VirtualPrinter extends EventEmitter {
   /** What a printer forgets when it is switched off: what ZPL has set, and how much it has printed. */
   get memory() {
     const { media, prefixes, sgd } = this.commands;
-    const { printWidth, length, lengthForAll, typeBefore, paper, defaults } = media;
+    const { printWidth, length, lengthForAll, typeBefore, paper, defaults, saved } = media;
     const { queue, sensor } = this.engine;
     const { active, first } = queue;
     return {
-      media: { printWidth, length, lengthForAll, typeBefore, paper, defaults },
+      media: { printWidth, length, lengthForAll, typeBefore, paper, defaults, saved },
       prefixes: { current: prefixes.current, saved: prefixes.saved },
       sgd: { ...sgd.values },
       odometer: { ...this.copies.odometer },
@@ -293,10 +293,12 @@ class VirtualPrinter extends EventEmitter {
   }
 
   /**
-   * Stop before the program ends. Resolves once the copy that is being printed is out. Save waitingLabels then, which
-   * has the others also if no fault holds them.
+   * Stop before the program ends. Complete labels that have just arrived are still taken. Resolves once the copy that is
+   * being printed is out. Save waitingLabels then, which has the others also if no fault holds them.
    */
   async finish() {
+    this.engine.end();
+    this.tcp.flush();
     this.stop();
     await this.engine.finish();
   }

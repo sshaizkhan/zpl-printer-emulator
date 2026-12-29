@@ -1,8 +1,9 @@
-// What a label sets for the labels after it: ^LH, ^LS, ^PO, ^PM, ^LR, ^FW, ^CF and ^BY
+// What a label sets for the labels after it: ^LH, ^LS, ^PO, ^PM, ^LR, ^FW, ^CF, ^BY and ^CW, and going back to the start with ~JR and ^JU
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { PNG } = require('pngjs');
 const { ManualClock, Recorder, VirtualPrinter, defaults, replay } = require('..');
+const { isDefaults } = require('../label-defaults');
 const { findRecordingProblem } = require('../recording-problem');
 
 const FIELDS = '^FO20,30^A0,20^FDab^FS^FO20,60^FDc^FS^FO20,90^BCN,,N^FD12^FS^FO5,5^GB20,30,30^FS^FO5,5^GB30,20,20^FS';
@@ -65,11 +66,89 @@ test('a later setting replaces it, and one without a value or a wrong one does n
   );
 });
 
-test('the label keeps its ZPL, and only a format without fields tells what it has set', async () => {
+test('numbers can be written without a digit before the point, or with a plus', async () => {
+  for (const [sent, expected] of [
+    ['^MUI^LH.25,.5^MUD', '^LH51,102'],
+    ['^LS+20', '^LS20'],
+    ['^LH5.,10', '^LH5,10'],
+  ]) {
+    assert.equal(await draw(sent + FIELDS, FIELDS), await draw(expected + FIELDS), sent);
+  }
+});
+
+test('^MUD with two densities changes the lengths that count for later labels', async () => {
+  const printer = createPrinter({ density: '12' });
+  await printer.receive(`^XA^MUD,150,300^LH20,30^LS10^XZ^XA${FIELDS}^XZ`);
+  assert.equal(printer.zpl[0], `^XA^LH40,60^LS20${FIELDS}^XZ`);
+});
+
+test('a font keeps the letter that ^CW gives it, and its file is there for the labels after it', async () => {
+  const text = '^FO20,30^AQN,40^FDHamburg^FS';
+  const font = '~DYE:TEST.TTF,A,T,4,,00010000';
+  const run = async (...labels) => {
+    const drawings = [];
+    const render = async (zpl) => drawings.push(zpl) && Buffer.from('image');
+    const printer = createPrinter({}, { render });
+    await printer.receive(font);
+    for (const label of labels) await printer.receive(`^XA${label}^XZ`);
+    assert.equal(isDefaults(printer.memory.media.defaults), true);
+    return drawings.at(-1);
+  };
+  const expected = `~DYE:TEST,A,T,4,,00010000\n^XA^CWQ,E:TEST.TTF${text}^XZ`;
+  for (const before of [`^CWQ,E:TEST.TTF${text}`, '^CWQ,E:TEST.TTF', '^cwq,e:test.ttf']) {
+    assert.equal(await run(before, text), expected, before);
+  }
+  assert.equal(await run('^CWQ,E:TEST.TTF', '^CWQ,E:NONE.TTF', text), `^XA^CWQ,E:NONE.TTF${text}^XZ`);
+  assert.equal(await run(text), `^XA${text}^XZ`);
+});
+
+test('~JR and ^JU go back to what ^JUS has saved, or to the start', async () => {
+  const kept = async (...sent) => {
+    const printer = createPrinter({ zplPrinterPaused: true });
+    for (const zpl of sent) await printer.receive(zpl);
+    const { media, sgd } = printer.memory;
+    return {
+      set: [media.defaults, media.printWidth, sgd['media.speed'], sgd['media.printmode']],
+      files: [...printer.storage.files.keys()].length,
+      waiting: printer.status.waiting,
+    };
+  };
+  const graphics = '~DGR:A.GRF,1,1,FF~DGE:B.GRF,1,1,FF';
+  const settings = '^XA^LH50,40^PW300^PR4^MMP^XZ';
+  const start = (await kept()).set;
+  const before = await kept(graphics, settings, `^XA${FIELDS}^XZ`);
+  assert.notDeepEqual(before.set, start);
+  assert.deepEqual([before.files, before.waiting], [2, 1]);
+  assert.deepEqual(await kept(graphics, settings, `^XA${FIELDS}^XZ`, '~JR'), { set: start, files: 1, waiting: 0 });
+  assert.deepEqual(await kept(graphics, settings, `^XA${FIELDS}^XZ`, '^XA^JUF^XZ'), { ...before, set: start });
+  for (const reset of ['~JR', '^XA^JUR^XZ']) {
+    assert.deepEqual((await kept(settings, '^XA^JUS^XZ', '^XA^LH1,1^PW99^PR2^MMT^XZ', reset)).set, before.set, reset);
+    assert.deepEqual((await kept(settings, reset)).set, start, reset); // nothing was saved
+  }
+  assert.deepEqual((await kept('^XA^JUS^LH50,40^PW300^PR4^MMP^XZ', '^XA^JUF^LH1,1^XZ', '~JR')).set, before.set);
+  assert.deepEqual((await kept('! U1 setvar "print.tone" "20"\r\n', '~JR')).set, start);
+  const printer = createPrinter();
+  await printer.receive('~JR');
+  assert.deepEqual(printer.told, ['~JR: The printer is reset']);
+});
+
+test('a recording and its replay have what ^JUS has saved', async () => {
+  const clock = new ManualClock();
+  const printer = createPrinter({}, { clock });
+  await printer.receive('^XA^LH50,40^JUS^XZ');
+  const recorder = new Recorder(printer, { redacted: false });
+  await printer.receive(`~JR^XA${FIELDS}^XZ`);
+  recorder.stop();
+  const recording = JSON.parse(JSON.stringify(recorder.recording));
+  assert.equal(findRecordingProblem(recording), null);
+  assert.equal((await replay(recording)).match, true);
+});
+
+test('the label tells what counts for it, and only a format without fields tells what it has set', async () => {
   const printer = createPrinter();
   await printer.receive(`^XA^LH50,40${FIELDS}^XZ^XA${FIELDS}^XZ`);
   assert.deepEqual(printer.told, []);
-  assert.equal(printer.zpl[1], `^XA${FIELDS}^XZ`);
+  assert.equal(printer.zpl[1], `^XA^LH50,40${FIELDS}^XZ`);
   await printer.receive('^XA^LH50,40^POI^FWR^XZ');
   assert.deepEqual(printer.told, ['^POI: The print orientation is now I', '^FWR: The field orientation is now R']);
 });

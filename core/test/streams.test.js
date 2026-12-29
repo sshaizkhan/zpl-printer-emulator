@@ -1,6 +1,7 @@
 // What arrives over TCP in any pieces: posts, downloads, binary images and commands, and how much work it is to read it
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const http = require('node:http');
 const net = require('node:net');
 const { VirtualPrinter, defaults } = require('..');
 const { Prefixes } = require('../prefixes');
@@ -53,6 +54,79 @@ test('a post is complete with its last byte, however it is cut', async (t) => {
       assert.deepEqual([printer.printed, printer.errors], [[label('one'), label('two')], []], `${parts[0].length}`);
     })
   );
+});
+
+const post = (body, ...headers) =>
+  ['POST / HTTP/1.1', 'Host: x', `Content-Length: ${body.length}`, ...headers, '', body].join('\r\n');
+
+test('a post with a body in chunks is printed, however it is cut', async (t) => {
+  const [one, two] = [label('one'), label('two')];
+  const inChunks = (...parts) => parts.map((part) => `${part.length.toString(16)}\r\n${part}\r\n`).join('');
+  const header = 'POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n';
+  const data = `${header}${inChunks(one.slice(0, 7), one.slice(7) + two.slice(0, 20), two.slice(20))}0\r\n\r\n`;
+  const places = [5, header.length + 1, header.length + 6, header.length + 14, data.length - 3, data.length - 1];
+  await Promise.all(
+    cuts(data, places).map(async (parts) => {
+      const printer = await startPrinter(t);
+      assert.match(await send(printer, parts), /^HTTP\/1.1 200 OK/, `${parts[0].length}`);
+      assert.deepEqual([printer.printed, printer.errors], [[one, two], []], `${parts[0].length}`);
+    })
+  );
+  const printer = await startPrinter(t);
+  assert.match(await send(printer, [`${header}zz\r\n${one}\r\n0\r\n\r\n`]), /^HTTP\/1.1 400 /);
+  assert.deepEqual(printer.printed, []);
+});
+
+test('a client can post again over the same connection, and is told when it cannot', async (t) => {
+  const printer = await startPrinter(t);
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+  t.after(() => agent.destroy());
+  const request = (body, headers) =>
+    new Promise((resolve, reject) => {
+      const { port } = printer.server.address();
+      const sent = http.request({ port, host: '127.0.0.1', method: 'POST', agent, headers }, (response) => {
+        response.resume().on('end', () => resolve([response.statusCode, response.headers.connection]));
+      });
+      sent.on('error', reject).end(body);
+    });
+  for (const text of ['a', 'b', 'c']) assert.deepEqual(await request(label(text)), [200, undefined]);
+  assert.deepEqual(await request(label('d'), { Connection: 'close' }), [200, 'close']);
+  assert.deepEqual(printer.printed, ['a', 'b', 'c', 'd'].map(label));
+
+  // Also without waiting for the answers
+  const answer = await send(printer, [post(label('e')) + post(label('f')) + post(label('g'), 'Connection: close')]);
+  assert.equal(answer.split('HTTP/1.1 200 OK').length, 4);
+  await printer.printing;
+  assert.deepEqual(printer.printed.slice(4), ['e', 'f', 'g'].map(label));
+  const single = await startPrinter(t, { keepTcpSocket: false });
+  assert.match(await send(single, [post(label('h'))]), /\r\nConnection: close\r\n/);
+});
+
+test('labels that have just arrived when the program ends are printed at the next start', async (t) => {
+  for (const configs of [{}, { tcpDelay: 60000 }, { zplPaperOut: true }]) {
+    const printer = await startPrinter(t, configs);
+    const isReceived = new Promise((resolve) => printer.once('received', resolve));
+    const sock = net.connect(printer.server.address().port, '127.0.0.1').on('error', () => {});
+    sock.write(`${label('one')}${label('two')}^XA^FDhalf`);
+    await isReceived;
+    await printer.finish();
+    sock.destroy();
+    const waiting = printer.waitingLabels.map(({ parts }) => parts.join(''));
+    assert.deepEqual([...printer.printed, ...waiting], [label('one'), label('two')], JSON.stringify(configs));
+    assert.deepEqual(printer.errors, []);
+  }
+});
+
+test('other events have their turn while many labels are printed', async (t) => {
+  const printer = await startPrinter(t);
+  let turns = 0;
+  const count = () => {
+    turns++;
+    if (printer.printed.length < 100) setImmediate(count);
+  };
+  setImmediate(count);
+  await printer.receive(label('x').repeat(100));
+  assert.ok(turns > 50, `${turns}`);
 });
 
 test('a post that ends too early is an error, and prints nothing', async (t) => {
@@ -157,6 +231,7 @@ test('twice as many labels are twice as much work, also when they recall a forma
     await printer.receive('^XA^DFR:F^FS^FO9,9^FN1^FS^XZ');
     characters = 0;
     await send(printer, [zpl], { ends: true });
+    await printer.printing;
     assert.equal(printer.printed.length, zpl.split('^XZ').length - 1);
     return characters / zpl.length;
   };

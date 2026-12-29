@@ -825,7 +825,7 @@ test('lengths are read and written in the unit of the label', async () => {
   assert.equal(change('^MUI^FO1,1^A0N,1^FDa^FS', 'fontHeight', 406), '^MUI^FO1,1^A0N,2^FDa^FS');
   assert.equal(change('^MUM^FO1,1^FDa^FS', 'block', true, { width: 100 }), '^MUM^FO1,1^FB12.5,2,0,L^FDa^FS');
   const [inches] = parse('^XA^MUI^PW4^LL2^XZ', { density: 8 });
-  assert.deepEqual([inches.width, inches.length], [813, 406]);
+  assert.deepEqual([inches.width, inches.length], [812, 406]);
   const wide = edit.setLabelCommand('^XA^MUM^PW50^XZ', parse('^XA^MUM^PW50^XZ')[0], 'PW', 800);
   assert.equal(wide, '^XA^MUM^PW100^XZ');
 

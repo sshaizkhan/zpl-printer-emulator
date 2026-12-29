@@ -1,14 +1,16 @@
 /**
  * Records what a printer receives and what it does, to do the same again with another one: see replay.js.
  *
- * A recording is { format, version, emulator, redacted, duration, settings, memory, waiting, connections, files,
+ * A recording is { format, version, emulator, redacted, duration, time, settings, memory, waiting, connections, files,
  * events }. Its events are those of trace.js, with n (the number, from 1) and at (milliseconds since the start). Bytes are Base64.
+ * time is what the clock of the printer showed at the start, see localTime().
  * Printed labels only have a fingerprint of their ZPL and image.
  *
  * A redacted one has no label data, replies, messages, names or serial number. It shows what happened and when, but
  * cannot be replayed.
  */
 const { version: emulator } = require('./package.json');
+const { localTime } = require('./clock');
 const { commandName, pickSettings } = require('./trace');
 
 const FORMAT = 'zpl-printer-recording';
@@ -61,7 +63,7 @@ class Recorder {
     this.start = { settings: redacted ? withoutSecrets(settings) : settings, files: this._files() };
     if (!redacted) {
       const { snapshot } = printer;
-      Object.assign(this.start, snapshot);
+      Object.assign(this.start, { time: localTime(this.started) }, snapshot);
       this.bytes += JSON.stringify([snapshot.waiting, snapshot.memory.active]).length;
     }
     this.onTrace = (event) => this._add(event);

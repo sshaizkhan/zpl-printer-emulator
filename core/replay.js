@@ -155,24 +155,38 @@ class UnprintedCount {
   }
 }
 
+// The connections whose last data was not handled yet when the recording ended
+function findUnhandled(events) {
+  const unhandled = new Set();
+  for (const { type, connection } of events) {
+    if (type === 'received' && connection !== undefined) unhandled.add(connection);
+    if (type === 'job' || type === 'dropped' || type === 'disconnected') unhandled.delete(connection);
+  }
+  return unhandled;
+}
+
 // Whether it tells how far each copy was. Those of older versions do not
 const hasProgress = ({ memory }) => typeof memory?.labelCount === 'number';
 
 /**
  * The replay goes on for a bit after the end of the recording. So it finishes what the recording has not seen the end
- * of: a label that was still in the printer, or data whose job had not started. Returns a function that tells
+ * of: a label that was still in the printer, or data whose job had not started or that does not fit. Returns a function that tells
  * whether an output that was not recorded belongs to that. Everything else would have been recorded. A status only
  * follows from other events, which are compared too.
  */
 function findLateOutputs(recording) {
   const { events, duration } = recording;
   const jobs = events.filter(({ type }) => type === 'job').length; // the replay numbers them from 1
+  const unhandled = findUnhandled(events);
+  let resets = unhandled.size; // how many errors can tell about them
   const unprinted = hasProgress(recording) ? new Unprinted(recording) : new UnprintedCount(recording);
   return (event) => {
     const { type, at, job } = event;
     if (at <= duration - JITTER_MS) return false;
     if (type === 'status' || job > jobs) return true;
     if (type === 'printed') return unprinted.take(event);
+    if (type === 'dropped') return event.reason === 'full' && unhandled.delete(event.connection);
+    if (type === 'error' && /^The connection from \S+ was reset, /.test(event.message)) return resets-- > 0;
     return type === 'error' && event.label !== undefined && unprinted.take(event); // it was not rendered yet
   };
 }
@@ -207,9 +221,9 @@ function findMismatch(recorded, replayed, isLate) {
  * - render: replaces render() from render.js
  */
 async function replay(recording, { ignore = [], render = renderHere } = {}) {
-  const { settings, memory, waiting, connections = [], files, events, duration } = recording;
+  const { settings, memory, waiting, connections = [], files, events, duration, time } = recording;
   const clock = new ManualClock();
-  const rendered = events.filter(({ type }) => type === 'rendered').map(({ at }) => at);
+  const rendered = events.filter(({ type }) => type === 'rendered');
   let isPreparing = true;
   let working = 0;
   let lastWork = 0;
@@ -223,16 +237,19 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
       waiting,
       files,
       // A label is ready when it was in the recording, so that the others wait as long
-      async render(...args) {
-        if (isPreparing) return render(...args);
+      async render(zpl, size, options) {
+        // For ^FC. Recordings of older versions do not tell the time
+        const draw = (at) => render(zpl, size, { ...options, time: time === undefined ? undefined : time + at });
+        if (isPreparing) return draw(0);
+        const { at = 0, ms = 0 } = rendered.shift() ?? {};
         working++;
         let result;
         try {
-          result = await render(...args);
+          result = await draw(at - ms);
         } finally {
           working--;
         }
-        const left = (rendered.shift() ?? 0) - clock.now();
+        const left = at - clock.now();
         if (left > 0) await new Promise((resolve) => clock.after(left, resolve));
         return result;
       },

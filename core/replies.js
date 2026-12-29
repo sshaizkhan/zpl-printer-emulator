@@ -97,9 +97,9 @@ function hostIdentification(configs) {
 }
 
 // ~HM: installed RAM, the most that can be free, and what is free now, in KB
-function memory() {
+function memory(storage) {
   const kb = (value) => String(value).padStart(4, '0');
-  return frame([[RAM_KB.total, RAM_KB.free, RAM_KB.free].map(kb).join(',')]) + '\r\n';
+  return frame([[RAM_KB.total, RAM_KB.free, Math.floor(storage.free('R') / 1024)].map(kb).join(',')]) + '\r\n';
 }
 
 // ~HQ, except ~HQES. Returns null for a report that does not exist.

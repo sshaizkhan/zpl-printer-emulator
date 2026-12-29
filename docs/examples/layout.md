@@ -150,11 +150,12 @@ The same ZPL then has the same size on printers with 203, 300 and 600 dpi.
 ^XZ
 ```
 
-Format: `^MUa`
+Format: `^MUa,b,c`
 
 | Part | Meaning |
 |---|---|
 | a | `D` dots, `M` millimetres, `I` inches. |
+| b, c | For ZPL that was made for another density: `^MUD,150,300` doubles all lengths in dots. |
 | Back to dots | A real printer keeps the unit. Set it back with `^MUD`. |
 
 <a id="mirror"></a>

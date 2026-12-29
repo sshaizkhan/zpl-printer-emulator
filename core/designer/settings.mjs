@@ -2,6 +2,8 @@
  * The settings that count for the fields after them: ^FW, ^LH, ^CF, ^BY, ^LR and ^MU. Fields that move to another place
  * in the ZPL take along what they need, see edit.mjs. Lengths are in dots.
  */
+import { dpi } from '../units.js';
+
 const LENGTHS = { LH: [0, 1], CF: [1, 2], BY: [0, 2] }; // the parameters that ^MU counts for
 
 export const defaultSettings = (density) => ({
@@ -15,11 +17,11 @@ export const defaultSettings = (density) => ({
 });
 
 /** The dots in one unit of ^MU. */
-export const unitOf = ({ density, MU }) => ({ D: 1, M: density, I: density * 25.4 })[MU[0]];
+export const unitOf = ({ density, MU }) => ({ D: 1, M: density, I: dpi(density) })[MU[0]];
 
 /**
  * A length in the unit of a command, with few decimals. It is never more than the dots, because the size of a Data
- * Matrix is rounded up. Only 1 inch is 203.2 dots, and still 1.
+ * Matrix is rounded up.
  */
 export function inUnit(dots, unit) {
   const length = Math.round(dots);

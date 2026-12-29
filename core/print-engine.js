@@ -147,12 +147,17 @@ class PrintEngine {
     this.run();
   }
 
+  /** Start no other copy, see finish(). */
+  end() {
+    this.isEnding = true;
+  }
+
   /**
    * Print the active copy, and start no other. Resolves once waiting-changed was told for the copies that are left,
    * so that another printer can go on with them.
    */
   async finish() {
-    this.isEnding = true;
+    this.end();
     await Promise.allSettled(this.queue.jobs.map(({ ready }) => ready));
     this._saveLater(); // already now, in case the program is ended before the active copy is out
     await this.printing;
@@ -190,8 +195,9 @@ class PrintEngine {
     if (isCancelled) return;
     if (job.printed === job.copies) job.settle();
     else if (job.pauseEvery && job.printed % job.pauseEvery === 0) this._pause();
-    else if (!this.copies.isSlow) await new Promise(setImmediate); // so that ~JA can stop many copies
     this._saveWaiting();
+    // So that ~JA, others and a stop have their turn
+    if (!this.copies.isSlow && this.state === STATES.ready) await new Promise(setImmediate);
   }
 
   // A label came out of the printer. One that could not be rendered needs no paper.

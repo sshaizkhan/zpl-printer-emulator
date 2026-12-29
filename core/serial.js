@@ -34,9 +34,9 @@ function firstSerial(parameters, indicator) {
 function advanceSerial(parameters, indicator, times) {
   const [value, step = '', zeros] = parameters.split(',');
   const increment = /^\s*([+-]?\d+)/.exec(step)?.[1] ?? '1';
-  // The last digits count, without leading zeros with the spaces before them. They keep their length, so 99 is
+  // The last digits count, at most 12, without leading zeros with the spaces before them. They keep their length, so 99 is
   // followed by 00.
-  const number = hasLeadingZeros(zeros) ? /\d+(?=\D*$)/ : / *\d+(?=\D*$)/;
+  const number = hasLeadingZeros(zeros) ? /\d{1,12}(?=\D*$)/ : / *\d{1,12}(?=\D*$)/;
   const { text, restore } = hideCodes(value || '1', indicator);
   const next = text.replace(number, (digits) => {
     const size = 10n ** BigInt(digits.length);

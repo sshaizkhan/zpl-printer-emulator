@@ -25,14 +25,19 @@ const isSpeed = isNullOr((value) => value > 0 && Number.isFinite(value));
 const isJob = (label) => isLabel(label) && isSpeed(label.media.speed);
 const isSettings = (value) => isObject(value) && Object.values(value).every(isSimple);
 
+const MEDIA = { printWidth: isDots, length: isDots, typeBefore: isNullOr(isText), paper: isNullOr(isText) };
+const isSaved = has({
+  ...MEDIA,
+  defaults: isDefaults,
+  values: (values) => isObject(values) && Object.values(values).every(isText),
+});
+
 const isMemory = has({
   media: isOptional(
     has({
-      printWidth: isDots,
-      length: isDots,
-      typeBefore: isNullOr(isText),
-      paper: isNullOr(isText),
+      ...MEDIA,
       defaults: isOptional(isDefaults),
+      saved: isNullOr(isSaved),
     })
   ),
   prefixes: isOptional(has({ current: arePrefixes, saved: arePrefixes })),
@@ -65,11 +70,12 @@ const EVENTS = {
 /** Why a recording cannot be replayed, or null. */
 function findRecordingProblem(recording) {
   if (!isObject(recording) || recording.format !== FORMAT) return 'This is not a recording of a printer';
-  const { version, redacted, duration, settings, memory, files, waiting, connections = [], events } = recording;
+  const { version, redacted, duration, time, settings, memory, files, waiting, connections = [], events } = recording;
   if (version !== VERSION) return `The recording has version ${version}, and only version ${VERSION} is supported`;
   if (redacted) return 'The recording has no label data, so it cannot be replayed. Record again with label data';
   const isComplete =
     isSettings(settings) &&
+    isOptional(Number.isFinite)(time) &&
     isOptional(isMemory)(memory) &&
     isList(files) &&
     Array.isArray(waiting) &&

@@ -98,7 +98,7 @@ class Dispatcher {
       events.trace('command', { job, command: command.trim(), answered: false });
       return '';
     }
-    if (command === '~JA') engine.cancel();
+    if (command === '~JA' || command === '~JR') engine.cancel();
     if (wasPaused !== configs.zplPrinterPaused) events.configChanged();
     events.tell({ command: command.trim(), ...result }, job);
     return result.response || '';
@@ -130,7 +130,8 @@ class Dispatcher {
     for (const message of errors) events.error(new Error(message), received);
     for (const message of messages) events.tell(message, received);
     const { media, changes, warnings } = this.commands.media.read(zpl ?? '');
-    const parts = partsOf(zpl, graphics);
+    const fonts = this.storage.fontFilesOf(addDefaults('^XA', media.defaults)); // of earlier labels
+    const parts = partsOf(zpl, [...new Set([...graphics, ...fonts])]);
     const labels = images.map((image) => this._storeImage(image, parts, media, received));
     if (prints) {
       for (const warning of warnings) events.tell(warning, received);

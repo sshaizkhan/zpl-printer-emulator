@@ -27,9 +27,12 @@ function listen(server, { host, port }) {
   });
 }
 
-function httpResponse(status, body) {
+// isLast: whether the connection is closed after it. Clients that keep connections must be told
+function httpResponse(status, body, isLast) {
   const json = JSON.stringify(body);
-  return `HTTP/1.1 ${status}\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}`;
+  const headers = ['Content-Type: application/json', `Content-Length: ${Buffer.byteLength(json)}`];
+  if (isLast) headers.push('Connection: close');
+  return `HTTP/1.1 ${status}\r\n${headers.join('\r\n')}\r\n\r\n${json}`;
 }
 
 /**
@@ -112,6 +115,11 @@ class TcpServer {
     return { error: error.message, isOff: errorBefore?.message };
   }
 
+  /** Handle what is complete of the received data now, without waiting for a silence or tcpDelay. */
+  flush() {
+    this.intake.flush();
+  }
+
   /** Also discards what was received and not handled yet. */
   stop() {
     if (!this.server) return;
@@ -154,36 +162,42 @@ class TcpServer {
     this.events.emit('started');
   }
 
-  async _handle({ sock, number: connection }, data, isKept) {
+  async _handle(client, data, isKept) {
     const { configs, events } = this;
+    const { sock, number: connection } = client;
     const job = this.nextJob();
     events.trace('job', { job, connection, bytes: data.length });
     // The client can be gone by now
     const reply = (response, { end = false } = {}) => {
-      const answer = Buffer.from(response);
-      const details = { job, connection, bytes: answer.length };
+      const bytes = Buffer.from(response);
+      const details = { job, connection, bytes: bytes.length };
       let result = 'sending';
       if (isTruthy(configs.tcpNoReply)) result = 'suppressed';
       else if (!sock.writable) result = 'not connected';
-      events.trace('reply', { ...details, data: answer, result });
+      events.trace('reply', { ...details, data: bytes, result });
       if (result !== 'sending') return;
       const done = (err) => events.trace('reply-sent', { ...details, ...(err && { error: err.message }) });
-      if (end) sock.end(answer, done);
-      else sock.write(answer, done);
+      if (end) sock.end(bytes, done);
+      else sock.write(bytes, done);
+    };
+
+    const answer = (status, message, isLast) => {
+      const body = { success: !message, message };
+      reply(httpResponse(status, body, isLast), { end: isLast });
     };
 
     // Labels can also be sent as the body of an HTTP POST
     const post = readPost(data);
-    if (post && !post.isComplete) {
-      const answer = { success: false, message: 'The body has not arrived completely' };
-      reply(httpResponse('400 Bad Request', answer), { end: true });
+    if (post?.problem) {
+      answer('400 Bad Request', post.problem, true);
       return;
     }
-    if (post) reply(httpResponse('200 OK', { success: true }), { end: true });
-    else if (['Host:', 'Connection: keep-alive', 'HTTP'].every((text) => data.includes(text))) {
+    if (post) {
+      if (!isKept) client.stop(); // another one could not be answered any more
+      answer('200 OK', undefined, post.isLast || !isKept);
+    } else if (['Host:', 'Connection: keep-alive', 'HTTP'].every((text) => data.includes(text))) {
       events.emit('rejected');
-      const answer = { success: false, message: 'Ajax call could not be handled' };
-      reply(httpResponse('500 Internal Server Error', answer), { end: true });
+      answer('500 Internal Server Error', 'Ajax call could not be handled', true);
       return;
     }
 

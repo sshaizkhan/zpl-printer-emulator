@@ -96,6 +96,12 @@ class Connection {
     intake.release(this);
   }
 
+  /** Pass on what has arrived, without waiting for a silence. */
+  flush() {
+    this.stopTimer();
+    if (this.receivedBytes) this._pass();
+  }
+
   /** All its data is handled. */
   finish() {
     if (this.isEnded) this.sock.end();
