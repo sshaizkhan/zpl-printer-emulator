@@ -476,7 +476,7 @@ All three commands stay for later labels, until other ZPL changes them, the size
 
 `^LH`, `^LS`, `^PO`, `^PM`, `^LR`, `^CI`, `^FW`, `^CF`, `^BY`, `^CW` and `^PW` also count for the labels after them, as on a printer. What a label needs of them, and does not set itself, is written into its `zpl`: after `^XA^LH50,40^XZ`, the next one starts with `^XA^LH50,40`. A `^BY` that no barcode of the label uses is left out, for example.
 
-- `^JUS` saves these settings, the length, the speed and the print mode. `^JUR` goes back to what was saved, and `^JUF` to the start.
+- `^JUS` saves these settings, the length, the speed and the print mode. `^JUR` goes back to what was saved, and `^JUF` to the start. Each counts at its place in the label, so what comes after `^JUS` is not saved.
 - `~JR` resets the printer: it goes back to what was saved, or to the start, cancels the waiting labels and deletes the files on `R:`. Faults and a pause stay.
 - All of it is lost when the emulator is restarted, also what was saved.
 
