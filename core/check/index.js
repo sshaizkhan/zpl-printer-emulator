@@ -194,7 +194,7 @@ function checkField({ tokens, hasContent, closed }, state, report) {
 
 // What the printer does with a complete label: tokens are its commands from ^XA to ^XZ
 async function checkLabel(tokens, sent, { storage, media, configs }, report) {
-  const { zpl, graphics, images, errors } = storage.process(sent);
+  const { zpl, graphics, images, errors } = storage.process(sent, media.defaults.CI);
   const recalls = tokens.filter(({ code }) => RECALLS.test(code ?? ''));
   // Each is looked for in the whole label, so only as many as can be told
   for (const error of errors.slice(0, MAX_PROBLEMS)) {

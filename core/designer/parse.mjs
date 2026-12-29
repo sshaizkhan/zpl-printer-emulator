@@ -124,8 +124,18 @@ export const barcodeOf = (field) => field.tokens.findLast(({ code }) => BARCODE.
 export const correctionOf = (field) =>
   (QR_PREFIX.exec(dataOf(field))?.[1] || parametersOf(field.tokens, 'BQ')[3] || 'Q').toUpperCase();
 
+// The numbered fields before one with ^FE, which can have their data in its own. Without a position they print nothing
+function sourcesOf({ tokens }, setup, fields) {
+  if (![...setup, ...tokens].some(({ code }) => code === 'FE')) return [];
+  const sources = fields.filter(({ slot }) => slot && !slot.isOpen);
+  return sources.flatMap((source) => [
+    ...source.tokens.filter(({ code }) => /^F[HN]$/.test(code) || DATA.test(code)).map(({ text }) => text),
+    '^FS',
+  ]);
+}
+
 // The ZPL that prints one field on its own. What is white or reversed is black here, the canvas colors it.
-function pieceOf(field, setup, stored) {
+function pieceOf(field, setup, stored, fields) {
   const isBarcode = field.kind === 'barcode';
   const before = setup.filter(({ code }) => code !== 'LR' && (isBarcode || code !== 'BY')).map(({ text }) => text);
   const commands = field.tokens
@@ -143,7 +153,7 @@ function pieceOf(field, setup, stored) {
         : field.tokens.some((token) => RECALLS.test(token.code))
     )
     .map(({ text }) => `${text}\n`);
-  return [...files, '^XA', ...before, ...commands, '^FS^XZ'].join('');
+  return [...files, '^XA', ...sourcesOf(field, setup, fields), ...before, ...commands, '^FS^XZ'].join('');
 }
 
 /**
@@ -198,10 +208,10 @@ export function parse(zpl, { density = 8 } = {}) {
         group: tokens.map(groupIn).findLast(Boolean) ?? null,
         slot: slotOf(tokens),
       };
-      field.zpl = pieceOf(field, before, stored);
+      field.zpl = pieceOf(field, before, stored, label.fields);
       label.fields.push(field);
     }
-    setup.push(...group.filter(({ code }) => SETUP.test(code)));
+    setup.push(...group.filter(({ code }) => SETUP.test(code) && code !== 'FE')); // ^FE counts for one field
     group = [];
   };
 

@@ -713,6 +713,17 @@ test('values of variables are printed as they are', async () => {
   for (const part of ['^FO1', '^FO9', 'end']) assert.equal(toOriginal(text.indexOf(part)), zpl.indexOf(part), part);
 });
 
+test('a field with ^FE is drawn with the data of the fields before it', async () => {
+  const zpl = '^XA^FO9,9^FN1^FDab^FS^FO9,50^FN2^FH^FDX_5E^FS^FE#^FO50,150^BY2^BCN,60^FD#1#-#2#^FS^FO9,90^FD#1#^FS^XZ';
+  const pieces = await printer.draw(
+    fieldsOf(zpl).map((field) => field.zpl),
+    PAPER
+  );
+  assert.deepEqual(pieces[2], await print('^XA^FO50,150^BY2^BCN,60^FH^FDab-X_5E^FS^XZ'));
+  assert.deepEqual(pieces[0], await print('^XA^FO9,9^FDab^FS^XZ'));
+  assert.deepEqual(pieces[3], await print('^XA^FO9,90^FD#1#^FS^XZ')); // it only counts for one field
+});
+
 test('names of variables are not read or written as codes of ^FH', () => {
   const [zpl, field] = only('^FH^FD{{lot_20}}_5E^FS');
   assert.equal(edit.readContent(field), '{{lot_20}}^');
