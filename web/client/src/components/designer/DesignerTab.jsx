@@ -146,8 +146,7 @@ export default function DesignerTab() {
     const finish = needsFormat ? withFormat : (text) => text;
     const boxes = items.map(({ box }) => box);
     const position = at ?? freePosition(boxes, size, mm);
-    const text = `^FO${position.x},${position.y}${commands}`;
-    setZpl(finish(edit.addField(base, label, text)), { selection: [fields.length] });
+    setZpl(finish(edit.addField(base, label, commands, position)), { selection: [fields.length] });
   };
   const add = (id, at) => {
     const element = findElement(id);

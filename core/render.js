@@ -7,6 +7,7 @@ const { limitFonts } = require('./fonts');
 const { decodeImages, findDamage } = require('./image-data');
 const { readLabelize } = require('./labelize');
 const { completeRetail } = require('./retail-digits');
+const { printSerials } = require('./serial');
 const { placeFields } = require('./typeset');
 const { MAX_INCHES, inchesToDots, labelSize } = require('./units');
 const { shortenUpcE } = require('./upc-e');
@@ -43,7 +44,7 @@ function forLabelize(zpl) {
 async function renderOffline(sent, { density }, { width, height }, format) {
   const damage = findDamage(sent);
   if (damage) throw new Error(damage);
-  const zpl = completeRetail(decodeImages(sent));
+  const zpl = completeRetail(printSerials(decodeImages(sent)));
   const labelize = await loadLabelize();
   const dpmm = parseInt(density, 10);
   const mm = (inches) => Math.max(1, inchesToDots(inches, dpmm)) / dpmm;

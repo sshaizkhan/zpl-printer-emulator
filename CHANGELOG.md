@@ -10,6 +10,10 @@
 - What a printer receives over TCP is only read when it is its turn, in [parts of the code that each do one thing](docs/architecture.md#from-a-connection-to-the-dispatcher). `maxPendingBytes` counts for what is on the way and for the labels that wait separately, and a label that does not fit is refused after the silence that ends a job. Only a connection that sends more than the limit and 1024 bytes is reset at once.
 
 ### Fixed
+- `^A` without a height, such as `^A0N`, has the size of the last `^CF`, as Zebra describes it. It was printed 9 dots high.
+- `^FR` counts for a graphic also when it comes after it in the field, as it does for texts.
+- The codes of `^FH` in a serial number (`^SN`) are printed as characters, and counting starts from those. In the designer, a counter can have commas, `^` and `~`, which it left out.
+- New elements in the designer are where they were put, also when the label has a `^LH`.
 - A label that a full printer refused could still change the print mode, and so print a label that waits for the start signal of an applicator. It changes nothing any more: no settings, no [prefixes](docs/api.md#prefixes), and no files on the drives. A `^CT` in it could make the next `~JA` do nothing, and an `^ID` or `^IS` in it deleted or stored files for good. `~JA`, `~PP` and `~PS` in it still count, [like on a printer](docs/api.md#a-full-printer).
 - With `tcpDelay`, a full printer reset the connection when `~JA` and a new label came together, and lost both. The label now waits until the `~JA` has made room, and keeps its place before what other connections send later.
 - Commands such as `~HS` of one client no longer take the room of a label of another one when the printer is almost full. `full` in `/api/status` and `~HS` do not count them either.

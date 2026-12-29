@@ -14,11 +14,36 @@ const BITMAP_FONTS = {
 const LARGEST = 10;
 const WIDTH_OF_B = 11; // Labelize multiplies the width of font B by this instead of 7
 
+const isGiven = (value) => value !== undefined;
+/** The dots in the unit of ^MU, or undefined for another parameter. */
+const unitOf = (parameter, dpmm) => ({ D: 1, M: dpmm, I: dpmm * 25.4 })[parameter.trim().toUpperCase()];
+
+/** Gives ^A without a size the last one of ^CF, except for fonts P to V, which only have one size. */
+function completeSizes(zpl, dpmm) {
+  let unit = 1; // dots
+  let usual; // the height and the width of ^CF in dots, 0 for one that is not given
+  return zpl.replace(/\^(MU|CF|A[A-OW-Z\d@])([^^~]*)/gi, (command, code, parameters) => {
+    const [first, high, wide, ...others] = parameters.split(',');
+    if (code.toUpperCase() === 'MU') {
+      unit = unitOf(first, dpmm) ?? unit;
+      return command;
+    }
+    const size = [high, wide].map((value) => parseFloat(value) * unit || 0);
+    if (size.some(Boolean)) {
+      if (code.toUpperCase() === 'CF') usual = size;
+      return command;
+    }
+    if (!usual || code.toUpperCase() === 'CF') return command;
+    return [`^${code}${first}`, ...usual.map((value) => (value ? value / unit : '')), ...others].join();
+  });
+}
+
 /**
  * Gives bitmap fonts a size that a printer has, and font D the letters of font C, which are the same on a printer.
  * A font from a file that is not stored is replaced by font A.
  */
-function limitFonts(zpl, dpmm) {
+function limitFonts(sent, dpmm) {
+  const zpl = completeSizes(sent, dpmm);
   const hasFiles = /~D[BTUY]/i.test(zpl);
   const renamed = new Set([...zpl.matchAll(/\^CW\s*([A-Z\d])/gi)].map(([, letter]) => letter.toUpperCase()));
   let unit = 1; // dots
@@ -28,7 +53,7 @@ function limitFonts(zpl, dpmm) {
     const name = code.toUpperCase();
     const [first, high, wide, ...others] = parameters.split(',');
     if (name === 'MU') {
-      unit = { D: 1, M: dpmm, I: dpmm * 25.4 }[first.trim().toUpperCase()] ?? unit;
+      unit = unitOf(first, dpmm) ?? unit;
       return command;
     }
     const isUsual = name === 'CF';
@@ -48,7 +73,5 @@ function limitFonts(zpl, dpmm) {
     return [start, (height * size[0]) / unit, (width * widthOfOne) / unit, ...others].join();
   });
 }
-
-const isGiven = (value) => value !== undefined;
 
 module.exports = { limitFonts };

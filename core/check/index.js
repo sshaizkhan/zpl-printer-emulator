@@ -1,6 +1,6 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
 const { serialCharacters } = require('../copies');
-const { decodeHex } = require('../fields');
+const { decodeHex } = require('../hex');
 const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
 const { COMMANDS, describeCommands, NUMBER, PARAMETERS, isKnown } = require('./commands');

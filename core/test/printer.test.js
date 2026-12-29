@@ -411,6 +411,29 @@ test('^SF counts through the characters of its mask', async () => {
   }
 });
 
+test('^SN counts from the characters that ^FH writes', async () => {
+  for (const [codes, characters] of [
+    ['^FH^SNA_41_42,1,N', '^SNAAB,1,N'],
+    ['^FH^SNA_30_39,1,N', '^SNA09,1,N'],
+    ['^FH^SNA_30_39,1,Y', '^SNA09,1,Y'],
+    ['^FH$^SN9$2B$C3$A9,2,N', '^CI28^SN9+é,2,N'], // the digits of codes do not count
+    ['^BCN,40^FH^SN_31_39,1,N', '^BCN,40^SN19,1,N'],
+  ]) {
+    const [one, other] = await Promise.all(
+      [codes, characters].map(async (field) => {
+        const printer = createPrinter({ width: '2', height: '1' });
+        await printer.receive(`^XA^FO9,9^A0,30${field}^FS^PQ3^XZ`);
+        const labels = printer.log.filter(([event]) => event === 'label');
+        assert.equal(labels.length, 3);
+        return labels.map(([, { image, zpl }]) => [image.toString('base64'), fields(zpl)[0].data]);
+      })
+    );
+    assert.deepEqual(one, other, codes);
+  }
+  const [comma] = fields('^XA^FO9,9^FH^SN1_2C000,1,Y^FS^XZ');
+  assert.equal(comma.data, '1,000');
+});
+
 test('^SF counts per serial number of ^PQ, only in its own field', async () => {
   const printer = createPrinter();
   await printer.receive('^XA^FO9,9^FD08^SFdd,1^FS^FO9,90^FD08^FS^SN08,1,Y^FS^PQ4,0,2^XZ');

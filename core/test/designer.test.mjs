@@ -135,7 +135,7 @@ test('changes leave the rest of the ZPL as it is', () => {
     ['two', 'one', 'three']
   );
   assert.equal(edit.reorderField(LABEL, label, first, -1), LABEL);
-  const added = edit.addField(LABEL, label, '^FO1,1^FDx^FS');
+  const added = edit.addField(LABEL, label, '^FDx^FS', { x: 1, y: 1 });
   assert.equal(added, LABEL.replace('^XZ', '^FO1,1^FDx^FS\n^XZ'));
   assert.equal(edit.copyField(second), '^BY3^FO5,6^BCN,50^FDtwo^FS');
 });
@@ -683,7 +683,7 @@ const print = async (zpl) => (await printer.draw([zpl], PAPER))[0];
 const dataIn = (zpl) => fieldsIn(zpl).map(({ data }) => data);
 
 test('values of variables are printed as they are', async () => {
-  const values = { sku: 'AB_12C', code: '1^2~3', mark: '\\5E' };
+  const values = { total: '1,000', sku: 'AB_12C', code: '1^2~3', mark: '\\5E' };
   for (const [commands, printed] of [
     ['^FD{{sku}}^FS', 'AB_12C'],
     ['^FD{{sku}} _5E {{code}}^FS', 'AB_12C _5E 1^2~3'], // the ^FH must not change what is there
@@ -694,11 +694,14 @@ test('values of variables are printed as they are', async () => {
     ['^BQN,2,5^FDQA,{{code}}^FS', '1^2~3'],
     ['^FD{{code}} {{not_20}}^FS', '1^2~3 {{not_20}}'], // without a value, its name stays
     ['^SN{{sku}},1,Y^FS', 'AB_12C'],
+    ['^SN{{code}},1,Y^FS', '1^2~3'],
+    ['^SN_{{total}},1,Y^FS', '_1,000'],
+    ['^FH#^SN{{total}},1,Y^FS', '1,000'],
   ]) {
     const zpl = `^XA^FO20,20${commands}^XZ`;
     assert.deepEqual(dataIn(fillIn(zpl, values)), [printed], commands);
   }
-  assert.equal(fillIn('^SN{{n}},5,Y^FS', { n: '1,000' }), '^SN1000,5,Y^FS');
+  assert.equal(fillIn('^SN{{n}},5,Y^FS', { n: '1,000' }), '^FH^SN1_2C000,5,Y^FS');
   assert.equal(fillIn('^FXa {{n}}^FS^GB{{n}},5^FS', { n: '~1' }), '^FXa  1^FS^GB 1,5^FS');
   assert.equal(fillIn('^FB90,2^FD{{n}}^FS^FD{{n}}^FS', { n: 'a\r\nb' }), '^FB90,2^FDa\\&b^FS^FDa b^FS');
 
@@ -831,8 +834,20 @@ test('lengths are read and written in the unit of the label', async () => {
   assert.deepEqual([inside.x, property(inside, 'width').get(inside)], [40, 160]);
 
   const zpl = '^XA^MUM^FO5,5^A0N,8^FDmm^FS^XZ';
-  const added = edit.addField(zpl, parse(zpl)[0], '^FO36,40^A0N,40^FDText^FS');
+  const added = edit.addField(zpl, parse(zpl)[0], '^A0N,40^FDText^FS', { x: 36, y: 40 });
   assert.equal(added, zpl.replace('^XZ', '\n^MUD^FO36,40^A0N,40^FDText^FS^MUM\n^XZ'));
+});
+
+test('a new field is where it was put, with any label home', () => {
+  const placesOf = (zpl, at) => {
+    const next = edit.addField(zpl, parse(zpl).at(-1), '^GB9,9^FS', at);
+    const label = parse(next).at(-1);
+    return [label.fields.at(-1).tokens.find(({ code }) => code === 'FO').parameters, label.settings.MU[0]];
+  };
+  assert.deepEqual(placesOf('^XA^LH30,20^XZ', { x: 40, y: 50 }), ['10,30', 'D']);
+  assert.deepEqual(placesOf('^XA^LH30,20^XZ', { x: 5, y: 50 }), ['0,30', 'D']); // never outside of the label
+  assert.deepEqual(placesOf('^XA^LH30,20^XZ^XA^XZ', { x: 40, y: 50 }), ['10,30', 'D']);
+  assert.deepEqual(placesOf('^XA^MUM^LH5,5^XZ', { x: 50, y: 60 }), ['10,20', 'M']);
 });
 
 test('any number of dots can be written in any unit', () => {
@@ -910,7 +925,7 @@ test('the error correction of a QR code changes nothing else', () => {
 
 test('properties write what the command has', async () => {
   const ids = (commands) => propertiesOf(only(commands)[1]).map(({ id }) => id);
-  assert.equal(change('^SN0001,5,Y^FS', 'content', '1,000'), '^SN1000,5,Y^FS');
+  assert.equal(change('^SN0001,5,Y^FS', 'content', '1,000'), '^FH^SN1_2C000,5,Y^FS');
   assert.equal(ids('^BD4^FDtext^FS').includes('rotation'), false);
   assert.equal(ids('^BQN,2,5^FDQA,a^FS').includes('rotation'), false);
   const [zpl, field] = only('^BD4^FDtext^FS');

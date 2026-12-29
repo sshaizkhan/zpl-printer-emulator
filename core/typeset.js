@@ -10,6 +10,7 @@ const SMALLEST = { GB: 1, GC: 3, GD: 3, GE: 3 }; // dots
 const SETUP = '\\^(MU|LH|FW|BY|CF|CI|CW|FE|PA)([^^~]*)';
 const FIELD = '\\^(F[OT])([^^~]*)([^^]*(?:\\^(?!FS|FO|FT|XZ)[^^]*)*)'; // without the ^FS that ends it
 const COMES_AFTER = /^(?:A@?|B[^Y]|F[BCHPR]|TB)$/; // commands that can be before ^FO, but here only after it
+const GRAPHIC = /^\^(?:G[BCDEF]|XG|IM)$/;
 const BARCODE = /\^B([^Y])([^^~]*)/i;
 // The parameter of a barcode that prints its text
 const TEXT_PARAMETER = {
@@ -69,18 +70,29 @@ function widthOfImage(kind, values, files) {
   return 0;
 }
 
-/** Moves ^FO and ^FT to the start of their fields. */
+// ^FR counts for its whole field. Labelize only reverses the graphics after it.
+function moveReversal(tokens) {
+  const graphic = tokens.findIndex(({ name }) => GRAPHIC.test(name));
+  const reversal = graphic < 0 ? -1 : tokens.findIndex(({ name }, i) => i > graphic && name === '^FR');
+  if (reversal < 0) return tokens;
+  const others = tokens.filter((_, i) => i !== reversal);
+  return [...others.slice(0, graphic), tokens[reversal], ...others.slice(graphic)];
+}
+
+/** Moves ^FO and ^FT to the start of their fields, and ^FR before their graphics. */
 function movePositions(zpl) {
   const isPosition = ({ name }) => name === '^FO' || name === '^FT';
   const others = (tokens) => tokens.filter((token) => !isPosition(token));
-  const fields = groupFields(tokenize(zpl)).map((tokens) => {
-    const start = tokens.findIndex(({ code }) => COMES_AFTER.test(code));
-    const position = tokens.findLast(isPosition);
-    const between = start < 0 ? [] : tokens.slice(start, tokens.indexOf(position) + 1);
-    // These change what the position means
-    if (!between.length || between.some(({ code }) => /^(?:MU|LH|FW)$/.test(code))) return tokens;
-    return [...others(tokens.slice(0, start)), position, ...others(tokens.slice(start))];
-  });
+  const fields = groupFields(tokenize(zpl))
+    .map(moveReversal)
+    .map((tokens) => {
+      const start = tokens.findIndex(({ code }) => COMES_AFTER.test(code));
+      const position = tokens.findLast(isPosition);
+      const between = start < 0 ? [] : tokens.slice(start, tokens.indexOf(position) + 1);
+      // These change what the position means
+      if (!between.length || between.some(({ code }) => /^(?:MU|LH|FW)$/.test(code))) return tokens;
+      return [...others(tokens.slice(0, start)), position, ...others(tokens.slice(start))];
+    });
   const texts = fields.flat().map(({ text }) => text);
   return texts.join('');
 }
