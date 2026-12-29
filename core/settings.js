@@ -12,11 +12,11 @@ const LIMITS = {
 };
 const UNIT_NAMES = { 1: 'inches', 2: 'cm', 3: 'mm', 4: 'pixels' };
 
-const OLD_NAMES = { hqesRibbonNearEnd: 'hqesNeedToCalibrateMedia' };
+const OLD_NAMES = new Map([['hqesRibbonNearEnd', 'hqesNeedToCalibrateMedia']]);
 
 /** Settings of an older version, or of a client that was made for it, with the names of today. */
 const withNewNames = (settings) =>
-  Object.fromEntries(Object.entries(settings).map(([key, value]) => [OLD_NAMES[key] ?? key, value]));
+  Object.fromEntries(Object.entries(settings).map(([key, value]) => [OLD_NAMES.get(key) ?? key, value]));
 
 // A rule says what a value must be, and reads it: undefined if it is something else. Settings also come as text.
 const isText = (value) => typeof value === 'string' || typeof value === 'number';

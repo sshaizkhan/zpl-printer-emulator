@@ -205,6 +205,7 @@ test('a setting that is not valid is refused with its reason, and changes nothin
     [{ zplPaperout: true }, /^There is no setting "zplPaperout", only "zplPaperOut"$/],
     [{ size_from_zpl: true }, /^There is no setting "size_from_zpl", only "sizeFromZpl"$/],
     [{ paperOut: undefined, colour: 'red' }, /^There is no setting "paperOut"$/],
+    [{ constructor: 1 }, /^There is no setting "constructor"$/],
     [{ port: 0 }, /^port must be a whole number between 1 and 65535/],
     [{ profile: 'none' }, /^There is no profile none$/],
   ]) {
