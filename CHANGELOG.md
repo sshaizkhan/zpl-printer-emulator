@@ -162,6 +162,9 @@
 - VS Code: "Save PNG" saves up to 500 labels, and not only 50. It tells which labels cannot be printed, and the others keep their numbers.
 - A misspelled [setting](docs/api.md#settings), such as `zplPaperout`, is refused with its name, and so is an empty name of a printer. The answer was `success`, and nothing had changed.
 - The warning "Need to Calibrate Media" of `~HQES` is set with `hqesNeedToCalibrateMedia`. Its name was `hqesRibbonNearEnd`, which still works, but has nothing to do with the ribbon.
+- `^JUS`, `^JUR` and `^JUF` count at their place in a label: what comes after `^JUS` is not saved, and what comes before `^JUR` is lost.
+- The Docker image gets healthy with an empty `PORT` too.
+- JavaScript client: a timeout can have a fraction, and an address without `http://` is refused with a message that says so. Both told that the emulator cannot be reached.
 
 ## 6.16.0
 
