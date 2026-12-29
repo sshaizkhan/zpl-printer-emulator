@@ -27,21 +27,22 @@ class Report {
 
   add(severity, { name, ...token }, message) {
     const [start, end] = [this.toOriginal(token.start), this.toOriginal(token.end)];
-    const before = this.text.slice(0, start);
-    this.problems.push({
-      severity,
-      message,
-      command: name ?? null,
-      line: before.split('\n').length,
-      column: start - before.lastIndexOf('\n'),
-      start,
-      end,
-    });
+    this.problems.push({ severity, message, command: name ?? null, start, end });
   }
 
   /** The first problems, with their lines and columns. Each line break is only passed once. */
   get sorted() {
-    return this.problems.sort((a, b) => a.start - b.start).slice(0, MAX_PROBLEMS);
+    const first = this.problems.sort((a, b) => a.start - b.start).slice(0, MAX_PROBLEMS);
+    const findBreak = (from) => (this.text.indexOf('\n', from) + 1 || Infinity) - 1;
+    let [line, lineStart, lineEnd] = [1, 0, findBreak(0)];
+    return first.map(({ start, end, ...problem }) => {
+      while (lineEnd < start) {
+        line++;
+        lineStart = lineEnd + 1;
+        lineEnd = findBreak(lineStart);
+      }
+      return { ...problem, line, column: start - lineStart + 1, start, end };
+    });
   }
 }
 
@@ -193,7 +194,8 @@ function checkField({ tokens, hasContent, closed }, state, report) {
 async function checkLabel(tokens, sent, { storage, media, configs }, report) {
   const { zpl, graphics, images, errors } = storage.process(sent);
   const recalls = tokens.filter(({ code }) => RECALLS.test(code ?? ''));
-  for (const error of errors) {
+  // Each is looked for in the whole label, so only as many as can be told
+  for (const error of errors.slice(0, MAX_PROBLEMS)) {
     const named = recalls.find(({ parameters }) => {
       const file = parameters.split(',')[0].trim().toUpperCase().replace(/^.:/, '');
       return file && error.toUpperCase().includes(file);
@@ -201,8 +203,8 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
     report.add('error', named ?? recalls[0] ?? tokens[0], error);
   }
 
-  for (const { key, file } of storage.fontsOf(zpl ?? '')) {
-    if (file) continue;
+  const missing = storage.fontsOf(zpl ?? '').filter(({ file }) => !file);
+  for (const { key } of missing.slice(0, MAX_PROBLEMS)) {
     const name = key.replace(/^.:/, '');
     const token = tokens.find(({ code, text }) => /^(?:A@|CW)$/.test(code ?? '') && text.toUpperCase().includes(name));
     report.add(

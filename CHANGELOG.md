@@ -110,6 +110,7 @@
 - The check knows `^LS` and `^LT`, also from an earlier label, and the conversion of `^MU`, such as `^MUd,150,300`. It accepts `^MUd,600,600`, which switches that off.
 - `x` and `y` in `fields` are in dots, also with `^MUM` and `^MUI`.
 - The check warns when a UPC-E is that of another product, because its manufacturer cannot have the product number, when mode U of `^BC` does not have 19 digits, and when `^GS` has no letter from A to E.
+- Checking ZPL with thousands of mistakes no longer takes long.
 
 ## 6.16.0
 

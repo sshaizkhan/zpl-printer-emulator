@@ -196,6 +196,20 @@ test('no failure of the renderer stops the check', async (t) => {
   }
 });
 
+test('thousands of problems take no longer than their number', async () => {
+  const many = '^F010,10\n'.repeat(40000);
+  const names = Array.from({ length: 10000 }, (_, i) => `^FO9,9^XGR:A${i}.GRF^FS`).join('');
+  const start = performance.now();
+  const problems = await createPrinter().check(many);
+  assert.deepEqual(
+    problems.map(({ line, column, start: from }) => [line, column, from]),
+    Array.from({ length: 100 }, (_, i) => [i + 1, 1, i * 9])
+  );
+  assert.equal((await createPrinter().check('^'.repeat(200000))).length, 100);
+  assert.equal((await createPrinter().check(inLabel(names))).length, 100);
+  assert.ok(performance.now() - start < 5000);
+});
+
 test('a PDF417 that is too small for its data is found', async () => {
   const text = 'A long text that does not fit. '.repeat(8);
   const barcode = (parameters, data = text) => `^FO9,9^B7N,2${parameters}^FD${data}^FS`;
