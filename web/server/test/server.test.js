@@ -735,3 +735,24 @@ test('a client may give up while it waits for a label', async () => {
   await assert.rejects(fetch(`${base}/api/labels/wait?text=never`, { signal: AbortSignal.timeout(100) }), /timeout/);
   assert.equal((await api('GET', '/api/labels')).status, 200);
 });
+
+test('names that a request does not know are refused', async () => {
+  const requests = [
+    ['GET', '/labels?txt=B'],
+    ['GET', '/labels/wait?txt=B&timeout=100'],
+    ['GET', '/diagnostics?since=1'],
+    ['POST', '/roll', { label: 2 }],
+    ['POST', '/label-taken', { label: 'x' }],
+    ['POST', '/diagnostics', { date: true }],
+    ['POST', '/recording', { redacted: false }],
+    ['POST', '/replay?ignored=image', {}],
+    ['POST', '/printers', { title: 'x' }],
+  ];
+  for (const [method, url, body] of requests) {
+    const answer = await api(method, `/api${url}`, body);
+    assert.equal(answer.status, 400, url);
+    assert.match(answer.body.error, /^There is no ".*" here, only /, url);
+  }
+  assert.equal((await api('POST', '/api/print?escape=true', '^XA^XZ', 'text/plain')).status, 400);
+  assert.equal((await api('GET', '/api/labels?text=B')).status, 200);
+});

@@ -50,4 +50,8 @@ class Capacity {
   }
 }
 
-module.exports = { CONTROL_BYTES, Capacity };
+/** What a client is told over HTTP. */
+const describeRefused = (labels) =>
+  `The printer is full, and has refused ${labels} ${labels === 1 ? 'label' : 'labels'}`;
+
+module.exports = { CONTROL_BYTES, Capacity, describeRefused };

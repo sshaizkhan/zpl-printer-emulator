@@ -1,5 +1,6 @@
 /** Listens for clients over TCP, and answers them. See connection.js and intake.js for what happens to their data. */
 const net = require('net');
+const { describeRefused } = require('./capacity');
 const { Connection } = require('./connection');
 const { isTruthy } = require('./faults');
 const { readPost } = require('./http-post');
@@ -38,7 +39,8 @@ function httpResponse(status, body, isLast) {
 /**
  * - capacity   see capacity.js
  * - prefixes   those of the printer, see prefixes.js
- * - receive    async (data, job, reply): handles a job, whose number nextJob() gives. Replies before it returns
+ * - receive    async (data, job, reply, { onRefused, onTooLarge }): handles a job, whose number nextJob() gives. Calls
+ *              these before it returns, see dispatcher.js
  * - events     see printer.js
  */
 class TcpServer {
@@ -197,10 +199,20 @@ class TcpServer {
 
     let response; // to the commands in a POST. It is part of the answer, because nothing may follow that
     const onResponse = post ? (bytes) => (response = bytes.toString()) : reply;
-    const printed = this.receive(post?.body ?? data, job, onResponse, () => this.intake.refuse());
+    let refused = 0;
+    const printed = this.receive(post?.body ?? data, job, onResponse, {
+      onRefused: (labels) => (refused = labels),
+      onTooLarge: () => this.intake.refuse(),
+    });
     if (post) {
       if (!isKept) client.stop(); // another one could not be answered any more
-      answer('200 OK', { success: true, response }, post.isLast || !isKept); // before the labels are printed
+      // Before the labels are printed
+      const isLast = post.isLast || !isKept;
+      if (!refused) answer('200 OK', { success: true, response }, isLast);
+      else {
+        const message = describeRefused(refused);
+        answer('507 Insufficient Storage', { success: false, message, refused, response }, isLast);
+      }
     }
     await printed;
     if (!isKept) sock.end();

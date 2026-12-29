@@ -14,6 +14,15 @@ const MAX_DOTS = 24000; // 1 m at 600 dpi
 
 const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64');
 
+// Tests would believe that a misspelled name counts
+function takeOnly(given, ...known) {
+  const unknown = Object.keys(given ?? {}).find((name) => !known.includes(name));
+  if (unknown !== undefined) {
+    throw new HttpError(400, `There is no ${JSON.stringify(unknown)} here, only ${known.join(', ')}`);
+  }
+  return given ?? {};
+}
+
 /** The ZPL that was sent as text/plain, as a Buffer because it can have binary images. */
 function requireZpl(body) {
   if (!Buffer.isBuffer(body) || !body.toString('latin1').trim()) {
@@ -40,6 +49,7 @@ function wholeNumber(query, name, fallback, min, max) {
 // Resolves as soon as enough labels match. Labels that were already printed count too, so
 // a test does not have to start waiting before it prints.
 function waitForLabels(printer, query, closed) {
+  const filter = takeOnly(query, 'text', 'barcode', 'count', 'timeout');
   const count = wholeNumber(query, 'count', 1, 1, MAX_LABELS);
   const timeout = wholeNumber(query, 'timeout', DEFAULT_WAIT_MS, 0, MAX_WAIT_MS);
 
@@ -51,12 +61,12 @@ function waitForLabels(printer, query, closed) {
       settle(value);
     };
     const check = () => {
-      const labels = printer.findLabels(query);
+      const labels = printer.findLabels(filter);
       if (labels.length >= count) finish(resolve, labels);
     };
     const onRemoved = () => finish(reject, new HttpError(404, 'Printer was removed'));
     const onTimeout = () => {
-      const found = printer.findLabels(query).length;
+      const found = printer.findLabels(filter).length;
       const message = `${found} of ${count} matching labels after ${timeout} ms`;
       const { labels, renderErrors, printStatus } = printer;
       finish(reject, new HttpError(408, message, { found, printed: labels.length, renderErrors, ...printStatus }));
@@ -71,7 +81,7 @@ function waitForLabels(printer, query, closed) {
 }
 
 function compareLabel(label, reference, query) {
-  const tolerance = Number(query.tolerance ?? 0);
+  const tolerance = Number(takeOnly(query, 'tolerance').tolerance ?? 0);
   if (!(tolerance >= 0 && tolerance <= 100)) {
     throw new HttpError(400, 'tolerance must be a percentage between 0 and 100');
   }
@@ -87,9 +97,10 @@ function compareLabel(label, reference, query) {
 }
 
 function replayRecording(recording, query) {
+  const { ignore: ignored } = takeOnly(query, 'ignore');
   const problem = findRecordingProblem(recording);
   if (problem) throw new HttpError(400, problem);
-  const ignore = query.ignore ? String(query.ignore).split(',') : [];
+  const ignore = ignored ? String(ignored).split(',') : [];
   if (!ignore.every((name) => IGNORABLE.includes(name))) {
     throw new HttpError(400, `ignore can have ${IGNORABLE.join(', ')}`);
   }
@@ -159,7 +170,7 @@ function createApi(printers, { labelaryUrl, login }) {
   api.post(
     '/printers',
     requireJson,
-    answer(async (req) => ({ success: true, printer: (await printers.add(req.body?.name)).settings }))
+    answer(async (req) => ({ success: true, printer: (await printers.add(takeOnly(req.body, 'name').name)).settings }))
   );
   api.delete(
     '/printers/:printerId',
@@ -188,11 +199,12 @@ function createApi(printers, { labelaryUrl, login }) {
 
   // What somebody does at a real printer
   postJson('/roll', (printer, { body }) => {
-    printer.refill(body?.labels, body?.left);
+    const { labels, left } = takeOnly(body, 'labels', 'left');
+    printer.refill(labels, left);
     return { success: true, ...printer.printStatus };
   });
   postJson('/label-taken', (printer, { body }) => {
-    printer.takeLabel(body?.labelId);
+    printer.takeLabel(takeOnly(body, 'labelId').labelId);
     return { success: true, ...printer.printStatus };
   });
   route('post', '/start-print', (printer) => {
@@ -211,10 +223,10 @@ function createApi(printers, { labelaryUrl, login }) {
   });
 
   route('get', '/diagnostics', (printer, { query }) =>
-    printer.diagnostics(wholeNumber(query, 'after', 0, 0, Number.MAX_SAFE_INTEGER))
+    printer.diagnostics(wholeNumber(takeOnly(query, 'after'), 'after', 0, 0, Number.MAX_SAFE_INTEGER))
   );
   postJson('/diagnostics', (printer, { body }) => {
-    printer.timeline.keepsData = body?.data === true;
+    printer.timeline.keepsData = takeOnly(body, 'data').data === true;
     return { success: true, data: printer.timeline.keepsData };
   });
   route('delete', '/diagnostics', (printer) => {
@@ -222,7 +234,7 @@ function createApi(printers, { labelaryUrl, login }) {
     return { success: true };
   });
   postJson('/recording', (printer, { body }) => {
-    printer.startRecording({ redacted: body?.data !== true });
+    printer.startRecording({ redacted: takeOnly(body, 'data').data !== true });
     return printer.recorder.summary;
   });
   route('get', '/recording', (printer) => printer.recording);
@@ -238,7 +250,7 @@ function createApi(printers, { labelaryUrl, login }) {
   );
 
   // ?escapes=true: the ZPL is copied from source code, with line breaks as \n
-  const escapesOf = ({ escapes }) => ({ escapes: escapes === 'true' });
+  const escapesOf = (query) => ({ escapes: takeOnly(query, 'escapes').escapes === 'true' });
   route('post', '/print', async (printer, { body, query }) => {
     const response = await printer.print(requireZpl(body), escapesOf(query));
     return { success: true, response, ...printer.printStatus };
@@ -264,7 +276,7 @@ function createApi(printers, { labelaryUrl, login }) {
     return { pieces: await printer.draw(zpl, { width, height }) };
   });
 
-  route('get', '/labels', (printer, { query }) => printer.findLabels(query));
+  route('get', '/labels', (printer, { query }) => printer.findLabels(takeOnly(query, 'text', 'barcode')));
   route('delete', '/labels', (printer) => ({ success: true, removed: printer.clearLabels() }));
   route('get', '/labels/wait', (printer, { query }, res) => {
     const closed = new AbortController();

@@ -67,8 +67,11 @@ printer.on('dropped', ({ client, bytes }) => console.log(`DROPPED: ${client} aft
 printer.on('disconnected', (client) => console.log(`DISCONNECTED: ${client}`));
 printer.on('command', ({ command, message }) => console.log(`COMMAND: ${command}${message ? `: ${message}` : ''}`));
 printer.on('render-error', (err) => console.error('NOT PRINTED:', err.message));
+let isHeld = false;
 printer.on('status', ({ waiting, heldBy }) => {
-  console.log(heldBy.length ? `HELD: ${waiting} label(s) waiting, ${describeFaults(heldBy)}` : 'PRINTING RESUMED');
+  if (heldBy.length) console.log(`HELD: ${waiting} label(s) waiting, ${describeFaults(heldBy)}`);
+  else if (isHeld) console.log('PRINTING RESUMED');
+  isHeld = heldBy.length > 0;
 });
 printer.on('saved', ({ fileName }) => console.log(`Label ${fileName} saved`));
 printer.on('save-error', (err) => console.error('Save error:', err.message));

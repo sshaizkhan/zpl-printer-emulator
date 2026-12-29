@@ -13,7 +13,7 @@ const PARTIAL_COMMAND = /(?<![\^~]C[CTD])[\^~](?:[A-Z]?|HQ[A-Z]?|C[CTD])$/i;
 // Set-Get-Do commands end with a space or a new line, and setvar and do have a value before that
 const PARTIAL_SGD =
   /!(?: |(?: U| U1\s*| U1\s+[A-Z]+\s*| U1\s+[A-Z]+\s+"[^"\r\n]*"?)|(?: U1\s+(?:setvar|do)\s+"[^"\r\n]*"[ \t]+(?:"[^"\r\n]*"?)?))?$/i;
-const BEFORE_SGD = /(?:^|\s|\^XZ|~C[CDT].|~[A-Z]{2,4})$/i; // what they can follow, apart from a download
+const BEFORE_SGD = /(?:^|\s|\^XZ|[\^~]C[CDT].|~[A-Z]{2,4}|[\^~](?!F[DVX])[A-Z]{2}[\w.,:-]*)$/i; // what they can follow, apart from a download
 const PARTIAL_CONTROL = /^(?:~[A-Z]?|![^^~]*)$/i; // the start of a CONTROL_COMMAND
 
 /** How long the commands from position on are, with one at the end that has not arrived completely. */
@@ -34,7 +34,7 @@ function completeEnd(zpl) {
   const sgd = PARTIAL_SGD.exec(zpl)?.index;
   const last = zpl.lastIndexOf('~');
   const [header, kind] = (last > zpl.lastIndexOf('^') && /^~D([GUY])[^,]*,?/i.exec(zpl.slice(last))) || [];
-  if (!kind) return command ?? (BEFORE_SGD.test(zpl.slice(0, sgd ?? 0).slice(-10)) ? sgd : undefined) ?? zpl.length;
+  if (!kind) return command ?? (BEFORE_SGD.test(zpl.slice(0, sgd ?? 0).slice(-20)) ? sgd : undefined) ?? zpl.length;
   const isWholeAt = (end) => isComplete(kind.toUpperCase(), zpl.slice(last + header.length, end));
   // An ! can also be part of the data
   return [sgd, zpl.length].find((end) => end && isWholeAt(end)) ?? last;

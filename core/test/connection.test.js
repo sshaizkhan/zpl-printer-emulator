@@ -345,3 +345,57 @@ test('a dropped connection is closed at once, also when printing is delayed', as
   assert.deepEqual(printer.printed, []);
   await until(() => printer.printed.length);
 });
+
+test('a client that never falls silent gets its labels and replies', async (t) => {
+  const printer = await startPrinter(t);
+  await printer.receive(label('first'));
+  printer.printed = [];
+  const sock = await connect(printer);
+  for (let i = 0; i < 40 && !(printer.printed.length && sock.reply); i++) {
+    sock.write(`${label(i)}~HI`);
+    await wait(40);
+  }
+  assert.ok(printer.printed.length > 0);
+  assert.match(sock.reply, /ZPL-EMULATOR/);
+  sock.destroy();
+});
+
+test('a job in Base64 is only read once it is complete, however long it takes', async (t) => {
+  const printer = await startPrinter(t);
+  const text = Buffer.from(label('slow')).toString('base64');
+  const sock = await connect(printer);
+  for (let i = 0; i < text.length; i += 4) {
+    sock.write(text.slice(i, i + 4));
+    await wait(40);
+  }
+  await until(() => printer.printed.length);
+  assert.deepEqual([printer.printed, printer.errors], [['slow'], []]);
+  sock.destroy();
+});
+
+test('a Set-Get-Do command can arrive in pieces after a command with parameters', async (t) => {
+  const printer = await startPrinter(t);
+  for (const before of ['^XZ', '~SD15', '^CD,', '^MMP']) {
+    const sock = await connect(printer);
+    sock.write(`${before}! U1 get`);
+    await wait(200);
+    sock.write('var "device.languages"\r\n');
+    await until(() => sock.reply);
+    assert.match(sock.reply, /zpl/, before);
+    sock.destroy();
+  }
+});
+
+test('an HTTP POST with a label that a full printer refuses is answered with 507', async (t) => {
+  const printer = await startPrinter(t, { zplPaperOut: true, maxWaitingLabels: 1 });
+  const answers = [];
+  for (const text of ['1', '2']) {
+    const sock = await connect(printer);
+    const body = label(text);
+    sock.write(`POST / HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: ${body.length}\r\n\r\n${body}`);
+    await once(sock, 'close');
+    answers.push(sock.reply);
+  }
+  assert.match(answers[0], /^HTTP\/1\.1 200 .*"success":true/s);
+  assert.match(answers[1], /^HTTP\/1\.1 507 .*"success":false.*has refused 1 label".*"refused":1/s);
+});

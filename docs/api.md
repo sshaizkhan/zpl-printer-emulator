@@ -60,6 +60,8 @@ The same actions are available for the first printer without its ID: `/api/confi
 
 Requests with JSON need the header `Content-Type: application/json`, or the answer is 400. Those that need no data, such as `roll`, work without a body.
 
+Names that a request does not know are refused with 400, in its JSON and after the `?`. Otherwise, a test with `?txt=Order` would find any label.
+
 Errors are JSON with the reason in `error`, such as `{ "error": "Printer not found" }`. `tcp/start` returns 409 when the port cannot be opened, and so does `config` when the printer is on and cannot listen at its new `host` and `port`. It then stays on at the old ones, and no setting is changed. Connections stay open too, and what they have sent is printed. A move to an address that works is like switching the printer off and on: it closes connections, and discards what it has received over TCP and not handled yet. `config` returns 400 when there is no such [setting](#settings), when one is not valid, such as `{"unit":"mm"}`, or when a label of this size cannot be printed. `error` tells what is possible, and no setting is changed.
 
 ## Send ZPL
@@ -433,9 +435,10 @@ A printer keeps a lot, but not everything, so that a test that goes wrong does n
 - **A refused label changes nothing.** What it has between `^XA` and `^XZ` does not count: no settings, no [prefixes](#prefixes), and no files that it stores or deletes. What was sent before its `^XA`, such as a `~DG`, and the other formats of the request do count. A format that prints nothing is never refused, so files can be managed and settings changed while the printer is full.
 - **Commands with a tilde are the exception.** A printer acts on them [when it receives them](https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-adv-techn-advanced-techniques/c-zpl-adv-techn-control-commands.html), before it knows whether the label around them fits. So `~JA`, `~PP` and `~PS` within a refused label still cancel, pause and resume, queries are answered, and `! U1` commands count too. They are done again when you send the same label again after a 507: a `~JA` then also cancels what others have sent meanwhile. Send them on their own if that matters.
 - **Over TCP**, a refused label is not printed. What happens then depends on the limit:
+  - An HTTP `POST` is answered with 507, `"success": false` and the same `refused`.
   - With `maxWaitingLabels`, the connection stays open, and what follows is handled. A `~JA` after the label cancels what waits.
   - With `maxPendingBytes`, the connection is reset, and what follows is lost. A `~JA` after the label does nothing. What was complete before it is still printed. The same goes for a label that only gets too large with the format that it recalls with `^XF`. A real printer stops reading instead.
-- **When it is decided:** once the label is complete or has not gone on for 3 seconds, the client is silent for 100 ms, and a [`tcpDelay`](#connection-faults) is over. Until then, all connections together can have `maxPendingBytes` and 1024 bytes more on the way, besides the labels that wait. A connection that sends more is reset at once.
+- **When it is decided:** once the label is complete or has not gone on for 3 seconds, the client is silent for 100 ms or has been sending for half a second, and a [`tcpDelay`](#connection-faults) is over. Until then, all connections together can have `maxPendingBytes` and 1024 bytes more on the way, besides the labels that wait. A connection that sends more is reset at once.
 - **Everywhere**, the reason is in `renderErrors`. `/api/status` has `"full": true` while one of the limits is reached, and `~HS` reports a full buffer. Received commands only count for that beyond 1024 bytes, because they take no room from labels before.
 - **Commands** such as `~HS`, `~PS` and `~JA` still work, also over TCP, with up to 1024 bytes more than the limit. Data is handled in the order in which it was sent. After `~JA`, there is room for the labels that follow, and a `~HS` after those already counts them.
 
@@ -539,7 +542,7 @@ Changed settings and the odometer start again when the emulator is restarted.
 - `printers-state` — Full state (printers, activePrinterId, tcpStatuses, labelHistories)
 - `printers-updated` — Printer list changed (add/remove)
 - `config-updated` — Printer config changed
-- `tcp-status` — TCP server started/stopped for a printer
+- `tcp-status` — TCP server started/stopped for a printer. `error` tells why it could not be started, as in `tcpStatuses` of `/api/printers`
 - `print-status` — A fault stopped printing, a label was held, printing resumed, or a roll has fewer labels
 - `label` — New label rendered for a printer
 - `label-removed` — One label removed from a printer

@@ -190,6 +190,12 @@
 - A `^FB` that reads upwards and is justified to the right at `^FO` stays at its place with several spaces. It was one line further left.
 - `\&` in a text without a text block is printed. It was left out.
 - `^IL` is moved by `^LH`, like all other fields.
+- A client that keeps sending over TCP, without a pause of 100 ms, gets its labels and replies after half a second. It got none before it stopped.
+- An HTTP `POST` to the printer port is answered with 507 when [the printer is full](docs/api.md#a-full-printer). It was a success, although the label was refused.
+- When the port of a printer is taken at the start, the log, the web app and `/api/printers` tell so. The printer was off without a reason.
+- Names that `/api/roll`, `labels/wait` and the other requests do not know are refused, such as `?txt=Order`. They were ignored, and a test found any label.
+- A Set-Get-Do command can arrive in pieces also after a command with parameters, such as `~SD15`.
+- Headless mode no longer writes `PRINTING RESUMED` for each label on a roll.
 
 ## 6.16.0
 

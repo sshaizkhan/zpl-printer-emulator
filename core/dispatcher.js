@@ -33,10 +33,11 @@ class Dispatcher {
   }
 
   /**
-   * Handle the job with this number. data is a Buffer. See receive() of VirtualPrinter. With onTooLarge, a label that maxPendingBytes
-   * refuses ends the job: nothing after it is handled, and onTooLarge is called right away, after onResponse.
+   * Handle the job with this number. data is a Buffer. See receive() of VirtualPrinter. onRefused gets how many labels
+   * were refused, before the others are printed. With onTooLarge, a label that maxPendingBytes refuses ends the job:
+   * nothing after it is handled, and onTooLarge is called right away, after onResponse.
    */
-  async receive(data, job, onResponse, onTooLarge) {
+  async receive(data, job, onResponse, { onRefused = () => {}, onTooLarge } = {}) {
     const { prefixes } = this.commands;
     let sent = data.toString('latin1'); // binary images are gone after formats(), so the rest can be read as UTF-8
     if (!prefixes.startsCommand(sent)) {
@@ -78,11 +79,13 @@ class Dispatcher {
     }
     if (prefixes.description !== before) this.events.tell({ command: '^CC', message: prefixes.description }, job);
     if (response) onResponse(Buffer.from(response, 'utf8'));
+    const refused = labels.filter(isRefused).length;
+    if (refused) onRefused(refused);
     if (isOver()) onTooLarge();
 
     this.engine.run();
-    const results = await Promise.all(labels);
-    return results.filter(isRefused).length;
+    await Promise.all(labels);
+    return refused;
   }
 
   _runCommand(command, job) {
