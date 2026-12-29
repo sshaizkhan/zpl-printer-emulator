@@ -25,7 +25,7 @@ import { useCheck } from '../../useCheck';
 import Canvas from './Canvas';
 import DelimitersDialog from './DelimitersDialog';
 import DocumentBar from './DocumentBar';
-import { readText } from './files';
+import { readText, readZpl } from './files';
 import FontDialog from './FontDialog';
 import ImageDialog from './ImageDialog';
 import { findElement, freePosition } from './insert';
@@ -282,9 +282,12 @@ export default function DesignerTab() {
       if (fillable.length) await openTable(file);
       else notify('This label has no variables for the values of a table', 'warning');
     } else {
-      const text = await readText(file);
+      const { zpl: text, warning } = await readZpl(file);
       if (!parse(withUsualPrefixes(text).zpl).length) notify(`There is no label in ${file.name}`, 'error');
-      else openDesign({ name: file.name.replace(/\.[^.]*$/, ''), zpl: text });
+      else {
+        openDesign({ name: file.name.replace(/\.[^.]*$/, ''), zpl: text, isSaved: !warning });
+        if (warning) notify(`${file.name} ${warning}`, 'warning');
+      }
     }
   };
   const chooseFile =

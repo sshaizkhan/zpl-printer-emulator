@@ -319,6 +319,39 @@ test('copies and saves the label as an image, turned like the view', async ({ de
   await expect(notice(page, 'Save it as PNG instead')).toBeVisible();
 });
 
+test('opens files with images in binary form, in other encodings and with other prefixes', async ({
+  design,
+  server,
+}) => {
+  const designer = await design('');
+  const { page } = designer;
+  const openFile = (name, ...parts) =>
+    page.getByLabel('ZPL file').setInputFiles({ ...file(name, ''), buffer: Buffer.concat(parts.map(Buffer.from)) });
+  const image = Uint8Array.from({ length: 256 }, (_, i) => i); // also has ^, ~ and line breaks
+  const hex = Buffer.from(image).toString('hex').toUpperCase();
+
+  await openFile('binary.zpl', '^XA^CI28^FO9,9^GFB,256,256,8,', image, '^FS^FO9,99^A0N,20^FDé^FS^XZ');
+  await expect(notice(page, 'binary.zpl has binary images or files')).toBeVisible();
+  await designer.expectZpl(`^FO9,9^GFA,256,256,8,${hex}^FS^FO9,99^A0N,20^FDé^FS^XZ`);
+  await designer.drawn(2);
+  await expect(designer.tabs.last().getByTitle('Not saved in a file')).toHaveCount(1);
+  await button(page, 'Print').click();
+  await expect.poll(() => server.printer.labels.length).toBe(1);
+  expect(server.printer.renderErrors).toEqual([]);
+
+  await openFile('stored.zpl', '~DYR:A,B,G,32,2,', image.subarray(0, 32), '\n^XA^FO9,9^XGR:A.GRF^FS^XZ');
+  await designer.expectZpl(`~DYR:A,A,G,32,2,${hex.slice(0, 64)}\n^XA`);
+  await openFile('old.zpl', '^XA^FO9,9^FDcaf', [0xe9], '^FS^XZ');
+  await designer.expectZpl('^FDcafé^FS');
+  await expect(notice(page, 'old.zpl is not in UTF-8')).toBeVisible();
+  await openFile('compressed.zpl', '^XA^FO9,9^GFC,8,8,1,', image.subarray(0, 8), '^FS^XZ');
+  await expect(notice(page, 'compressed.zpl has compressed binary data')).toBeVisible();
+
+  await openFile('slash.zpl', '^CC/\n/XA/FO9,9/GB9,9,9/FS/XZ');
+  await expect(designer.elements).toHaveCount(1);
+  await expect(designer.tabs.last().getByTitle('Not saved in a file')).toHaveCount(0);
+});
+
 test('the menu closes with Escape, Tab and a click elsewhere', async ({ design }) => {
   const { page } = await design(BOX);
   const menu = page.getByRole('menu');

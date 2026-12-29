@@ -78,6 +78,7 @@
 - Designer: labels in mm or inches (`^MU`) are shown and changed in their own unit. A new text could be 8 times too large.
 - Designer: ZPL with other [prefixes](docs/api.md#prefixes) or another separator (`^CC`, `^CT`, `^CD`) can be changed on the canvas. The first change writes all of it with `^`, `~` and commas.
 - Designer: a text that no longer wraps in a text box has spaces instead of `\&`. The lines are back when it wraps again.
+- Designer: ZPL files with images in binary form (`^GFB`, `~DY`) were damaged when they were opened. Their images are now written as text, and the designer tells so. It also warns before it saves compressed images or a file that is not in UTF-8.
 - Designer: pasting into an empty text, and settings such as the number of copies, make a complete label.
 - Designer: the error correction of a QR code can be changed without a change of its data, also with the modes `M,N`, `M,A` and `M,B`.
 - Designer: a comma in a counter, the direction of a text area (`^TB`), and the size of a text in a font of `^A@` without a file are written correctly. MaxiCode and QR codes, which cannot be turned, no longer have a direction. A new number of copies keeps the other settings of `^PQ`.
