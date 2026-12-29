@@ -1,3 +1,5 @@
+const { decodeHex, indicatorOf } = require('./hex');
+const { firstSerial } = require('./serial');
 const { groupFields, tokenize } = require('./tokens');
 
 // Barcode commands and the type they are reported as
@@ -34,16 +36,6 @@ const BARCODES = {
 };
 const GROUP_SEPARATOR = '\x1d'; // what a scanner returns for FNC1
 
-// ^FH: _41 is the byte 0x41. Consecutive bytes can form one UTF-8 character.
-function decodeHex(data, indicator) {
-  const mark = indicator.replace(/[^\w]/g, '\\$&');
-  return data.replace(new RegExp(`(?:${mark}[0-9a-f]{2})+`, 'gi'), (codes) =>
-    Buffer.from(
-      codes.match(new RegExp(`${mark}[0-9a-f]{2}`, 'gi')).map((code) => parseInt(code.slice(-2), 16))
-    ).toString('utf8')
-  );
-}
-
 // Remove the parts that instruct the printer and are not in the barcode
 function barcodeData(type, data) {
   if (type === 'qrcode') return data.replace(/^[HQML]?(?:A,|M,[NAK]|M,B\d{4})/i, '');
@@ -52,15 +44,6 @@ function barcodeData(type, data) {
     .replace(/^>[9:;]/, '')
     .replace(/^>8/, '')
     .replace(/>(.)/g, (_, code) => ({ 0: '>', 8: GROUP_SEPARATOR })[code] ?? '');
-}
-
-// ^SN: the value starts with 1, and only has leading zeros if the third parameter says so
-function serialNumber(parameters) {
-  const [value, , zeros = ''] = parameters.split(',');
-  const isLong = zeros.trim()[0]?.toUpperCase() === 'Y';
-  return isLong
-    ? value || '1'
-    : (value || '1').replace(/0+(?=\d+\D*$)/, (all, at, text) => (/\d$/.test(text.slice(0, at)) ? all : ''));
 }
 
 /**
@@ -73,14 +56,14 @@ function serialNumber(parameters) {
 function fields(zpl) {
   const found = [];
   for (const tokens of groupFields(tokenize(zpl))) {
-    let [type, data, hex, isBlock, x, y] = ['text', '', null, false, 0, 0];
+    const hex = indicatorOf(tokens);
+    let [type, data, isBlock, x, y] = ['text', '', false, 0, 0];
     for (const { name, code, parameters } of tokens) {
       if (name === '^FD' || name === '^FV') data = parameters;
-      else if (name === '^SN') data = serialNumber(parameters);
+      else if (name === '^SN') data = firstSerial(parameters, hex);
       else if (name === '^FO' || name === '^FT') {
         [x, y = 0] = parameters.split(',').map((value) => parseInt(value, 10) || 0);
-      } else if (name === '^FH') hex = parameters.trim()[0] || '_';
-      else if (name === '^FB') isBlock = true;
+      } else if (name === '^FB') isBlock = true;
       else if (name?.[0] === '^' && Object.hasOwn(BARCODES, code)) type = BARCODES[code];
     }
     data = data.replace(/[\r\n]/g, '');
@@ -93,4 +76,4 @@ function fields(zpl) {
   return found;
 }
 
-module.exports = { BARCODES, decodeHex, fields };
+module.exports = { BARCODES, fields };

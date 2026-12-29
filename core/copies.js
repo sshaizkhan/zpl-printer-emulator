@@ -1,5 +1,6 @@
 /** Copies of a label: how many ^PQ asks for, and the serial numbers (^SN, ^SF) on each. */
-const { decodeHex } = require('./fields');
+const { indicatorOf, splitCharacters } = require('./hex');
+const { advanceSerial } = require('./serial');
 const { groupFields, tokenize } = require('./tokens');
 
 const MAX_COPIES = 1000; // ^PQ allows 99,999,999, most likely by mistake
@@ -47,52 +48,26 @@ function advanceMasked(characters, mask, increment, times) {
   return result.join('');
 }
 
-// The characters of field data. With ^FH, one can be written as _41, or as _C3_A9 in UTF-8.
-function splitCharacters(data, indicator) {
-  if (!indicator) return [...data];
-  const mark = indicator.replace(/[\\^$.*+?()[\]{}|]/, '\\$&');
-  const character = `${mark}[C-F][0-9A-F](?:${mark}[89AB][0-9A-F])+|${mark}[0-9A-F]{2}|.`;
-  return (data.match(new RegExp(character, 'giu')) ?? []).map((written) => {
-    const decoded = decodeHex(written, indicator);
-    return /^[0-9A-Z]$/i.test(decoded) ? decoded : written;
-  });
+function advanceMaskedField(tokens, times) {
+  const serial = tokens.findLast(({ name }) => name === '^SF');
+  if (!serial?.parameters) return tokens;
+  const [mask, increment = ''] = serial.parameters.split(',').map((value) => value.trim());
+  const data = tokens.find(({ code }) => code === 'FD' || code === 'FV');
+  if (!data) return tokens;
+  const characters = splitCharacters(data.parameters.replace(/[\r\n]/g, ''), indicatorOf(tokens));
+  const text = data.text.slice(0, 3) + advanceMasked(characters, mask, increment, times);
+  return tokens.map((token) => (token === data ? { ...token, text } : token));
 }
-
-function advanceMaskedField(field, times) {
-  const [, parameters] = /\^SF([^^~]*)/i.exec(field) ?? [];
-  if (!parameters) return field;
-  const [mask, increment = ''] = parameters.split(',').map((value) => value.trim());
-  const [, hex] = /\^FH([^^~]*)/i.exec(field) ?? [];
-  const indicator = hex === undefined ? null : hex.trim()[0] || '_';
-  return field.replace(/(\^F[DV])([^^]*)/i, (_, command, data) => {
-    const characters = splitCharacters(data.replace(/[\r\n]/g, ''), indicator);
-    return command + advanceMasked(characters, mask, increment, times);
-  });
-}
-
-/** Whether ^SN prints leading zeros. parameters: those after the value */
-const hasLeadingZeros = (parameters) => parameters.split(',')[2]?.trim()[0]?.toUpperCase() === 'Y';
 
 /** The label after its serial numbers have advanced so many times. */
 function advanceSerials(zpl, times) {
-  if (times === 0) return zpl;
-  let advanced = zpl;
-  if (/\^SF/i.test(zpl)) {
-    const fields = groupFields(tokenize(zpl)).map((tokens) => tokens.map(({ text }) => text).join(''));
-    advanced = fields.map((field) => advanceMaskedField(field, times)).join('');
-  }
-  return advanced.replace(/(\^SN)([^,^~]*)([^^~]*)/gi, (_, command, value, parameters) => {
-    const step = /^,\s*([+-]?\d+)/.exec(parameters)?.[1] ?? '1';
-    // The last digits count, without leading zeros with the spaces before them. They keep their length, so 99 is
-    // followed by 00.
-    const number = hasLeadingZeros(parameters) ? /\d+(?=\D*$)/ : / *\d+(?=\D*$)/;
-    const next = (value || '1').replace(number, (digits) => {
-      const size = 10n ** BigInt(digits.length);
-      const sum = (BigInt(digits) + BigInt(step) * BigInt(times)) % size;
-      return String((sum + size) % size).padStart(digits.length, digits[0] === ' ' ? ' ' : '0');
-    });
-    return command + next + parameters;
-  });
+  if (times === 0 || !/\^S[FN]/i.test(zpl)) return zpl;
+  const advanced = groupFields(tokenize(zpl)).flatMap((tokens) =>
+    advanceMaskedField(tokens, times).map(({ name, text, parameters }) =>
+      name === '^SN' ? text.slice(0, 3) + advanceSerial(parameters, indicatorOf(tokens), times) : text
+    )
+  );
+  return advanced.join('');
 }
 
 module.exports = { MAX_COPIES, printQuantity, advanceSerials, serialCharacters };

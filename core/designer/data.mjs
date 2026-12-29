@@ -1,6 +1,7 @@
 /** The data of fields (^FD, ^FV, ^SN): characters that are written with ^FH, line breaks, and variables such as {{name}}. */
 
 const COMMANDS = /[\^~]/;
+const ENDS_COUNTER = /[\^~,]/; // a comma ends the first value of ^SN
 /** What a QR code has before its data: the error correction, and how to read what follows. */
 export const QR_PREFIX = /^([HQML]?)(A,|M,[NAK]|M,B\d{4})/i;
 
@@ -36,30 +37,27 @@ export function decode(data, hex, delimiters) {
   return changeAround(data, delimiters, (text) => text.replace(codes, read));
 }
 
-const encode = (text, mark) =>
+const encode = (text, mark, special) =>
   text.replace(/[^]/g, (character) =>
-    COMMANDS.test(character) || character === mark
+    special.test(character) || character === mark
       ? `${mark}${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`
       : character
   );
 
-/** Whether a text can only be printed with ^FH. */
-export const needsHex = (text) => COMMANDS.test(text);
+/** Whether a text can only be printed with ^FH. code: the command that has it. */
+export const needsHex = (text, code) => (code === 'SN' ? ENDS_COUNTER : COMMANDS).test(text);
 
 /** Finds \\& in data, whose backslash can be a code of ^FH. */
 export const newLines = (hex) => new RegExp(`(?:\\\\${hex ? `|${escape(markOf(hex))}5C` : ''})&`, 'gi');
 
-/** The first value of a counter: a comma would end it, and it is printed without the codes of ^FH. */
-export const writeCounter = (text) => text.replace(/,/g, '').replace(/[\^~]/g, ' ');
-
 /**
  * Write data so that a printer prints exactly that. A line break is a space, unless the field is a text box (^FB, ^TB).
- * hex is the ^FH of the field, if any. Variables stay, unless there are no delimiters. Returns { command, data }, where
+ * hex is the ^FH of the field, if any, and code the command: SN for the first value of a counter. Variables stay, unless there are no delimiters. Returns { command, data }, where
  * command is a ^FH that the field needs before it.
  */
-export function writeData(text, { hex, isBlock, delimiters }) {
+export function writeData(text, { hex, code, isBlock, delimiters }) {
   const data = text.replace(/\r\n?|\n/g, isBlock ? '\\&' : ' ');
-  if (!hex && !needsHex(data)) return { command: '', data };
-  const write = (part) => encode(part, markOf(hex));
+  if (!hex && !needsHex(data, code)) return { command: '', data };
+  const write = (part) => encode(part, markOf(hex), code === 'SN' ? ENDS_COUNTER : COMMANDS);
   return { command: hex ? '' : '^FH', data: delimiters ? changeAround(data, delimiters, write) : write(data) };
 }

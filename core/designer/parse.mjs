@@ -4,7 +4,7 @@
  */
 import { CONTENT, groupFields, SETUP, tokenize as readTokens } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
-import { decode, DEFAULT_HEX, needsHex, placeholders, writeCounter, writeData } from './data.mjs';
+import { decode, DEFAULT_HEX, needsHex, placeholders, writeData } from './data.mjs';
 import { defaultSettings, follow, followAll, unitOf } from './settings.mjs';
 
 const RECALLS = /^(?:XG|IM|IL)$/;
@@ -294,10 +294,9 @@ export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
 // The edits that put texts into a command: [{ start, end, text }]
 function fillToken(token, variables, hex, isInBlock) {
   const edit = (write) => variables.map((variable) => ({ ...variable, text: write(variable.text) }));
-  if (token.code === 'SN') return edit(writeCounter);
   if (!DATA.test(token.code)) return edit((text) => text.replace(/[\^~]/g, ' '));
-  const write = (ownHex) => edit((text) => writeData(text, { hex: ownHex, isBlock: isInBlock }).data);
-  if (hex || !variables.some(({ text }) => needsHex(text))) return write(hex);
+  const write = (ownHex) => edit((text) => writeData(text, { hex: ownHex, code: token.code, isBlock: isInBlock }).data);
+  if (hex || !variables.some(({ text }) => needsHex(text, token.code))) return write(hex);
   // With a ^FH, the underlines that are there would start codes too
   const marks = Array.from(token.text.matchAll(/_/g), ({ index }) => token.start + index)
     .filter((at) => !variables.some(({ start, end }) => at >= start && at < end))

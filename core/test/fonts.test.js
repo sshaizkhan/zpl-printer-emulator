@@ -51,3 +51,21 @@ test('only a font from a file that is not stored has a largest size', () => {
   const renamed = '^XA^CWD,E:FONT.TTF^ADN,900,900^FDx^FS^XZ';
   assert.equal(limitFonts(renamed, 8), renamed);
 });
+
+test('^A without a size has the last one of ^CF', async () => {
+  for (const [short, long] of [
+    ['^CF0,60^FO9,9^A0N^FDAB^FS', '^FO9,9^A0N,60^FDAB^FS'],
+    ['^CF0,60^FO9,9^A0^FDAB^FS', '^FO9,9^A0N,60^FDAB^FS'],
+    ['^CF0,60^FO9,9^A0R^FDAB^FS', '^FO9,9^A0R,60^FDAB^FS'],
+    ['^CF0,60,30^FO9,9^A0N^FDAB^FS', '^FO9,9^A0N,60,30^FDAB^FS'],
+    ['^CF0,,30^FO9,9^A0N,^FDAB^FS', '^FO9,9^A0N,,30^FDAB^FS'],
+    ['^CF0,60^CFB^FO9,9^A0N^FDAB^FS', '^FO9,9^A0N,60^FDAB^FS'],
+    ['^CFA,27^FO9,9^AB^FDAB^FS', '^FO9,9^ABN,27^FDAB^FS'],
+    ['^CF0,60^FO9,9^AGN^FDAB^FS', '^FO9,9^AGN,60^FDAB^FS'],
+    ['^CF0,60^MUM^FO1,1^A0N^FDAB^FS', '^FO8,8^A0N,60^FDAB^FS'],
+    ['^MUM^CF0,5^MUD^FO8,8^A0N^FDAB^FS', '^FO8,8^A0N,40^FDAB^FS'],
+    ['^CF0,60^FO9,9^A0N,30^FDAB^FS^FO9,99^FDC^FS', '^FO9,9^A0N,30^FDAB^FS^FO9,99^A0N,60^FDC^FS'],
+    ['^FO9,9^A0N^FDAB^FS^CF0,60', '^FO9,9^A0N,9^FDAB^FS'], // it only counts for what comes after it
+  ])
+    await assertSame(short, long);
+});

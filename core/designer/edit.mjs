@@ -1,7 +1,7 @@
 /** Changes to the ZPL of a design. All return the new ZPL, and leave the rest of it as it was. */
 import { CONTENT, SETUP } from '../tokens.js';
 import { BARCODES, isTurnable } from './barcodes.mjs';
-import { newLines, QR_PREFIX, writeCounter, writeData } from './data.mjs';
+import { newLines, QR_PREFIX, writeData } from './data.mjs';
 import {
   barcodeOf,
   dataOf,
@@ -174,9 +174,12 @@ function addAtEnd(zpl, label, parts) {
   return apply(zpl, [{ start: label.insertAt, end: label.insertAt, text }]);
 }
 
-/** Add the ZPL of a new field at the end of a label. Its lengths are in dots. */
-export const addField = (zpl, label, text) =>
-  addAtEnd(zpl, label, [{ text, settings: { ...label.settings, MU: ['D'] }, codes: ['MU'] }]);
+/** Add a new field at the end of a label. x and y are its place on the label, and all lengths are in dots. */
+export function addField(zpl, label, commands, { x, y }) {
+  const [left, top] = [x, y].map((value, i) => Math.max(value - label.settings.LH[i], 0));
+  const text = `^FO${left},${top}${commands}`;
+  return addAtEnd(zpl, label, [{ text, settings: { ...label.settings, MU: ['D'] }, codes: ['MU'] }]);
+}
 
 /** The ZPL of a field with the settings that it needs, when nothing is set before it. */
 export function copyField(field) {
@@ -256,13 +259,13 @@ function qrPrefix(old, content) {
  * replace, which can also be ^FN.
  */
 export function writeContent(zpl, field, content, { data = dataToken(field), delimiters = DELIMITERS } = {}) {
-  if (data?.code === 'SN') {
-    const text = [writeCounter(content.replace(/[\r\n]+/g, ' ')), ...parametersOf([data], 'SN').slice(1)].join(',');
-    return replaceCommand(zpl, data, data.name + text);
-  }
   const isQr = barcodeOf(field)?.code === 'BQ';
   const hex = field.tokens.findLast(({ code }) => code === 'FH');
-  const written = writeData(content, { hex, isBlock: isBlock(field.tokens), delimiters });
+  const written = writeData(content, { hex, code: data?.code, isBlock: isBlock(field.tokens), delimiters });
+  if (data?.code === 'SN') {
+    const text = [written.data, ...parametersOf([data], 'SN').slice(1)].join(',');
+    return replaceCommand(zpl, data, `${written.command}^SN${text}`);
+  }
   const text = `${isQr ? qrPrefix(dataOf(field), content) : ''}${written.data}`;
   if (!data) return insertInField(zpl, field, `${written.command}^FD${text}`);
   return replaceCommand(zpl, data, `${written.command}${data.code === 'FN' ? '^FD' : data.name}${text}`);

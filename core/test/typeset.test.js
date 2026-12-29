@@ -368,3 +368,11 @@ test('stacked GS1 DataBar can be turned, and placed like other barcodes', async 
   const last = upright.data.length - 4;
   for (let i = 0; i <= last; i += 4) assert.equal(upright.data[i], inverted.data[last - i]);
 });
+
+test('^FR counts for its field wherever it stands', async () => {
+  const field = (commands) => `^FO0,0^GB99,99,99^FS^FO20,20${commands}^FS^FO90,5^GB20,20,20^FS`;
+  for (const graphic of ['^GB20,20,20', '^GE40,20,3', '^GC30,3', '^GD40,40,4', '^GFA,8,8,1,FFFFFFFFFFFFFFFF']) {
+    await assertSame(field(`${graphic}^FR`), field(`^FR${graphic}`));
+    assert.ok(!(await draw(field(graphic))).equals(await draw(field(`${graphic}^FR`))), graphic);
+  }
+});
