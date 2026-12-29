@@ -84,6 +84,26 @@ test('the timeline tells why a label waited, and which client has sent it', asyn
   assert.ok(events.indexOf(printed) > events.indexOf(find('reply')[0]));
 });
 
+test('every event of a job tells its connection, also when the first one is gone', async (t) => {
+  const printer = await startPrinter(t);
+  change(printer, { zplPaperOut: true });
+  const sock = await connect(printer);
+  sock.write(label('First', 600));
+  await until(printer, 'queued');
+  printer.timeline.clear();
+  change(printer, { zplPaperOut: false });
+  await until(printer, 'printed', 600);
+  const printed = typesOf(printer.timeline.after(), 'rendered', 'printed');
+  assert.ok(printed.length > 600);
+  assert.ok(printed.every(({ connection }) => connection === 1));
+
+  printer.timeline.clear();
+  await printer.receive(label('Not over TCP'));
+  const events = printer.timeline.after();
+  assert.ok(events.length > 3);
+  assert.ok(events.every((event) => !('connection' in event)));
+});
+
 test('the timeline has no label data and no values of settings, unless that is wanted', async (t) => {
   const printer = await startPrinter(t);
   const send = () => printer.receive(`${label('Secret')}! U1 setvar "wlan.password" "Secret"\r\nSecret`);

@@ -23,7 +23,7 @@ export default function DiagnosticsPanel() {
   const { id, name } = useActivePrinter();
   const notify = useStore((state) => state.notify);
   const [paused, setPaused] = useState(false);
-  const { started, events: received, data, recording, update } = useDiagnostics(id, paused);
+  const { started, events, data, recording, update } = useDiagnostics(id, paused);
   const [source, setSource] = useState(ALL);
   const [job, setJob] = useState(null);
   const [text, setText] = useState('');
@@ -35,12 +35,10 @@ export default function DiagnosticsPanel() {
     setJob(null);
   }, [started]);
 
-  // Commands and labels only have a job, which belongs to a connection
-  const connectionOf = new Map(
-    received.filter(({ type }) => type === 'job').map((event) => [event.job, event.connection])
-  );
-  const events = received.map((event) => ({ ...event, connection: event.connection ?? connectionOf.get(event.job) }));
-  const connections = [...new Set(events.map(({ connection }) => connection))].filter(Boolean);
+  // Also the selected one when its events are cleared or gone
+  const connections = [...new Set([...events.map(({ connection }) => connection), !SOURCES[source] && Number(source)])]
+    .filter(Boolean)
+    .sort((a, b) => a - b);
   const isFromSource = SOURCES[source] ?? (({ connection }) => String(connection) === source);
   const shown = events
     .filter((event) => (job === null ? isFromSource(event) : event.job === job))
@@ -111,6 +109,7 @@ export default function DiagnosticsPanel() {
         <div className="flex gap-2">
           <Select
             aria-label="Source"
+            className="field min-w-36"
             value={job === null ? source : ALL}
             onChange={(value) => {
               setSource(value);
