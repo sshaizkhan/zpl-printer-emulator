@@ -158,6 +158,7 @@
 - An error in ZPL is no longer left out of the [check](docs/api.md#check-zpl) when more than 100 warnings come before it, so the GitHub Action and GitLab CI fail then. If there are more than 100 problems, it tells how many are missing.
 - What commands such as `~HS` in an HTTP `POST` to the printer port reply is now in `response` of the answer. It followed the answer before, so the next request over the same connection failed.
 - Waiting labels, and what is stored on `E:`, are tried again when they cannot be saved, for example on a full disk, and at the latest when the emulator stops. `saveErrors` in [`/api/status`](docs/api.md#faults-and-waiting-labels) names them until then. Only the log did, and they were lost.
+- The README tells how to install the Java and the .NET client from a copy of the repository. They are not on Maven Central and NuGet yet.
 
 ## 6.16.0
 

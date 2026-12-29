@@ -139,6 +139,7 @@ Every release publishes `js-client` on npm and `python-client` on PyPI, with the
 1. Sign in on [nuget.org](https://www.nuget.org). The account that publishes the first version owns the package.
 2. Under "Trusted Publishing" of the account, add a policy: repository owner `sshaizkhan`, repository `zpl-printer-emulator`, workflow file `release.yaml`, no environment. It must allow new packages, not only new versions.
 3. Set the repository variable `NUGET_USER` to the name of the nuget.org profile, not its email address, and `PUBLISH_NUGET` to `true`. The next release publishes it.
+4. Tell in `README.md` and `dotnet-client/README.md` that `dotnet add package ZplPrinterClient` installs it.
 
 ### Java client on Maven Central
 
@@ -148,6 +149,7 @@ Every release publishes `js-client` on npm and `python-client` on PyPI, with the
 2. Generate a user token there, and save its two parts as the repository secrets `MAVEN_USERNAME` and `MAVEN_PASSWORD`.
 3. Make a key with `gpg --gen-key`, and publish it with `gpg --keyserver keyserver.ubuntu.com --send-keys <key ID>`.
 4. Save the output of `gpg --armor --export-secret-keys <key ID>` as the secret `MAVEN_GPG_KEY`, and its passphrase as `MAVEN_GPG_PASSPHRASE`.
+5. Tell in `README.md` and `java-client/README.md` that it is `io.github.sshaizkhan:zpl-printer-client` on Maven Central.
 
 A published version cannot be changed or deleted. This builds the same files without signing or publishing them:
 
