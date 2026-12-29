@@ -9,55 +9,15 @@ const { ManualClock } = require('./clock');
 const defaults = require('./defaults');
 const { VirtualPrinter } = require('./printer');
 const { heldBy } = require('./faults');
-const { FORMAT, MAX_EVENTS, Recorder, VERSION } = require('./recording');
+const { Recorder } = require('./recording');
 const { render: renderHere } = require('./render');
-const { findProblem } = require('./scenario');
 const { SETTINGS } = require('./trace');
 
-const MAX_DURATION = 24 * 3600 * 1000;
 const LATE_MS = 1000; // timers of the real printer are not exact, so what is missing gets more time
 const JITTER_MS = 100; // for the same reason, a replay can be so much ahead of the recording
 const TICKS = 5; // turns of the event loop without anything to do, before the clock moves
 
-const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isList = (value) => Array.isArray(value) && value.every(isObject);
-const isLabel = ({ parts, media }) =>
-  Array.isArray(parts) && parts.length > 0 && parts.every((part) => typeof part === 'string') && isObject(media);
 const bytesOf = (event) => Buffer.from(event.data, 'base64');
-
-/** Why a recording cannot be replayed, or null. */
-function findRecordingProblem(recording) {
-  if (!isObject(recording) || recording.format !== FORMAT) return 'This is not a recording of a printer';
-  const { version, redacted, duration, settings, files, waiting, events } = recording;
-  if (version !== VERSION) return `The recording has version ${version}, and only version ${VERSION} is supported`;
-  if (redacted) return 'The recording has no label data, so it cannot be replayed. Record again with label data';
-  const isComplete =
-    isObject(settings) && isList(files) && isList(waiting) && isList(events) && events.length <= MAX_EVENTS;
-  if (!isComplete || !(duration >= 0 && duration <= MAX_DURATION)) return 'The recording is damaged';
-  const active = recording.memory?.active;
-  if (active?.cancelled ? !isLabel(active.cancelled) : active && !waiting.length) return 'The recording is damaged';
-  if (!waiting.every(isLabel)) return 'The recording is damaged';
-  const { connections = [] } = recording; // missing in those of older versions
-  if (!isList(connections) || !connections.every(({ counted }) => counted >= 0)) return 'The recording is damaged';
-  const missing = files.filter(({ zpl }) => typeof zpl !== 'string');
-  if (missing.length) {
-    const names = missing.map(({ drive, name, extension }) => `${drive}:${name}.${extension}`);
-    return `The recording has no content for these stored files: ${names.join(', ')}`;
-  }
-  let last = 0;
-  for (const [i, event] of events.entries()) {
-    const isValid =
-      event.n === i + 1 &&
-      event.at >= last &&
-      event.at <= duration &&
-      (!['received', 'reply'].includes(event.type) || typeof event.data === 'string') &&
-      (event.type !== 'settings' || isObject(event.changes)) &&
-      (event.type !== 'scenario' || !findProblem(event.scenario));
-    if (!isValid) return `Event ${i + 1} of the recording is damaged`;
-    last = event.at;
-  }
-  return null;
-}
 
 /** The end of a TCP connection that the printer sees. */
 class Line extends EventEmitter {
@@ -115,7 +75,7 @@ const isProgress = ({ type }) => type === 'job' || Object.hasOwn(OUTPUTS, type);
 function outputsOf(events, ignore) {
   const groups = new Map();
   for (const event of events) {
-    if (!OUTPUTS[event.type] || ignore.includes(event.type)) continue;
+    if (!Object.hasOwn(OUTPUTS, event.type) || ignore.includes(event.type)) continue;
     const [name, value] = OUTPUTS[event.type](event);
     if (ignore.includes('image')) delete value.image;
     if (!groups.has(name)) groups.set(name, []);
@@ -240,7 +200,7 @@ function findMismatch(recorded, replayed, isLate) {
 }
 
 /**
- * Replay a recording that has no problem, see findRecordingProblem(). Resolves to { match, mismatch, events },
+ * Replay a recording that has no problem, see findRecordingProblem() in recording-problem.js. Resolves to { match, mismatch, events },
  * where events is how many were compared.
  *
  * - ignore: what may differ: "image", or a type of OUTPUTS such as "status". The IDs of labels always may.
@@ -284,6 +244,7 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
   const recorder = new Recorder(printer, { redacted: false });
   if (hasProgress(recording)) printer.resume();
   let done = 0; // progress of the new printer
+  let failure = null; // of the emulator itself
   printer.on('trace', (event) => {
     lastWork++;
     if (isProgress(event)) done++;
@@ -313,8 +274,9 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
     stopped: () => printer.stop(),
     connected: ({ connection }) => connect(connection),
     received(event) {
-      if (event.connection === undefined) printer.receive(bytesOf(event).toString('utf8'));
-      else (lines.get(event.connection) ?? connect(event.connection)).emit('data', bytesOf(event));
+      if (event.connection === undefined) {
+        printer.receive(bytesOf(event).toString('utf8')).catch((err) => (failure ??= err));
+      } else (lines.get(event.connection) ?? connect(event.connection)).emit('data', bytesOf(event));
     },
     disconnected: ({ connection }) => lines.get(connection)?.destroy(),
     settings({ by, changes }) {
@@ -345,12 +307,13 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
   try {
     for (const event of events) {
       if (isProgress(event)) progress++;
-      if (!inputs[event.type]) continue;
+      if (!Object.hasOwn(inputs, event.type)) continue;
       await clock.advance(Math.max(event.at - clock.now(), 0), settle);
       await catchUp();
       inputs[event.type](event);
     }
     await clock.advance(Math.max(duration - clock.now(), 0) + LATE_MS, settle);
+    if (failure) throw failure;
   } finally {
     recorder.stop();
     printer.remove();
@@ -363,4 +326,4 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
   return { match: !mismatch, mismatch, events: compared };
 }
 
-module.exports = { findRecordingProblem, replay };
+module.exports = { replay };

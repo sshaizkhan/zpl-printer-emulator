@@ -131,10 +131,13 @@ test('a client that asks for HTTP/2 gets an answer over HTTP/1.1', async () => {
   // Longer than Socket.IO waits before it closes a connection that asks for something else
   assert.match(await ask('GET /api/labels/wait?timeout=1200'), /^HTTP\/1\.1 408 [^]*HTTP\/1\.1 200 OK/);
 
+  // What Socket.IO does not take is closed, also if its path starts like that of Socket.IO
   const webSocket = 'Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n';
-  const sock = net.connect(port, hostname, () => sock.write(`GET /other HTTP/1.1\r\nHost: x\r\n${webSocket}`));
-  sock.on('error', () => {});
-  await new Promise((resolve) => sock.once('close', resolve));
+  for (const path of ['/other', '/socket.io', '/socket.iox', '/socket.io?EIO=4']) {
+    const sock = net.connect(port, hostname, () => sock.write(`GET ${path} HTTP/1.1\r\nHost: x\r\n${webSocket}`));
+    sock.on('error', () => {});
+    await new Promise((resolve) => sock.once('close', resolve));
+  }
 });
 
 test('a status query is answered while a label is still rendering', async () => {

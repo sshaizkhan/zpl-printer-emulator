@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { ManualClock, Recorder, VirtualPrinter, defaults, replay } = require('..');
-const { findRecordingProblem } = require('../replay');
+const { findRecordingProblem } = require('../recording-problem');
 
 const label = (text, copies = 1, settings = '') =>
   `^XA${settings}^FO50,50^A0N,50,50^FD${text}^FS${copies > 1 ? `^PQ${copies}` : ''}^XZ`;
