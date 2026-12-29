@@ -104,9 +104,12 @@
 - Designer: elements that you move together keep their distances at the edge of the label.
 - Designer: a label that is saved or copied as an image is what the printer prints, with `^LT`, `^LS`, `^POI` and `^PMY`. The canvas tells which of them it leaves out.
 - Designer: the lower handle of a PDF417 follows the pointer. The code grew several times faster.
+- [The check](docs/api.md#check-zpl) tells when `^FS` is missing between a barcode and a symbol, and goes on with the other labels. It answered with an error instead, as it did whenever a label could not be rendered.
 - `~` ends the data of `^FD` in `fields`, `labels/wait` and the check too, as on the label, and the check warns about it. To print one, write `_7E` with `^FH`. A test for `http://x.example/~joe` passed although the QR code only had `http://x.example/`. After `^CT`, the new character ends the data, also on the label.
 - [Reading the barcodes](docs/api.md#read-the-barcodes) of a label returns the characters of a Code 39 as they are, such as `PART/A1`. Those with `$`, `%`, `/` or `+` were read as extended Code 39, and `-` with 8 digits as a PZN, so they were unreadable.
+- The check knows `^LS` and `^LT`, also from an earlier label, and the conversion of `^MU`, such as `^MUd,150,300`. It accepts `^MUd,600,600`, which switches that off.
 - `x` and `y` in `fields` are in dots, also with `^MUM` and `^MUI`.
+- The check warns when a UPC-E is that of another product, because its manufacturer cannot have the product number, when mode U of `^BC` does not have 19 digits, and when `^GS` has no letter from A to E.
 
 ## 6.16.0
 

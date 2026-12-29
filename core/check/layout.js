@@ -4,7 +4,7 @@
  */
 const { PNG } = require('pngjs');
 const { PRINTS_NOTHING, render } = require('../render');
-const { dpi } = require('../units');
+const { DOTS, dpi, followUnit } = require('../units');
 const { SETUP } = require('../tokens');
 const { scanBarcodes } = require('./scan');
 const { groupFields, tokenize } = require('./tokens');
@@ -15,13 +15,15 @@ const MAX_RENDERS = 40; // for one label
 const MAX_PIXELS = 16e6; // on larger labels, only fields that cannot be rendered are found
 const DARK = 128;
 const SIDES = ['left', 'top', 'right', 'bottom'];
-const WHOLE_LABEL = /^(?:LL|LS|LT|PM|PO|PQ|PW)$/; // what moves or mirrors all of it is left out
+const WHOLE_LABEL = /^(?:LL|PM|PO|PQ|PW)$/; // what moves or mirrors all of it is left out
+const SHIFT = /^L[ST]$/; // moves all of it too, wherever it stands
+const MAX_TOP = 120; // dots. A larger ^LT is ignored
 
 const PLACEHOLDER = /\{[^}]*\}|<[^>]*>/; // of a template, such as {{name}}: its length says nothing about the text
 
-const toDots = { D: () => 1, M: (density) => density, I: (density) => density * 25.4 };
 const hasData = ({ code, parameters }) => /^(?:F[DV]|SN)$/.test(code) && parameters !== '';
-const position = (token, unit) => token.parameters.split(',').map((value) => (parseFloat(value) || 0) * unit);
+const numbersOf = ({ parameters }) => parameters.split(',').map((value) => parseFloat(value) || 0);
+const position = (token) => numbersOf(token).map((value) => value * token.dots);
 
 const isDark = ({ data }, i) => data[i] < DARK && data[i + 3] >= DARK;
 
@@ -72,11 +74,23 @@ function describeOverhang(over) {
   return `It does not fit on the label. Cut off: ${parts.join(', ')}`;
 }
 
+/** How far ^LS and ^LT move all fields to the right and down, in dots. The last one of each counts. */
+function shiftOf(tokens) {
+  let [x, y] = [0, 0];
+  for (const token of tokens) {
+    if (!SHIFT.test(token.code) || !/\d/.test(token.parameters)) continue;
+    const [dots] = position(token);
+    if (token.code === 'LS') x = -dots;
+    else if (Math.abs(dots) <= MAX_TOP) y = dots;
+  }
+  return [x, y];
+}
+
 /** Why a field that starts outside the label is not printed, or null. */
-function startsOutside(field, { width, height }) {
+function startsOutside(field, { width, height }, shift) {
   const origin = field.tokens.find(({ code }) => /^F[OT]$/.test(code));
   if (!origin || !field.hasContent) return null;
-  const [x, y] = position(origin, field.unit).map((value, i) => Math.round(value + field.home[i]));
+  const [x, y] = position(origin).map((value, i) => Math.round(value + field.home[i] + shift[i]));
   // ^FT places the bottom of the field, and a field aligned to the right ends at x
   const isEdge = origin.code === 'FT' || origin.parameters.split(',')[2]?.trim() === '1';
   if (isEdge ? x > width : x >= width) return `It starts at x ${x}, but the label is ${width} dots wide`;
@@ -95,19 +109,19 @@ function withMoreLines(block, count) {
 
 // The label with only some of its fields, moved to the middle of the larger paper. extraLines are added to
 // each text block.
-function onLargerPaper(prefix, fields, chosen, density, extraLines = 0) {
-  let unit = 1;
+function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
   const parts = [prefix, `^XA^LH${MARGIN},${MARGIN}`];
   for (const field of fields) {
     for (const token of field.tokens) {
-      if (token.code === 'MU') unit = toDots[token.parameters.trim()[0]?.toUpperCase()]?.(density) ?? unit;
       if (token.code === 'LH') {
-        parts.push(
-          `^LH${position(token, 1)
-            .slice(0, 2)
-            .map((value) => value + MARGIN / unit)}`
-        );
-      } else if (SETUP.test(token.code) || (chosen.has(field) && !WHOLE_LABEL.test(token.code))) {
+        const margin = MARGIN / token.dots;
+        const [x, y = 0] = numbersOf(token);
+        parts.push(`^LH${x + margin},${y + margin}`);
+      } else if (
+        SHIFT.test(token.code) ||
+        SETUP.test(token.code) ||
+        (chosen.has(field) && !WHOLE_LABEL.test(token.code))
+      ) {
         parts.push(extraLines && token.code === 'FB' ? withMoreLines(token, extraLines) : token.text);
       }
     }
@@ -129,18 +143,26 @@ async function checkLayout(zpl, { density, width, height }) {
   const inches = (dots) => (isTooLarge ? 1 : (dots + 2 * MARGIN) / dpi(density));
   const paper = { density, width: inches(width), height: inches(height), unit: '1' };
   const problems = [];
-  const report = (field, severity, message) => problems.push({ index: fields.indexOf(field), severity, message });
+  const severities = new Map(); // of the last problem of each field
+  const report = (field, severity, message) => {
+    problems.push({ index: field.index, severity, message });
+    severities.set(field, severity);
+  };
 
-  let unit = 1;
+  let unit = DOTS;
   let home = [0, 0];
+  for (const [index, field] of fields.entries()) {
+    for (const token of field.tokens) {
+      if (token.code === 'MU') unit = followUnit(token.parameters, dpmm, unit);
+      token.dots = unit.dots; // in one unit
+      if (token.code === 'LH') home = [...position(token), 0].slice(0, 2);
+    }
+    Object.assign(field, { index, home });
+  }
+  const shift = shiftOf(fields.flatMap(({ tokens }) => tokens));
   const visible = [];
   for (const field of fields) {
-    for (const token of field.tokens) {
-      if (token.code === 'MU') unit = toDots[token.parameters.trim()[0]?.toUpperCase()]?.(dpmm) ?? unit;
-      if (token.code === 'LH') home = [...position(token, unit), 0].slice(0, 2);
-    }
-    Object.assign(field, { unit, home });
-    const outside = startsOutside(field, { width, height });
+    const outside = startsOutside(field, { width, height }, shift);
     if (outside) report(field, 'warning', outside);
     else if (field.hasContent && !field.tokens.some(({ code }) => code === 'IL')) visible.push(field); // ^IL fills the label
   }
@@ -151,7 +173,7 @@ async function checkLayout(zpl, { density, width, height }) {
     if (chosen.length === visible.length && !extraLines && all) return all;
     renders++;
     await new Promise(setImmediate); // so that the printer can answer meanwhile
-    const png = await render(onLargerPaper(prefix, fields, new Set(chosen), dpmm, extraLines), paper);
+    const png = await render(onLargerPaper(prefix, fields, new Set(chosen), extraLines), paper);
     if (chosen.length === visible.length && !extraLines) all = png;
     return png;
   };
@@ -170,7 +192,13 @@ async function checkLayout(zpl, { density, width, height }) {
   };
   // One more line only makes a difference if there is text left for it
   const findLongText = async (chosen) => {
-    const [as, longer] = [await draw(chosen), await draw(chosen, 1)].map(countDark);
+    let images;
+    try {
+      images = [await draw(chosen), await draw(chosen, 1)];
+    } catch {
+      return null; // there is no text to compare
+    }
+    const [as, longer] = images.map(countDark);
     if (as === longer) return null;
     const lines = linesOf(chosen[0].tokens.find(({ code }) => code === 'FB'));
     const room = lines === 1 ? 'the one line' : `the ${lines} lines`;
@@ -206,16 +234,18 @@ async function checkLayout(zpl, { density, width, height }) {
   const isBlock = ({ tokens }) =>
     tokens.some(({ code, parameters }) => code === 'FB' && parseFloat(parameters) > 0) &&
     !tokens.some(({ code, text }) => /^(?:B[^Y]|TB)$/.test(code) || (code === 'FD' && PLACEHOLDER.test(text)));
-  const isBroken = (field) => problems.some(({ index, severity }) => severity === 'error' && fields[index] === field);
+  const isBroken = (field) => severities.get(field) === 'error';
   if (!isTooLarge) {
     await search(
       visible.filter((field) => isBlock(field) && !isBroken(field)),
       findLongText
     );
-    const hasProblem = (field) => problems.some(({ index }) => fields[index] === field);
     const isTemplate = ({ tokens }) => tokens.some((token) => hasData(token) && PLACEHOLDER.test(token.parameters));
-    const canScan = (field) => field.tokens.some(hasData) && !hasProblem(field) && !isTemplate(field);
-    await scanBarcodes({ fields, visible: visible.filter((field) => !isBroken(field)), canScan, draw, dpmm, report });
+    const canScan = (field) => field.tokens.some(hasData) && !severities.has(field) && !isTemplate(field);
+    const drawable = visible.filter((field) => !isBroken(field));
+    // What cannot be printed cannot be scanned either
+    const tryDraw = (chosen) => draw(chosen).catch(() => null);
+    await scanBarcodes({ fields, visible: drawable, canScan, draw: tryDraw, dpmm, report });
   }
   return { problems, fieldCount: fields.length };
 }

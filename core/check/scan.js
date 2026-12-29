@@ -68,18 +68,21 @@ function findBarcodes(fields) {
  * - fields: all fields of the label
  * - visible: those that are printed
  * - canScan: whether one of these should be read
- * - draw: resolves to a PNG with some of the fields
+ * - draw: resolves to a PNG with some of the fields, or null if they cannot be printed
  * - report: is called with the field, the severity and the message
  */
 async function scanBarcodes({ fields, visible, canScan, draw, dpmm, report }) {
-  const barcodes = findBarcodes(fields).filter(({ field }) => visible.includes(field) && canScan(field));
+  const printed = new Set(visible);
+  const barcodes = findBarcodes(fields).filter(({ field }) => printed.has(field) && canScan(field));
   if (!barcodes.length) return;
   const reportThin = (field, code, size) => {
     if (!size || size / dpmm >= THIN) return;
     const parts = IS_2D.test(code) ? 'squares' : 'thinnest bars';
     report(field, 'info', `Its ${parts} are ${(size / dpmm).toFixed(2)} mm wide. Not every scanner can read that`);
   };
-  const label = PNG.sync.read(await draw(visible));
+  const whole = await draw(visible);
+  if (!whole) return;
+  const label = PNG.sync.read(whole);
   // Nearly always all of them can be read at once, which is much faster
   const formats = [...new Set(barcodes.flatMap(({ code }) => formatsOf(code)))];
   const areAllRead =
@@ -90,7 +93,9 @@ async function scanBarcodes({ fields, visible, canScan, draw, dpmm, report }) {
       reportThin(field, code, size);
       continue;
     }
-    const alone = PNG.sync.read(await draw([field]));
+    const png = await draw([field]);
+    if (!png) continue;
+    const alone = PNG.sync.read(png);
     const box = boxOf(alone);
     if (!box) continue;
     const free = (size ?? DEFAULT_SIZE) * (IS_2D.test(code) ? QUIET.squares : QUIET.bars);

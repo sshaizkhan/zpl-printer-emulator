@@ -39,6 +39,7 @@ class Report {
     });
   }
 
+  /** The first problems, with their lines and columns. Each line break is only passed once. */
   get sorted() {
     return this.problems.sort((a, b) => a.start - b.start).slice(0, MAX_PROBLEMS);
   }
@@ -141,11 +142,14 @@ function readSettings({ code, parameters }, state) {
 
 function checkField({ tokens, hasContent, closed }, state, report) {
   const find = (codes) => tokens.find(({ code }) => codes.test(code));
-  const barcode = tokens.findLast(({ code }) => /^B[^Y]$/.test(code));
+  const codes = tokens.filter(({ code }) => /^(?:B[^Y]|GS)$/.test(code)); // barcodes and symbols are drawn from the data
+  const drawn = codes.at(-1);
   const [data, second] = tokens.filter(({ code }) => /^(?:F[DV]|SN)$/.test(code));
   const isTemplate = !!find(/^FN$/);
 
   if (second) report.add('warning', second, 'This field already has data. Is ^FS missing before it?');
+  if (codes.length > 1)
+    report.add('warning', drawn, `This field already has ${codes[0].name}. Is ^FS missing before it?`);
   if (hasContent && !closed) {
     const last = tokens.findLast(({ code }) => PRINTS.test(code)) ?? tokens.at(-1);
     report.add('warning', last, '^FS is missing at the end of this field');
@@ -155,8 +159,9 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     report.add('warning', block, 'Without a width, the text is not printed');
   }
   if (!data) {
-    const empty = barcode ?? find(/^A@?$/);
-    if (empty && !hasContent) report.add('warning', empty, 'It prints nothing, because the field has no ^FD');
+    const empty = drawn ?? find(/^A@?$/);
+    const isEmpty = drawn?.code === 'GS' ? !isTemplate : !hasContent; // ^GS alone counts as content
+    if (empty && isEmpty) report.add('warning', empty, 'It prints nothing, because the field has no ^FD');
     return;
   }
 
@@ -175,11 +180,11 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     state.warnedUnicode = true;
     report.add('warning', data, `Put ^CI28 before it, or printers do not read "${special}" as UTF-8`);
   }
-  if (barcode && !isTemplate && !find(/^F[CE]$/)) {
-    const values = barcode.parameters.split(',').map((value) => value.trim());
+  if (drawn && !isTemplate && !find(/^F[CE]$/)) {
+    const values = drawn.parameters.split(',').map((value) => value.trim());
     const problem = text
-      ? checkBarcodeData(barcode.code, text, values)
-      : { severity: 'warning', message: 'This barcode has no data, so it prints nothing' };
+      ? checkBarcodeData(drawn.code, text, values)
+      : { severity: 'warning', message: 'The data is empty, so it prints nothing' };
     if (problem) report.add(problem.severity, data, problem.message);
   }
 }

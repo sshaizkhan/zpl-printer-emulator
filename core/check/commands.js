@@ -29,6 +29,7 @@ const TEXT_ABOVE = yesNo('setting for the text above');
 const CHECK_DIGIT = yesNo('setting for the check digit');
 const COLOR = oneOf('color', ['B', 'W']);
 const JUSTIFICATION = oneOf('justification', ['0', '1', '2']);
+const DPI = oneOf('dpi', ['150', '200', '300', '600']);
 const START_STOP = ['A', 'B', 'C', 'D', '*', 'N', 'E', 'T'];
 const PLAIN_BARCODE = [ORIENTATION, HEIGHT, TEXT, TEXT_ABOVE];
 const AZTEC = [
@@ -172,7 +173,7 @@ const PARAMETERS = {
   LS: [dots('shift', -9999, 9999)],
   LT: [dots('shift', -240, 240)],
   MN: [oneOf('kind of paper', ['N', 'Y', 'W', 'M', 'A', 'V']), dots('offset of the mark', -240, 566)],
-  MU: [oneOf('unit', ['D', 'I', 'M']), oneOf('dpi', ['150', '200', '300']), oneOf('dpi', ['300', '600'])],
+  MU: [oneOf('unit', ['D', 'I', 'M']), DPI, DPI], // the same number twice switches the conversion off,
   PM: [yesNo('setting')],
   PO: [oneOf('orientation', ['N', 'I'])],
   PQ: [
