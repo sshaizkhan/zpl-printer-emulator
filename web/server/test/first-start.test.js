@@ -73,3 +73,15 @@ test('a client is told that settings are not saved', async (t) => {
     assert.equal((await getJson(`${url}/status`)).saveErrors, undefined);
   });
 });
+
+test('a wrong port is refused, and an empty one is not set', async (t) => {
+  for (const PORT of ['80a', '-1', '0x1000', '0', '65536', '1.5', ' ']) {
+    const server = run(t, { PORT });
+    const [code] = await once(server, 'close');
+    assert.equal(code, 1, PORT);
+    assert.match(server.output, new RegExp(`PORT must be a whole number between 1 and 65535, not "${PORT}"`));
+  }
+  const server = run(t, { PORT: '' });
+  while (!/running on|EADDRINUSE/.test(server.output)) await once(server.stdout, 'data').catch(() => {});
+  assert.match(server.output, /:4000/); // also if another program uses it
+});
