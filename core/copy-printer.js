@@ -5,6 +5,7 @@ const path = require('path');
 const { localTime } = require('./clock');
 const { advanceSerials } = require('./copies');
 const { isTruthy } = require('./faults');
+const { fields } = require('./fields');
 const { withoutFonts } = require('./storage');
 const { labelSize } = require('./units');
 
@@ -67,7 +68,7 @@ class CopyPrinter {
   async prepare(job, size) {
     const settings = { ...this.commands.media.settingsFor(job.media), ...size };
     const zpl = this._complete(sentZpl(job, size ? job.printed + 1 : job.printed), job);
-    await this._draw(job, zpl, settings, 'png').catch(() => {});
+    await this._draw(job, zpl, settings, 'png', { isTold: true }).catch(() => {});
   }
 
   // With what earlier labels have set for it, so that it prints the same anywhere
@@ -75,12 +76,13 @@ class CopyPrinter {
     return this.commands.media.complete(zpl, media);
   }
 
-  async render(zpl, settings, format, job) {
+  /** onOmitted is told what render() leaves out. Otherwise, that is reported as an error of the job. */
+  async render(zpl, settings, format, job, onOmitted = ({ message }) => this.events.error(new Error(message), job)) {
     const started = this.clock.now();
     const finish = (error) => this.events.trace('rendered', { job, ms: Math.round(this.clock.now() - started), error });
     try {
       const { labelaryUrl } = this;
-      const image = await this.renderer(zpl, settings, { format, labelaryUrl, time: localTime(started) });
+      const image = await this.renderer(zpl, settings, { format, labelaryUrl, time: localTime(started), onOmitted });
       finish();
       return image;
     } catch (err) {
@@ -142,19 +144,37 @@ class CopyPrinter {
       label.finished = this.clock.now(); // once, so that everybody tells the same time
       this._tracePrinted(label, job, { zpl: sent, image, width, height });
     }
-    if (image)
-      this.events.emit('label', { ...label, zpl: withoutFonts(zpl), image, width, height, density: settings.density });
+    if (image) this.events.emit('label', { ...label, ...this._describe(zpl, settings, job), image, width, height });
     await this._saveLabel(job, zpl, image, settings);
     return isPrinted ? label.id : null;
   }
 
-  // job remembers what was rendered last, because most copies are the same
-  async _draw(job, zpl, settings, format) {
+  _describe(sent, { density }, { last }) {
+    const zpl = withoutFonts(sent);
+    return {
+      zpl,
+      density,
+      fields: fields(
+        zpl,
+        density,
+        last.omitted.map(({ number }) => number)
+      ),
+    };
+  }
+
+  // job remembers what was rendered last, because most copies are the same. isTold: it was told what is left out
+  async _draw(job, zpl, settings, format, { isTold = false } = {}) {
     const { density, width, height, unit } = settings;
     const key = JSON.stringify([zpl, density, width, height, unit]);
-    if (job.last?.key !== key) job.last = { key };
+    if (job.last?.key !== key) job.last = { key, isTold, omitted: [] };
     const { last } = job;
-    last[format] ??= await this.render(zpl, settings, format, job.received);
+    const onOmitted = (barcode) => last.omitted.push(barcode);
+    last[format] ??= await this.render(zpl, settings, format, job.received, onOmitted);
+    if (!last.isTold && !this.removed) {
+      const copy = { label: job.label, copy: job.printed + 1, isPrinted: true };
+      for (const { message } of last.omitted) this.events.error(new Error(message), job.received, copy);
+    }
+    last.isTold = true;
     return last[format];
   }
 

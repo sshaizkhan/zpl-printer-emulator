@@ -221,6 +221,19 @@ test('changes that are only possible one after the other are checked in their or
   assert.deepEqual([printer.settings.unit, printer.settings.width], ['3', '100']);
 });
 
+test('a label is printed without a barcode that cannot have its data, and a notification tells so', async (t) => {
+  const printer = new HostedPrinter({ ...defaults, id: 'printer-1', name: 'One' }, {});
+  t.after(() => printer.remove());
+  const notifications = [];
+  printer.on('message', (name, data) => name === 'notification' && notifications.push(data));
+  await printer.print('^XA^FO50,50^BZN,50,Y^FD12345-6789^FS^FO50,200^A0N,50^FDx^FS^XZ');
+  assert.deepEqual(textsOf(printer), ['x']);
+  const problem = 'The barcode ^BZ is not printed: POSTNET/PLANET data must be ASCII digits';
+  assert.deepEqual(printer.renderErrors, [problem]);
+  assert.deepEqual([notifications.length, notifications[0].type], [1, 'error']);
+  assert.ok(notifications[0].text.includes(problem));
+});
+
 test('a size of an older version that is too large can be changed, and does not stop other changes', async (t) => {
   const settings = { ...defaults, id: 'printer-1', name: 'One', width: '100', height: '150' };
   const printer = new HostedPrinter(settings, {});

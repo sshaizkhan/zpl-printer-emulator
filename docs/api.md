@@ -72,7 +72,7 @@ Text that is pasted in the web app is only changed where `\n` or `\r` is before 
 
 A printer only reads texts as UTF-8 after `^CI28`. Without it, each byte is a character of code page 850, so `Café` is printed as `Caf├®`. The emulator does the same, and [`fields`](#labels) has these characters too. A notification tells so, and so does the [check](#check-zpl). To print the text as it was meant, put `^CI28` after `^XA`.
 
-The other character sets of `^CI` count as well. Barcodes are not concerned: they contain the bytes, which scanners read as UTF-8.
+The other character sets of `^CI` count as well. Barcodes are not concerned: they contain the bytes, which scanners read as UTF-8. This also counts for Code 128 (`^BC`), except in the modes `D` and `U`.
 
 ## Check ZPL
 
@@ -148,7 +148,7 @@ Each label has an `id`, `zpl` (its source, including the stored formats and grap
 ```
 
 - `type` is `text` or the kind of barcode, such as `code128`, `ean13`, `qrcode` or `datamatrix`.
-- `data` is decoded from the ZPL, not [read from the image](#read-the-barcodes). A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`) is listed. A `~` ends the data, as on a printer, unless it is written as `_7E` with `^FH`.
+- `data` is decoded from the ZPL, not [read from the image](#read-the-barcodes). A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`) is listed. A `~` ends the data, as on a printer, unless it is written as `_7E` with `^FH`. A barcode that [could not be printed](#data-that-a-barcode-cannot-have) is missing.
 - `x` and `y` are the values of `^FO` or `^FT`, in dots, also with `^MUM` and `^MUI`.
 
 Two filters work for `labels` and `labels/wait`. A label must match both if both are given:
@@ -170,7 +170,11 @@ After `timeout` milliseconds (default 10000, at most 60000) it returns 408 and w
 { "error": "0 of 2 matching labels after 5000 ms", "found": 0, "printed": 1, "renderErrors": [], "waiting": 1, "heldBy": ["zplPaperOut"], "reason": "paper out" }
 ```
 
-`printed` counts all labels, so `printed` above `found` means that labels arrived but did not match. `renderErrors` lists since the labels were last cleared what could not be rendered, and labels that miss their `^XA` or `^XZ`.
+`printed` counts all labels, so `printed` above `found` means that labels arrived but did not match. `renderErrors` lists since the labels were last cleared what could not be rendered, also a single [barcode](#data-that-a-barcode-cannot-have), and labels that miss their `^XA` or `^XZ`.
+
+### Data that a barcode cannot have
+
+A barcode whose data does not suit it, such as an EAN-13 (`^BE`) with letters, is left out. The rest of the label is printed and counts, and `renderErrors` and a notification tell which barcode is missing and why. The [check](#check-zpl) reports it as an error. A label with nothing else is not printed. A real printer can print such a barcode with other data instead.
 
 ### Read the barcodes
 

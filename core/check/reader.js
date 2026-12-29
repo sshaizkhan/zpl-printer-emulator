@@ -87,6 +87,13 @@ function boxAround(corners, scale) {
   return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
 }
 
+/** A text of bytes as UTF-8, or null if it is not. */
+function readUtf8(text) {
+  const bytes = Buffer.from(text, 'latin1');
+  const read = bytes.toString();
+  return bytes.toString('latin1') === text && !read.includes('\ufffd') ? read : null;
+}
+
 // box is all of the barcode, and touches is a part that all of its bars and squares touch. They are not the same because
 // the reader takes two equal barcodes for one when one is close below the other.
 function toBarcode({ format, text, contentType, position }, scale) {
@@ -95,6 +102,8 @@ function toBarcode({ format, text, contentType, position }, scale) {
   const box = boxAround(Object.values(position), scale);
   let data = text;
   if (type === 'upce') data = text.slice(1); // the reader adds a 0 to the UPC-A number
+  // The reader takes the bytes of a Code 128 for Latin-1
+  if (type === 'code128') data = readUtf8(text) ?? text;
   // The reader writes control characters as symbols, such as U+241D for a group separator
   if (contentType === 'ISO15434') {
     data = text.replace(/[\u2400-\u241f]/g, (symbol) => String.fromCharCode(symbol.charCodeAt() - 0x2400));

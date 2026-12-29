@@ -10,6 +10,7 @@ const { fixEscapes } = require('./data-matrix');
 const { limitFonts } = require('./fonts');
 const { decodeImages, findDamage } = require('./image-data');
 const { readLabelize } = require('./labelize');
+const { omitBarcodes } = require('./omissions');
 const { readCodes } = require('./code128');
 const { completeRetail } = require('./retail-digits');
 const { printSerials } = require('./serial');
@@ -60,7 +61,13 @@ function forLabelize(zpl, dpmm) {
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }
 
-async function renderOffline(sent, { density }, { width, height }, { format, time }) {
+// Of an error of Labelize
+function reasonOf(err) {
+  const message = String(err?.message ?? err).replace(/^\d:/, '');
+  return message === 'No labels found' ? PRINTS_NOTHING : message;
+}
+
+async function renderOffline(sent, { density }, { width, height }, { format, time, onOmitted }) {
   const damage = findDamage(sent);
   if (damage) throw new Error(damage);
   const zpl = linkBoxFont(toUtf8(fixEscapes(completeRetail(printSerials(decodeImages(sent))))));
@@ -81,18 +88,47 @@ async function renderOffline(sent, { density }, { width, height }, { format, tim
       return { width: 0, height: 0, data: [] }; // the error is about the field, so the label has it as well
     }
   };
+  const print = (label) => {
+    const placed = placeFields(completeSizes(label, dpmm, measure), dpmm, measure);
+    return draw(placed, mm(width), mm(height), format === 'pdf');
+  };
+  const findProblem = (label) => {
+    try {
+      draw(label, 1, 1);
+      return null;
+    } catch (err) {
+      if (err instanceof WebAssembly.RuntimeError) throw err;
+      return reasonOf(err);
+    }
+  };
+  const printRest = (label, problem) => {
+    if (!onOmitted || problem instanceof WebAssembly.RuntimeError) throw problem;
+    const { rest, omitted } = omitBarcodes(label, (part) => {
+      const reason = findProblem(part);
+      return reason === PRINTS_NOTHING ? null : reason;
+    });
+    if (!omitted.length || findProblem(rest) === PRINTS_NOTHING) throw problem;
+    const image = print(rest);
+    for (const { number, command, reason } of omitted) {
+      const message = `The barcode ${command} is not printed: ${reason.replace(/^Render error: (?:invalid data: )?/, '')}`;
+      onOmitted({ number, message });
+    }
+    return image;
+  };
   try {
     const fonts = limitFonts(zpl, dpmm, Math.round(side * dpmm));
-    const placed = placeFields(completeSizes(fonts, dpmm, measure), dpmm, measure);
-    return draw(placed, mm(width), mm(height), format === 'pdf');
+    try {
+      return print(fonts);
+    } catch (err) {
+      return printRest(fonts, err);
+    }
   } catch (err) {
     if (err instanceof WebAssembly.RuntimeError) {
       engine = undefined; // it crashed: load a fresh copy next time
       const dots = [width, height].map((inches) => inchesToDots(inches, dpmm)).join(' x ');
       throw new Error(`This label of ${width} x ${height} inches (${dots} dots) cannot be rendered: ${err.message}`);
     }
-    const message = String(err?.message ?? err).replace(/^\d:/, '');
-    throw new Error(message === 'No labels found' ? PRINTS_NOTHING : message);
+    throw new Error(reasonOf(err));
   }
 }
 
@@ -131,13 +167,18 @@ async function renderWithLabelary(zpl, { density }, { width, height }, format, b
 
 /**
  * Render one label to a Buffer. settings: density, width, height, unit.
- * Options: format 'png' (default) or 'pdf', labelaryUrl to use Labelary, and time, which ^FC prints, see localTime().
+ * Options:
+ * - format: 'png' (default) or 'pdf'
+ * - labelaryUrl: to use Labelary
+ * - time: which ^FC prints, see localTime()
+ * - onOmitted: a barcode that cannot be drawn is left out if something else is printed. This is called for each with
+ *   { number, message }, where number counts the barcodes of the label from 0. Without it, the label is an error
  */
-async function render(zpl, settings, { format = 'png', labelaryUrl, time = localTime() } = {}) {
+async function render(zpl, settings, { format = 'png', labelaryUrl, time = localTime(), onOmitted } = {}) {
   const size = labelSize(settings);
   return labelaryUrl
     ? renderWithLabelary(zpl, settings, size, format, labelaryUrl)
-    : renderOffline(zpl, settings, size, { format, time });
+    : renderOffline(zpl, settings, size, { format, time, onOmitted });
 }
 
 module.exports = { PRINTS_NOTHING, render };

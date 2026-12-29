@@ -220,6 +220,7 @@ Settings such as `^LH`, `^PW`, `^FW` or `^BY` count for the labels after them to
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open. The [profile](docs/api.md#printer-profiles) `silent-status` does that.
 - **Formats and graphics on drive `R:` are lost** when the emulator restarts, like on a printer. Those on `E:` are kept.
 - **`^PQ` prints at most 1000 copies.**
+- **A barcode with data that it cannot have is [left out](docs/api.md#data-that-a-barcode-cannot-have)**, and an error tells why. A real printer can print it with other data, and `^CVY` prints no reason in its place.
 - **Text has to be sent as UTF-8 with `^CI28`, or as [codes](docs/examples/fields.md#field-hex) of `^FH`.** UTF-8 without `^CI28` is printed as [other characters](docs/api.md#utf-8), as on a printer. Bytes of other encodings are not read.
 
 ## References

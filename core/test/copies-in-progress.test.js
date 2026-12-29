@@ -371,3 +371,27 @@ test('a recording whose copy in progress is damaged is refused', async () => {
     assert.match(findRecordingProblem({ ...recording, ...changes }), /damaged/);
   }
 });
+
+test('a barcode that is left out is told once, also when a recording starts in between', async () => {
+  // As render() does it
+  const omitting = async (zpl, settings, { onOmitted }) => {
+    if (zpl.includes('BAD')) onOmitted({ number: 0, message: 'A barcode is not printed' });
+    return render(zpl);
+  };
+  const { printer, events, advance, record, printed } = create({}, { render: omitting });
+  const errors = () => events.filter(({ type }) => type === 'error');
+  const fromStart = await record();
+  await printer.receive(label('BAD', 2) + label('BAD 2'));
+  await advance(200);
+  assert.deepEqual(
+    errors().map(({ label, copy, message }) => [label, copy, message]),
+    [[1, 1, 'A barcode is not printed']]
+  );
+  const early = fromStart(); // the copy is on its way
+  const fromMiddle = await record();
+  await advance(2000);
+  assert.deepEqual([printed(), errors().length], [['BAD', 'BAD', 'BAD 2'], 2]);
+  for (const recording of [early, fromStart(), fromMiddle()]) {
+    assert.deepEqual((await replay(recording, { render: omitting })).mismatch, null);
+  }
+});

@@ -97,7 +97,7 @@ class Unprinted {
     if (active?.isOut || active?.hasFailed) this.take(this._activeOf(active, waiting));
     for (const event of events) {
       if (event.type === 'queued') this.labels.set(event.label, { from: 1, to: event.copies });
-      if (event.type === 'printed' || event.type === 'error') this.take(event);
+      if (event.type === 'printed' || (event.type === 'error' && !event.isPrinted)) this.take(event);
       if (event.type === 'cancelled') {
         this.labels.clear();
         if (event.active) this._add(event.active.label, event.active.copy);
@@ -150,6 +150,10 @@ class UnprintedCount {
     }
   }
 
+  has() {
+    return this.copies > 0;
+  }
+
   take() {
     return this.copies-- > 0;
   }
@@ -187,7 +191,8 @@ function findLateOutputs(recording) {
     if (type === 'printed') return unprinted.take(event);
     if (type === 'dropped') return event.reason === 'full' && unhandled.delete(event.connection);
     if (type === 'error' && /^The connection from \S+ was reset, /.test(event.message)) return resets-- > 0;
-    return type === 'error' && event.label !== undefined && unprinted.take(event); // it was not rendered yet
+    if (type !== 'error' || event.label === undefined) return false;
+    return event.isPrinted ? unprinted.has(event) : unprinted.take(event); // it was not rendered yet
   };
 }
 
