@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { DELIMITERS } from '@core/designer/parse.mjs';
+import { keepActive, keepDesigns, newKey, readDesigns } from './kept-designs';
+import { remember } from './storage';
+import { useStore } from './store';
 
-const STORAGE_KEY = 'designs';
-const OLD_STORAGE_KEY = 'design'; // up to 6.9.0, for a single design
 const MAX_STEPS = 100; // to undo
 const TYPING_MS = 1000; // changes of the same kind within this time are undone together
 
@@ -12,6 +13,7 @@ let lastId = 0;
 
 /** A tab with a design. Its ZPL is all there is: elements are read from it, see @core/designer/parse.mjs. */
 const newTab = ({
+  key = newKey(),
   name = '',
   zpl,
   values = {},
@@ -23,6 +25,7 @@ const newTab = ({
   const text = zpl?.replace(/\r\n?/g, '\n') ?? null; // the editor only has these line breaks
   return {
     id: ++lastId,
+    key, // in the storage of the browser
     name,
     zpl: text, // null before the first visit
     values, // of the variables, by name
@@ -42,20 +45,14 @@ const newTab = ({
 const TAB_KEYS = Object.keys(newTab({}));
 const tabOf = (state) => Object.fromEntries(TAB_KEYS.map((key) => [key, state[key]]));
 
-const read = (key) => {
-  try {
-    return JSON.parse(localStorage.getItem(key));
-  } catch {
-    return null;
-  }
-};
-
 function savedTabs() {
-  const { tabs = [], active = 0 } = read(STORAGE_KEY) ?? {};
-  const old = tabs.length ? null : read(OLD_STORAGE_KEY);
-  const saved = [...tabs, old && { ...old, isSaved: false }].filter((tab) => typeof tab?.zpl === 'string').map(newTab);
-  if (!saved.length) saved.push(newTab({}));
-  return { tabs: saved, ...(saved[active] ?? saved[0]) };
+  // Several tabs of the browser can each have started with the same template
+  const saved = readDesigns().filter(
+    ({ isStart, zpl }, i, all) => !isStart || all.findIndex((other) => other.zpl === zpl) === i
+  );
+  const tabs = saved.length ? saved.map(newTab) : [newTab({})];
+  const active = saved.findIndex(({ isActive }) => isActive);
+  return { tabs, ...tabs[Math.max(active, 0)] };
 }
 
 let lastChange = {}; // its kind and time
@@ -73,6 +70,7 @@ export const useDesign = create((set, get) => {
   return {
     ...savedTabs(),
     opened: 0, // counts how often another design was shown
+    tooLarge: {}, // to be kept by the browser, see keepDesigns()
 
     unit: localStorage.getItem('designUnit') ?? 'mm', // or in, dots
     snaps: true,
@@ -112,12 +110,9 @@ export const useDesign = create((set, get) => {
     open: (design) => {
       const state = get();
       const tab = newTab(design);
-      const tabs = tabsOf(state);
       const isUntouched =
         state.zpl === null || (state.isStart && !state.past.length && !state.future.length && !isChanged(state));
-      if (isUntouched) tabs[tabs.findIndex(({ id }) => id === state.id)] = tab;
-      else tabs.push(tab);
-      show(tab, tabs);
+      show(tab, [...tabsOf(state).filter(({ id }) => !isUntouched || id !== state.id), tab]);
     },
     selectTab: (id) => {
       const state = get();
@@ -141,7 +136,7 @@ export const useDesign = create((set, get) => {
     showLabel: (labelNumber) => set({ labelNumber }),
     rotate: () => set(({ rotation }) => ({ rotation: (rotation + 1) % 4, zoom: null })),
     setUnit: (unit) => {
-      localStorage.setItem('designUnit', unit);
+      remember('designUnit', unit);
       set({ unit });
     },
     setZoom: (zoom) => set({ zoom }),
@@ -163,33 +158,25 @@ export function valuesOf({ values, table }, row = table?.row) {
   return { ...typed, ...Object.fromEntries(fromRow) };
 }
 
+const toKept = (tab) => ({
+  ...snapshotOf(tab),
+  table: tab.table,
+  isSaved: !isChanged(tab),
+  isStart: tab.isStart && !tab.past.length && !isChanged(tab),
+});
+
 function save() {
   const state = useDesign.getState();
   const all = tabsOf(state).filter(({ zpl }) => zpl !== null);
-  const active = all.findIndex(({ id }) => id === state.id);
-  const write = (withTables) =>
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        active,
-        tabs: all.map((tab) => ({
-          ...snapshotOf(tab),
-          ...(withTables && { table: tab.table }),
-          isSaved: !isChanged(tab),
-          isStart: tab.isStart && !tab.past.length && !isChanged(tab),
-        })),
-      })
-    );
-  try {
-    write(true);
-  } catch {
-    try {
-      write(false);
-    } catch {
-      return; // they are too large to be kept, which only matters after a reload
-    }
+  const { tooLarge, copies } = keepDesigns(Object.fromEntries(all.map((tab) => [tab.key, toKept(tab)])));
+  useDesign.setState({ tooLarge });
+  if (Object.keys(copies).length) {
+    useDesign.setState({ ...copies[state.key], tabs: state.tabs.map((tab) => ({ ...tab, ...copies[tab.key] })) });
+    const names = Object.values(copies).map(({ name }) => `“${name}”`);
+    const text = `Another tab of the browser has changed the same label. Yours is now ${names.join(', ')}.`;
+    useStore.getState().notify(text, 'warning');
   }
-  localStorage.removeItem(OLD_STORAGE_KEY);
+  if (state.zpl !== null) keepActive(useDesign.getState().key);
 }
 
 const KEPT = ['id', 'name', 'zpl', 'values', 'delimiters', 'table', 'savedZpl', 'tabs'];
@@ -202,6 +189,7 @@ useDesign.subscribe((state, before) => {
     save();
   }, 300);
 });
+save(); // what an older version has kept
 addEventListener('pagehide', () => {
   if (saveTimer === null) return;
   clearTimeout(saveTimer);

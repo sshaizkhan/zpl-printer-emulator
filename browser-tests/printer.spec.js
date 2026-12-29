@@ -46,6 +46,23 @@ test('shows what applications print, and tears it off', async ({ page, server })
   await expect(stripOf(page)).toHaveCount(0);
 });
 
+test('remembers what was torn off in two browser tabs', async ({ open, server }) => {
+  const second = server.printers.add('Second');
+  const pages = [await open(), await open()];
+  await server.printer.print(label('One'));
+  await second.print(label('Two'));
+  await pages[1].getByRole('navigation', { name: 'Printers' }).getByRole('button', { name: 'Second' }).first().click();
+  for (const page of pages) {
+    await button(page, 'Tear off').click();
+    await expect(stripOf(page)).toHaveCount(0);
+  }
+  for (const page of pages) {
+    await page.reload();
+    await expect(thumbnails(page)).toHaveCount(1);
+    await expect(stripOf(page)).toHaveCount(0);
+  }
+});
+
 test('does not move the paper for people who do not want that', async ({ page, server }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await printTo(server, label('One'));

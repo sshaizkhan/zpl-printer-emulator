@@ -364,24 +364,151 @@ test('keeps labels without a table that is too large, and starts anew from damag
   await page.evaluate(() => {
     const { setItem } = Storage.prototype;
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'designs' && value.includes('Bob')) throw new DOMException('Full', 'QuotaExceededError');
+      if (value.includes('Bob')) throw new DOMException('Full', 'QuotaExceededError');
       setItem.call(this, key, value);
     };
   });
   await page.getByLabel('Table file').setInputFiles(file('people.csv', 'name\nBob'));
   await expect(page.getByRole('dialog', { name: 'people.csv' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('alert')).toContainText('The table of “Test” is too large');
   await designer.type('^XA^XZ');
   await page.waitForTimeout(400);
   await page.reload();
   await view(page, 'Designer').click();
   await designer.expectZpl('^XZ\n^XA^XZ');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(button(designer.variables, 'Remove the table')).toHaveCount(0);
 
-  await page.evaluate(() => localStorage.setItem('designs', '{"tabs":'));
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) localStorage.setItem(key, '{"tabs":');
+    localStorage.setItem('designs', '{"tabs":');
+  });
   await page.reload();
   await view(page, 'Designer').click();
   await expect(designer.elements).toHaveCount(13);
+});
+
+test('keeps what was opened, changed and closed in two browser tabs', async ({ design, open }) => {
+  const first = await design(VARIABLE, 'First');
+  await first.page.getByLabel('ZPL file').setInputFiles([file('second.zpl', label(BOX))]);
+  await expect(first.tabs).toHaveText(['First', 'second']);
+  await first.page.waitForTimeout(400);
+  const other = new Designer(await open());
+  await view(other.page, 'Designer').click();
+  await expect(other.tabs).toHaveText(['First', 'second']);
+
+  await other.tabs.first().click();
+  await other.variables.getByLabel('name').fill('Ann');
+  await other.page.getByLabel('ZPL file').setInputFiles([file('third.zpl', label(BOX))]);
+  await other.page.waitForTimeout(400);
+  await button(first.page, 'Close second').click();
+  await first.page.getByLabel('ZPL file').setInputFiles([file('fourth.zpl', label(BOX))]);
+  await expect(first.tabs).toHaveText(['First', 'fourth']);
+  await first.page.waitForTimeout(400);
+
+  for (const { page, tabs, variables } of [first, other]) {
+    await page.reload();
+    await view(page, 'Designer').click();
+    await expect(tabs).toHaveText(['First', 'third', 'fourth']);
+    await tabs.first().click();
+    await expect(variables.getByLabel('name')).toHaveValue('Ann');
+  }
+});
+
+test('starts with one template, however many browser tabs have opened it', async ({ open }) => {
+  const pages = [await open(), await open()];
+  for (const page of pages) {
+    await view(page, 'Designer').click();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Shipping label');
+    await page.waitForTimeout(400);
+  }
+  const [page] = pages;
+  await page.reload();
+  await view(page, 'Designer').click();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Shipping label');
+  await expect(page.getByRole('tab')).toHaveCount(0);
+});
+
+test('keeps both versions of a label that two browser tabs have changed', async ({ design, open }) => {
+  const first = await design(VARIABLE, 'One');
+  await first.page.waitForTimeout(400);
+  const other = new Designer(await open());
+  await view(other.page, 'Designer').click();
+  await first.type('^XA^FDfirst^XZ');
+  await first.page.waitForTimeout(400);
+  await other.type('^XA^FDother^XZ');
+  await expect(
+    notice(other.page, 'Another tab of the browser has changed the same label. Yours is now “One (2)”.')
+  ).toBeVisible();
+  await expect(notice(first.page, 'Another tab')).toHaveCount(0);
+
+  await other.page.reload();
+  await view(other.page, 'Designer').click();
+  await expect(other.tabs).toHaveText(['One', 'One (2)']);
+  await other.expectZpl('^FDother');
+  await other.tabs.first().click();
+  await other.expectZpl('^FDfirst');
+});
+
+test('tells when a label is too large to be kept, and still keeps the others', async ({ design }) => {
+  const { page, tabs } = await design(VARIABLE, 'Small');
+  await page.evaluate(() => {
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (key, value) {
+      if (value.includes('^GB80')) throw new DOMException('Full', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    };
+  });
+  await page.getByLabel('ZPL file').setInputFiles([file('large.zpl', label(BOX))]);
+  const warning = page.getByRole('alert').filter({ hasText: 'large' });
+  await expect(warning).toContainText('“large” is too large for this browser to keep. Open its file again');
+  await page.getByLabel('Name', { exact: true }).fill('larger');
+  await tabs.first().click();
+  await page.getByLabel('Name', { exact: true }).fill('Smaller');
+  await tabs.last().click();
+  await page.getByRole('textbox', { name: 'ZPL of the label' }).click();
+  await page.keyboard.type(' ');
+  await expect(warning).toContainText(
+    '“larger” is too large for this browser to keep. Save it, or its changes are lost'
+  );
+  await saved(page, () => button(page, 'Save').click());
+  await expect(warning).toContainText('Open its file again');
+
+  await tabs.first().click();
+  await expect(warning).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.reload();
+  await view(page, 'Designer').click();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Smaller');
+  await expect(warning).toHaveCount(0);
+});
+
+test('takes over the labels of version 6.16 and older', async ({ design }) => {
+  const designer = await design(BOX);
+  const { page, tabs } = designer;
+  await page.waitForTimeout(400);
+  const old = {
+    active: 1,
+    tabs: [
+      { name: 'One', zpl: label(BOX), values: {}, isSaved: true, isStart: false },
+      { name: 'Two', zpl: label(VARIABLE), values: { name: 'Ann' }, isSaved: false, isStart: false },
+    ],
+  };
+  await page.evaluate((text) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('designs', text);
+  }, JSON.stringify(old));
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await view(page, 'Designer').click();
+    await expect(tabs).toHaveText(['One', 'Two']);
+    await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.last().getByTitle('Not saved in a file')).toHaveCount(1);
+    await expect(tabs.first().getByTitle('Not saved in a file')).toHaveCount(0);
+    await expect(designer.variables.getByLabel('name')).toHaveValue('Ann');
+  }
 });
 
 test('takes over the label of version 6.9 and older', async ({ context, open }) => {

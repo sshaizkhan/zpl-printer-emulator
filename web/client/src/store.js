@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { EXAMPLES } from './examples';
+import { recall, remember } from './storage';
 
 const MAX_LABELS = 50; // the server keeps as many
 const MAX_NOTIFICATIONS = 5;
@@ -8,7 +9,7 @@ export const NO_LABELS = []; // always the same, so that nothing is drawn again
 
 let lastNotificationId = 0;
 
-const savedTornAt = () => JSON.parse(localStorage.getItem('tornAt') ?? '{}');
+const savedTornAt = () => recall('tornAt') ?? {};
 
 // Keep the selected printer if it still exists
 const selectExisting = (printers, printerId) =>
@@ -86,8 +87,9 @@ export const useStore = create((set, get) => ({
   },
   tearOff: ({ printerId, timestamp }) =>
     set((state) => {
-      const tornAt = { ...state.tornAt, [printerId]: timestamp };
-      localStorage.setItem('tornAt', JSON.stringify(tornAt));
+      // With what other tabs of the browser have torn off meanwhile
+      const tornAt = { ...state.tornAt, ...savedTornAt(), [printerId]: timestamp };
+      remember('tornAt', JSON.stringify(tornAt));
       return { tornAt };
     }),
   togglePanel: (panel) => set(({ openPanel }) => ({ openPanel: openPanel === panel ? null : panel })),
@@ -106,7 +108,7 @@ export const useStore = create((set, get) => ({
 
   toggleDarkMode: () => {
     const darkMode = !get().darkMode;
-    localStorage.setItem('darkMode', darkMode);
+    remember('darkMode', darkMode);
     set({ darkMode });
   },
 
