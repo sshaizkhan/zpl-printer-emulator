@@ -3,6 +3,7 @@
  * (WebAssembly), or by a Labelary server when a base URL for one is given.
  */
 const { PNG } = require('pngjs');
+const { completeModes } = require('./barcode-modes');
 const { completeSizes } = require('./barcode-sizes');
 const { linkBoxFont } = require('./box-font');
 const { localTime } = require('./clock');
@@ -57,7 +58,7 @@ function roundInches(zpl, dpmm) {
 }
 
 function forLabelize(zpl, dpmm) {
-  return roundInches(readCodes(keepBars(shortenUpcE(zpl))), dpmm)
+  return roundInches(readCodes(completeModes(keepBars(shortenUpcE(zpl)), dpmm)), dpmm)
     .replace(/\^IS[^^~]*/gi, '') // it prints no label with it
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }

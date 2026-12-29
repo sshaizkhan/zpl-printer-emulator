@@ -205,6 +205,9 @@
 - Designer: a new number of a format field (`^FN`) counts when it is typed completely. After the first digit, the field could take the value of another one.
 - Send ZPL and the designer open files in UTF-16, which Windows PowerShell and Notepad can save.
 - Diagnostics no longer show "Not printed" for a label that was printed without one barcode.
+- MicroPDF417 (`^BF`) with 6 to 8 digits in mode 0 and MaxiCode (`^BD`) in the modes 5 and 6 [are printed](README.md#limitations). They were left out.
+- `^BU` with `N` for the check digit no longer has it in the text below the bars.
+- UPC-A, UPC-E, EAN-13 and EAN-8 as GS1 DataBar (`^BR` with 7 to 10) have the right height. They were 25 dots high.
 - The GitHub Action and the GitLab template only warn about a format (`^XF`) that is stored in another file, as [their guide](docs/github-action.md) says.
 
 ## 6.16.0

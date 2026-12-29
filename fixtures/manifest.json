@@ -252,6 +252,11 @@
         "sscc": "340123450000010047"
       },
       "expected": {
+        "problems": [
+          "warning ^FD Font 0 of the emulator does not have Π α ρ ά δ and others. They are not printed here",
+          "warning ^FD Font 0 of the emulator does not have у л и ц а and others. They are not printed here",
+          "warning ^FD Font 0 of the emulator does not have Θ ε σ α λ and others. They are not printed here"
+        ],
         "labels": [
           {
             "texts": ["{{sender.name}}", "{{recipient.name}}", "{{recipient.street}}", "{{recipient.city}}"],
@@ -272,11 +277,8 @@
         ]
       },
       "baseline": "Rendered by the emulator. It shows what the emulator does, not what the label should look like.",
-      "limitations": [
-        "The check of the emulator does not warn about it.",
-        "A printer can have these letters in font 0, or needs a font that is stored with ~DY."
-      ],
-      "reason": "The font of the emulator for ^A0 does not have these letters, and leaves them out. Only the image shows it."
+      "limitations": ["A printer can have these letters in font 0, or needs a font that is stored with ~DY."],
+      "reason": "The font of the emulator for ^A0 does not have these letters, and leaves them out. The image shows it, and the check warns about it."
     },
     {
       "id": "address-too-long",
