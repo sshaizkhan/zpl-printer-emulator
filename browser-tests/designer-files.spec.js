@@ -545,6 +545,36 @@ test('tells when a label is too large to be kept, and still keeps the others', a
   await expect(warning).toHaveCount(0);
 });
 
+test('keeps a table as soon as there is room for it', async ({ design }) => {
+  const { page, tabs, variables } = await design('^FO20,20^A0N,30^FDplain^FS', 'Large');
+  const other = file('other.zpl', label(VARIABLE));
+  await page.getByLabel('ZPL file').setInputFiles([other]);
+  // Only one of the two fits
+  await page.evaluate(() => {
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (key, value) {
+      const others = Object.entries(this).filter(([each]) => each !== key);
+      const isFull = [value, ...others.map(([, text]) => text)].filter((text) => /plain|Bob/.test(text)).length > 1;
+      if (value.includes('Bob') && isFull) throw new DOMException('Full', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    };
+  });
+  await page.getByLabel('Table file').setInputFiles(file('people.csv', 'name\nBob'));
+  await expect(page.getByRole('dialog', { name: 'people.csv' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const warning = page.getByRole('alert').filter({ hasText: 'The table of “other” is too large' });
+  await expect(warning).toBeVisible();
+
+  await button(page, 'Close Large').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close without saving' }).click();
+  await expect(tabs).toHaveCount(0); // a single one is not shown
+  await expect(warning).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await page.reload();
+  await view(page, 'Designer').click();
+  await expect(button(variables, 'Remove the table')).toBeVisible();
+});
+
 test('takes over the labels of version 6.16 and older', async ({ design }) => {
   const designer = await design(BOX);
   const { page, tabs } = designer;
