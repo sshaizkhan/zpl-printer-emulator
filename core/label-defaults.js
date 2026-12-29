@@ -3,7 +3,7 @@
  * orientation, mirroring and reversal, the defaults of its fields, and the letters of fonts. Zebra tells so about each
  * of these commands.
  *
- * A label is rendered by itself, so the ones that differ from those at the start are written into it.
+ * A label is rendered by itself, so the ones that it needs are written into it.
  */
 const { DOTS, followUnit } = require('./units');
 
@@ -97,9 +97,30 @@ function readDefaults(format, before, density) {
   return { defaults: after, changes };
 }
 
-/** A label with the defaults that counted when it was sent. */
-function addDefaults(zpl, defaults = {}) {
-  const commands = Object.entries(defaults).map(([code, value]) => `^${code}${value}`);
+// The commands that a default counts for, by its command. Those without any count for the whole label
+const CONTENT = 'F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF';
+const USED_BY = {
+  LH: `F[OT]|${CONTENT}`,
+  LR: CONTENT,
+  FW: `A|B[^Y]|${CONTENT}`,
+  CF: `A|${CONTENT}`,
+  BY: 'B[^Y]|XF',
+};
+
+// Whether a label prints something else without this default: it can set all of it before it is used, or not use it
+function needsDefault(zpl, code, defaults, density) {
+  const [, font] = /^CW(.)/.exec(code) ?? [];
+  if (font) return defaults.CF?.startsWith(font) || new RegExp(`\\^(?:A${font}|CF${font}|XF)`, 'i').test(zpl);
+  const use = USED_BY[code] ? zpl.search(new RegExp(`\\^(?:${USED_BY[code]})`, 'i')) : zpl.length;
+  if (use < 0) return false;
+  const [as, without] = [defaults, {}].map((before) => readDefaults(zpl.slice(0, use), before, density).defaults[code]);
+  return as !== without;
+}
+
+/** A label with the defaults that counted when it was sent, as far as it needs them to print the same. */
+function addDefaults(zpl, defaults = {}, density) {
+  const needed = Object.entries(defaults).filter(([code]) => needsDefault(zpl, code, defaults, density));
+  const commands = needed.map(([code, value]) => `^${code}${value}`);
   return commands.length ? zpl.replace(/\^XA/i, `$&${commands.join('')}`) : zpl;
 }
 

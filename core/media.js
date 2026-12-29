@@ -207,7 +207,7 @@ class Media {
 
   /** The label with what earlier ones have set for it. */
   complete(zpl, { printWidth, defaults }) {
-    const label = addDefaults(zpl, defaults);
+    const label = addDefaults(zpl, defaults, this.configs.density);
     const isWhole = !printWidth || printWidth === paperDots(this.configs).width; // the usual one, so nothing to write
     if (isWhole || /\^PW/i.test(zpl)) return label;
     return label.replace(/\^XA/i, `^XA^PW${printWidth}`);

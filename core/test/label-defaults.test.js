@@ -102,6 +102,40 @@ test('a font keeps the letter that ^CW gives it, and its file is there for the l
   assert.equal(await run(text), `^XA${text}^XZ`);
 });
 
+test('only what a label needs is written into it, so that equal labels stay equal', async () => {
+  const [text, barcode] = ['^FO9,9^A0N,30^FDx^FS', '^FO9,9^BCN,,N^FD1^FS'];
+  const secondOf = async (first, second = first, configs = {}) => {
+    const printer = createPrinter(configs);
+    await printer.receive(`^XA${first}^XZ^XA${second}^XZ`);
+    return printer.zpl.at(-1).slice(3, -3);
+  };
+  for (const zpl of [
+    `^LH9,9^LS5^POI^PMY^LRY^FWR^CF0,40^BY3,2,50${text}${barcode}`,
+    `${text}^FO9,9^BY3,2.5^BCN,40,N^FD1^FS`,
+    `${text}^PON^LS3^FO9,60^FDy^FS`,
+    `^PW300${text}`,
+    `^MUM^LH2,3^MUD${text}`,
+  ]) {
+    assert.equal(await secondOf(zpl), zpl);
+  }
+  for (const [set, zpl, needed] of [
+    ['^BY3', text, ''],
+    ['^BY3', barcode, '^BY3,3,10'],
+    ['^BY3,2,50', `^BY4${barcode}`, '^BY3,2,50'], // the height counts
+    ['^BY3', `^BY4,2,20${barcode}`, ''],
+    ['^BY3', `${barcode}^BY4,2,20${barcode}`, '^BY3,3,10'],
+    ['^LH5,6', '^A0N,30^FDx^FS', '^LH5,6'],
+    ['^LH5,6', `^LH7${text}`, '^LH5,6'],
+    ['^LH5,6', '^LH0,0^GB9,9,9^FS', ''],
+    ['^LRY', `${text}^LRN`, '^LRY'],
+    ['^POI', `${text}^PON`, ''],
+    ['^CFQ,30^CWQ,E:A.TTF', '^FO9,9^FDx^FS', '^CFQ,30,^CWQ,E:A.TTF'],
+    ['^CWQ,E:A.TTF', text, ''],
+  ]) {
+    assert.equal(await secondOf(set, zpl), needed + zpl, `${set} ${zpl}`);
+  }
+});
+
 test('~JR and ^JU go back to what ^JUS has saved, or to the start', async () => {
   const kept = async (...sent) => {
     const printer = createPrinter({ zplPrinterPaused: true });

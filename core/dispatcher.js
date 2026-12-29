@@ -130,7 +130,8 @@ class Dispatcher {
     for (const message of errors) events.error(new Error(message), received);
     for (const message of messages) events.tell(message, received);
     const { media, changes, warnings } = this.commands.media.read(zpl ?? '');
-    const fonts = this.storage.fontFilesOf(addDefaults('^XA', media.defaults)); // of earlier labels
+    const complete = addDefaults(zpl ?? '', media.defaults, this.configs.density);
+    const fonts = this.storage.fontFilesOf(complete); // also with the letters of earlier labels
     const parts = partsOf(zpl, [...new Set([...graphics, ...fonts])]);
     const labels = images.map((image) => this._storeImage(image, parts, media, received));
     if (prints) {
@@ -176,7 +177,7 @@ class Dispatcher {
     const settings = media.imageSettingsFor(forMedia);
     const { error, key, ready } = this.storage.addImage(path, media.dotsFor(forMedia), async (name) => {
       const image = await copies.render(
-        imageSource(addDefaults((await parts).join('\n'), forMedia.defaults)),
+        imageSource(addDefaults((await parts).join('\n'), forMedia.defaults, this.configs.density)),
         settings,
         'png',
         job
