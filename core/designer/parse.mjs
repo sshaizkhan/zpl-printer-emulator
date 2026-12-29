@@ -4,8 +4,8 @@
  */
 import { CONTENT, endsAtPosition, groupFields, SETUP, tokenize as readTokens } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
-import { decode, DEFAULT_HEX, needsHex, placeholders, writeData } from './data.mjs';
-import { defaultSettings, follow, followAll, unitOf } from './settings.mjs';
+import { breakLines, DEFAULT_HEX, needsHex, placeholders, QR_PREFIX, readData, writeData } from './data.mjs';
+import { afterLabel, defaultSettings, follow, followAll, isSame, unitOf } from './settings.mjs';
 
 const RECALLS = /^(?:XG|IM|IL)$/;
 const KEPT_SHIFT = /^(?:LS|PO|PM)$/; // move or turn a whole label, and those after it
@@ -14,6 +14,7 @@ const BARCODE = /^B(?!Y)[A-Z0-9]$/;
 const FONT = /^(?:A@|CW)$/;
 const DATA = /^(?:F[DV]|SN)$/;
 const BLOCK = /^[FT]B$/;
+const CODE_2D = /^B[07DFOQX]$/;
 /** What stands before and after the name of a variable. */
 export const DELIMITERS = { open: '{{', close: '}}' };
 
@@ -85,17 +86,36 @@ function kindOf(tokens) {
 /** Whether a field is a text box (^FB, ^TB), where \\& starts a new line. */
 export const isBlock = (tokens) => tokens.some(({ code }) => BLOCK.test(code));
 
-/** The data of a field without the codes of ^FH. A counter only has its first value. */
-export function dataOf({ tokens }, delimiters = DELIMITERS) {
+/** Whether a command is about the whole label, wherever it stands in it. */
+export const isForLabel = ({ code }) => BETWEEN.test(code) && code !== 'FX';
+
+/** What a line break is in a field: \\& in a text box, and the characters in a 2D code. Elsewhere it is a space. */
+export function lineBreakOf(tokens) {
+  if (tokens.some(({ code }) => CODE_2D.test(code))) return '\r\n';
+  return isBlock(tokens) ? '\\&' : ' ';
+}
+
+/** The data of a field as [{ text, written }], see readData(). A counter only has its first value. */
+export function charactersOf({ tokens, settings }, delimiters = DELIMITERS) {
   const token = tokens.findLast(({ code }) => DATA.test(code));
   const hex = tokens.findLast(({ code }) => code === 'FH');
   const text = token?.parameters.replace(/[\r\n]/g, '') ?? '';
   const data = token?.code === 'SN' ? text.split(',')[0] : text;
-  return hex ? decode(data, hex, delimiters) : data;
+  return readData(data, { hex, delimiters, charset: settings.CI[0] });
 }
+
+/** The data of a field without the codes of ^FH. */
+export const dataOf = (field, delimiters) =>
+  charactersOf(field, delimiters)
+    .map(({ text }) => text)
+    .join('');
 
 /** The barcode command of a field, or undefined. */
 export const barcodeOf = (field) => field.tokens.findLast(({ code }) => BARCODE.test(code));
+
+/** The error correction of a QR code: H, Q, M or L. That in its data counts more than that of ^BQ. */
+export const correctionOf = (field) =>
+  (QR_PREFIX.exec(dataOf(field))?.[1] || parametersOf(field.tokens, 'BQ')[3] || 'Q').toUpperCase();
 
 // The ZPL that prints one field on its own. What is white or reversed is black here, the canvas colors it.
 function pieceOf(field, setup, stored) {
@@ -120,10 +140,11 @@ function pieceOf(field, setup, stored) {
 }
 
 /**
- * The labels in ZPL. Each is { start, end, insertAt, before, width, length, tokens, fields }, with its size in dots, or
- * null when it does not set one. before are the commands of other labels that count for it. Its settings are those at its
- * end. A token has the number of dots in one unit of ^MU as
- * its unit. A field is:
+ * The labels in ZPL. Each is { start, end, insertAt, before, width, length, isStored, tokens, fields, settingsBefore,
+ * settings }, with its size in dots, or null when neither it nor a label before it sets one. before are the commands of
+ * other labels that count for it. isStored tells that it is a format, which counts for no other label. settingsBefore
+ * and settings are those at its start and end, see settings.mjs. A token has those before it, and the dots in one unit
+ * of ^MU as its unit. A field is:
  * - kind: text, barcode, box, circle, ellipse, diagonal, image, symbol or other
  * - tokens, start, end: its commands, and where they stand in the ZPL
  * - before: the settings before it that count for it, as commands
@@ -140,11 +161,10 @@ export function parse(zpl, { density = 8 } = {}) {
   let setup = []; // the commands that count for the next field
   let kept = []; // the same with those that move or turn a whole label, at the start of the next label
   const stored = [];
-  const startOf = new Map(); // the settings before each command
   let label = null;
   let group = [];
   let settings = defaultSettings(density);
-  let atStart; // setup and settings at the start of the label
+  let setupAtStart; // of the label
 
   const closeField = () => {
     const first = group.findIndex(({ code }) => !SETUP.test(code) && !BETWEEN.test(code));
@@ -152,7 +172,7 @@ export function parse(zpl, { density = 8 } = {}) {
     const before = [...setup, ...group.slice(0, Math.max(first, 0)).filter(({ code }) => SETUP.test(code))];
     if (tokens.some(({ code }) => CONTENT.test(code))) {
       const [x, y] = lengthsOf(tokens, tokens.findLast(({ code }) => /^F[OT]$/.test(code))?.code);
-      const settingsBefore = startOf.get(tokens[0]);
+      const settingsBefore = tokens[0].settings;
       const ownSettings = followAll(settingsBefore, tokens);
       const colored = tokens.find(({ code }) => code in WITH_COLOR);
       const field = {
@@ -183,8 +203,10 @@ export function parse(zpl, { density = 8 } = {}) {
     if (/^D[GUY]$/.test(code)) stored.push(token);
     if (code === 'XA') {
       if (label) continue;
-      label = { start: token.start, end: zpl.length, insertAt: zpl.length, before: kept, tokens: [], fields: [] };
-      atStart = { setup: [...setup], settings };
+      const { length } = zpl;
+      label = { start: token.start, end: length, insertAt: length, before: kept, tokens: [], fields: [] };
+      label.settingsBefore = settings;
+      setupAtStart = [...setup];
       labels.push(label);
       continue;
     }
@@ -192,16 +214,18 @@ export function parse(zpl, { density = 8 } = {}) {
     if (code === 'XZ') {
       closeField();
       Object.assign(label, { end: token.end, insertAt: token.start, settings });
-      // Like core/label-defaults.js: the next label has the settings of this one, except the unit. A stored format has
+      label.isStored = label.tokens.some(({ code: other }) => other === 'DF');
+      // Like core/label-defaults.js: the next label has the settings of this one, except ^MU and ^PA. A stored format has
       // not set anything yet
-      const isStored = label.tokens.some(({ code: other }) => other === 'DF');
-      if (isStored) ({ setup, settings } = atStart);
+      if (label.isStored) [setup, settings] = [setupAtStart, label.settingsBefore];
       else {
-        const inDots = settings.MU[0] === 'D' ? [] : [{ code: 'MU', text: '^MUD' }];
-        setup.push(...inDots);
+        const next = afterLabel(settings);
+        const lasting = (tokens) => tokens.filter(({ code: other }) => other !== 'PA');
+        const inDots = isSame(settings, next, 'MU') ? [] : [{ code: 'MU', text: '^MUD,1,1' }];
+        setup = [...lasting(setup), ...inDots];
         const own = label.tokens.filter((each) => SETUP.test(each.code) || KEPT_SHIFT.test(each.code));
-        if (own.length) kept = [...kept, ...own, ...inDots];
-        settings = { ...settings, MU: ['D'] };
+        if (own.length) kept = [...kept, ...lasting(own), ...inDots];
+        settings = next;
       }
       label = null;
       continue;
@@ -210,7 +234,7 @@ export function parse(zpl, { density = 8 } = {}) {
     label.tokens.push(token);
     group.push(token);
     token.unit = unitOf(settings);
-    startOf.set(token, settings);
+    token.settings = settings;
     settings = follow(settings, token);
     if (code === 'FS') closeField();
   }
@@ -220,8 +244,8 @@ export function parse(zpl, { density = 8 } = {}) {
   }
 
   for (const each of labels) {
-    each.width = lengthsOf(each.tokens, 'PW')[0] || null;
-    each.length = lengthsOf(each.tokens, 'LL')[0] || null;
+    [each.width] = each.settings.PW;
+    [each.length] = each.settings.LL;
     for (const field of each.fields) {
       // The rest of the group can be gone
       if (field.group && !each.fields.some((other) => other !== field && other.group === field.group))
@@ -285,17 +309,18 @@ export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
     for (const token of tokens) {
       const first = next;
       while (next < found.length && found[next].start < token.end) next++;
-      if (next > first) edits.push(...fillToken(token, found.slice(first, next), hex, isBlock(tokens)));
+      if (next > first) edits.push(...fillToken(token, found.slice(first, next), hex, lineBreakOf(tokens)));
     }
   }
   return replaceWithOffsets(zpl, edits);
 }
 
 // The edits that put texts into a command: [{ start, end, text }]
-function fillToken(token, variables, hex, isInBlock) {
+function fillToken(token, found, hex, lineBreak) {
+  const variables = found.map((variable) => ({ ...variable, text: breakLines(variable.text, lineBreak) }));
   const edit = (write) => variables.map((variable) => ({ ...variable, text: write(variable.text) }));
   if (!DATA.test(token.code)) return edit((text) => text.replace(/[\^~]/g, ' '));
-  const write = (ownHex) => edit((text) => writeData(text, { hex: ownHex, code: token.code, isBlock: isInBlock }).data);
+  const write = (ownHex) => edit((text) => writeData(text, { hex: ownHex, code: token.code, lineBreak }).data);
   if (hex || !variables.some(({ text }) => needsHex(text, token.code))) return write(hex);
   // With a ^FH, the underlines that are there would start codes too
   const marks = Array.from(token.text.matchAll(/_/g), ({ index }) => token.start + index)

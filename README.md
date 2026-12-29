@@ -161,7 +161,7 @@ Complete projects to copy from: [shipping labels in Node.js](examples/node), [sh
 
 ## Design labels and simulate faults
 
-The designer opens any ZPL file, and changes only the commands of what you move or edit. Texts can have variables such as `{{name}}` for your application to fill in, and a CSV file with values shows whether every row fits. It also makes stored formats (`^DF`) with numbered fields (`^FN`), and shows what to send to print them.
+The designer opens any ZPL file, and changes only the commands of what you move or edit. All other elements stay as they are, also on later labels. Texts can have variables such as `{{name}}` for your application to fill in, and a CSV file with values shows whether every row fits. It also makes stored formats (`^DF`) with numbered fields (`^FN`), and shows what to send to print them.
 
 The ZPL beside it completes commands, explains their parameters and underlines mistakes. Labels can be shared as a [link](docs/api.md#links-with-a-label) that contains them.
 

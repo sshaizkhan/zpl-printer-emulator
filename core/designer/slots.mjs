@@ -6,9 +6,10 @@ import { BARCODES } from './barcodes.mjs';
 import { DEFAULT_HEX, QR_PREFIX, writeData } from './data.mjs';
 import {
   barcodeOf,
+  correctionOf,
   DELIMITERS,
   fillInWithOffsets,
-  isBlock,
+  lineBreakOf,
   parametersOf,
   parse,
   replaceWithOffsets,
@@ -22,8 +23,9 @@ export const describeSlot = ({ number, prompt }) => prompt || `Field ${number}`;
 
 // The data of a field for a value. hex is the ^FH that counts there, if any.
 function dataFor(field, value, hex = field.tokens.findLast(({ code }) => code === 'FH')) {
-  const { command, data } = writeData(value, { hex, isBlock: isBlock(field.tokens) });
-  return `${command}^FD${barcodeOf(field)?.code === 'BQ' && !QR_PREFIX.test(value) ? 'QA,' : ''}${data}`;
+  const { command, data } = writeData(value, { hex, lineBreak: lineBreakOf(field.tokens) });
+  const needsPrefix = barcodeOf(field)?.code === 'BQ' && !QR_PREFIX.test(value);
+  return `${command}^FD${needsPrefix ? `${correctionOf(field)}A,` : ''}${data}`;
 }
 
 /** The fields to fill in, one for each number: [{ name, label, number, prompt }]. */

@@ -637,6 +637,18 @@ test('makes a stored format with fields that are filled in, and prints it', asyn
   await designer.expectZpl('^A0N,30^FDAnn^FS');
 });
 
+test('a new format field has a value of its own, also when other labels have some', async ({ design }) => {
+  const designer = await design('^FO20,20^A0N,30^FDAnn^FS\n^XZ\n^XA\n^FO20,20^A0N,30^FDBob^FS');
+  const { page, properties, variables } = designer;
+  await designer.select(0);
+  await properties.getByLabel('Filled in when printed (^FN)').check();
+  await page.getByLabel('Label', { exact: true }).and(page.locator('select')).selectOption('Label 2 of 2');
+  await designer.select(0);
+  await properties.getByLabel('Filled in when printed (^FN)').check();
+  await expect(variables.getByLabel('^FN2')).toHaveValue('Bob');
+  await expect(variables.getByLabel('^FN1')).toHaveValue('Ann');
+});
+
 test('finds what does not fit in a stored format, and fills it in from a table', async ({ design, server }) => {
   const designer = await design('^DFR:A.ZPL^FS\n^FO20,20^A0N,60^FN1"Name"^FS');
   const { page, variables } = designer;

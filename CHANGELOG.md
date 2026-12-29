@@ -135,6 +135,14 @@
 - Without `^FS`, a text or barcode goes on after the next `^FO`, so only its last data and position count. The designer and `fields` now tell the same as the label.
 - "Send ZPL" opens files with binary images, and files that are not in UTF-8.
 - Labels that are still printed when others are torn off stay in the printer. With copies, some of them were gone too.
+- Designer: changing, deleting, moving, pasting or reordering an element leaves all others as they are, also on later labels. A wider barcode changed the ones after it, and with a deleted element, others lost its `^BY`, `^FW` or `^CF`. Such a setting now stays, or is put back right after the element.
+- Designer: the canvas shows what earlier labels have set as it is printed: `^LS`, `^PO` and `^PM` count for later labels too, and `^MU`, `^PA` and `^FE` do not.
+- Designer: a label without `^PW` and `^LL` has the size of the one before it, as on the printer.
+- Designer: a copied text keeps its characters and font when `^CI` or `^CW` comes before it. Its copy names the file of the font, with `^A@`.
+- Designer: codes of `^FH` that are not UTF-8, such as `_82` for `é`, are shown as they are printed, and stay when the text is edited. They were lost.
+- Designer: line breaks stay in the data of QR codes, Data Matrix, PDF417 and Aztec codes, also those in the values of variables. They became spaces.
+- Designer: a QR code keeps its error correction when it is filled in when printed (`^FN`), and is printed with it.
+- Designer: a new format field gets a number that no other label of the design has. Both had the same value.
 
 ## 6.16.0
 
