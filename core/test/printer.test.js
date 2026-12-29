@@ -282,6 +282,7 @@ test('the data of a ^FN is read with the character set that counts where it stan
   assert.deepEqual(await print('^CI28^FN1^FDé^FS^CI0^FN2^FH^FD_82'), ['é', 'é']);
   // What the format prints after such a field still has its own
   assert.deepEqual(await print('^CI28^FN1^FDé', format.replace('^XZ', '^FO9,9^FH^FD_82^FS^XZ')), ['é', 'é']);
+  assert.deepEqual(await print('^CI28^FN1^FDé', format.replace('^FO', '^CI0^FO')), ['é']); // the set of the format
 });
 
 test('stored graphics are kept until they are deleted', async () => {

@@ -119,7 +119,9 @@ function fillFields(zpl, charset = '0') {
       source.charset === field.charset ||
       !source.characters.some(({ text, code }) => code || DEPENDS_ON_CHARSET.test(text));
     // It is read with the character set that counts where it stands
-    return isSame ? own : [newToken('^CI', source.charset), ...own, newToken('^CI', field.charset)];
+    if (isSame) return own;
+    const others = own.filter(({ name }) => name !== '^CI');
+    return [newToken('^CI', source.charset), ...others, newToken('^CI', field.charset)];
   });
   return filled
     .flatMap((commands, i) => (used.has(fields[i]) ? commands.filter(({ code }) => !OF_FIELD.test(code)) : commands))
