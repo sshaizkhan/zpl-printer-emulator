@@ -1,0 +1,51 @@
+name: Linked issue
+
+# Every pull request needs an issue that it closes, such as with "Closes #123" in its description.
+# An issue that is linked in the sidebar counts too, but GitHub starts no run for that: re-run the job then.
+on:
+  pull_request:
+    types: [ opened, edited, reopened, synchronize, ready_for_review ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linked-issue-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  linked-issue:
+    name: Linked issue
+    # The Release workflow makes and merges its own pull requests, which have no issue
+    if: github.event.pull_request.user.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Check that the pull request closes an issue
+        run: |
+          # shellcheck disable=SC2016 # these are variables of GraphQL
+          query='query($owner: String!, $name: String!, $number: Int!) {
+            repository(owner: $owner, name: $name) {
+              pullRequest(number: $number) {
+                closingIssuesReferences(first: 10) { nodes { url } }
+              }
+            }
+          }'
+          for delay in 5 10 0; do # GitHub needs a moment to link the issue after an edit
+            issues=$(gh api graphql -f "query=$query" -f "owner=${GITHUB_REPOSITORY%/*}" -f "name=${GITHUB_REPOSITORY#*/}" \
+              -F "number=$NUMBER" --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[].url')
+            if [ -n "$issues" ]; then
+              echo "It closes:"
+              echo "$issues"
+              exit
+            fi
+            sleep "$delay"
+          done
+          echo "::error::This pull request is not linked to an issue. File one, and add 'Closes #123' with its number to the description"
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
