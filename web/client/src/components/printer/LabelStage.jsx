@@ -7,7 +7,7 @@ import { useDesign } from '../../design';
 import { isTruthy } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
 import { SHIPPING_LABEL } from '../../samples';
-import { attempt, useActivePrinter, useStore } from '../../store';
+import { attempt, useActivePrinter, useRunning, useStore } from '../../store';
 import LabelStrip, { Paper } from './LabelStrip';
 
 // What ends each reason that is not a fault. The other ones are settings.
@@ -25,6 +25,7 @@ export default function LabelStage({ hanging, opened, onOpen, empty }) {
   const tearOff = useStore((state) => state.tearOff);
   const selectTab = useStore((state) => state.selectTab);
   const openDesign = useDesign((state) => state.open);
+  const connected = useStore((state) => state.connected);
   const [actualSize, setActualSize] = useState(false);
   const [feeding, setFeeding] = useState(0); // labels that are not all the way out of the printer
   const label = opened ?? hanging[0];
@@ -57,7 +58,7 @@ export default function LabelStage({ hanging, opened, onOpen, empty }) {
           <div className="flex min-h-full flex-col items-center overflow-clip px-4 pb-10 pt-6">
             <PrinterFront printer={printer} printing={feeding > 0} />
             <LabelStrip labels={hanging} onOpen={({ id }) => onOpen(id)} onFeeding={setFeeding} />
-            {!label && (empty ?? <FirstSteps printer={printer} />)}
+            {!label && (empty ?? (connected && <FirstSteps printer={printer} />))}
           </div>
         )}
       </div>
@@ -127,11 +128,12 @@ function describePaper(printer) {
 }
 
 function PrinterFront({ printer, printing }) {
-  const running = useStore((state) => state.tcpStatuses[printer.id]?.running);
+  const connected = useStore((state) => state.connected);
+  const running = useRunning(printer.id);
   const status = useStore((state) => state.printStatuses[printer.id] ?? PRINTING);
   const { waiting, heldBy, reason, labelsLeft, presented } = status;
   const loading = useStore((state) => state.loading);
-  const held = heldBy.length > 0;
+  const held = connected && heldBy.length > 0;
   const busy = printing || loading;
 
   const continuePrinting = () =>
@@ -149,15 +151,17 @@ function PrinterFront({ printer, printing }) {
         <span className={`led ${held ? 'led-held' : busy ? 'led-printing' : running ? 'led-on' : ''}`} />
         <div className="min-w-0 flex-1 leading-snug">
           <p className={held ? 'text-warn' : ''}>
-            {held
-              ? `Not printing: ${reason}`
-              : loading
-                ? 'Warming up'
-                : printing
-                  ? 'Printing'
-                  : running
-                    ? 'Ready'
-                    : 'Offline'}
+            {!connected
+              ? 'No connection'
+              : held
+                ? `Not printing: ${reason}`
+                : loading
+                  ? 'Warming up'
+                  : printing
+                    ? 'Printing'
+                    : running
+                      ? 'Ready'
+                      : 'Offline'}
           </p>
           <p className="text-xs text-muted">
             {held ? `${waiting} label${waiting === 1 ? '' : 's'} waiting` : describePaper(printer)}
@@ -179,7 +183,7 @@ function PrinterFront({ printer, printing }) {
 }
 
 function FirstSteps({ printer: { id, port } }) {
-  const running = useStore((state) => state.tcpStatuses[id]?.running);
+  const running = useRunning(id);
   const loading = useStore((state) => state.loading);
   const command = `nc -w 1 ${location.hostname} ${port} < label.zpl`;
 

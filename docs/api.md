@@ -341,6 +341,7 @@ curl -s localhost:4000/api/diagnostics
 ```json
 {
   "printerId": "printer-1",
+  "started": "2026-12-28T06:01:09.318Z",
   "data": false,
   "recording": null,
   "events": [
@@ -356,7 +357,7 @@ curl -s localhost:4000/api/diagnostics
 - `answered` is `false` for a command that this printer is set to ignore.
 - `cancelled` has how many `copies` a `~JA` has stopped, and `active`: the label and copy that still comes out, if one was being printed.
 - `printed` has how long the label `waited` and `took`, and `rendered` how long its image took, in milliseconds.
-- `?after=8` returns only newer events. `seq` goes on when the events are cleared.
+- `?after=8` returns only newer events. `seq` goes on when the events are cleared. After a restart of the server, it counts from 1 again, like `connection`, `job` and `label`. `started` then has another time, so ask once more without `after`.
 
 [`core/trace.js`](../core/trace.js) lists all types. Label data, replies and values of `! U1 setvar` are left out, although error messages can quote a label. `POST /api/diagnostics` with `{"data":true}` also keeps the first 2000 characters of what is received and answered, from then on.
 
@@ -517,3 +518,8 @@ Changed settings and the odometer start again when the emulator is restarted.
 - `label` — New label rendered for a printer
 - `label-removed` — One label removed from a printer
 - `labels-cleared` — Labels cleared for a printer
+
+The web app sends two events while it plays an example. The server answers both with `{}`, or with an `error`:
+
+- `example-settings` (printer ID, settings) — Change settings for as long as the example runs. They are not saved
+- `example-end` — Put the settings back. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one

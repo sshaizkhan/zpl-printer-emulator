@@ -37,6 +37,7 @@ import StatusBar, { showPoint } from './StatusBar';
 import TabBar from './TabBar';
 import TableDialog from './TableDialog';
 import { fromTemplate, TEMPLATES } from './templates';
+import TooLarge from './TooLarge';
 import { useItems } from './useItems';
 import VariablesPanel from './VariablesPanel';
 import ZplPane from './ZplPane';
@@ -361,6 +362,7 @@ export default function DesignerTab() {
       onDrop={dropFiles}
     >
       <TabBar />
+      <TooLarge />
       <DocumentBar
         items={items}
         size={size}

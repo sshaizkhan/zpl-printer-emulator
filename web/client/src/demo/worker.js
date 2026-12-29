@@ -5,6 +5,8 @@ import { describeCommands, findRecordingProblem, replay } from '../../../../core
 import { Printers } from '../../../server/printers';
 import store from './store';
 
+const PAGE = 'page'; // the only one
+
 let starting = false;
 
 // postMessage() copies the data, like a socket. That matters because settings are sent as the live object.
@@ -39,6 +41,8 @@ const api = {
   },
   removePrinter: (printerId) => printers.remove(printerId),
   configurePrinter: (printerId, changes) => printers.get(printerId).configure(changes),
+  changeForExample: (printerId, changes) => printers.examples.change(PAGE, printers.get(printerId), changes),
+  endExample: () => printers.examples.end(PAGE),
   startPrinter: (printerId) => printers.get(printerId).start(),
   stopPrinter: (printerId) => printers.get(printerId).stop(),
   clearLabels: (printerId) => printers.get(printerId).clearLabels(),

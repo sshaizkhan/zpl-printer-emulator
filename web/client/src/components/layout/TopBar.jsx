@@ -2,7 +2,7 @@ import { Activity, AlertTriangle, BookOpen, PenTool, SendHorizontal, Settings, T
 import * as api from '../../api';
 import { countFaults } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
-import { useActivePrinter, useStore } from '../../store';
+import { useActivePrinter, useRunning, useStore } from '../../store';
 
 const TABS = [
   { id: 'labels', label: 'Labels', icon: Tag },
@@ -64,7 +64,8 @@ function PanelButton({ panel, icon: Icon, label, className = '', children }) {
 
 function PowerSwitch() {
   const { id, name, host, port } = useActivePrinter();
-  const running = !!useStore((state) => state.tcpStatuses[id]?.running);
+  const connected = useStore((state) => state.connected);
+  const running = useRunning(id);
 
   // The server tells every client when a printer could not be started
   const toggle = () => (running ? api.stopPrinter(id) : api.startPrinter(id)).catch(console.error);
@@ -76,6 +77,7 @@ function PowerSwitch() {
         aria-checked={running}
         aria-label="Accept connections"
         title={running ? 'Turn off' : 'Turn on'}
+        disabled={!connected}
         onClick={toggle}
         className={`h-6 w-10 flex-none rounded-full p-0.5 transition-colors ${running ? 'bg-ok' : 'bg-muted/50'}`}
       >
@@ -85,7 +87,9 @@ function PowerSwitch() {
       </button>
       <div className="min-w-0 leading-tight">
         <h2 className="max-w-56 truncate">{name}</h2>
-        <p className="font-mono text-xs text-muted">{running ? `${host}:${port}` : 'Off'}</p>
+        <p className="font-mono text-xs text-muted">
+          {!connected ? 'No connection' : running ? `${host}:${port}` : 'Off'}
+        </p>
       </div>
     </div>
   );

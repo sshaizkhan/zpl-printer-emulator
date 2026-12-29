@@ -45,6 +45,12 @@
 - Images in binary form (`^GFB`, `~DYE:X,B,G`) are printed as they are, over TCP and with `/api/print`. Bytes that are no UTF-8 were damaged, and bytes that look like commands were run.
 - A Set-Get-Do command such as `! U1 getvar` can arrive over TCP in pieces.
 - A client that has finished sending, but still reads, gets its replies, for example `nc -N` or `shutdown(SHUT_WR)`. The printer closed the connection first.
+- The desktop app lost all open designs, and settings such as the dark mode, when another program had its port at the start. It now takes them along to another port.
+- Two browser tabs with the designer no longer overwrite each other's designs. After a reload, each tab has what was opened, changed and closed in any of them. If the same label was changed in two tabs, both versions are kept, and a message tells it. Labels that were torn off at different printers stay so too.
+- The designer tells when a label or its table is too large for the browser to keep. The other labels are still kept, also when they are changed later.
+- The settings of the printer are put back also when an example is interrupted: when the page is closed, loaded again or logged out, or loses its connection. If the server or the desktop app stops meanwhile, it starts with the settings from before the example.
+- Diagnostics show new events after a restart of the server, without opening them again. `/api/diagnostics` has the time when the numbers of the events [started](docs/api.md#diagnostics).
+- The web app shows when it has no connection to the server, and when it is back. The printer still said "Ready".
 
 ## 6.16.0
 

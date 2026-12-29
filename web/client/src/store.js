@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { EXAMPLES } from './examples';
+import { recall, remember } from './storage';
 
 const MAX_LABELS = 50; // the server keeps as many
 const MAX_NOTIFICATIONS = 5;
@@ -8,7 +9,7 @@ export const NO_LABELS = []; // always the same, so that nothing is drawn again
 
 let lastNotificationId = 0;
 
-const savedTornAt = () => JSON.parse(localStorage.getItem('tornAt') ?? '{}');
+const savedTornAt = () => recall('tornAt') ?? {};
 
 // Keep the selected printer if it still exists
 const selectExisting = (printers, printerId) =>
@@ -60,6 +61,8 @@ export const useStore = create((set, get) => ({
   login: { required: false, loggedIn: true },
   setLogin: (login) => set({ login }),
 
+  connected: true, // false when the server is gone, and all of the above is old
+
   // State of the user interface
   activePrinterId: null,
   activeTab: linkedExample() ? 'examples' : 'labels', // or designer
@@ -86,8 +89,9 @@ export const useStore = create((set, get) => ({
   },
   tearOff: ({ printerId, timestamp }) =>
     set((state) => {
-      const tornAt = { ...state.tornAt, [printerId]: timestamp };
-      localStorage.setItem('tornAt', JSON.stringify(tornAt));
+      // With what other tabs of the browser have torn off meanwhile
+      const tornAt = { ...state.tornAt, ...savedTornAt(), [printerId]: timestamp };
+      remember('tornAt', JSON.stringify(tornAt));
       return { tornAt };
     }),
   togglePanel: (panel) => set(({ openPanel }) => ({ openPanel: openPanel === panel ? null : panel })),
@@ -106,7 +110,7 @@ export const useStore = create((set, get) => ({
 
   toggleDarkMode: () => {
     const darkMode = !get().darkMode;
-    localStorage.setItem('darkMode', darkMode);
+    remember('darkMode', darkMode);
     set({ darkMode });
   },
 
@@ -127,6 +131,10 @@ export const useStore = create((set, get) => ({
 /** The settings of the selected printer. Only for components that are shown once the server state is there. */
 export const useActivePrinter = () =>
   useStore(({ printers, activePrinterId }) => printers.find(({ id }) => id === activePrinterId));
+
+/** Whether a printer accepts connections, as far as the page can know. */
+export const useRunning = (printerId) =>
+  useStore(({ connected, tcpStatuses }) => connected && !!tcpStatuses[printerId]?.running);
 
 /** Run a request, and show the reason if it fails. Resolves to true when it succeeded. */
 export async function attempt(action, failure) {
