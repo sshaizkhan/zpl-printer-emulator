@@ -302,14 +302,15 @@ class VirtualPrinter extends EventEmitter {
   }
 
   /**
-   * Handle one job. Replies go through onResponse right away, so that a status query
+   * Handle one job: text, or a Buffer, which can have binary images. Replies go through onResponse right away, so that a status query
    * never waits for a label to render. Resolves once every label is printed or held, to how many were refused
    * because the printer is full. With simulateSpeed, it does not wait until they are printed.
    */
-  receive(data, onResponse = () => {}) {
+  receive(zpl, onResponse = () => {}) {
     const job = ++this.jobCount;
-    const bytes = Buffer.byteLength(data);
-    this._trace('received', { job, bytes, data: Buffer.from(data) });
+    const data = Buffer.from(zpl);
+    const bytes = data.length;
+    this._trace('received', { job, bytes, data });
     this._trace('job', { job, bytes });
     return this.dispatcher.receive(data, job, (response) => {
       this._trace('reply', { job, bytes: response.length, data: response, result: 'returned' });

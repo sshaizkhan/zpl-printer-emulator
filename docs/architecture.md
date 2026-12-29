@@ -64,6 +64,9 @@ flowchart TD
 - **When it arrives, only its amount is limited.** What is on the way can have as much room as the printer, and 1024 bytes more, because it can be commands. Whether it fits into the printer is decided when it is due.
 - **What is incomplete waits for its end, also if it does not fit.** Only then it is known whether it prints: `^IS` with `N` comes last. Meanwhile it takes no room from others.
 - **A label can be larger than what was sent**, because `^XF` adds a stored format. So the dispatcher gets such a label without what follows, and tells when it does not fit.
+- **Data is only read once, however many labels it has.** `Reading` in `framing.js` splits it into parts, and admission takes one or more of them at a time. It stops at a format that changes the prefixes, because what follows can only be read after it.
+- **Binary images become hexadecimal ones when data is read**, in `prefixes.js`. Nothing behind that has to know them.
+- **What tells its own length waits for all of it:** an HTTP `POST` (`http-post.js`) and downloads such as `~DG` (`downloads.js`).
 - **The end of the input is an entry in the schedule too.** So it is also delayed, and what arrives after it does not complete what was sent before.
 - **While data is handled, only what came before it counts.** What has arrived meanwhile changes nothing.
 

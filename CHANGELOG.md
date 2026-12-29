@@ -37,6 +37,14 @@
 - `timestamp` of a label comes from the same clock as `queuedAt` and `startedAt`. A label could seem to start before the one before it was finished.
 - A damaged [recording](docs/api.md#record-and-replay) is refused with a reason before it is replayed: all its parts are checked now.
 - The server closes every WebSocket connection that is not for the web interface, and a client that resets one does not matter to it.
+- A printer that receives thousands of labels with `^XF` at once does not stand still any more. Data over TCP is only read once, however many labels it has.
+- A printer with thousands of waiting labels got slower with each one, because it counted all copies again.
+- A large job that arrives over TCP in many pieces takes no longer than one over HTTP.
+- An HTTP `POST` over TCP is complete when it has all bytes of its `Content-Length`. A pause within it, or after its header, lost labels. One that ends too early now gets 400, and nothing of it is printed.
+- `~DG`, `~DY` and `~DU` can arrive over TCP with pauses: the printer waits for the number of bytes in their header. One that ends too early is an error, and is not stored.
+- Images in binary form (`^GFB`, `~DYE:X,B,G`) are printed as they are, over TCP and with `/api/print`. Bytes that are no UTF-8 were damaged, and bytes that look like commands were run.
+- A Set-Get-Do command such as `! U1 getvar` can arrive over TCP in pieces.
+- A client that has finished sending, but still reads, gets its replies, for example `nc -N` or `shutdown(SHUT_WR)`. The printer closed the connection first.
 
 ## 6.16.0
 

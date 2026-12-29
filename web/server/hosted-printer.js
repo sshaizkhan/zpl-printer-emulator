@@ -208,12 +208,12 @@ class HostedPrinter extends EventEmitter {
   }
 
   /**
-   * Print ZPL. Resolves to the printer's reply once every label is printed or held, or at once with simulateSpeed.
+   * Print ZPL, as text or a Buffer. Resolves to the printer's reply once every label is printed or held, or at once with simulateSpeed.
    * escapes: whether \n, \r, \t and \b are control characters, as in source code
    */
   async print(zpl, { escapes = false } = {}) {
     let response = '';
-    const refused = await this.virtual.receive(escapes ? unescapeZpl(zpl) : zpl, (reply) => {
+    const refused = await this.virtual.receive(escapes ? unescapeZpl(zpl.toString()) : zpl, (reply) => {
       response = reply.toString();
     });
     if (refused) {

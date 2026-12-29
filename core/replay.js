@@ -275,9 +275,10 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
     connected: ({ connection }) => connect(connection),
     received(event) {
       if (event.connection === undefined) {
-        printer.receive(bytesOf(event).toString('utf8')).catch((err) => (failure ??= err));
+        printer.receive(bytesOf(event)).catch((err) => (failure ??= err));
       } else (lines.get(event.connection) ?? connect(event.connection)).emit('data', bytesOf(event));
     },
+    ended: ({ connection }) => lines.get(connection)?.emit('end'),
     disconnected: ({ connection }) => lines.get(connection)?.destroy(),
     settings({ by, changes }) {
       if (by !== 'user') return;

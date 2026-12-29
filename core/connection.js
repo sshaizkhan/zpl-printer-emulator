@@ -19,21 +19,35 @@ class Connection {
     this.isKept = isKept ?? isTruthy(configs.keepTcpSocket);
     this.isOver = false; // whether what still comes is lost
     this.isRefused = false; // whether that is so because the printer is full
+    this.isEnded = false; // the client has finished sending, but can still read
     this.isClosed = false;
-    this.buffer = Buffer.alloc(0); // since the last silence
+    this.received = Buffer.alloc(0); // since the last silence
     this.stopTimer = () => {};
 
     intake.connections.add(this);
     events.trace('connected', { connection: number });
     events.emit('connected', this.client);
     sock.on('data', (data) => this._receive(data));
+    sock.on('end', () => this._onEnd());
     sock.on('close', () => {
       this.isClosed = true;
       intake.release(this);
       events.trace('disconnected', { connection: number });
       events.emit('disconnected', this.client);
     });
-    sock.on('error', (err) => console.error('Socket error:', err.message));
+    // A client that was finished may be gone when its reply comes
+    sock.on('error', (err) => this.isEnded || console.error('Socket error:', err.message));
+  }
+
+  // The pieces are only joined when somebody needs them, because that takes time
+  get received() {
+    if (this.pieces.length > 1) this.pieces = [Buffer.concat(this.pieces)];
+    return this.pieces[0];
+  }
+
+  set received(data) {
+    this.pieces = [data];
+    this.receivedBytes = data.length;
   }
 
   get dropLimit() {
@@ -54,7 +68,8 @@ class Connection {
     this.counted = this.dropLimit > 0 ? this.counted + data.length : 0;
     const arrived = data.subarray(0, left);
     const accepted = arrived.subarray(0, intake.room);
-    this.buffer = Buffer.concat([this.buffer, accepted]);
+    this.pieces.push(accepted);
+    this.receivedBytes += accepted.length;
     events.emit('received', { client: this.client, bytes: intake.incompleteOf(this) });
     if (accepted.length < arrived.length) {
       this.refuse(data.length - accepted.length);
@@ -69,10 +84,27 @@ class Connection {
     this.stopTimer = this.clock.after(UNFINISHED_MS - IDLE_MS, () => this._pass({ isEnd: true }));
   }
 
+  _onEnd() {
+    const { events, intake, number } = this;
+    this.isEnded = true;
+    if (this.isOver) return;
+    this.stopTimer();
+    if (intake.bytesOf(this)) {
+      events.trace('ended', { connection: number });
+      this._pass({ isEnd: true });
+    }
+    intake.release(this);
+  }
+
+  /** All its data is handled. */
+  finish() {
+    if (this.isEnded) this.sock.end();
+  }
+
   // isEnd: whether nothing completes it any more
   _pass({ isEnd = false } = {}) {
-    const data = this.buffer;
-    this.buffer = Buffer.alloc(0);
+    const data = this.received;
+    this.received = Buffer.alloc(0);
     this.intake.add({ connection: this, data, isEnd });
   }
 

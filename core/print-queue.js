@@ -11,6 +11,7 @@ class PrintQueue {
   constructor(jobs = [], active = null) {
     this.jobs = [];
     this.bytes = 0; // of all jobs, without what they recall
+    this.copies = 0; // that are not printed yet, with the active one unless it is cancelled
     this.active = active; // the job whose copy is being printed. It can be cancelled, and no longer in jobs.
     for (const job of jobs) this.add(job);
   }
@@ -18,15 +19,11 @@ class PrintQueue {
   add(job) {
     this.jobs.push(job);
     this.bytes += job.bytes;
+    this.copies += job.copies - job.printed;
   }
 
   get first() {
     return this.jobs[0];
-  }
-
-  /** Copies that are not printed yet, with the active one unless it is cancelled. */
-  get copies() {
-    return this.jobs.reduce((sum, { copies, printed }) => sum + copies - printed, 0);
   }
 
   /** The job of the next copy that waits for its start, or undefined. */
@@ -66,6 +63,7 @@ class PrintQueue {
     this.active = null;
     job.printed++;
     if (job !== this.first) return false;
+    this.copies--;
     if (job.printed === job.copies) {
       this.jobs.shift();
       this.bytes -= job.bytes;
@@ -76,6 +74,7 @@ class PrintQueue {
   /** Remove all jobs, and return them. */
   cancel() {
     this.bytes = 0;
+    this.copies = 0;
     return this.jobs.splice(0);
   }
 }

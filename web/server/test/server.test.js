@@ -36,7 +36,7 @@ async function api(method, url, body, type = 'application/json') {
   const res = await fetch(base + url, {
     method,
     headers: { 'Content-Type': type },
-    body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body),
+    body: body === undefined || typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body),
   });
   return { status: res.status, body: await res.json() };
 }
@@ -161,6 +161,12 @@ test('base64 encoded labels are still decoded', async () => {
   const zpl = '^XA^FDé^FS^XZ';
   await api('POST', '/api/print', Buffer.from(zpl).toString('base64'), 'text/plain');
   assert.deepEqual(await printed(), [zpl]);
+});
+
+test('a binary image keeps its bytes', async () => {
+  const zpl = Buffer.from('^XA^FO9,9^GFB,3,3,1,\xff~\x80^FS^XZ', 'latin1');
+  assert.equal((await api('POST', '/api/print', zpl, 'text/plain')).status, 200);
+  assert.equal((await printed()).at(-1), '^XA^FO9,9^GFA,3,3,1,FF7E80^FS^XZ');
 });
 
 test('starting on a port that is in use fails and leaves the printer off', async () => {

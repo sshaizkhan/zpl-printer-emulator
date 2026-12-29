@@ -2,9 +2,8 @@
 const net = require('net');
 const { Connection } = require('./connection');
 const { isTruthy } = require('./faults');
+const { readPost } = require('./http-post');
 const { Intake } = require('./intake');
-
-const HTTP_POST = /^POST [^\r\n]* HTTP\/[\d.]+\r\n(?:[^\r\n]+\r\n)*\r\n/;
 
 // Resolves to null once the server listens, or to the error
 function listen(server, { host, port }) {
@@ -36,7 +35,7 @@ function httpResponse(status, body) {
 /**
  * - capacity   see capacity.js
  * - prefixes   those of the printer, see prefixes.js
- * - receive    async (text, job, reply): handles a job, whose number nextJob() gives
+ * - receive    async (data, job, reply): handles a job, whose number nextJob() gives
  * - events     see printer.js
  */
 class TcpServer {
@@ -134,7 +133,8 @@ class TcpServer {
   }
 
   _create() {
-    const server = net.createServer((sock) => {
+    // A client that has finished sending still gets its replies, see Connection
+    const server = net.createServer({ allowHalfOpen: true }, (sock) => {
       if (this.server === server) this.accept(sock);
       else sock.destroy();
     });
@@ -155,7 +155,6 @@ class TcpServer {
   }
 
   async _handle({ sock, number: connection }, data, isKept) {
-    let text = data.toString('utf8');
     const { configs, events } = this;
     const job = this.nextJob();
     events.trace('job', { job, connection, bytes: data.length });
@@ -174,17 +173,21 @@ class TcpServer {
     };
 
     // Labels can also be sent as the body of an HTTP POST
-    if (HTTP_POST.test(text)) {
-      reply(httpResponse('200 OK', { success: true }), { end: true });
-      text = text.replace(HTTP_POST, '');
-    } else if (text.includes('Host:') && text.includes('Connection: keep-alive') && text.includes('HTTP')) {
+    const post = readPost(data);
+    if (post && !post.isComplete) {
+      const answer = { success: false, message: 'The body has not arrived completely' };
+      reply(httpResponse('400 Bad Request', answer), { end: true });
+      return;
+    }
+    if (post) reply(httpResponse('200 OK', { success: true }), { end: true });
+    else if (['Host:', 'Connection: keep-alive', 'HTTP'].every((text) => data.includes(text))) {
       events.emit('rejected');
       const answer = { success: false, message: 'Ajax call could not be handled' };
       reply(httpResponse('500 Internal Server Error', answer), { end: true });
       return;
     }
 
-    await this.receive(text, job, reply, () => this.intake.refuse());
+    await this.receive(post?.body ?? data, job, reply, () => this.intake.refuse());
     if (!isKept) sock.end();
   }
 }
