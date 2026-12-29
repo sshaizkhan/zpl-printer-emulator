@@ -13,7 +13,7 @@ export const showPoint = (point) => usePointer.setState({ point });
 
 /**
  * Below the canvas: sizes, the label that is shown, and how it is shown. selected is the only selected item, if any.
- * shifts are the commands that move or turn the whole label, which the canvas leaves out.
+ * shifts are the commands that move, turn or double the whole label, which the canvas leaves out.
  */
 export default function StatusBar({ size, density, selected, labels, shifts, labelNumber, scale, problems }) {
   const { unit, snaps, showsZpl, toggle, select, showLabel, setZoom, rotate } = useDesign();
@@ -31,7 +31,7 @@ export default function StatusBar({ size, density, selected, labels, shifts, lab
         </span>
         {shifts.length > 0 && (
           <span
-            title="These move, turn or mirror the whole label when it is printed, and when you save it as PNG. The canvas stays upright."
+            title="These move, turn, mirror or double the whole label when it is printed, and when you save it as PNG. The canvas stays upright."
             className="flex-none border-l border-line pl-2 text-warn"
           >
             Shown without {shifts.join(' ')}

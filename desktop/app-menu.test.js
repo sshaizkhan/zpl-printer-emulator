@@ -52,6 +52,15 @@ test('a new version at another path replaces the entry, and the same one leaves 
   assert.ok(lines().includes('TryExec=/apps/ZPL-2.AppImage'));
 });
 
+test('an entry that cannot be read does not matter', (t) => {
+  const { dataFolder, add, lines } = setUp(t);
+  const folder = path.join(dataFolder, 'applications');
+  fs.mkdirSync(path.join(folder, 'folder.desktop'), { recursive: true });
+  if (process.platform !== 'win32') fs.symlinkSync('/removed/app.desktop', path.join(folder, 'removed.desktop'));
+  add();
+  assert.ok(lines().includes('TryExec=/apps/ZPL.AppImage'));
+});
+
 test('an AppImage that a tool has added to the menu gets no second entry', (t) => {
   const { dataFolder, entry, add } = setUp(t);
   fs.mkdirSync(path.join(dataFolder, 'applications'));

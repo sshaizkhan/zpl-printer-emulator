@@ -2,7 +2,7 @@
 const { indicatorOf, splitCodes } = require('./hex');
 const { groupFields, tokenize } = require('./tokens');
 
-const AUTOMATIC = /^([HQML]?)A,/i;
+const AUTOMATIC = /^((?:D\d{4}[\dA-F]{2},)?[HQML]?)A,/i; // with the header of a code that is one of several
 
 /** The same data in byte mode, or null if it is not in automatic mode or has no |. indicator is that of ^FH, or null. */
 function inByteMode(data, indicator) {

@@ -1174,7 +1174,7 @@ test('a label has the settings of those before it, as on the printer', async () 
     assert.equal(printed.equals(plain), command === '^MUM', command);
   }
   const [, turned] = parse(`^XA^LT9^POI^PMY^XZ^XA^PMN^XZ`);
-  assert.deepEqual(shiftsOf(turned), ['^POI']);
+  assert.deepEqual(shiftsOf(turned), ['^LT9', '^POI']);
   const stored = parse(`^XA^LH9,9^XZ^XA^DFR:A^FS^LH50,50^BY5^FN1^FS^XZ${second}`)[2];
   assert.deepEqual(stored.fields[0].settings.LH, [9, 9]);
   assert.doesNotMatch(stored.fields[2].zpl, /BY5/);
@@ -1331,4 +1331,12 @@ test('the values for a stored format can be changed, and nothing else', () => {
   assert.deepEqual([...handlesOf(recalls), ...handlesOf(value)], []);
   const moves = fields.map((field) => ({ field, dx: 5, dy: 5 }));
   assert.equal(edit.moveFields(zpl, moves), zpl);
+});
+
+test('^LT and ^JM stay for the labels after them in a design too', () => {
+  const second = '^XA^FO20,30^A0,20^FDab^FS^XZ';
+  const [, label] = parse(`^XA^LT9^JMB^FO1,1^FDx^FS^XZ${second}`);
+  assert.deepEqual(shiftsOf(label), ['^LT9', '^JMB']);
+  assert.deepEqual(shiftsOf(parse(`^XA^LT9^JMB^XZ^XA^LT0^JMA^FO1,1^FDx^FS^XZ`)[1]), []);
+  assert.match(previewOfLabel(`^XA^LT9^JMB^FO1,1^FDx^FS^XZ${second}`, 1, {}), /^\^XA\^LT9\^JMB/);
 });

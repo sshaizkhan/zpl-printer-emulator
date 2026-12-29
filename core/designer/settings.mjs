@@ -1,12 +1,12 @@
 /**
  * The settings that count for what comes after them, also on later labels: ^FW, ^LH, ^CF, ^BY, ^LR, ^CI, ^MU, ^PA, the
- * letters of ^CW as CWA, CWB, ..., and those of the whole label: its size, ^LS, ^PO and ^PM. Fields that move to another
+ * letters of ^CW as CWA, CWB, ..., and those of the whole label: its size, ^LS, ^LT, ^JM, ^PO and ^PM. Fields that move to another
  * place in the ZPL take along what they need, see edit.mjs. Lengths are in dots.
  */
 import { dpi, followUnit } from '../units.js';
 
-const LENGTHS = { LH: [0, 1], CF: [1, 2], BY: [0, 2], LS: [0], PW: [0], LL: [0] }; // the parameters that ^MU counts for
-const FIRST_LETTER = /^(?:FW|LR|PO|PM)$/;
+const LENGTHS = { LH: [0, 1], CF: [1, 2], BY: [0, 2], LS: [0], LT: [0], PW: [0], LL: [0] }; // the parameters that ^MU counts for
+const FIRST_LETTER = /^(?:FW|LR|JM|PO|PM)$/;
 const IN_LABEL = { MU: ['D', 1], PA: ['0', '0', '0', '0'] }; // only count until the end of a label
 
 /** Whether ^MU counts for a command that lasts. */
@@ -22,6 +22,8 @@ export const defaultSettings = (density) => ({
   CI: ['0'],
   ...IN_LABEL, // of ^MU, the unit and the conversion of dots
   LS: [0],
+  LT: [0],
+  JM: ['A'],
   PO: ['N'],
   PM: ['N'],
   PW: [null],

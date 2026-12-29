@@ -24,6 +24,20 @@ function findDamage(zpl) {
   return null;
 }
 
+// An image whose data can have digits, up to its data, and the data. That of ~DY is ASCII with A
+const WRITTEN =
+  /(\^GF\s*A?\s*,[^,^~]*,[^,^~]*,[^,^~]*,|~DG[^,^~]*,[^,^~]*,[^,^~]*,|~DY[^,^~]*,\s*A\s*,\s*G\s*,[^,^~]*,[^,^~]*,)([^^~]*)/gi;
+const FOREIGN = /[^\dA-Fa-fG-Yg-z,!:\s]/; // no digit, and no code of the compression
+
+/** The first character that belongs to no image, in data that is written with digits, or null. A printer ignores it. */
+const findForeign = (data) => (/^\s*:[BZ]64:/i.test(data) ? null : (FOREIGN.exec(data)?.[0] ?? null));
+
+/** Leaves such characters out, because Labelize does not print a label with them. */
+const removeForeign = (zpl) =>
+  zpl.replace(WRITTEN, (all, header, data) =>
+    findForeign(data) === null ? all : header + data.replace(new RegExp(FOREIGN, 'g'), '')
+  );
+
 /** Write bitmaps in :B64: as hexadecimal digits, because Labelize only knows :Z64:. */
 const decodeImages = (zpl) =>
   zpl.replace(ENCODED, (all, header, encoding, data) =>
@@ -32,4 +46,4 @@ const decodeImages = (zpl) =>
       : all
   );
 
-module.exports = { checksum, decodeImages, findDamage };
+module.exports = { checksum, decodeImages, findDamage, findForeign, removeForeign };

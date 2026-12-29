@@ -761,6 +761,7 @@ test('shows a recalled format filled in, and its values can be changed', async (
   await expect(other.canvas.getByTitle(/SHIP\.ZPL is not stored/)).toHaveCount(1);
   await button(page, 'Print').click();
   await expect.poll(() => server.printer.labels.length).toBe(1);
+  await expect(other.page.getByLabel(/^\d+ problems$/)).toBeVisible(); // WebKit logs an error for a check that the reload ends
   await other.page.reload();
   await other.page.getByRole('button', { name: 'Designer' }).click();
   await other.drawn(1);

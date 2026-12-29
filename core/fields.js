@@ -41,9 +41,30 @@ const BARCODES = {
 const CHARACTERS = Object.fromEntries(Object.entries(SPECIAL).map(([character, code]) => [code, character])); // of ^BC
 const GROUP_SEPARATOR = '\x1d'; // what a scanner returns for FNC1
 
+// Parts of data in manual mode: digits, letters or Kanji up to a comma, or a number of bytes
+const QR_PART = /^(?:[NAK]([^,]*)(?:,|$)|B(\d{4}))/i;
+
+// The data of a QR code after its header (one of several codes), error correction and mode
+function qrData(data) {
+  const [, header, mode] = /^(D\d{4}[\dA-F]{2},)?[HQML]?(A,|M,)/i.exec(data) ?? [];
+  if (!mode) return data;
+  let rest = data.slice(data.toUpperCase().indexOf(mode.toUpperCase(), header?.length ?? 0) + mode.length);
+  if (/^A/i.test(mode)) return rest;
+  if (!header) return rest.replace(/^(?:[NAK]|B\d{4})/i, '');
+  let result = '';
+  for (let part = QR_PART.exec(rest); part; part = QR_PART.exec(rest)) {
+    const [all, text, count] = part;
+    rest = rest.slice(all.length);
+    const bytes = Buffer.from(rest);
+    result += text ?? bytes.subarray(0, Number(count)).toString();
+    if (count) rest = bytes.subarray(Number(count)).toString().replace(/^,/, '');
+  }
+  return result + rest;
+}
+
 // Remove the parts that instruct the printer and are not in the barcode
 function barcodeData(type, data, mode) {
-  if (type === 'qrcode') return data.replace(/^[HQML]?(?:A,|M,[NAK]|M,B\d{4})/i, '');
+  if (type === 'qrcode') return qrData(data);
   if (type !== 'code128' || !hasCodes(mode, data)) return data;
   return data
     .replace(START, '')
