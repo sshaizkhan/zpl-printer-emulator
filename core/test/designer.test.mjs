@@ -925,6 +925,39 @@ test('properties write what the command has', async () => {
   assert.match(resizeField(text, [box], box, 's', { dx: 0, dy: 10, drawn }), /\^TBR,210,60/);
 });
 
+test('fields that move together keep their distances at the edge', () => {
+  const zpl = '^XA^FO2,20^GB5,5^FS^FO62,3^GB5,5^FS^XZ';
+  const fields = fieldsOf(zpl);
+  const move = (moves) =>
+    fieldsOf(
+      edit.moveFields(
+        zpl,
+        moves.map(([dx, dy], i) => ({ field: fields[i], dx, dy }))
+      )
+    ).map(({ x, y }) => [x, y]);
+  assert.deepEqual(
+    move([
+      [-10, -10],
+      [-10, -10],
+    ]),
+    [
+      [0, 17],
+      [60, 0],
+    ]
+  );
+  // Aligned, each goes its own way
+  assert.deepEqual(
+    move([
+      [0, 0],
+      [-60, 0],
+    ]),
+    [
+      [2, 20],
+      [2, 3],
+    ]
+  );
+});
+
 test('the lower handle of a PDF417 follows the pointer', async () => {
   for (const [commands, handle, dx, dy] of [
     ['^FO20,20^BY2^B7N,5,3^FDabcdefg^FS', 's', 0, 21],

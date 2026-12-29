@@ -175,6 +175,19 @@ test('selects several elements, and moves them together', async ({ design }) => 
   await designer.expectZpl('^FO300,200^GB');
 });
 
+test('elements that move together keep their distance at the edge', async ({ design }) => {
+  const designer = await design('^FO3,20^GB40,40,40^FS\n^FO63,60^GB40,40,40^FS');
+  await designer.drawn(2);
+  await designer.page.keyboard.press('ControlOrMeta+a');
+  await designer.page.keyboard.press('Shift+ArrowLeft');
+  await designer.expectZpl(/\^FO0,20\^GB[^]*\^FO60,60\^GB/);
+  await button(designer.properties, 'Group (Ctrl + G)').click();
+  await designer.drag([20, 40], [150, 10]);
+  await designer.expectZpl(/\^FO\d+,0\D[^]*\^FO\d+,40\D/);
+  const [first, second] = [...(await designer.zpl()).matchAll(/\^FO(\d+),/g)].map(([, x]) => Number(x));
+  expect(second - first).toBe(60);
+});
+
 test('aligns and distributes elements', async ({ design }) => {
   const designer = await design(BOXES);
   await designer.drawn(3);

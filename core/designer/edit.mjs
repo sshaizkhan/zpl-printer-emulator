@@ -61,15 +61,23 @@ export const addCommand = insertInField;
 /** Replace a command of a field by other ZPL. */
 export const replaceCommand = (zpl, token, text) => apply(zpl, [{ ...token, text }]);
 
-/** Move fields. moves: [{ field, dx, dy }] in dots. */
+/** Move fields. moves: [{ field, dx, dy }] in dots. Those that move equally far keep their distances at the edge. */
 export function moveFields(zpl, moves) {
+  // How far they can go before the first one would leave the label
+  const limits = { x: new Map(), y: new Map() };
+  for (const { field, dx, dy } of moves) {
+    limits.x.set(dx, Math.max(limits.x.get(dx) ?? dx, -Math.max(field.x, 0)));
+    limits.y.set(dy, Math.max(limits.y.get(dy) ?? dy, -Math.max(field.y, 0)));
+  }
   return apply(
     zpl,
     moves.map(({ field, dx, dy }) => {
       const token = field.tokens.findLast(({ code }) => /^F[OT]$/.test(code));
       const [, , ...rest] = token ? parametersOf([token], token.code) : [];
       const { unit } = token ?? field.tokens[0];
-      const [x, y] = [field.x + dx, field.y + dy].map((value) => inUnit(Math.max(value, 0), unit));
+      const [x, y] = [field.x + limits.x.get(dx), field.y + limits.y.get(dy)].map((value) =>
+        inUnit(Math.max(value, 0), unit)
+      );
       const text = `${token?.name ?? '^FO'}${[x, y, ...rest].join(',')}`;
       return token ? { ...token, text } : { start: field.start, end: field.start, text };
     })

@@ -80,6 +80,7 @@
 - Designer: pasting into an empty text, and settings such as the number of copies, make a complete label.
 - Designer: the error correction of a QR code can be changed without a change of its data, also with the modes `M,N`, `M,A` and `M,B`.
 - Designer: a comma in a counter, the direction of a text area (`^TB`), and the size of a text in a font of `^A@` without a file are written correctly. MaxiCode and QR codes, which cannot be turned, no longer have a direction. A new number of copies keeps the other settings of `^PQ`.
+- Designer: elements that you move together keep their distances at the edge of the label.
 - Designer: the lower handle of a PDF417 follows the pointer. The code grew several times faster.
 
 ## 6.16.0
