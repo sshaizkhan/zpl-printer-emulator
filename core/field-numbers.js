@@ -8,6 +8,8 @@ const OF_FIELD = /^(?:A@?|B[^Y]|F[^EW]|G[BCDEFS]|I[LM]|S[FN]|TB|XG)$/; // the ot
 // What a ^CI can change: codes of ^FH, characters that are not ASCII, and the ones that ^CI0 to ^CI12 replace
 const DEPENDS_ON_CHARSET = /[^ -~]|[#@[\\\]^`{|}~]/;
 
+const MAX_CHARACTERS = 3072; // of the data of a field, in Zebra's guide
+
 const lastOf = (tokens, name) => tokens.findLast((token) => token.name === name);
 const newToken = (name, parameters) => ({ name, code: name.slice(1), parameters, text: name + parameters });
 
@@ -53,7 +55,13 @@ function embed(commands, sources, charset) {
   // A mark without another one after it is printed
   const rest = parts.length % 2 ? [] : [{ text: mark }, ...parts.pop()];
   const nameOf = (part) => part.map(({ text }) => text).join('');
-  const characters = parts.flatMap((part, i) => (i % 2 ? pick(nameOf(part), sources) : part)).concat(rest);
+  const characters = [];
+  for (const [i, part] of [...parts, rest].entries()) {
+    const isReference = i % 2 && i < parts.length;
+    characters.push(...(isReference ? pick(nameOf(part), sources) : part).slice(0, MAX_CHARACTERS));
+    if (characters.length >= MAX_CHARACTERS) break; // fields that embed each other could double it without end
+  }
+  characters.splice(MAX_CHARACTERS);
   const hasCodes = characters.some(({ code }) => code);
   const write = ({ text, code }) => (hasCodes ? (code ?? text.replace('_', '_5F')) : text);
   return commands.flatMap((token) => {

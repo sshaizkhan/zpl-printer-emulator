@@ -11,6 +11,7 @@ const zlib = require('node:zlib');
 const { PNG } = require('pngjs');
 const { VirtualPrinter, defaults, fields, render } = require('..');
 const { checksum } = require('../image-data');
+const { Storage } = require('../storage');
 
 const LABEL = '^XA^FO50,50^A0N,50,50^FDHello^FS^XZ';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -1175,6 +1176,12 @@ test('a format that only changes the size tells what it does', async () => {
     'The print width is now 600 dots',
     'The label length is now 400 dots',
   ]);
+});
+
+test('fields that embed each other do not get longer than a field can be', async () => {
+  const fields = Array.from({ length: 40 }, (_, i) => `^FN${i + 2}^FE#^FD#${i + 1}##${i + 1}#^FS`).join('');
+  const { zpl } = new Storage().process(`^XA^FN1^FDabcdefgh^FS${fields}^FO9,9^FE#^FD#41#^FS^XZ`);
+  assert.equal(/\^FO9,9\^FD([a-h]+)\^FS/.exec(zpl)[1].length, 3072);
 });
 
 test('a port that does not exist is reported', async () => {
