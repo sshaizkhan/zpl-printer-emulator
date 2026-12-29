@@ -504,17 +504,22 @@ test('the source of the diagnostics stays when its events are cleared', async ({
   await expect(events.filter({ hasText: 'Label 1 printed' })).toContainText('#3');
 });
 
-test('lists no labels of a large TCP job as not over TCP', async ({ page, server }) => {
+test('a label belongs to its connection, also when the start of its job is gone', async ({ page, server }) => {
   await server.printer.configure({ zplPaperOut: true });
-  await printTo(server, label('Many').replace('^XZ', '^PQ600^XZ').repeat(2));
-  await expect(display(page)).toContainText('1200 labels waiting');
-  await server.printer.configure({ zplPaperOut: false });
-  await expect.poll(() => server.printer.virtual.printing).toBe(null);
+  await printTo(server, label('One'));
+  await expect(display(page)).toContainText('1 label waiting');
   const diagnostics = await openPanel(page, 'Diagnostics');
   const events = diagnostics.getByRole('list', { name: 'Events' }).getByRole('listitem');
-  await expect(events.filter({ hasText: 'Label 1 printed' }).first()).toBeVisible();
-  await diagnostics.getByRole('combobox', { name: 'Source' }).selectOption('Not over TCP');
+  const source = diagnostics.getByRole('combobox', { name: 'Source' });
+  await expect(events.first()).toBeVisible();
+  await button(diagnostics, 'Clear the events').click();
+  await expect(events).toHaveCount(0);
+  await server.printer.configure({ zplPaperOut: false });
+  await expect(events.filter({ hasText: 'Label 1 printed' })).toBeVisible();
+  await source.selectOption('Not over TCP');
   await expect(events.filter({ hasText: 'Label 1 printed' })).toHaveCount(0);
+  await source.selectOption('Connection 1');
+  await expect(events.filter({ hasText: 'Label 1 printed' })).toBeVisible();
 });
 
 test('a warning and an error stay when many labels are saved after them', async ({ page, server }) => {
