@@ -40,7 +40,9 @@ test('ZPL is written with the usual characters', () => {
     '^CC//FDa_b;c,d/FS': '^CC^^FDa_b;c,d^FS',
     '^CC//FH/FD_41^/FS/FD^_/FS': '^CC^^FH^FD_41_5E^FS^FH^FD_5E_5F^FS',
     '^CC//FH#/FD#41^_/FS': '^CC^^FH#^FD#41#5E_^FS',
-    '^CT+^FDa~HS+b^FS': '^CT~^FH^FDa_7EHS+b^FS',
+    '^CT+^FDa~HS+b^FS': '^CT~^FH^FDa_7EHS~b^FS', // the new character ends the data
+    '^FDa~CC/ b/FS': '^FDa~CC^ b^FS',
+    '^CT+^FXa~b+HS^FS': '^CT~^FXa b~HS^FS',
     '^CC//FX a^b,c/FS': '^CC^^FX a b,c^FS',
 
     // Commas belong to the data of an image, and binary images can contain anything

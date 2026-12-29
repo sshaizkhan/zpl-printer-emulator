@@ -45,8 +45,8 @@ class Report {
 }
 
 function reportUnknown(token, previous, report) {
-  const { code, name } = token;
-  const prefix = name[0];
+  const { name } = token;
+  const [prefix, code] = [name[0], name.slice(1)];
   const other = prefix === '^' ? '~' : '^';
   const hint = previous?.code === 'FD' && prefix === '^' ? '. To print a ^, write _5E and put ^FH before ^FD' : '';
   if (!code) report.add('error', token, `There is no command after ${prefix}${hint}`);
@@ -262,6 +262,8 @@ async function check(text, printer) {
   let label = null; // the tokens since ^XA
   let strayField = false;
   let sentFrom = 0;
+  let last = null; // the last command that starts with ^
+  let isCut = false; // a ~ has ended its data
 
   const closeLabel = () => {
     for (const field of groupFields(label)) {
@@ -276,6 +278,16 @@ async function check(text, printer) {
     if (name === null) {
       checkStrayText(token, 0, report);
       continue;
+    }
+    if (name[0] === '^') [last, isCut] = [token, false];
+    else if (/^F[DVX]$/.test(last?.code)) {
+      // A ~ in data ends it, and starts a command. A printer ignores one that does not exist, also in a comment
+      if (!isCut && last.code !== 'FX') {
+        const tilde = { name: last.name, start: token.start, end: token.start + 1 };
+        report.add('warning', tilde, 'The data ends here. To print a ~, write _7E and put ^FH before ^FD');
+      }
+      isCut = true;
+      if (!isKnown(token)) continue;
     }
     if (!isKnown(token)) {
       reportUnknown(token, tokens[i - 1], report);

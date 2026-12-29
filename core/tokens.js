@@ -6,13 +6,13 @@ const TOKENS = new RegExp(
   [
     'CT~~CD,~CC\\^~CT~', // Zebra's drivers send this before a label. It sets the usual prefixes.
     '[\\^~]C[CDT][^\\r\\n]?', // a new prefix can be ^ or ~ too
-    '\\^F[DVX][^^]*', // data and comments may contain a tilde
     '[\\^~][^^~]*',
     '[^^~]+',
   ].join('|'),
   'gi'
 );
 const NAME = /^[\^~](A@|A|[A-Z][A-Z0-9])/i;
+const NO_COMMAND = /^~(?:A@?|[BFGILMOXZ].|C[FIVW]|P[AFOQW]|S[EFNX]|T[BO])$/; // what is in a label only starts with ^
 const BINARY = /^\^GF[BC],(\d+),[^,]*,[^,]*,/i; // gives the number of bytes, which can be anything
 
 /** Makes a field print something. */
@@ -35,7 +35,7 @@ function complete(zpl, start, text) {
 
 /**
  * Every character of the ZPL belongs to one token: { text, start, end, code, name, parameters }.
- * - code: "FO" for ^fo10,20, or null when it is no command
+ * - code: "FO" for ^fo10,20, or null when it is no command. That of ~fo10,20 is null too
  * - name: "^FO", "^" when no command follows, or null for text that belongs to no command
  * - parameters: the text after the name
  */
@@ -47,8 +47,9 @@ function tokenize(zpl) {
     const text = complete(zpl, start, match[0]);
     const end = start + text.length;
     TOKENS.lastIndex = end;
-    const code = NAME.exec(text)?.[1].toUpperCase() ?? null;
-    const name = code || /^[\^~]/.test(text) ? text[0] + (code ?? '') : null;
+    const letters = NAME.exec(text)?.[1].toUpperCase() ?? null;
+    const name = letters || /^[\^~]/.test(text) ? text[0] + (letters ?? '') : null;
+    const code = NO_COMMAND.test(name) ? null : letters;
     tokens.push({ text, start, end, code, name, parameters: text.slice(name?.length ?? 0) });
   }
   return tokens;

@@ -21,7 +21,7 @@ async function assertFoundOn(printer, zpl, ...expected) {
 
 test('correct ZPL has no problems', async () => {
   for (const zpl of [
-    inLabel('^CI28^FO50,50^A0N,60,60^FDCafé ~ 1^FS'),
+    inLabel('^CI28^FO50,50^A0N,60,60^FDCafé 1^FS'),
     'CT~~CD,~CC^~CT~\r\n^XA~TA000~JSN^LT0^MNW^MTT^PON^PMN^LH0,0^JMA^PR4,4~SD15^JUS^LRN^CI0^XZ\r\n',
     '^xa^fo10,10^by2^bcn,60,y,n^fd>;1234^fs^xz',
     inLabel('^FX A comment, with ~ and commas^FS^FO10,10^GB300,2,3^FS'),
@@ -36,6 +36,22 @@ test('correct ZPL has no problems', async () => {
   ]) {
     await assertFound(zpl);
   }
+});
+
+test('a ~ that ends the data is found', async () => {
+  const cut = /^warning \^FD The data ends here\. To print a ~, write _7E and put \^FH before \^FD$/;
+  for (const field of ['^BQN,2,5^FDQA,http://x/~joe', '^A0N,30^FDabout ~5 kg ~ ~x', '^A0N,30^FDa ~FO1,1 ~HS']) {
+    await assertFound(inLabel(`^FO50,50${field}^FS`), cut);
+  }
+  await assertFound(inLabel('^FO50,50^A0N,30^FD~tilde^FS'), cut);
+  await assertFound(`^CT+${inLabel('^FO50,50^A0N,30^FDa~b^FS')}`);
+  await assertFound(`^CT+${inLabel('^FO50,50^A0N,30^FDa+b^FS')}`, cut);
+  await assertFound(inLabel('^FO50,50^A0N,30^FH^FDa_7Eb^FS'));
+  await assertFound(inLabel('^FO50,50^A0N,30^FDa^FS^FX b ~ c ~JA ~d^FS'));
+  const zpl = inLabel('^FO9,9^FDa~b^FS');
+  const [{ start, end }] = await createPrinter().check(zpl);
+  assert.equal(start, zpl.indexOf('~'));
+  assert.equal(end, start + 1);
 });
 
 test('problems have a position', async () => {
