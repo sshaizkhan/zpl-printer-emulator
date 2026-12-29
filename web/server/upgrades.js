@@ -5,8 +5,9 @@
  */
 function ignoreOtherUpgrades(server, webSocketPath) {
   server.on('upgrade', (req, socket, head) => {
+    socket.on('error', () => {}); // the client is gone. Without a listener, the server would end
     if (req.headers.upgrade.toLowerCase() === 'websocket') {
-      if (!req.url.startsWith(webSocketPath)) socket.destroy();
+      if (!req.url.startsWith(`${webSocketPath}/`)) socket.destroy();
       return;
     }
     const lines = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];

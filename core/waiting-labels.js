@@ -6,7 +6,9 @@ const DELAY_MS = 200; // so that a long queue is not written again for each labe
 const isWhole = (value, min, max = Infinity) => Number.isInteger(value) && value >= min && value <= max;
 const isDots = (value) => value === null || isWhole(value, 1);
 
+/** Whether a label is complete enough to be printed, whoever has written it. */
 const isLabel = (label) =>
+  Array.isArray(label?.parts) &&
   label.parts.length > 0 &&
   label.parts.every((part) => typeof part === 'string') &&
   isWhole(label.copies, 1, MAX_COPIES) &&
@@ -41,4 +43,4 @@ class WaitingLabels extends PrinterFiles {
   }
 }
 
-module.exports = { WaitingLabels };
+module.exports = { WaitingLabels, isDots, isLabel, isWhole };

@@ -35,6 +35,8 @@
 - With `--zpl-attach`, a copy that was still being printed at the end of a test no longer shows up in the next one.
 - The odometers (`! U1 getvar "odometer.total_label_count"`, `~HQOD`) no longer count labels that could not be rendered.
 - `timestamp` of a label comes from the same clock as `queuedAt` and `startedAt`. A label could seem to start before the one before it was finished.
+- A damaged [recording](docs/api.md#record-and-replay) is refused with a reason before it is replayed: all its parts are checked now.
+- The server closes every WebSocket connection that is not for the web interface, and a client that resets one does not matter to it.
 
 ## 6.16.0
 

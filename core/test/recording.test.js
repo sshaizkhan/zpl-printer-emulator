@@ -226,6 +226,68 @@ test('a redacted recording has no data, and cannot be replayed', async (t) => {
   assert.match(findRecordingProblem(recording), /has no label data/);
 });
 
+test('each part of a recording is checked before it is replayed', async (t) => {
+  const printer = await startPrinter(t, { zplPaperOut: true });
+  await printer.receive(label('A', 3));
+  const recorder = new Recorder(printer, { redacted: false });
+  await printer.receive('~HI');
+  const recording = save(recorder);
+  assert.equal(findRecordingProblem(recording), null);
+  const isRefused = (changes) => assert.match(findRecordingProblem({ ...recording, ...changes }), /damaged/);
+
+  const [waiting] = recording.waiting;
+  const badLabels = [
+    null,
+    {},
+    { copies: 1e12 },
+    { copies: '3' },
+    { printed: 3 },
+    { pauseEvery: 'x' },
+    { perSerial: 0 },
+  ];
+  for (const changes of badLabels) isRefused({ waiting: [changes && { ...waiting, parts: undefined, ...changes }] });
+  for (const changes of badLabels.slice(2)) isRefused({ waiting: [{ ...waiting, ...changes }] });
+  for (const media of [null, 'x', { ...waiting.media, printWidth: 'x' }, { ...waiting.media, speed: 0 }]) {
+    isRefused({ waiting: [{ ...waiting, media }] });
+  }
+
+  const { memory } = recording;
+  isRefused({ memory: null });
+  for (const changes of [
+    { prefixes: { current: { CC: '', CT: '~', CD: ',' }, saved: memory.prefixes.saved } },
+    { prefixes: {} },
+    { sgd: { 'media.printmode': 5 } },
+    { odometer: { labels: 'x', inches: 0 } },
+    { labelCount: -1 },
+    { active: 'x' },
+    { active: { size: null } },
+    { active: { cancelled: { ...waiting, copies: 1e12 } } },
+  ]) {
+    isRefused({ memory: { ...memory, ...changes } });
+  }
+
+  isRefused({ settings: { ...recording.settings, density: {} } });
+  isRefused({ files: [{ zpl: 'x' }] });
+  for (const event of [
+    { type: 'status' },
+    { type: 'error' },
+    { type: 'reply', data: 5 },
+    { type: 'settings', changes: { tcpDelay: [] } },
+    { type: 'roll', labels: 'x' },
+  ]) {
+    isRefused({ events: [{ n: 1, at: 0, ...event }] });
+  }
+});
+
+test('events with names that every object has are ignored', async (t) => {
+  const printer = await startPrinter(t);
+  const recorder = new Recorder(printer, { redacted: false });
+  const recording = save(recorder);
+  recording.events = ['constructor', 'toString', '__proto__'].map((type, i) => ({ n: i + 1, at: 0, type }));
+  assert.equal(findRecordingProblem(recording), null);
+  assert.deepEqual(await replay(recording, { render }), { match: true, mismatch: null, events: 0 });
+});
+
 test('what cannot be replayed is refused with a reason', async (t) => {
   const printer = await startPrinter(t);
   const recorder = new Recorder(printer, { redacted: false });
