@@ -110,8 +110,8 @@ class VirtualPrinter extends EventEmitter {
     const shared = { configs, clock: this.clock, commands, events };
     this.capacity = new Capacity(configs, {
       countCopies: () => this.engine.queue.copies,
-      countBytes: () => this.pendingBytes,
-      countControlBytes: () => this.tcp.controlBytes,
+      countBytes: () => this.engine.queue.bytes + this.tcp.intake.countedBytes,
+      countControlBytes: () => this.tcp.intake.countedCommandBytes,
     });
     const { capacity } = this;
     const restore = (label) => ({
@@ -169,10 +169,13 @@ class VirtualPrinter extends EventEmitter {
     return this.engine.queue.jobs.filter(({ parts }) => parts).map(toWaiting);
   }
 
-  /** { memory, waiting }: everything that another printer needs to go on where this one is, see the options. */
+  /**
+   * Everything that another printer needs to go on where this one is: memory and waiting, see the options, and
+   * connections, with what counts for tcpDropAfter already: { connection, counted }.
+   */
   get snapshot() {
     const waiting = this.engine.queue.jobs.filter(({ parts }) => parts).map(toStarted);
-    return { memory: this.memory, waiting };
+    return { memory: this.memory, waiting, connections: this.tcp.counts };
   }
 
   /** What a printer forgets when it is switched off: what ZPL has set, and how much it has printed. */
@@ -264,7 +267,7 @@ class VirtualPrinter extends EventEmitter {
 
   /** Of ZPL that is not printed yet. */
   get pendingBytes() {
-    return this.engine.queue.bytes + this.tcp.pendingBytes;
+    return this.engine.queue.bytes + this.tcp.intake.bytes;
   }
 
   /** Resolves to null once listening, or to an error message if the port could not be opened. */
@@ -382,7 +385,7 @@ class VirtualPrinter extends EventEmitter {
   // labels if nothing holds them any more
   update() {
     this._traceSettings('user');
-    this.tcp.handleJobs();
+    this.tcp.intake.update();
     this.engine.run();
   }
 }

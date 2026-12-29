@@ -4,7 +4,7 @@ The printer is in `core/`. The web app, the desktop app, headless mode, the onli
 
 ```mermaid
 flowchart TD
-    TCP["TCP: tcp-server.js"] --> Dispatcher
+    TCP["TCP: see below"] --> Dispatcher
     HTTP["HTTP: receive()"] --> Dispatcher
     Replay["Replay: replay.js"] --> TCP
     Replay --> HTTP
@@ -25,7 +25,12 @@ flowchart TD
 | File | What it does |
 |---|---|
 | `printer.js` | `VirtualPrinter`, which everything outside of `core/` uses. It puts the parts together and passes calls on |
-| `tcp-server.js` | Listens, cuts what a connection sends into jobs, sends replies, and simulates connection faults |
+| `tcp-server.js` | Listens at the port, and sends the replies |
+| `connection.js` | Collects what one client sends until it is silent, and drops the connection |
+| `intake.js` | Takes that data through the next three files to the dispatcher, and counts what is on the way |
+| `schedule.js` | Lets data wait for `tcpDelay`, in the order of arrival between all connections |
+| `framing.js` | Finds where labels and commands end, with given prefixes |
+| `admission.js` | Decides whether data is handled, waits for its rest, or is refused |
 | `dispatcher.js` | Reads a job: runs its commands, stores its files, and gives its labels to the engine |
 | `capacity.js` | Says what still fits, for `maxPendingBytes` and `maxWaitingLabels` |
 | `print-engine.js` | Decides when each copy is printed |
@@ -33,6 +38,32 @@ flowchart TD
 | `label-sensor.js` | What peeling off and an applicator wait for |
 | `copy-printer.js` | Renders one copy, lets it come out at the print speed, and saves it |
 | `trace.js` | Lists the trace events, which diagnostics and recordings consist of |
+
+## From a connection to the dispatcher
+
+Each step has one file, and none of them knows how the others work.
+
+```mermaid
+flowchart TD
+    Socket["TCP connection: tcp-server.js"] --> Connection["Stream reassembly: connection.js"]
+    Connection -->|"data, at each silence"| Schedule["Ordered schedule: schedule.js"]
+    Schedule -->|"when it is due"| Framing["Framing: framing.js"]
+    Framing --> Admission{"Admission: admission.js"}
+    Admission -->|accept| Dispatcher["Dispatcher: dispatcher.js"]
+    Admission -->|wait| Rest["Incomplete rest: intake.js"]
+    Rest -->|"with the next data"| Framing
+    Admission -->|refuse| Refusal["Connection reset and error"]
+    Dispatcher --> State["Prefixes, and the room in the queue"]
+    State --> Framing
+    State --> Admission
+    Connection -.->|"what has arrived, and drops"| Recording["Recording and replay"]
+    Dispatcher -.->|"jobs and replies"| Recording
+```
+
+- **Data waits as it is, and is only read when it is its turn.** Then everything before it is handled, so the prefixes and the room are those that count. Nothing about its meaning is stored before, because an earlier job can still change it.
+- **When it arrives, only its amount is limited.** What is on the way can have as much room as the printer, and commands 1024 bytes more. Whether it fits into the printer is decided when it is due.
+- **The end of the input is an entry in the schedule too.** So it is also delayed, and what arrives after it does not complete what was sent before.
+- **While data is handled, only what came before it counts.** What has arrived meanwhile changes nothing.
 
 ## One copy of a label
 
@@ -71,5 +102,6 @@ stateDiagram-v2
 ## When you change it
 
 - Something new that holds labels belongs in `state` and `heldBy` of the engine. Something new that a user can do to the printer is a method of the engine that ends with `run()`, and a trace event that `replay.js` repeats.
+- Something new about data over TCP belongs in one of the files above. If it depends on the state of the printer, it belongs behind the schedule.
 - What a printer must remember in the middle of a copy belongs in `snapshot` of `VirtualPrinter`. A recording starts with it, and a replay goes on from there.
 - Test it with `ManualClock`, so that the test does not depend on how fast the computer is. `core/test/print-engine.test.js` has the states, and one session that must be the same over HTTP, TCP and in a replay.

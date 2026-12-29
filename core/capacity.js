@@ -25,16 +25,15 @@ class Capacity {
     return this.countBytes() - Math.min(this.countControlBytes(), CONTROL_BYTES);
   }
 
+  // Commands are only looked for when it matters, because that takes time
   get isFull() {
-    return this.countCopies() >= this.maxCopies || this.labelBytes >= this.maxBytes;
+    const { maxBytes } = this;
+    return this.countCopies() >= this.maxCopies || (this.countBytes() >= maxBytes && this.labelBytes >= maxBytes);
   }
 
+  /** Whether there is room for so many bytes of labels. Nothing always fits, also above a limit that was lowered. */
   fits(bytes) {
-    return this.labelBytes + bytes <= this.maxBytes;
-  }
-
-  fitsAsControl(bytes) {
-    return this.countBytes() + bytes <= this.maxBytes + CONTROL_BYTES;
+    return bytes <= 0 || this.countBytes() + bytes <= this.maxBytes || this.labelBytes + bytes <= this.maxBytes;
   }
 
   /** Why a label does not fit, or null. */

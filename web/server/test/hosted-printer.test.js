@@ -38,6 +38,9 @@ async function until(isTrue) {
   while (!isTrue()) await new Promise((resolve) => setTimeout(resolve, 5));
 }
 
+// Until this is a job that a tcpDelay holds
+const isDelayed = (virtual, text) => virtual.tcp.intake.schedule.items.some(({ data }) => data.includes(text));
+
 const textsOf = ({ labels }) => labels.map(({ fields }) => fields[0].data).reverse();
 
 test('when a printer cannot move, it stays as it is, with what it has received', async (t) => {
@@ -52,14 +55,14 @@ test('when a printer cannot move, it stays as it is, with what it has received',
     printer.on('message', (name, data) => name === 'tcp-status' && messages.push(data));
     const partial = await send(printer, '^XA^FO10,10^A0N,24^FDPART');
     await send(printer, DELAYED);
-    await until(() => virtual.tcp.jobs.length === 1);
+    await until(() => isDelayed(virtual, 'PART') && isDelayed(virtual, 'DELAYED'));
     const before = virtual.pendingBytes;
 
     await assert.rejects(printer.configure({ ...address, name: 'Two' }), {
       status: 409,
       message: /EADDRINUSE|EADDRNOTAVAIL/,
     });
-    assert.deepEqual([virtual.running, virtual.tcp.jobs.length, virtual.pendingBytes], [true, 1, before]);
+    assert.deepEqual([virtual.running, isDelayed(virtual, 'DELAYED'), virtual.pendingBytes], [true, true, before]);
     assert.deepEqual([printer.settings.isOn, printer.settings.name], [true, 'One']);
     assert.deepEqual(
       messages.map(({ running, error }) => [running, !!error]),
@@ -67,7 +70,7 @@ test('when a printer cannot move, it stays as it is, with what it has received',
     );
 
     await send(printer, DELAYED.replace('DELAYED', 'AFTER'));
-    await until(() => virtual.tcp.jobs.length === 2);
+    await until(() => isDelayed(virtual, 'AFTER'));
     partial.write('IAL^FS^XZ'); // the connection is still open
     await until(() => printer.labels.length === 3);
     assert.deepEqual(textsOf(printer), ['DELAYED', 'AFTER', 'PARTIAL']);
@@ -79,7 +82,7 @@ test('a printer that has moved starts anew, like one that was switched off and o
   const printer = await start(t, { tcpDelay: 1000 });
   const oldPort = printer.settings.port;
   const sock = await send(printer, DELAYED);
-  await until(() => printer.virtual.tcp.jobs.length === 1);
+  await until(() => isDelayed(printer.virtual, 'DELAYED'));
   const free = net.createServer();
   const port = await listen(free);
   await new Promise((resolve) => free.close(resolve));
@@ -101,7 +104,7 @@ test('a printer that cannot go back to its old address either is off, and tells 
   const statuses = [];
   printer.on('message', (name, data) => name === 'tcp-status' && statuses.push(data.running));
   await send(printer, DELAYED);
-  await until(() => printer.virtual.tcp.jobs.length === 1);
+  await until(() => isDelayed(printer.virtual, 'DELAYED'));
 
   // Another program takes the old address as soon as it is free
   const other = net.createServer();

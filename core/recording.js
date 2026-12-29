@@ -1,8 +1,8 @@
 /**
  * Records what a printer receives and what it does, to do the same again with another one: see replay.js.
  *
- * A recording is { format, version, emulator, redacted, duration, settings, memory, waiting, files, events }. Its
- * events are those of trace.js, with n (the number, from 1) and at (milliseconds since the start). Bytes are Base64.
+ * A recording is { format, version, emulator, redacted, duration, settings, memory, waiting, connections, files,
+ * events }. Its events are those of trace.js, with n (the number, from 1) and at (milliseconds since the start). Bytes are Base64.
  * Printed labels only have a fingerprint of their ZPL and image.
  *
  * A redacted one has no label data, replies, messages, names or serial number. It shows what happened and when, but
