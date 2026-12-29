@@ -1,16 +1,16 @@
 name: Release
 
-# Every Tuesday, and at once with "Run workflow" for an urgent correction: unreleased entries in the changelog set the
+# Every day, and at once with "Run workflow" for an urgent correction: unreleased entries in the changelog set the
 # next version, in a pull request that the workflow merges itself. It is released by a run of its own.
-# That run, or the next merge into master if it failed, releases a version without a tag: all checks, the installers,
-# the tag and the release. Windows apps then update themselves to it. Other merges only collect entries.
+# That run releases a version without a tag, or if it failed, the next merge into master or the next daily run: all
+# checks, the installers, the tag and the release. Windows apps then update themselves to it. Other merges only collect entries.
 # The README shows a version once it is released, and the Docker images follow the release too.
 # A pull request that changes how the installers are made builds them too, but publishes nothing.
 on:
   push:
     branches: [ master ]
   schedule:
-    - cron: "17 14 * * 2" # in UTC. Early in the week, so that there is time for corrections
+    - cron: "17 14 * * *" # in UTC. GitHub can start it hours later
   workflow_dispatch: # also by the last job, because a commit of a workflow starts no other one
   pull_request:
     paths:
