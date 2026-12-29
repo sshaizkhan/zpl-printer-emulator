@@ -37,16 +37,18 @@ test('adds every element, and the printer draws it', async ({ design }) => {
   await designer.drawn(ELEMENTS.length);
   await button(add, 'Fewer').click();
   await expect(button(add, 'Ellipse')).toHaveCount(0);
+});
 
-  // In a label in mm, they look the same
-  const sizesIn = ({ canvas }) =>
-    canvas.locator('canvas').evaluateAll((all) => all.map(({ width, height }) => [width, height]));
-  const other = await design('^MUM');
-  const addOther = other.page.getByRole('region', { name: 'Add' });
-  await button(addOther, 'More').click();
-  for (const [name] of ELEMENTS) await button(addOther, name).click();
-  await other.drawn(ELEMENTS.length);
-  expect(await sizesIn(other)).toEqual(await sizesIn(designer));
+test('adds elements that look the same to a label in mm', async ({ design }) => {
+  const addAll = async (zpl) => {
+    const designer = await design(zpl);
+    const add = designer.page.getByRole('region', { name: 'Add' });
+    await button(add, 'More').click();
+    for (const [name] of ELEMENTS) await button(add, name).click();
+    await designer.drawn(ELEMENTS.length);
+    return designer.canvas.locator('canvas').evaluateAll((all) => all.map(({ width, height }) => [width, height]));
+  };
+  expect(await addAll('^MUM')).toEqual(await addAll(''));
 });
 
 test('adds an element to an empty text', async ({ design }) => {
