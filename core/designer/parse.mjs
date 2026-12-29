@@ -2,6 +2,7 @@
  * Reads the labels in ZPL for the designer. The ZPL itself is the design: a field knows where it stands in the
  * text, so that a change only touches the commands that it is about.
  */
+import { UTF_8 } from '../hex.js';
 import { CONTENT, endsAtPosition, groupFields, SETUP, tokenize as readTokens } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
 import { breakLines, DEFAULT_HEX, needsHex, placeholders, QR_PREFIX, readData, writeData } from './data.mjs';
@@ -95,13 +96,19 @@ export function lineBreakOf(tokens) {
   return isBlock(tokens) ? '\\&' : ' ';
 }
 
+/** How the codes of a field are read: the number of its ^CI, and whether they are UTF-8, as the bytes of a barcode are. */
+export function encodingOf({ tokens, settings }) {
+  const charset = parseInt(settings.CI[0]) || 0;
+  return { charset, isUtf8: charset === UTF_8 || tokens.some(({ code }) => BARCODE.test(code)) };
+}
+
 /** The data of a field as [{ text, written }], see readData(). A counter only has its first value. */
 export function charactersOf({ tokens, settings }, delimiters = DELIMITERS) {
   const token = tokens.findLast(({ code }) => DATA.test(code));
   const hex = tokens.findLast(({ code }) => code === 'FH');
   const text = token?.parameters.replace(/[\r\n]/g, '') ?? '';
   const data = token?.code === 'SN' ? text.split(',')[0] : text;
-  return readData(data, { hex, delimiters, charset: settings.CI[0] });
+  return readData(data, { hex, delimiters, ...encodingOf({ tokens, settings }) });
 }
 
 /** The data of a field without the codes of ^FH. */

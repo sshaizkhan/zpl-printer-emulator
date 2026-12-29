@@ -88,10 +88,13 @@ test('the character set stays for later labels, with what it replaces', async ()
   // Many programs send it once, and compare labels in ASCII, which look the same
   const printer = createPrinter();
   await printer.receive('^XA^CI28^XZ^XA^FO1,1^FDabc^FS^XZ^XA^FO1,1^FH^FD_C3_A9^FS^XZ^XA^CI2^XZ^XA^FO1,1^FD#^FS^XZ');
+  await printer.receive('^XA^CI28^XZ^XA^FO1,1^FB99,2^FDa\\&b^FS^XZ^XA^FO1,1^FDa\\b^FS^XZ');
   assert.deepEqual(printer.zpl, [
     '^XA^FO1,1^FDabc^FS^XZ',
     '^XA^CI28^FO1,1^FH^FD_C3_A9^FS^XZ',
     '^XA^CI2^FO1,1^FD#^FS^XZ',
+    '^XA^FO1,1^FB99,2^FDa\\&b^FS^XZ',
+    '^XA^CI28^FO1,1^FDa\\b^FS^XZ', // it would be a ¢
   ]);
   for (const wrong of ['^CI', '^CIx', '^CI99'])
     assert.equal(await draw('^CI28', wrong, field), await draw('^CI28', field));

@@ -68,6 +68,12 @@ Errors are JSON with the reason in `error`, such as `{ "error": "Printer not fou
 
 Text that is pasted in the web app is only changed where `\n` or `\r` is before a command or at the end.
 
+### UTF-8
+
+A printer only reads texts as UTF-8 after `^CI28`. Without it, each byte is a character of code page 850, so `Café` is printed as `Caf├®`. The emulator does the same, and [`fields`](#labels) has these characters too. A notification tells so, and so does the [check](#check-zpl). To print the text as it was meant, put `^CI28` after `^XA`.
+
+The other character sets of `^CI` count as well. Barcodes are not concerned: they contain the bytes, which scanners read as UTF-8.
+
 ## Check ZPL
 
 `check` finds mistakes that a printer would silently ignore, or print as something else. It prints nothing.
@@ -102,7 +108,7 @@ It checks:
 
 - **Commands:** whether they exist, whether their parameters have values that [Zebra's guide](https://docs.zebra.com/us/en/printers/software/zpl-pg.html) allows, and text that belongs to no command.
 - **Structure:** a missing `^XA`, `^XZ` or `^FS`, fields without data, symbols (`^GS`) that do not exist, and formats or graphics that are not stored.
-- **Data:** whether it suits the barcode, or makes the barcode of another product, whether a `~` cuts it off, whether it fits in a PDF417 with the given rows and columns, wrong check digits, the size of `^GF` and `~DG` images, and other characters than ASCII without `^CI28`.
+- **Data:** whether it suits the barcode, or makes the barcode of another product, whether a `~` cuts it off, whether it fits in a PDF417 with the given rows and columns, wrong check digits, the size of `^GF` and `~DG` images and UTF-8 without `^CI28`, which a printer [prints as other characters](#utf-8).
 - **Layout:** fields that start outside the label or are cut off, for the paper that is set for the printer, and texts that need more lines than their `^FB` allows. Texts with placeholders such as `{{name}}` are not checked for that. Labels of more than 16 million dots are only checked for where fields start.
 
 - **Barcodes:** whether a scanner can read them on the finished label. The barcodes are read back from the image with [ZXing](https://github.com/zxing-cpp/zxing-cpp), so this finds texts, lines and images that are over a barcode or too close to it, and barcodes that are white on black. Bars or squares of less than 0.15 mm are mentioned, because not every scanner can read them, and Data Matrix without quality 200 too. Barcodes with placeholders are not read. Neither are Code 11, Code 49, Codablock, MSI, Plessey, 2 of 5 except Interleaved, TLC39, postal barcodes and UPC/EAN extensions, which ZXing does not know.

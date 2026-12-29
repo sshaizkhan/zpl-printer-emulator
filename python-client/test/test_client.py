@@ -29,7 +29,7 @@ class Client(EmulatorTestCase):
         self.printer.clear()
 
     def test_zpl_is_printed_and_checked_as_it_is(self):
-        zpl = r"^XA^FO20,20^A0N,40,40^FDRack\north\top^FS^XZ"
+        zpl = r"^XA^CI28^FO20,20^A0N,40,40^FDRack\north\top^FS^XZ"
         self.printer.print(zpl)
         label = self.printer.wait_for_label()
         self.assertEqual((label.zpl, label.texts), (zpl, [r"Rack\north\top"]))
