@@ -713,9 +713,9 @@ test('diagnostics tell a label without a barcode from one that is not printed', 
   await expect(events.getByText('Not printed', { exact: true })).toHaveCount(1);
 });
 
-test('a printer whose port is taken tells why it is off', async ({ page, server }) => {
+test('a printer whose port is taken tells why it is off', async ({ open, server }) => {
   server.printer.virtual.stop();
   server.printer.virtual.emit('server-error', new Error('listen EADDRINUSE: address already in use'));
-  await page.reload();
+  const page = await open();
   await expect(page.getByText('It could not be turned on: listen EADDRINUSE')).toBeVisible();
 });
