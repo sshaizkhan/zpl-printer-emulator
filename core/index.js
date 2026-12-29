@@ -2,6 +2,7 @@ const { VirtualPrinter } = require('./printer');
 const { describeCommands } = require('./check');
 const { readLabel } = require('./check/reader');
 const { UNITS, readEnvironment } = require('./environment');
+const { describeRefused } = require('./capacity');
 const { describeFaults, errorStatus, isTruthy } = require('./faults');
 const { fields } = require('./fields');
 const { ManualClock } = require('./clock');
@@ -36,6 +37,7 @@ module.exports = {
   findRecordingProblem,
   profiles,
   describeFaults,
+  describeRefused,
   errorStatus,
   fields,
   isTruthy,

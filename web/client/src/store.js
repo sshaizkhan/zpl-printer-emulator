@@ -146,6 +146,9 @@ export const useActivePrinter = () =>
 export const useRunning = (printerId) =>
   useStore(({ connected, tcpStatuses }) => connected && !!tcpStatuses[printerId]?.running);
 
+/** Why a printer that should be on is off, or undefined. */
+export const useServerError = (printerId) => useStore(({ tcpStatuses }) => tcpStatuses[printerId]?.error);
+
 /** Run a request, and show the reason if it fails. Resolves to true when it succeeded. */
 export async function attempt(action, failure) {
   try {

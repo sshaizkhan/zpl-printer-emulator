@@ -40,6 +40,7 @@ test('adds every element, and the printer draws it', async ({ design }) => {
 });
 
 test('adds elements that look the same to a label in mm', async ({ design }) => {
+  test.slow(); // 30 elements took up to 27 of the 30 seconds in WebKit on a slow computer
   const addAll = async (zpl) => {
     const designer = await design(zpl);
     const add = designer.page.getByRole('region', { name: 'Add' });
@@ -788,3 +789,12 @@ for (const width of [390, 1024, 1200]) {
     await expect(designer.variables.getByLabel('name')).toHaveValue('Alex');
   });
 }
+
+test('moves a field that goes on after the last text from where it is printed', async ({ design }) => {
+  const designer = await design('^FO20,20^A0N,30^FDHello^FS\n^FT^A0N,30^FDWorld^FS');
+  await designer.drawn(2);
+  await designer.select(1);
+  await expect(designer.property('X')).toHaveValue('10.4'); // mm
+  await designer.page.keyboard.press('ArrowRight');
+  await designer.expectZpl('^FT84,43^A0N,30^FDWorld^FS');
+});

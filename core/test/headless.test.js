@@ -152,6 +152,24 @@ test('it writes what happens to labels', { skip: windows }, async (t) => {
     assert.match(server.output(), line);
 });
 
+test('it only writes that printing goes on after it has stopped', async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-headless-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const server = await start(t, folder, {
+    SAVE_LABELS: 'true',
+    LABELS_PATH: path.join(folder, 'labels'),
+    ROLL_SIZE: '9',
+  });
+  const saved = () => server.output().split(' saved').length - 1;
+  await server.send('^XA^FO9,9^GB50,50,3^FS^PQ3^XZ~HI');
+  await until(() => saved() === 3);
+  assert.doesNotMatch(server.output(), /RESUMED/);
+  await server.send('~PP^XA^FO9,9^GB50,50,3^FS^XZ~HI');
+  await server.send('~PS~HI');
+  await until(() => saved() === 4);
+  assert.equal(server.output().split('RESUMED').length, 2);
+});
+
 const serialsIn = (folder) =>
   fs.readdirSync(folder).map((name) => /SN(\d+)/.exec(fs.readFileSync(path.join(folder, name), 'utf8'))[1]);
 

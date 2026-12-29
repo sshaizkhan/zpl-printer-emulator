@@ -5,7 +5,7 @@ const { realClock } = require('./clock');
 const { ZplCommands } = require('./commands');
 const { CopyPrinter } = require('./copy-printer');
 const { Dispatcher } = require('./dispatcher');
-const { drawPiece } = require('./pieces');
+const { completePlaces, drawPiece } = require('./pieces');
 const { PrintEngine } = require('./print-engine');
 const { render: renderHere } = require('./render');
 const { Scenario } = require('./scenario');
@@ -356,10 +356,10 @@ class VirtualPrinter extends EventEmitter {
   }
 
   /** Find mistakes in ZPL without printing it, see check(). It can recall what the printer has stored. */
-  check(zpl) {
+  check(zpl, { isAlone = false } = {}) {
     const { media, prefixes } = this.commands;
     const { configs, storage } = this;
-    return check(zpl, { configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
+    return check(zpl, { isAlone, configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
   }
 
   /** A new roll of paper. null is an endless one, and no number the same as before. left: for one that was used. */
@@ -417,6 +417,11 @@ class VirtualPrinter extends EventEmitter {
       pieces.push(await drawPiece(zpl, { storage, density: configs.density, width, height }));
     }
     return pieces;
+  }
+
+  /** Write the coordinates that each ^FT of a label leaves out, because its field goes on after the last one. */
+  place(zpl, { width, height }) {
+    return completePlaces(zpl, { storage: this.storage, density: this.configs.density, width, height });
   }
 
   // Call after changing configs: handles delayed data that is now due, and prints the waiting

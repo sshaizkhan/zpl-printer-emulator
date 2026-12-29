@@ -223,6 +223,11 @@ class Prefixes {
     return this._write(text, {});
   }
 
+  /** The same for bytes, as latin1, where binary images become hexadecimal ones. */
+  normalizeBytes(bytes) {
+    return this._write(bytes, { isBytes: true });
+  }
+
   /**
    * The same for received bytes, as latin1, where binary images become hexadecimal ones. Ends with the first format that
    * changes the prefixes: what follows it can only be read once the printer has accepted that format or refused it.
@@ -279,4 +284,7 @@ class Prefixes {
   }
 }
 
-module.exports = { Prefixes };
+/** Whether there are images in binary form in this text. */
+const hasBinary = (text) => HAS_BINARY.test(text);
+
+module.exports = { Prefixes, hasBinary };

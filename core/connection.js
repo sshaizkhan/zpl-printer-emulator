@@ -5,7 +5,10 @@
 const { isTruthy } = require('./faults');
 
 const IDLE_MS = 100; // silence that marks the end of a job
+const BUSY_MS = 500; // a client that never falls silent for that long gets its complete labels anyway
 const UNFINISHED_MS = 3000; // the same, for a label without its ^XZ or a part of a command
+
+const MAYBE_BASE64 = /^[\w+/=\s-]*$/; // which only makes sense as a whole
 
 /**
  * intake: see intake.js. configs, clock and events: those of the printer.
@@ -66,6 +69,7 @@ class Connection {
     this.stopTimer();
     const left = this.dropLimit > 0 ? Math.max(this.dropLimit - this.counted, 0) : Infinity;
     this.counted = this.dropLimit > 0 ? this.counted + data.length : 0;
+    if (!this.receivedBytes) this.waitsSince = this.clock.now();
     const arrived = data.subarray(0, left);
     const accepted = arrived.subarray(0, intake.room);
     this.pieces.push(accepted);
@@ -75,7 +79,16 @@ class Connection {
       this.refuse(data.length - accepted.length);
       this._pass({ isEnd: true });
     } else if (data.length >= left) this._drop();
-    else this.stopTimer = this.clock.after(IDLE_MS, () => this._onSilence());
+    else {
+      if (this._isOverdue(accepted)) this._pass();
+      this.stopTimer = this.clock.after(IDLE_MS, () => this._onSilence());
+    }
+  }
+
+  // Whether to handle what is complete, although the client goes on. Without keepTcpSocket, the silence also ends the
+  // connection, so it cannot be left out.
+  _isOverdue(data) {
+    return this.isKept && this.clock.now() - this.waitsSince >= BUSY_MS && !MAYBE_BASE64.test(data.toString('latin1'));
   }
 
   _onSilence() {

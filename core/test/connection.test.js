@@ -2,10 +2,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { once } = require('node:events');
+const { EventEmitter, once } = require('node:events');
 const net = require('node:net');
 const path = require('node:path');
-const { VirtualPrinter, defaults } = require('..');
+const { ManualClock, VirtualPrinter, defaults } = require('..');
 
 const label = (text) => `^XA^FO50,50^A0N,50,50^FD${text}^FS^XZ`;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -344,4 +344,67 @@ test('a dropped connection is closed at once, also when printing is delayed', as
   await until(() => sock.destroyed);
   assert.deepEqual(printer.printed, []);
   await until(() => printer.printed.length);
+});
+
+test('a client that never falls silent gets its labels and replies', async (t) => {
+  const printer = await startPrinter(t);
+  await printer.receive(label('first'));
+  printer.printed = [];
+  const sock = await connect(printer);
+  for (let i = 0; i < 40 && !(printer.printed.length && sock.reply); i++) {
+    sock.write(`${label(i)}~HI`);
+    await wait(40);
+  }
+  assert.ok(printer.printed.length > 0);
+  assert.match(sock.reply, /ZPL-EMULATOR/);
+  sock.destroy();
+});
+
+test('a job in Base64 is only read once it is complete, however long it takes', async () => {
+  // Without a socket, so that a slow computer makes no pause that ends the job
+  const clock = new ManualClock();
+  const printer = new VirtualPrinter({ ...defaults }, { clock });
+  const printed = [];
+  const errors = [];
+  printer.on('label', ({ zpl }) => printed.push(/\^FD(.*)\^FS/.exec(zpl)[1]));
+  printer.on('render-error', ({ message }) => errors.push(message));
+  const sock = Object.assign(new EventEmitter(), { write: () => true, end() {}, destroy() {} });
+  printer.tcp.accept(sock);
+  const slow = 'slow '.repeat(20).trim();
+  const text = Buffer.from(label(slow)).toString('base64');
+  for (let i = 0; i < text.length; i += 4) {
+    sock.emit('data', Buffer.from(text.slice(i, i + 4)));
+    await clock.advance(40);
+  }
+  assert.deepEqual(printed, []);
+  await clock.advance(100);
+  await until(() => printed.length);
+  assert.deepEqual([printed, errors], [[slow], []]);
+});
+
+test('a Set-Get-Do command can arrive in pieces after a command with parameters', async (t) => {
+  const printer = await startPrinter(t);
+  for (const before of ['^XZ', '~SD15', '^CD,', '^MMP']) {
+    const sock = await connect(printer);
+    sock.write(`${before}! U1 get`);
+    await wait(200);
+    sock.write('var "device.languages"\r\n');
+    await until(() => sock.reply);
+    assert.match(sock.reply, /zpl/, before);
+    sock.destroy();
+  }
+});
+
+test('an HTTP POST with a label that a full printer refuses is answered with 507', async (t) => {
+  const printer = await startPrinter(t, { zplPaperOut: true, maxWaitingLabels: 1 });
+  const answers = [];
+  for (const text of ['1', '2']) {
+    const sock = await connect(printer);
+    const body = label(text);
+    sock.write(`POST / HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: ${body.length}\r\n\r\n${body}`);
+    await once(sock, 'close');
+    answers.push(sock.reply);
+  }
+  assert.match(answers[0], /^HTTP\/1\.1 200 .*"success":true/s);
+  assert.match(answers[1], /^HTTP\/1\.1 507 .*"success":false.*has refused 1 label".*"refused":1/s);
 });

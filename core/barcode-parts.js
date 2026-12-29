@@ -175,6 +175,7 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
   const isAbove = isYes(values[places[1]] ?? IS_ABOVE[type]);
   const isMail = type === 'Z' && values[4] === '3';
   const isPostal = type === 'Z' || type === '5';
+  const lacksDigit = type === 'U' && values[4] === 'N'; // the check digit, in the text
   if (type === '9') return drawUpcE();
   const isEan = type === 'E' || type === '8' || type === 'U';
   if (!hasText && !isPostal && type !== 'P') return null;
@@ -186,6 +187,7 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
     upright[0] = 'N';
     upright[places[0]] = shows;
     if (above) upright[places[1]] = above;
+    if (lacksDigit) upright[4] = 'Y'; // it is left out after that
     const code = zpl.replace(/\^B([^Y])[^^~]*/i, `${before && `^MUD,1,1${before}${unit}`}^B$1${upright}`);
     return draw(`^FO${position}${unit}${code}`);
   }
@@ -198,7 +200,8 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
   const module = narrowest(columnsOf(bars));
 
   // Labelize draws the digits of larger ones like a printer
-  if (isEan) return module > 2 ? null : drawEan();
+  if (isEan && module > 2) return lacksDigit ? drawWithoutLast() : null;
+  if (isEan) return drawEan();
   if (type === 'P') bars = moveBars(bars, (found) => placePlessey(found, ratio));
   if (isPostal && module % 2) {
     // From a small one, because this one can be wider than the paper
@@ -309,9 +312,20 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
     );
   }
 
-  // EAN-13, EAN-8 and UPC-A have long bars at the edges and in the middle
+  // Where the long bars of EAN-13, EAN-8 and UPC-A go on, at the edges and in the middle
+  function findShort() {
+    return bars.findIndex((row) => row.some((isBlack, x) => isBlack !== bars[0][x]));
+  }
+
+  // Labelize always draws the check digit of UPC-A, which is right of the bars
+  function drawWithoutLast() {
+    const { rows, left, top } = readInk(drawWith('Y', `${MARGIN},0`), 0, 0, MARGIN + bars[0].length);
+    const picture = { rows, left: left - MARGIN, top };
+    return { length: bars[0].length, thickness: findShort(), picture };
+  }
+
   function drawEan() {
-    const short = bars.findIndex((row) => row.some((isBlack, x) => isBlack !== bars[0][x]));
+    const short = findShort();
     if (short < 0) return null;
     const pictures = [{ rows: bars, left: 0, top: 0 }, ...drawSmallDigits(short)];
     return { length: bars[0].length, thickness: short, picture: combine(pictures) };
@@ -370,7 +384,8 @@ function drawBarcode({ type, values, field, ratio, unit, draw }) {
     const width = 6 * module;
     const inset = module - 1; // dots from the start of a cell to its digit
     const start = MARGIN + Math.floor((bars[0].length - lefts.length * width) / 2) - 2 * inset;
-    return lefts.flatMap((left, i) => {
+    const shown = lacksDigit ? lefts.slice(0, -1) : lefts;
+    return shown.flatMap((left, i) => {
       const cell = start + i * width;
       const digit = readInk(drawn, cell, 0, cell + width, MARGIN);
       if (!digit) return [];

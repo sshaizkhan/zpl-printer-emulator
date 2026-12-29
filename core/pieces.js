@@ -1,7 +1,7 @@
 /** Draws the fields of a label one by one, so that the designer can move them on its canvas. */
 const { PNG } = require('pngjs');
 const { splitFormats } = require('./formats');
-const { render } = require('./render');
+const { completePositions, render } = require('./render');
 const { withGraphics } = require('./storage');
 const { dpi } = require('./units');
 
@@ -33,24 +33,40 @@ function crop(png) {
   return { ...piece, bits: bits.toString('base64') };
 }
 
+const paperOf = (density, width, height) => {
+  const toInches = (dots) => Math.ceil((dots / dpi(density)) * 1000 - 1e-6) / 1000;
+  return { density, width: toInches(width), height: toInches(height), unit: '1' };
+};
+
+// The last label of the ZPL, with what it recalls: what process() of Storage returns, or { error }
+function fillIn(zpl, storage) {
+  const own = storage.clone();
+  const formats = /\^DF/i.test(zpl) ? splitFormats(zpl).map((format) => format.zpl ?? '') : [zpl];
+  const results = formats.map((format) => own.process(format));
+  const [error] = results.flatMap(({ errors }) => errors);
+  return error ? { error } : results.at(-1);
+}
+
 /**
  * Draw ZPL that prints one field. storage has the files that it recalls, which can also stand before it, and width and
  * height are the size of the label in dots. Resolves to the printed part, { error }, or null when nothing is printed.
  */
 async function drawPiece(zpl, { storage, density, width, height }) {
-  const toInches = (dots) => Math.ceil((dots / dpi(density)) * 1000 - 1e-6) / 1000;
-  const own = storage.clone();
-  const formats = /\^DF/i.test(zpl) ? splitFormats(zpl).map((format) => format.zpl ?? '') : [zpl];
-  const results = formats.map((format) => own.process(format));
-  const [error] = results.flatMap(({ errors }) => errors);
-  if (error) return { error };
-  const processed = results.at(-1);
+  const processed = fillIn(zpl, storage);
+  if (processed.error) return { error: processed.error };
   try {
     const complete = await withGraphics(processed.zpl ?? '', processed.graphics);
-    return crop(await render(complete, { density, width: toInches(width), height: toInches(height), unit: '1' }));
+    return crop(await render(complete, paperOf(density, width, height)));
   } catch (err) {
     return err.message === 'This ZPL prints nothing' ? null : { error: err.message.replace(/^Render error: /, '') };
   }
 }
 
-module.exports = { drawPiece };
+/** The same for one label, which gets the coordinates that each ^FT leaves out. It has no graphics before it then. */
+async function completePlaces(zpl, { storage, density, width, height }) {
+  const { zpl: label, graphics = [] } = fillIn(zpl, storage);
+  const complete = await completePositions(await withGraphics(label ?? '', graphics), paperOf(density, width, height));
+  return complete.slice(Math.max(complete.search(/\^XA/i), 0));
+}
+
+module.exports = { completePlaces, drawPiece };

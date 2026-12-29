@@ -10,7 +10,7 @@ const nothing = { load: () => [], save() {}, remove() {} };
 let printers;
 beforeEach(() => {
   const first = { ...defaults, id: 'printer-1', name: 'Printer 1' };
-  const store = { defaults, load: () => [first], save() {}, files: nothing, waiting: nothing };
+  const store = { defaults, load: () => [first], exists: () => true, save() {}, files: nothing, waiting: nothing };
   printers = new Printers({ store, broadcast() {} });
 });
 afterEach(() => printers.list.forEach((printer) => printer.remove()));
@@ -98,4 +98,20 @@ test('the port of a new printer is kept until it is started, moved or removed', 
   await moved.configure({ port: '1' });
   printers.remove(removed.id);
   for (const { heldPort } of [started, moved, removed]) assert.equal(heldPort.take(), undefined);
+});
+
+test('a printer whose port is taken at the start tells why it is off', async (t) => {
+  const port = await take(t, 30000 + (process.pid % 10000), '127.0.0.1');
+  const [printer] = printers.list;
+  Object.assign(printer.settings, { host: '127.0.0.1', port, isOn: true });
+  const logged = t.mock.method(console, 'error', () => {});
+  const told = new Promise((resolve) => printer.on('message', (name, data) => name === 'tcp-status' && resolve(data)));
+  printers.startAll();
+  assert.match((await told).error, /EADDRINUSE/);
+  assert.match(printers.summary().tcpStatuses['printer-1'].error, /EADDRINUSE/);
+  assert.match(logged.mock.calls[0].arguments.join(' '), /"Printer 1".*EADDRINUSE/);
+
+  await printer.configure({ port: await take(t, port + 1).then((taken) => taken + 1000) });
+  await printer.start();
+  assert.equal('error' in printer.tcpStatus, false);
 });

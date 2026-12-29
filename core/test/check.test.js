@@ -398,3 +398,66 @@ test('a problem in a stored format is told where it is recalled', async () => {
 test('a length that counts from the next label is found', async () => {
   await assertFound('^XA^MNN^FO9,9^GB9,9,9^FS^LL200^XZ', /^warning \^LL It counts from the next label/);
 });
+
+test('it tells which characters the font of the emulator does not have', async () => {
+  const text = (zpl) => inLabel(`^CI28^FO20,20${zpl}^FS`);
+  await assertFound(
+    text('^A0N,40^FDЖивой 1^FS'),
+    /^warning \^FD Font 0 .* does not have Ж и в о й\. They are not printed here/
+  );
+  await assertFound(text('^A0N,40^FH^FD_D0_96^FS'), /does not have Ж\./);
+  await assertFound(`${inLabel('^CF0,40')}${text('^FDЖ')}`, /does not have Ж\./);
+  for (const zpl of [
+    '^A0N,40^FDŻółć é ├^FS',
+    '^ADN,36,20^FDЖ^FS',
+    '^BQN,2,4^FDQA,Ж^FS',
+    '^A@N,40,40,E:OWN.TTF^FDЖ^FS',
+  ]) {
+    assert.doesNotMatch((await find(text(zpl))).join(), /does not have/, zpl);
+  }
+});
+
+test('graphics in binary form are checked as they are printed, and offsets are those of the text', async () => {
+  const bytes = Buffer.from('^XA~~^FD\xff\xfe\n^'.padEnd(200, 'U'), 'latin1');
+  const label = '^XA^FO50,50^XGR:LOGO.GRF,1,1^FS';
+  const sent = (rest) =>
+    Buffer.concat([
+      Buffer.from('~DYR:LOGO,B,G,200,10,'),
+      bytes,
+      Buffer.from(`${label}^CI28^FO9,99^A0N,30^FDé^FS${rest}^XZ`),
+    ]);
+  await assertFound(sent(''));
+  const zpl = sent('^FO9,150^A0N,30^FDü^FS^QQ');
+  const [{ message, line, start, end }, ...others] = await createPrinter().check(zpl);
+  assert.deepEqual(
+    [message, line, zpl.toString().slice(start, end), others],
+    ['There is no command ^QQ', 2, '^QQ', []]
+  );
+});
+
+test('a placeholder is no mistake in the data of a barcode', async () => {
+  const commands = ['^BUN,100', '^BEN,100', '^B8N,100', '^B9N,100', '^B2N,100', '^B3N,N,100', '^BKN,N,100', '^BIN,100'];
+  for (const command of [...commands, '^BMN,A,100', '^BCN,100', '^BZN,40', '^BXN,8,200']) {
+    for (const data of ['{{x}}', '<number>']) await assertFound(inLabel(`^FO50,50${command}^FD${data}^FS`));
+  }
+  // The other fields are still checked
+  await assertFound(
+    inLabel('^FO50,50^BEN,100^FD{{x}}^FS^FO50,200^BEN,100^FDabc^FS^FO790,20^A0N,40^FDText^FS'),
+    /^error \^BE It cannot be printed/,
+    /^warning \^FD It does not fit/
+  );
+});
+
+test('a format that can be stored elsewhere is only a warning', async () => {
+  const label = '^XA^XFE:ITEM.ZPL^FS^FN1^FDx^FS^XZ';
+  for (const [options, severity] of [
+    [{}, 'error'],
+    [{ isAlone: true }, 'warning'],
+  ]) {
+    const problems = await createPrinter().check(label, options);
+    assert.deepEqual(
+      problems.map((problem) => [problem.severity, problem.message]),
+      [[severity, 'The format E:ITEM.ZPL is not stored']]
+    );
+  }
+});

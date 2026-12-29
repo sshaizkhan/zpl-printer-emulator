@@ -6,6 +6,7 @@ const {
   VirtualPrinter,
   defaults,
   describeFaults,
+  describeRefused,
   findProblem,
   parseSettings,
   parseWhole,
@@ -53,6 +54,7 @@ class HostedPrinter extends EventEmitter {
     this.renderErrors = []; // since the labels were last cleared, like the next one
     this.saveErrors = []; // of labels
     this.storeErrors = storeErrors; // returns why settings, stored files and waiting labels are not saved
+    this.serverError = null; // why the printer could not be switched on, or was switched off
     this.heldPort = null; // of a new printer, see held-port.js
     this.lastChange = Promise.resolve(); // of the settings, see _inTurn()
     this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath, files, waiting });
@@ -74,7 +76,9 @@ class HostedPrinter extends EventEmitter {
   }
 
   get tcpStatus() {
-    return { running: this.virtual.running, host: this.settings.host, port: this.settings.port };
+    const { running } = this.virtual;
+    const { host, port } = this.settings;
+    return { running, host, port, ...(!running && this.serverError && { error: this.serverError }) };
   }
 
   // Whether the printer prints, or which faults hold its labels
@@ -226,16 +230,15 @@ class HostedPrinter extends EventEmitter {
       response = reply.toString();
     });
     if (refused) {
-      const message = `The printer is full, and has refused ${refused} ${refused === 1 ? 'label' : 'labels'}`;
-      throw new HttpError(507, message, { refused, response, ...this.printStatus });
+      throw new HttpError(507, describeRefused(refused), { refused, response, ...this.printStatus });
     }
     return response;
   }
 
-  /** Find mistakes in ZPL without printing it. Positions are those in the given text. escapes: see print() */
+  /** Find mistakes in ZPL, a text or a Buffer, without printing it. Positions are those in the given text. escapes: see print() */
   check(zpl, { escapes = false } = {}) {
     // Like unescapeZpl(), but of the same length
-    return this.virtual.check(escapes ? zpl.replace(/\\[ntrb]/g, '\r\r') : zpl);
+    return this.virtual.check(escapes ? zpl.toString().replace(/\\[ntrb]/g, '\r\r') : zpl);
   }
 
   get files() {
@@ -245,6 +248,11 @@ class HostedPrinter extends EventEmitter {
   /** Draw fields without printing them, see VirtualPrinter. */
   draw(zpls, size) {
     return this.virtual.draw(zpls, size);
+  }
+
+  /** Write the coordinates that each ^FT leaves out, see VirtualPrinter. */
+  place(zpl, size) {
+    return this.virtual.place(zpl, size);
   }
 
   /** text: part of a text on the label. barcode: the exact data of a barcode on it. */
@@ -352,14 +360,18 @@ class HostedPrinter extends EventEmitter {
   _forwardEvents() {
     const { settings, virtual } = this;
     virtual.on('started', () => {
+      this.serverError = null;
       this._notify(`Printer "${settings.name}" started on ${settings.host}:${settings.port}`, 'success');
       this._message('tcp-status', this.tcpStatus);
     });
     virtual.on('stopped', () => {
+      this.serverError = null;
       this._notify(`Printer "${settings.name}" stopped`, 'info');
       this._message('tcp-status', this.tcpStatus);
     });
     virtual.on('server-error', (err) => {
+      console.error(`Server error on "${settings.name}":`, err.message);
+      this.serverError = err.message;
       this._notify(`Server error on "${settings.name}": ${err.message}`, 'error');
       this._message('tcp-status', { ...this.tcpStatus, error: err.message });
     });

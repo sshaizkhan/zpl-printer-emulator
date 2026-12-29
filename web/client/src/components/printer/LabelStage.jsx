@@ -7,7 +7,7 @@ import { useDesign } from '../../design';
 import { isTruthy } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
 import { SHIPPING_LABEL } from '../../samples';
-import { attempt, useActivePrinter, useRunning, useStore } from '../../store';
+import { attempt, useActivePrinter, useRunning, useServerError, useStore } from '../../store';
 import LabelRoll from './LabelRoll';
 import LabelStrip, { Paper } from './LabelStrip';
 
@@ -194,6 +194,7 @@ function PrinterFront({ printer, printing, rollRef }) {
 
 function FirstSteps({ printer: { id, port } }) {
   const running = useRunning(id);
+  const serverError = useServerError(id);
   const loading = useStore((state) => state.loading);
   const command = `nc -w 1 ${location.hostname} ${port} < label.zpl`;
 
@@ -216,6 +217,7 @@ function FirstSteps({ printer: { id, port } }) {
             : 'Send ZPL from your application, or try it from a terminal.'
           : 'Turn it on to accept labels over the network. A sample prints right away.'}
       </p>
+      {!running && serverError && <p className="mb-4 text-bad">It could not be turned on: {serverError}</p>}
       {running && !IS_DEMO && (
         <div className="reply mb-4 flex items-center gap-2 py-1.5 pr-1.5 text-[13px]">
           <code className="mr-auto">{command}</code>

@@ -432,9 +432,80 @@ test('text blocks keep the spaces inside a line', async () => {
   ]);
   await assertLines('^TBN,300,120^FD  Item   1  \\&b  c^FS', [
     [0, 0, '  Item   1'],
-    [0, 40, 'b  c'],
+    [0, 50, 'b  c'],
   ]);
   await assertSame(`^FO50,50${FONT}^FB300,3,0,R^FDItem   ^FS`, `^FO50,50${FONT}^FB300,3,0,R^FDItem^FS`);
+});
+
+// The box of the black dots
+async function boxOf(zpl) {
+  const { width, height, data } = PNG.sync.read(await render(`^XA${zpl}^XZ`, defaults));
+  const [xs, ys] = [new Set(), new Set()];
+  for (let i = 0; i < width * height; i++) {
+    if (data[4 * i] >= 128) continue;
+    xs.add(i % width);
+    ys.add(Math.floor(i / width));
+  }
+  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.max(...ys) };
+}
+const assertClose = (actual, expected, message) =>
+  assert.ok(Math.abs(actual - expected) <= 3, `${message}: ${actual} instead of ${expected}`);
+
+test('lines stay in a text block in all sizes', async () => {
+  const text = 'first item  with some long text that wraps around the block a few times';
+  for (let size = 10; size <= 32; size++) {
+    const { right } = await boxOf(`^FO20,20^A0N,${size}^FB370,9,2,L,12^FD${text}^FS`);
+    assert.ok(right < 390 && right > 270, `${size}: ${right}`);
+  }
+});
+
+test('the lines of ^TB are as far apart with an accent, two spaces or a <', async () => {
+  const field = (text, font) =>
+    `^CI28^FO20,20${font}^TBN,250,400^FD${text} in a block with words enough for some lines^FS`;
+  for (const font of ['^A0N,20', '^A0N,30', '^A0N,60,40', '^ADN,36,20']) {
+    const { bottom } = await boxOf(field('Text e', font));
+    for (const text of ['Text é', 'Text  e', 'Text e<x>'])
+      assertClose((await boxOf(field(text, font))).bottom, bottom, `${font} ${text}`);
+  }
+});
+
+test('a ^FB that reads upwards is at the same place with two spaces', async () => {
+  for (const block of ['^FB250,3,4,L', '^FB250,2', '^FB250,3,0,R', '^FB500,1']) {
+    const [one, two] = await Promise.all(
+      [' ', '  '].map((space) => boxOf(`^FO400,300,1^A0B,30${block}^FDone${space}two three four five six^FS`))
+    );
+    assertClose(two.left, one.left, block);
+    assertClose(two.right, one.right, block);
+  }
+});
+
+test('\\& is printed in a text without a block', async () => {
+  const FIELD = '^FO50,50^A0N,40';
+  await assertSame(`${FIELD}^FDa\\&b^FS`, `${FIELD}^FB400^FDa\\\\&b^FS`);
+  const { right } = await boxOf('^FO20,20^A0N,30^FDa\\&b^FS');
+  assertClose(right, 79, 'as at Labelary');
+  const turned = await boxOf('^FT300,300^A0B,30^FDa\\&b^FS');
+  assertClose(turned.bottom, 299, 'turned');
+  for (const turn of ['N', 'R', 'I', 'B']) {
+    const at = async (text) => boxOf(`^FO300,300,1^A0${turn},30^FD${text}^FS`);
+    const [plain, own] = await Promise.all(['a\\Xb', 'a\\&b'].map(at));
+    if (/[RB]/.test(turn)) assertClose(own.left, plain.left, turn);
+    else assertClose(own.right, plain.right, turn);
+  }
+});
+
+test('^IL is at the ^LH', async () => {
+  const form = '~DGR:L.GRF,8,1,FF818181818181FF';
+  const read = async (field) => {
+    const printer = new VirtualPrinter({ ...settings });
+    const images = [];
+    printer.on('label', ({ image }) => images.push(image));
+    await printer.receive(`${form}^XA${field}^XZ`);
+    return images[0];
+  };
+  const expected = await read('^LH0,0^FO50,50^IMR:L.GRF^FS^FO70,70^GB9,9^FS');
+  for (const recall of ['^ILR:L.GRF^FS', '^FO5,5^ILR:L.GRF^FS', '^ILR:L.GRF'])
+    assert.ok((await read(`^LH50,50${recall}^FO20,20^GB9,9^FS`)).equals(expected), recall);
 });
 
 test('the codes of text blocks', async () => {
@@ -460,7 +531,7 @@ test('accents above the first line of a ^TB are printed, and what is below the b
     '^TBN,300,120^FDÄÖÜ Étage\\&x^FS',
     [
       [0, 0, 'ÄÖÜ Étage'],
-      [0, 40, 'x'],
+      [0, 50, 'x'],
     ],
     '^CI28'
   );

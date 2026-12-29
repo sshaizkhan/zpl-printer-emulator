@@ -620,6 +620,21 @@ test('opens a second link in a tab of its own', async ({ design }) => {
   await expect(designer.tabs).toHaveText(['One', 'Two']);
 });
 
+test('a new number for a field keeps its value while it is typed', async ({ design }) => {
+  const designer = await design('^DFR:F.ZPL^FS\n^FO20,20^A0N,30^FN1"one"^FS\n^FO20,80^A0N,30^FN2"two"^FS');
+  const value = (number) => designer.page.locator(`[id="value-^FN${number}"]`);
+  await value(1).fill('AAA');
+  await value(2).fill('BBB');
+  await designer.select(1);
+  const number = designer.property('Number (^FN)');
+  await number.click();
+  await number.press('ControlOrMeta+a');
+  await number.pressSequentially('12'); // the first digit is the number of the other field
+  await number.press('Enter');
+  await expect(value(12)).toHaveValue('BBB');
+  await expect(value(1)).toHaveValue('AAA');
+});
+
 test('makes a stored format with fields that are filled in, and prints it', async ({ design, server }) => {
   const designer = await design('^FO20,20^A0N,30^FDAnn^FS\n^FO20,80^A0N,30^FD{{city}}^FS\n^FO20,120^BQN,2,3^FDQA,x^FS');
   const { page, properties, variables } = designer;
@@ -632,6 +647,7 @@ test('makes a stored format with fields that are filled in, and prints it', asyn
   await designer.property('Name').fill('Customer');
   await designer.expectZpl('^FN1"Customer"^FS');
   await designer.property('Number (^FN)').fill('7');
+  await designer.property('Number (^FN)').press('Enter');
   await designer.expectZpl('^FN7"Customer"^FS');
   await expect(variables.getByLabel('Customer (^FN7)')).toHaveValue('Ann');
   await expect(designer.elements.first()).toHaveText('Customer');

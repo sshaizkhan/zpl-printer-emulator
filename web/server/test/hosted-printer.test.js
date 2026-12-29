@@ -122,7 +122,9 @@ test('a printer that cannot go back to its old address either is off, and tells 
     return true;
   });
   assert.deepEqual([printer.settings.isOn, printer.settings.port, printer.settings.name], [false, port, 'One']);
-  assert.deepEqual(printer.tcpStatus, { running: false, host: '127.0.0.1', port });
+  const { error, ...status } = printer.tcpStatus;
+  assert.deepEqual(status, { running: false, host: '127.0.0.1', port });
+  assert.match(error, /EADDRNOTAVAIL/);
   assert.equal(statuses.at(-1), false);
   assert.equal(printer.virtual.pendingBytes, 0);
 });

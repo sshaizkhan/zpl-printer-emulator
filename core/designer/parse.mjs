@@ -6,7 +6,7 @@ import { UTF_8 } from '../hex.js';
 import { CONTENT, endsAtPosition, groupFields, SETUP, tokenize as readTokens } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
 import { breakLines, DEFAULT_HEX, needsHex, placeholders, QR_PREFIX, readData, writeData } from './data.mjs';
-import { afterLabel, defaultSettings, follow, followAll, isSame, unitOf } from './settings.mjs';
+import { afterLabel, defaultSettings, follow, followAll, inUnit, isSame, unitOf } from './settings.mjs';
 
 const RECALLS = /^(?:XG|IM|IL)$/;
 const KEPT_SHIFT = /^(?:LS|PO|PM)$/; // move or turn a whole label, and those after it
@@ -96,6 +96,24 @@ export function lineBreakOf(tokens) {
   return isBlock(tokens) ? '\\&' : ' ';
 }
 
+const CODE_128_START = /^>[9:;]/;
+
+/**
+ * A value as the data of a field, so that it is printed as it is: > starts a code in Code 128, \\ does in ^FB, and < in
+ * ^TB. In the modes A and U of Code 128, that is only so in data with a start code.
+ */
+export function escapeValue(tokens, value) {
+  const barcode = tokens.findLast(({ code }) => BARCODE.test(code));
+  if (barcode?.code === 'BC') {
+    const data = tokens.findLast(({ code }) => DATA.test(code))?.parameters ?? '';
+    const isPlain = /^[AU]/i.test(parametersOf([barcode], 'BC')[5] ?? '') && !CODE_128_START.test(data.trimStart());
+    return isPlain ? value : value.replaceAll('>', '>0');
+  }
+  if (barcode) return value;
+  if (tokens.some(({ code }) => code === 'FB')) return value.replaceAll('\\', '\\\\');
+  return tokens.some(({ code }) => code === 'TB') ? value.replaceAll('<', '<<>') : value;
+}
+
 /** How the codes of a field are read: the number of its ^CI, and whether they are UTF-8, as the bytes of a barcode are. */
 export function encodingOf({ tokens, settings }) {
   const charset = parseInt(settings.CI[0]) || 0;
@@ -141,6 +159,10 @@ const recalledBy = (tokens, formats) => [
       .flatMap((label) => [...label.recalled, label])
   ),
 ];
+
+// The commands that a stored format has for what comes after it, also those of the formats that it recalls
+const settingsIn = (tokens) =>
+  tokens.flatMap((token) => (token.sets ? settingsIn(token.sets) : token)).filter(({ code }) => SETUP.test(code));
 
 // The commands of a stored format without those that move or turn the whole label, as for all pieces
 const formatText = ({ tokens }) =>
@@ -214,7 +236,7 @@ function pieceOf(field, setup, stored, { recalled = [], fields = [] } = {}) {
  * are the labels before it that store the formats which it recalls. before are the commands of
  * other labels that count for it. isStored tells that it is a format, which counts for no other label. settingsBefore
  * and settings are those at its start and end, see settings.mjs. A token has those before it, and the dots in one unit
- * of ^MU as its unit. A field is:
+ * of ^MU as its unit. That of a ^XF has the commands of the format as sets. A field is:
  * - kind: text, barcode, box, circle, ellipse, diagonal, image, symbol or other
  * - tokens, start, end: its commands, and where they stand in the ZPL
  * - before: the settings before it that count for it, as commands
@@ -267,7 +289,7 @@ export function parse(zpl, { density = 8 } = {}) {
       };
       label.fields.push(field);
     }
-    setup.push(...group.filter(({ code }) => SETUP.test(code) && code !== 'FE')); // ^FE counts for one field
+    setup.push(...settingsIn(group).filter(({ code }) => code !== 'FE')); // ^FE counts for one field
     group = [];
   };
 
@@ -324,7 +346,9 @@ export function parse(zpl, { density = 8 } = {}) {
         const lasting = (tokens) => tokens.filter(({ code: other }) => other !== 'PA');
         const inDots = isSame(settings, next, 'MU') ? [] : [{ code: 'MU', text: '^MUD,1,1' }];
         setup = [...lasting(setup), ...inDots];
-        const own = label.tokens.filter((each) => SETUP.test(each.code) || KEPT_SHIFT.test(each.code));
+        const own = label.tokens
+          .flatMap((each) => each.sets ?? each)
+          .filter((each) => SETUP.test(each.code) || KEPT_SHIFT.test(each.code));
         if (own.length) kept = [...kept, ...lasting(own), ...inDots];
         settings = next;
       }
@@ -336,17 +360,14 @@ export function parse(zpl, { density = 8 } = {}) {
     group.push(token);
     token.unit = unitOf(settings);
     token.settings = settings;
+    if (code === 'XF') token.sets = (formats.get(nameIn([token], 'XF')) ?? []).flatMap((format) => format.tokens);
     settings = follow(settings, token);
     if (code === 'FS') closeField();
   }
   if (label) closeLabel();
 
   for (const each of labels) {
-    // A format sets the size of the label that recalls it, too
-    const tokens = each.tokens.flatMap((token) =>
-      token.code === 'XF' ? each.recalled.flatMap((format) => format.tokens) : [token]
-    );
-    const { PW, LL } = each.recalled.length ? followAll(each.settingsBefore, tokens) : each.settings;
+    const { PW, LL } = each.settings; // also those of a format that it recalls
     [each.width, each.length] = [PW[0], LL[0]];
     for (const field of each.fields) {
       // The rest of the group can be gone
@@ -358,6 +379,27 @@ export function parse(zpl, { density = 8 } = {}) {
     }
   }
   return labels;
+}
+
+const lacksPlace = ({ tokens, isFixed }) => {
+  const position = tokens.findLast(({ code }) => /^F[OT]$/.test(code));
+  return !isFixed && position?.code === 'FT' && [0, 1].some((i) => !parametersOf([position], 'FT')[i]);
+};
+
+/** Whether a label has a ^FT without a coordinate. Only the printer knows where such a field goes on after the last one. */
+export const hasOpenPlaces = (label) => !label.recalled.length && label.fields.some(lacksPlace);
+
+/** The fields of such a label with the places that they have on it: placed is the same label, with all coordinates. */
+export function withPlaces({ fields }, placed) {
+  if (fields.length !== placed.fields.length) return fields; // it has just changed
+  return fields.map((field, i) => {
+    if (!lacksPlace(field)) return field;
+    const { x, y } = placed.fields[i];
+    const { text, unit, parameters } = field.tokens.findLast(({ code }) => code === 'FT');
+    const [, , ...rest] = parameters.split(',');
+    const position = `^FT${[inUnit(x, unit), inUnit(y, unit), ...rest]}`;
+    return { ...field, x, y, zpl: field.zpl.replace(text, () => position) };
+  });
 }
 
 /** The names of the variables in ZPL, such as {{name}}. */
@@ -395,13 +437,14 @@ export const fillText = (text, values, delimiters = DELIMITERS) =>
 
 /**
  * ZPL with the values of its variables, as { text, toOriginal }. Each value is printed as it is: what would start a
- * command is written with ^FH. The names of variables without a value are printed.
+ * command is written with ^FH, and see escapeValue(). The names of variables without a value are printed.
  */
 export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
   const found = Array.from(zpl.matchAll(placeholders(delimiters)), ({ 0: variable, 1: name, index }) => ({
     start: index,
     end: index + variable.length,
     text: Object.hasOwn(values, name) ? values[name] : variable,
+    hasValue: Object.hasOwn(values, name),
   }));
   if (!found.length) return replaceWithOffsets(zpl, []);
   const edits = [];
@@ -411,17 +454,22 @@ export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
     for (const token of tokens) {
       const first = next;
       while (next < found.length && found[next].start < token.end) next++;
-      if (next > first) edits.push(...fillToken(token, found.slice(first, next), hex, lineBreakOf(tokens)));
+      if (next > first) edits.push(...fillToken(token, found.slice(first, next), hex, tokens));
     }
   }
   return replaceWithOffsets(zpl, edits);
 }
 
-// The edits that put texts into a command: [{ start, end, text }]
-function fillToken(token, found, hex, lineBreak) {
-  const variables = found.map((variable) => ({ ...variable, text: breakLines(variable.text, lineBreak) }));
+// The edits that put texts into a command of a field with these tokens: [{ start, end, text }]
+function fillToken(token, found, hex, tokens) {
+  const lineBreak = lineBreakOf(tokens);
+  const isData = DATA.test(token.code);
+  const variables = found.map(({ hasValue, ...variable }) => {
+    const text = hasValue && isData ? escapeValue(tokens, variable.text) : variable.text;
+    return { ...variable, text: breakLines(text, lineBreak) };
+  });
   const edit = (write) => variables.map((variable) => ({ ...variable, text: write(variable.text) }));
-  if (!DATA.test(token.code)) return edit((text) => text.replace(/[\^~]/g, ' '));
+  if (!isData) return edit((text) => text.replace(/[\^~]/g, ' '));
   const write = (ownHex) => edit((text) => writeData(text, { hex: ownHex, code: token.code, lineBreak }).data);
   if (hex || !variables.some(({ text }) => needsHex(text, token.code))) return write(hex);
   // With a ^FH, the underlines that are there would start codes too

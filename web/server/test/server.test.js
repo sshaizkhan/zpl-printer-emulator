@@ -519,6 +519,11 @@ test('the designer preview renders without printing', async () => {
 const print = (zpl) => api('POST', '/api/print', zpl, 'text/plain');
 
 test('the designer draws fields without printing them', async () => {
+  const place = (body) => api('POST', '/api/place', { width: 400, height: 300, ...body });
+  const open = '^XA^FO20,20^A0N,30^FDHello^FS^FT^A0N,30^FDWorld^FS^XZ';
+  assert.equal((await place({ zpl: open })).body.zpl, open.replace('^FT', '^FT83,43'));
+  assert.equal((await place({ zpl: open, width: 0 })).status, 400);
+  assert.equal((await place({})).status, 400);
   const draw = (body) => api('POST', '/api/draw', body);
   const size = { width: 812, height: 1218 };
   const { body } = await draw({ zpl: ['^XA^FO20,30^GB80,8,8^FS^XZ', '^XA^FO9,9^FD^FS^XZ'], ...size });
@@ -734,4 +739,25 @@ test('what happened can be read, recorded and replayed', async () => {
 test('a client may give up while it waits for a label', async () => {
   await assert.rejects(fetch(`${base}/api/labels/wait?text=never`, { signal: AbortSignal.timeout(100) }), /timeout/);
   assert.equal((await api('GET', '/api/labels')).status, 200);
+});
+
+test('names that a request does not know are refused', async () => {
+  const requests = [
+    ['GET', '/labels?txt=B'],
+    ['GET', '/labels/wait?txt=B&timeout=100'],
+    ['GET', '/diagnostics?since=1'],
+    ['POST', '/roll', { label: 2 }],
+    ['POST', '/label-taken', { label: 'x' }],
+    ['POST', '/diagnostics', { date: true }],
+    ['POST', '/recording', { redacted: false }],
+    ['POST', '/replay?ignored=image', {}],
+    ['POST', '/printers', { title: 'x' }],
+  ];
+  for (const [method, url, body] of requests) {
+    const answer = await api(method, `/api${url}`, body);
+    assert.equal(answer.status, 400, url);
+    assert.match(answer.body.error, /^There is no ".*" here, only /, url);
+  }
+  assert.equal((await api('POST', '/api/print?escape=true', '^XA^XZ', 'text/plain')).status, 400);
+  assert.equal((await api('GET', '/api/labels?text=B')).status, 200);
 });

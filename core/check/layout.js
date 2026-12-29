@@ -22,6 +22,7 @@ const MAX_TOP = 120; // dots. A larger ^LT is ignored
 const PLACEHOLDER = /\{[^}]*\}|<[^>]*>/; // of a template, such as {{name}}: its length says nothing about the text
 
 const hasData = ({ code, parameters }) => /^(?:F[DV]|SN)$/.test(code) && parameters !== '';
+const isTemplate = ({ tokens }) => tokens.some((token) => hasData(token) && PLACEHOLDER.test(token.parameters));
 const numbersOf = ({ parameters }) => parameters.split(',').map((value) => parseFloat(value) || 0);
 const position = (token) => numbersOf(token).map((value) => value * token.dots);
 
@@ -164,7 +165,7 @@ async function checkLayout(sent, { density, width, height }) {
     Object.assign(field, { index, home });
   }
   const shift = shiftOf(fields.flatMap(({ tokens }) => tokens));
-  const visible = [];
+  let visible = [];
   for (const field of fields) {
     const outside = startsOutside(field, { width, height }, shift);
     if (outside) report(field, 'warning', outside);
@@ -180,6 +181,14 @@ async function checkLayout(sent, { density, width, height }) {
     const png = await render(onLargerPaper(prefix, fields, new Set(chosen), extraLines), paper);
     if (chosen.length === visible.length && !extraLines) all = png;
     return png;
+  };
+  const canPrint = async (chosen) => {
+    try {
+      await draw(chosen);
+      return true;
+    } catch (err) {
+      return err.message === PRINTS_NOTHING;
+    }
   };
   const findCutOff = async (chosen) => {
     try {
@@ -208,6 +217,21 @@ async function checkLayout(sent, { density, width, height }) {
     const room = lines === 1 ? 'the one line' : `the ${lines} lines`;
     return ['warning', `The text does not fit in ${room} of ^FB, so printers print the rest over the last line`];
   };
+
+  // Most barcodes cannot have the characters of a placeholder. Then a digit stands for its data
+  const isBarcodeTemplate = ({ tokens }) => tokens.some(({ code }) => /^B[^Y]$/.test(code)) && isTemplate({ tokens });
+  const templates = visible.filter(isBarcodeTemplate);
+  if (templates.length && !(await canPrint(visible))) {
+    for (const field of templates) {
+      if (renders >= MAX_RENDERS || (await canPrint([field]))) continue;
+      for (const token of field.tokens) {
+        if (hasData(token)) token.text = token.text.replace(new RegExp(PLACEHOLDER, 'g'), '0');
+      }
+      if (await canPrint([field])) continue;
+      visible = visible.filter((other) => other !== field); // nothing can be told about it
+      all = undefined;
+    }
+  }
 
   // Most labels have no problem, so all fields are tried at once, and then ever smaller parts of them
   const search = async (chosen, find) => {
@@ -244,7 +268,6 @@ async function checkLayout(sent, { density, width, height }) {
       visible.filter((field) => isBlock(field) && !isBroken(field)),
       findLongText
     );
-    const isTemplate = ({ tokens }) => tokens.some((token) => hasData(token) && PLACEHOLDER.test(token.parameters));
     const canScan = (field) => field.tokens.some(hasData) && !severities.has(field) && !isTemplate(field);
     const drawable = visible.filter((field) => !isBroken(field));
     // What cannot be printed cannot be scanned either
@@ -254,4 +277,4 @@ async function checkLayout(sent, { density, width, height }) {
   return { problems, fieldCount: fields.length };
 }
 
-module.exports = { checkLayout };
+module.exports = { PLACEHOLDER, checkLayout };
