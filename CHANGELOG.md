@@ -15,6 +15,7 @@
 - What a printer receives over TCP is only read when it is its turn, in [parts of the code that each do one thing](docs/architecture.md#from-a-connection-to-the-dispatcher). `maxPendingBytes` counts for what is on the way and for the labels that wait separately, and a label that does not fit is refused after the silence that ends a job. Only a connection that sends more than the limit and 1024 bytes is reset at once.
 
 ### Fixed
+- The AppImage has the icon of the app instead of a gear on Linux. For this, it adds itself to the menu of the desktop when it starts.
 - `^BC` in the modes A and U reads the codes in its data, such as `>;` and `>8`, when the data starts with one. They were printed as characters.
 - A barcode of EAN-13, EAN-8, UPC-A or UPC-E whose command comes before its `^FO` gets the right number of digits too.
 - The text that Zebra's drivers send around a label no longer damages a graphic that was stored just before it, nor one that the label recalls.
