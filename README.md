@@ -17,11 +17,12 @@
 
 **[Try it in the browser](https://sshaizkhan.github.io/zpl-printer-emulator/)**, without installing anything. The online demo is the real emulator, but your own programs cannot print to it. For that, [start it on your machine](#quick-start), or [use it in your tests and in CI](#use-it-in-automated-tests).
 
-![Demo: a label sent to port 9100 appears in the web app, ~HS returns the printer status, with paper out a label waits until paper is loaded, and the strip of labels is torn off](docs/images/demo.gif)
+![Demo: a label sent to port 9100 appears in the web app, and the roll of labels beside the printer turns. ~HS returns the printer status. Two more labels use up the roll, the next one waits until there is a new roll, and the strip of labels is torn off](docs/images/demo.gif)
 
 ## It behaves like a printer
 
 - **It talks back.** Status, configuration, serial number and odometer come from the same settings, so the replies agree with each other.
+- **It runs out of paper.** Each label takes paper from the [roll](docs/api.md#paper-on-a-roll) beside the printer. When it is empty, labels wait for a new one. The roll can be infinite too.
 - **It breaks.** Simulate paper out, head open, ribbon out, a pause and more. Labels wait in the queue and print once the fault is cleared. The connection can be slow, silent or [dropped halfway](docs/api.md#connection-faults) too.
 - **It prints only labels.** Settings, unknown commands and stray text print nothing.
 - **It finds mistakes.** Unknown commands, wrong parameters, fields that are cut off and barcodes that a scanner cannot read are listed while you type.
@@ -38,7 +39,7 @@ It runs as a web app, as a desktop app for Windows, macOS and Linux, in [VS Code
 - **Why does it not print?** The label is held, with the reason, such as paper out. Later you see how long it waited.
 - **Did the printer answer?** See the exact reply to `~HS`, and whether it was sent.
 
-![Diagnostics: a label is printed, the next one is held because the paper is out, ~HS is answered, and the label prints with new paper. The session is saved as a file and replayed. A printer that sends no replies shows the first difference](docs/images/diagnostics.gif)
+![Diagnostics: a label is printed and the roll is empty, so the next one is held. ~HS is answered, and the label prints with a new roll. The session is saved as a file and replayed. A printer that sends no replies shows the first difference](docs/images/diagnostics.gif)
 
 **Record a problem once, and replay it at any time.** Press **Record**, let your application print, and save the session as a file. Add it to a bug report, or replay it later: a new printer gets the same data, and the first difference is shown. In automated tests, record with the API and keep the file when a test fails:
 
@@ -167,7 +168,7 @@ The ZPL beside it completes commands, explains their parameters and underlines m
 
 | Label designer that works on the ZPL itself | Simulated faults |
 |---|---|
-| ![The label designer: elements to add, a shipping label with rulers and a selected barcode, its properties, and the ZPL with the same barcode marked beside an explanation of its command](docs/images/designer.png) | ![The web app with paper out: the printer holds a label, and the Faults panel shows the resulting ~HQES reply](docs/images/faults.png) |
+| ![The label designer: elements to add, a shipping label with rulers and a selected barcode, its properties, and the ZPL with the same barcode marked beside an explanation of its command](docs/images/designer.png) | ![The web app with paper out: the roll beside the printer is empty, a label waits, and the Faults panel has the faults to simulate](docs/images/faults.png) |
 
 ## Supported ZPL II commands
 
