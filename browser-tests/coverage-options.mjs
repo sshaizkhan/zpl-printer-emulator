@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,5 +32,10 @@ export default {
   entryFilter: ({ url }) => /^http/.test(url) || isOurs(placeOf(url.replace(/^file:\/\//, ''))),
   sourceFilter: (file) => isOurs(placeOf(file)),
   sourcePath: placeOf,
+  // Some tests have stopped the server that the page came from, so its source maps are read from the folder
+  sourceMapResolver: (url, resolve) =>
+    /^http/.test(url)
+      ? readFileSync(path.join(process.env.CLIENT_FOLDER, new URL(url).pathname), 'utf8')
+      : resolve(url),
   all: { dir: FOLDERS.map((folder) => path.join(ROOT, folder)), filter: (file) => isOurs(path.relative(ROOT, file)) },
 };
