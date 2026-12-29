@@ -1,0 +1,250 @@
+/**
+ * Lays out text blocks (^FB, ^TB) where Labelize does not do so like a printer: hanging indents, several spaces that
+ * follow each other, the codes \\ and \-, and in ^TB also < and accents above the first line.
+ */
+const { decodeHex, indicatorOf } = require('./hex');
+const { readInk, runsOf } = require('./raster');
+const { firstSerial } = require('./serial');
+const { tokenize } = require('./tokens');
+
+const [NEW_LINE, SOFT_HYPHEN] = ['\\&', '\\-'];
+const MAX_CHARACTERS = 3000; // of a text in Zebra's guide
+const MAX_DIFFERENT = 300; // characters of a text, because each takes some time to measure
+const NO_INK = { rows: [[false]], left: 0, top: 0 };
+const REPEATED = 20; // a character is measured so many times, because its width is no whole number of dots
+const WIDE = 'W';
+
+/** The text of a field, as Labelize prints it. */
+function textOf(field) {
+  const tokens = tokenize(field);
+  const data = tokens.findLast(({ code }) => /^(?:F[DV]|SN)$/.test(code));
+  if (!data) return '';
+  const indicator = indicatorOf(tokens);
+  const written = data.code === 'SN' ? firstSerial(data.parameters, indicator) : data.parameters;
+  return decodeHex(written.replace(/[\r\n]/g, ''), indicator);
+}
+
+const writeText = (text) =>
+  `^FH^FD${text.replace(/[\^~_]/g, (character) => `_${character.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+
+/** The commands of a field that tell how its text looks, which is then not turned. */
+const fontOf = (field) =>
+  [...field.matchAll(/\^(?:A[A-Z\d@]|FP|CI)[^^~]*/gi)].join('').replace(/(\^A[A-Z\d@])\s*[RIB]/gi, '$1N');
+
+const rightOf = (image, top, bottom) => {
+  const ink = readInk(image, 0, Math.round(top), image.width, Math.round(bottom));
+  return ink ? ink.left + ink.rows[0].length : 0;
+};
+
+/**
+ * Measures texts of a font, see fontOf(). draw(field, height, width) returns the image of a field, on a paper of this
+ * size in dots. pitch is how far lines are apart, and null if that is too much for a label.
+ */
+class Font {
+  constructor(commands, draw) {
+    Object.assign(this, { commands, draw, widths: new Map() });
+    const lines = Array(11).fill(WIDE).join(NEW_LINE);
+    const image = draw(`^FO0,0${commands}^FB9999,11^FD${lines}`);
+    const ink = readInk(image);
+    this.side = image.width; // of the paper
+    const tops = ink ? runsOf(ink.rows.map((row) => row.includes(true))).map(({ start }) => start) : [];
+    this.pitch = tops.length > 1 ? tops.at(-1) / (tops.length - 1) : null;
+    this.widest = ink ? ink.rows[0].length : 0;
+  }
+
+  /** How far ^FT is below the top of a line. */
+  get ascent() {
+    this.baseline ??= this.measureBaseline();
+    return this.baseline;
+  }
+
+  measureBaseline() {
+    const { commands, pitch } = this;
+    const y = Math.ceil(3 * pitch);
+    const image = this.draw(`^FO0,0${commands}^FD${WIDE}^FS^FT0,${y}${commands}^FD${WIDE}`, y + 5);
+    const [origin, typeset] = [0, Math.round(1.5 * pitch)].map((top) => (readInk(image, 0, top)?.top ?? 0) + top);
+    return y - typeset + origin;
+  }
+
+  /** How far a text moves the position of printing. */
+  widthOf(text) {
+    const { commands, pitch } = this;
+    const [first, second] = [`${text}|`, '|'].map(
+      (line, i) => `^FO0,${Math.ceil(2 * pitch * i)}${commands}${writeText(line)}`
+    );
+    const image = this.draw(`${first}^FS${second}`, Math.ceil(4 * pitch));
+    return rightOf(image, 0, 2 * pitch) - rightOf(image, 2 * pitch, 4 * pitch);
+  }
+
+  /** The widths of all characters up to now, by character. */
+  widthsOf(characters) {
+    const { commands, pitch, side, widths } = this;
+    const cell = Math.max(1.3 * this.widest, pitch);
+    const count = Math.min(REPEATED, Math.ceil(side / cell) + 1);
+    const step = Math.ceil(1.6 * pitch);
+    const rows = Math.max(Math.floor((2 * side) / step), 1); // of one image, so that it does not get too large
+    const all = [...characters].filter((character) => !widths.has(character));
+    while (all.length) {
+      const list = ['', ...all.splice(0, rows)];
+      const fields = list.map((character, i) => {
+        return `^FO0,${Math.round((i + 0.2) * step)}${commands}${writeText(`${character.repeat(count)}|`)}`;
+      });
+      const image = this.draw(fields.join('^FS'), list.length * step, Math.ceil((count + 2) * cell));
+      const [bar, ...ends] = list.map((_, i) => rightOf(image, i * step, (i + 1) * step));
+      ends.forEach((end, i) => widths.set(list[i + 1], (end - bar) / count));
+    }
+    return widths;
+  }
+}
+
+// ^FB: \& is a new line, \\ is \, and \- is where a word can be divided. Of other codes the \ prints nothing.
+const readCodes = (text) =>
+  Array.from(text.matchAll(/\\(.?)|./gsu), ([character, code]) => {
+    return character === NEW_LINE || character === SOFT_HYPHEN ? character : (code ?? character);
+  }).filter(Boolean);
+
+// ^TB: <<> is <, and nothing else between < and > is printed
+const readEscapes = (text) =>
+  [...text.replace(/<([^][^>]*)(?:>|$)/gu, (_, code) => (code[0] === '<' ? '<' : '')).replaceAll(NEW_LINE, '\n')].map(
+    (character) => (character === '\n' ? NEW_LINE : character)
+  );
+
+/** The text of a block as it is printed, with a line break where it has a new line. isFixed: whether it is that of ^TB. */
+const readBlockText = (text, isFixed) =>
+  (isFixed ? readEscapes(text) : readCodes(text))
+    .map((character) => ({ [NEW_LINE]: '\n', [SOFT_HYPHEN]: '' })[character] ?? character)
+    .join('');
+
+/** Splits characters into lines: [{ characters, end }]. end is the reason: 'wrap', NEW_LINE or 'text'. */
+function breakLines(characters, widths, roomOf, keepsSpaces) {
+  const lines = [];
+  let from = 0; // of a line
+  const isSpace = (i) => characters[i] === ' ';
+  const finish = (to, next, end, hyphen = []) => {
+    const line = [...characters.slice(from, to), ...hyphen].filter((character) => character !== SOFT_HYPHEN);
+    while (line.at(-1) === ' ') line.pop();
+    lines.push({ characters: line, end });
+    from = next;
+  };
+  const skipSpaces = () => {
+    while (isSpace(from)) from++;
+  };
+  if (!keepsSpaces) skipSpaces();
+  let [width, place] = [0, null]; // of the line up to here, and where it can be divided
+  const start = () => ([width, place] = [0, null]);
+  for (let i = from; i < characters.length; i++) {
+    const character = characters[i];
+    const room = roomOf(lines.length);
+    if (character === NEW_LINE) {
+      finish(i, i + 1, NEW_LINE);
+      if (!keepsSpaces) skipSpaces();
+      i = from - 1;
+      start();
+    } else if (character === SOFT_HYPHEN) {
+      if (width + widths.get('-') <= room) place = [i, i + 1, 'wrap', ['-']];
+    } else {
+      if (isSpace(i) && !isSpace(i - 1) && i > from) place = [i, i, 'wrap'];
+      width += widths.get(character);
+      if (isSpace(i) || width <= room || i === from) continue;
+      finish(...(place ?? [i, i, 'wrap']));
+      skipSpaces();
+      i = from - 1;
+      start();
+    }
+  }
+  finish(characters.length, characters.length, 'text');
+  return lines;
+}
+
+/** Where the parts of a line start: [{ x, text }]. Most lines have only one. */
+function placeLine(line, widths, options) {
+  // Labelize would read a \& as a new line
+  return alignLine(line, widths, options).flatMap(({ x, text }) => {
+    const [first, ...others] = text.split(/(?<=\\)(?=&)/);
+    const parts = [{ x, text: first }];
+    for (const part of others) {
+      x += widthOfAll(parts.at(-1).text, widths);
+      parts.push({ x, text: part });
+    }
+    return parts;
+  });
+}
+
+const widthOfAll = (characters, widths) => [...characters].reduce((sum, character) => sum + widths.get(character), 0);
+
+function alignLine({ characters, end }, widths, { align, room, indent, isLast }) {
+  const text = characters.join('');
+  const width = widthOfAll(text, widths);
+  const space = widths.get(' ');
+  // Printers count the space or the end after a line, but not a \&
+  if (align === 'C') return [{ x: Math.max((indent + room - width - (end === NEW_LINE ? 0 : space)) / 2, 0), text }];
+  if (align === 'R') return [{ x: Math.max(indent + room - width - (end === 'wrap' ? space : 0), 0), text }];
+  const spaces = characters.filter((character) => character === ' ').length;
+  if (align !== 'J' || isLast || !spaces) return [{ x: indent, text }];
+  const more = (room - width) / spaces;
+  let x = indent;
+  return text.split(/( +)/).flatMap((part, i) => {
+    const start = x;
+    for (const character of part) x += widths.get(character) + (character === ' ' ? more : 0);
+    return i % 2 || !part ? [] : { x: start, text: part };
+  });
+}
+
+/**
+ * The lines of a block when it is not turned, as [{ x, y, text }] from its corner to theirs, or null if Labelize lays it
+ * out like a printer. block is { isFixed, width, height, lines, spacing, align, indent }: ^TB has a fixed height, and ^FB
+ * a number of lines.
+ */
+function layOutBlock(field, block, createFont) {
+  const { isFixed, width, spacing, align, indent } = block;
+  const text = textOf(field);
+  if (text.length > MAX_CHARACTERS) return null;
+  const characters = isFixed ? readEscapes(text) : readCodes(text);
+  const isIndented = indent > 0 && block.lines > 1;
+  // Those at the end of a line do not count, nor in ^FB those at its start
+  const isRepeated = (line) => (isFixed ? /^ | {2}/.test(line.trimEnd()) : line.trim().includes('  '));
+  const hasSpaces = readBlockText(text, isFixed).split('\n').some(isRepeated);
+  const isAccented = isFixed && /[^\0-\x7f]/.test(text);
+  const hasCodes = isFixed ? text.includes('<') : /\\(?!&)/.test(text);
+  if (!(isIndented || hasSpaces || isAccented || hasCodes)) return null;
+
+  const font = createFont();
+  if (!font.pitch) return null;
+  const isPrinted = (character) => character !== NEW_LINE && character !== SOFT_HYPHEN;
+  const used = new Set([' ', '-', ...characters.filter(isPrinted)]);
+  if (used.size > MAX_DIFFERENT) return null;
+  const widths = font.widthsOf(used);
+  const pitch = font.pitch + spacing;
+  const maxLines = isFixed ? Math.ceil(block.height / pitch) : block.lines;
+  const indentOf = (line) => (line ? indent : 0);
+  const lines = breakLines(characters, widths, (line) => Math.max(width - indentOf(line), 0), isFixed);
+  if (isIndented && !hasSpaces && !hasCodes && lines.length === 1) return null;
+  const count = Math.min(lines.length, maxLines);
+  if (Math.abs((count - 1) * pitch) > 3 * font.side) return null; // most of it is not on the label
+  // ^FB prints the lines that are too many over the last one
+  return lines.slice(0, isFixed ? maxLines : lines.length).flatMap((line, i) => {
+    const shift = align === 'L' || align === 'J' ? indentOf(i) : 0;
+    const parts = placeLine(line, widths, { align, room: width - shift, indent: shift, isLast: i + 1 >= count });
+    const y = Math.round(Math.min(i, maxLines - 1) * pitch);
+    return parts.map((part) => ({ x: Math.floor(part.x), y, text: part.text }));
+  });
+}
+
+/** The picture of such lines, as { rows, left, top } from the corner of the block. height: that of ^TB, or null */
+function drawLines(lines, font, height) {
+  const margin = Math.ceil(font.pitch); // for what is drawn outside the block
+  const highest = lines.reduce((min, { y }) => Math.min(min, y), 0);
+  const lowest = lines.reduce((max, { y }) => Math.max(max, y), 0);
+  const right = lines.reduce((max, { x }) => Math.max(max, x), 0);
+  const texts = lines.map(
+    ({ x, y, text }) => `^FO${x + margin},${y - highest + margin}${font.commands}${writeText(text)}`
+  );
+  const image = font.draw(texts.join('^FS'), lowest - highest + 3 * margin, right + font.side + margin);
+  const ink = readInk(image);
+  if (!ink) return NO_INK;
+  const top = ink.top - margin + highest;
+  const rows = height === null ? ink.rows : ink.rows.slice(0, Math.max(height - top, 0));
+  return rows.length ? { rows, left: ink.left - margin, top } : NO_INK;
+}
+
+module.exports = { Font, drawLines, fontOf, layOutBlock, readBlockText, textOf, writeText };

@@ -5,6 +5,12 @@ const { groupFields, tokenize } = require('./tokens');
 /** By command: the name, and the number of digits without the check digit. */
 const RETAIL = { BE: ['EAN-13', 12], B8: ['EAN-8', 7], BU: ['UPC-A', 11] };
 
+/** The check digit of a GS1 number without it. */
+function checkDigit(digits) {
+  const sum = [...digits].reverse().reduce((total, digit, i) => total + digit * (i % 2 ? 1 : 3), 0);
+  return String((10 - (sum % 10)) % 10);
+}
+
 /** The field with other digits. */
 const withDigits = (field, digits) => `${field.replace(/\^(?:FH|SN)[^^~]*|\^F[DV][^^]*/gi, '')}^FD${digits}`;
 
@@ -31,4 +37,4 @@ function completeRetail(zpl) {
   });
 }
 
-module.exports = { RETAIL, completeRetail, mapFields, withDigits };
+module.exports = { RETAIL, checkDigit, completeRetail, mapFields, withDigits };

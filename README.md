@@ -84,8 +84,8 @@ The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the e
 |---|---|---|
 | [JavaScript](js-client/README.md) | `npm install --save-dev zpl-printer-client` | Node.js 18 or later |
 | [Python](python-client/README.md) | `pip install zpl-printer-client` | Python 3.9 or later. Has a [fixture for pytest](python-client/README.md#pytest) |
-| [Java](java-client/README.md) | `io.github.sshaizkhan:zpl-printer-client` | Java 17 or later. Works with [Testcontainers](java-client/README.md#testcontainers) |
-| [.NET](dotnet-client/README.md) | `dotnet add package ZplPrinterClient` | .NET 8 or later |
+| [Java](java-client/README.md) | `mvn install -DskipTests -f java-client` in a copy of this repository, not on Maven Central yet | Java 17 or later. Works with [Testcontainers](java-client/README.md#testcontainers) |
+| [.NET](dotnet-client/README.md) | Refer to `dotnet-client/src` in a copy of this repository, not on NuGet yet | .NET 8 or later |
 | PHP, Go and others | Nothing, use the [HTTP API](docs/api.md) | See the [example projects](docs/github-action.md#example-projects) |
 
 The [JavaScript client](js-client/README.md) waits for a label, checks what a scanner reads from its barcodes, and compares it with a reference image:
@@ -161,7 +161,7 @@ Complete projects to copy from: [shipping labels in Node.js](examples/node), [sh
 
 ## Design labels and simulate faults
 
-The designer opens any ZPL file, and changes only the commands of what you move or edit. All other elements stay as they are, also on later labels. Texts can have variables such as `{{name}}` for your application to fill in, and a CSV file with values shows whether every row fits. It also makes stored formats (`^DF`) with numbered fields (`^FN`), and shows what to send to print them.
+The designer opens any ZPL file, and changes only the commands of what you move or edit. All other elements stay as they are, also on later labels. Texts can have variables such as `{{name}}` for your application to fill in, and a CSV file with values shows whether every row fits. It also makes stored formats (`^DF`) with numbered fields (`^FN`), and shows what to send to print them. A label that recalls such a format (`^XF`) is shown filled in, and its values can be changed.
 
 The ZPL beside it completes commands, explains their parameters and underlines mistakes. Labels can be shared as a [link](docs/api.md#links-with-a-label) that contains them.
 
@@ -220,6 +220,8 @@ Settings such as `^LH`, `^PW`, `^FW` or `^BY` count for the labels after them to
 - **Replies follow Zebra's documentation**, not a specific model. Spacing can differ from your printer. Printers can also leave `~HS` unanswered while paper is out or the head is open. The [profile](docs/api.md#printer-profiles) `silent-status` does that.
 - **Formats and graphics on drive `R:` are lost** when the emulator restarts, like on a printer. Those on `E:` are kept.
 - **`^PQ` prints at most 1000 copies.**
+- **A barcode with data that it cannot have is [left out](docs/api.md#data-that-a-barcode-cannot-have)**, and an error tells why. A real printer can print it with other data, and `^CVY` prints no reason in its place.
+- **A PDF417 is one symbol.** Of the positions in `^FM`, only the first one is used: data that is too long for one symbol is not divided over several.
 - **Text has to be sent as UTF-8 with `^CI28`, or as [codes](docs/examples/fields.md#field-hex) of `^FH`.** UTF-8 without `^CI28` is printed as [other characters](docs/api.md#utf-8), as on a printer. Bytes of other encodings are not read.
 
 ## References

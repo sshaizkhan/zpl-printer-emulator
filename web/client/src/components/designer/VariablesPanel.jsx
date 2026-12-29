@@ -15,7 +15,7 @@ export default function VariablesPanel({ variables, onOpenTable, onCheckTable, o
   const showRow = (row) => setTable({ ...table, row: Math.min(Math.max(row, 0), table.rows.length - 1) });
 
   return (
-    <section aria-label="Variables" className="designer-lists">
+    <section aria-label="Variables">
       <div className="mb-1 flex items-center justify-between">
         <h3 className="text-xs font-medium text-muted">Variables</h3>
         <IconButton

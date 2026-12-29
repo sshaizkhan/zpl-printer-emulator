@@ -57,6 +57,25 @@ test('a file that pauses the printer still gives all labels', async () => {
   assert.deepEqual([serials.labels.length, serials.isCut], [50, true]);
 });
 
+test('to save them, more labels can be printed, and it is known which ones are missing', async () => {
+  const serials = label('^PQ60^FO20,20^A0N,40^SN001,1,Y^FS');
+  assert.equal((await printer.print(serials, settings, 500)).labels.length, 60);
+  const cut = await printer.print(serials + label(text('A')), settings, 50);
+  assert.deepEqual([cut.labels.length, cut.isCut, cut.left], [50, true, 11]);
+
+  const wrong = label('^FO20,20^BEN,40^FDletters^FS^PQ2');
+  const same = label(text('A'));
+  const { labels, failed, errors } = await printer.print(same + wrong + same + same, settings);
+  assert.deepEqual(
+    labels.map(({ number, copies }) => [number, copies]),
+    [
+      [1, 1],
+      [3, 2],
+    ]
+  );
+  assert.deepEqual(failed, [{ number: 2, message: errors[0] }]);
+});
+
 test('files do not know what others have stored', async () => {
   const stored = `^XA^DFR:A.ZPL^FS${text('Stored')}^XZ`;
   assert.equal((await printer.print(`${stored}^XA^XFR:A.ZPL^FS^XZ`, settings)).labels.length, 1);
@@ -86,4 +105,11 @@ test('all licences are included', () => {
   for (const name of ['THIRD_PARTY.txt', 'labelize/LICENSE', 'zxing/LICENSE']) {
     assert.ok(readFileSync(new URL(`../dist/licenses/${name}`, import.meta.url)).length);
   }
+});
+
+test('a label without one of its barcodes is printed, and not missing', async () => {
+  const zpl = label(`${text('A')}^FO20,200^BEN,60^FDABC^FS`);
+  const { labels, failed, errors } = await printer.print(zpl, settings);
+  assert.deepEqual([labels.map(({ number, texts }) => [number, texts]), failed], [[[1, ['A']]], []]);
+  assert.match(errors[0], /^The barcode \^BE is not printed: /);
 });

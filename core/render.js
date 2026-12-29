@@ -3,15 +3,18 @@
  * (WebAssembly), or by a Labelary server when a base URL for one is given.
  */
 const { PNG } = require('pngjs');
+const { completeSizes } = require('./barcode-sizes');
 const { linkBoxFont } = require('./box-font');
 const { localTime } = require('./clock');
+const { fixEscapes } = require('./data-matrix');
 const { limitFonts } = require('./fonts');
 const { decodeImages, findDamage } = require('./image-data');
 const { readLabelize } = require('./labelize');
+const { omitBarcodes } = require('./omissions');
 const { readCodes } = require('./code128');
 const { completeRetail } = require('./retail-digits');
 const { printSerials } = require('./serial');
-const { placeFields } = require('./typeset');
+const { completeTypeset, placeFields } = require('./typeset');
 const { DOTS, MAX_INCHES, dpi, followUnit, inchesToDots, labelSize } = require('./units');
 const { toUtf8 } = require('./character-sets');
 const { shortenUpcE } = require('./upc-e');
@@ -58,12 +61,15 @@ function forLabelize(zpl, dpmm) {
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }
 
-async function renderOffline(sent, { density }, { width, height }, { format, time }) {
-  const damage = findDamage(sent);
-  if (damage) throw new Error(damage);
-  const zpl = linkBoxFont(toUtf8(completeRetail(printSerials(decodeImages(sent)))));
+// Of an error of Labelize
+function reasonOf(err) {
+  const message = String(err?.message ?? err).replace(/^\d:/, '');
+  return message === 'No labels found' ? PRINTS_NOTHING : message;
+}
+
+// What renders a label: draw() returns the file, and measure() the image { width, height, data } of a part of it
+async function prepare({ density }, { width, height }) {
   const labelize = await loadLabelize();
-  printTime = time; // nothing below waits, so no other label can change it
   const dpmm = parseInt(density, 10);
   const mm = (inches) => Math.max(1, inchesToDots(inches, dpmm)) / dpmm;
   const draw = (label, wide, high, isPdf = false) =>
@@ -71,25 +77,91 @@ async function renderOffline(sent, { density }, { width, height }, { format, tim
       labelize.lz_render_lang(Buffer.from(forLabelize(label, dpmm), 'utf8'), wide, high, dpmm, true, isPdf, 'zpl')
     );
   const side = Math.max(mm(width), mm(height)); // a field can be turned
-  const measure = (label, dots) => {
+  const measure = (label, high, wide) => {
     try {
-      return PNG.sync.read(draw(label, side, dots ? dots / dpmm : side));
+      return PNG.sync.read(draw(label, wide ? wide / dpmm : side, high ? high / dpmm : side));
     } catch (err) {
       if (err instanceof WebAssembly.RuntimeError) throw err;
       return { width: 0, height: 0, data: [] }; // the error is about the field, so the label has it as well
     }
   };
+  // Why a label cannot be drawn, or null
+  const findProblem = (label) => {
+    try {
+      draw(label, 1, 1);
+      return null;
+    } catch (err) {
+      if (err instanceof WebAssembly.RuntimeError) throw err;
+      return reasonOf(err);
+    }
+  };
+  return {
+    dpmm,
+    side: Math.round(side * dpmm),
+    draw: (label, isPdf) => draw(label, mm(width), mm(height), isPdf),
+    measure,
+    findProblem,
+  };
+}
+
+const readTexts = (zpl) => linkBoxFont(toUtf8(fixEscapes(completeRetail(printSerials(decodeImages(zpl))))));
+
+const HAS_OPEN_TYPESET = /\^FT(?!\s*[^\s,^~][^,^~]*,\s*[^\s,^~])/i;
+
+/** A label whose ^FT all have both coordinates: without one, a printer goes on after the last field. */
+async function completePositions(zpl, settings) {
+  if (!HAS_OPEN_TYPESET.test(zpl)) return zpl;
+  const { dpmm, side, measure } = await prepare(settings, labelSize(settings));
+  printTime = localTime();
   try {
-    const fonts = limitFonts(zpl, dpmm, Math.round(side * dpmm));
-    return draw(placeFields(fonts, dpmm, measure), mm(width), mm(height), format === 'pdf');
+    const label = completeSizes(limitFonts(readTexts(zpl), dpmm, side), dpmm, measure);
+    const { typeset } = placeFields(label, dpmm, measure, { isDrawn: false });
+    return completeTypeset(zpl, typeset);
+  } catch (err) {
+    if (err instanceof WebAssembly.RuntimeError) engine = undefined; // render() tells about it
+    return zpl;
+  }
+}
+
+async function renderOffline(sent, settings, size, { format, time, onOmitted }) {
+  const damage = findDamage(sent);
+  if (damage) throw new Error(damage);
+  const zpl = readTexts(sent);
+  const { dpmm, side, draw, measure, findProblem } = await prepare(settings, size);
+  printTime = time; // nothing below waits, so no other label can change it
+  const print = (label) => {
+    const { zpl: placed } = placeFields(completeSizes(label, dpmm, measure), dpmm, measure);
+    return draw(placed, format === 'pdf');
+  };
+  const printRest = (label, problem) => {
+    if (!onOmitted || problem instanceof WebAssembly.RuntimeError) throw problem;
+    const { rest, omitted } = omitBarcodes(label, (part) => {
+      const reason = findProblem(part);
+      return reason === PRINTS_NOTHING ? null : reason;
+    });
+    if (!omitted.length || findProblem(rest)) throw problem;
+    const image = print(rest);
+    for (const { number, command, reason } of omitted) {
+      const message = `The barcode ${command} is not printed: ${reason.replace(/^Render error: (?:invalid data: )?/, '')}`;
+      onOmitted({ number, message });
+    }
+    return image;
+  };
+  try {
+    const fonts = limitFonts(zpl, dpmm, side);
+    try {
+      return print(fonts);
+    } catch (err) {
+      return printRest(fonts, err);
+    }
   } catch (err) {
     if (err instanceof WebAssembly.RuntimeError) {
       engine = undefined; // it crashed: load a fresh copy next time
+      const { width, height } = size;
       const dots = [width, height].map((inches) => inchesToDots(inches, dpmm)).join(' x ');
       throw new Error(`This label of ${width} x ${height} inches (${dots} dots) cannot be rendered: ${err.message}`);
     }
-    const message = String(err?.message ?? err).replace(/^\d:/, '');
-    throw new Error(message === 'No labels found' ? PRINTS_NOTHING : message);
+    throw new Error(reasonOf(err));
   }
 }
 
@@ -128,13 +200,18 @@ async function renderWithLabelary(zpl, { density }, { width, height }, format, b
 
 /**
  * Render one label to a Buffer. settings: density, width, height, unit.
- * Options: format 'png' (default) or 'pdf', labelaryUrl to use Labelary, and time, which ^FC prints, see localTime().
+ * Options:
+ * - format: 'png' (default) or 'pdf'
+ * - labelaryUrl: to use Labelary
+ * - time: which ^FC prints, see localTime()
+ * - onOmitted: a barcode that cannot be drawn is left out if something else is printed. This is called for each with
+ *   { number, message }, where number counts the barcodes of the label from 0. Without it, the label is an error
  */
-async function render(zpl, settings, { format = 'png', labelaryUrl, time = localTime() } = {}) {
+async function render(zpl, settings, { format = 'png', labelaryUrl, time = localTime(), onOmitted } = {}) {
   const size = labelSize(settings);
   return labelaryUrl
     ? renderWithLabelary(zpl, settings, size, format, labelaryUrl)
-    : renderOffline(zpl, settings, size, { format, time });
+    : renderOffline(zpl, settings, size, { format, time, onOmitted });
 }
 
-module.exports = { PRINTS_NOTHING, render };
+module.exports = { PRINTS_NOTHING, completePositions, render };

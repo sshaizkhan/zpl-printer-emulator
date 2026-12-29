@@ -10,6 +10,7 @@ const { checkLayout } = require('./layout');
 const { groupFields, tokenize } = require('./tokens');
 
 const MAX_PROBLEMS = 100;
+const SEVERITIES = { error: 'error', warning: 'warning', info: 'note' }; // the worst one first, and what to call them
 const PRINTS = /^(?:F[DV]|SN|G[BCDEFS]|XG|XF|IM|IL)$/;
 const RECALLS = /^(?:XG|XF|IM|IL)$/;
 const BUILT_IN_FONTS = /^[0A-HP-V]$/;
@@ -25,19 +26,39 @@ class Report {
     this.text = text;
     this.toOriginal = toOriginal;
     this.problems = [];
+    this.counts = { error: 0, warning: 0, info: 0 };
   }
 
   add(severity, { name, ...token }, message) {
     const [start, end] = [this.toOriginal(token.start), this.toOriginal(token.end)];
+    this.counts[severity]++;
     this.problems.push({ severity, message, command: name ?? null, start, end });
   }
 
-  /** The first problems, with their lines and columns. Each line break is only passed once. */
-  get sorted() {
-    const first = this.problems.sort((a, b) => a.start - b.start).slice(0, MAX_PROBLEMS);
+  // The errors, then the warnings if there is room, in the order of the text. A last one tells what is left out
+  get listed() {
+    const inOrder = (a, b) => a.start - b.start;
+    const names = Object.keys(SEVERITIES);
+    const byWeight = (a, b) => names.indexOf(a.severity) - names.indexOf(b.severity);
+    const problems = this.problems.sort(inOrder);
+    const chosen = new Set([...problems].sort(byWeight).slice(0, MAX_PROBLEMS));
+    const listed = problems.filter((problem) => chosen.has(problem));
+    const omitted = { ...this.counts };
+    for (const { severity } of listed) omitted[severity]--;
+    const left = names.filter((name) => omitted[name]);
+    if (!left.length) return listed;
+
+    const numbers = left.map((name) => `${omitted[name]} ${SEVERITIES[name]}${omitted[name] === 1 ? '' : 's'}`);
+    const message = `Only ${MAX_PROBLEMS} problems are listed. Left out: ${numbers.join(', ')}`;
+    const { start, end } = listed.at(-1);
+    return [...listed, { severity: 'info', message, command: null, start, end, omitted }];
+  }
+
+  /** What is listed, with lines and columns. Each line break is only passed once. */
+  get result() {
     const findBreak = (from) => (this.text.indexOf('\n', from) + 1 || Infinity) - 1;
     let [line, lineStart, lineEnd] = [1, 0, findBreak(0)];
-    return first.map(({ start, end, ...problem }) => {
+    return this.listed.map(({ start, end, ...problem }) => {
       while (lineEnd < start) {
         line++;
         lineStart = lineEnd + 1;
@@ -194,9 +215,10 @@ function checkField({ tokens, hasContent, closed }, state, report) {
 
 // What the printer does with a complete label: tokens are its commands from ^XA to ^XZ
 async function checkLabel(tokens, sent, { storage, media, configs }, report) {
-  const { zpl, graphics, images, errors } = storage.process(sent);
+  const { zpl, graphics, images, errors } = storage.process(sent, media.defaults.CI);
   const recalls = tokens.filter(({ code }) => RECALLS.test(code ?? ''));
-  // Each is looked for in the whole label, so only as many as can be told
+  // Each is looked for in the whole label, so only as many as can be told. The others are counted
+  report.counts.error += Math.max(errors.length - MAX_PROBLEMS, 0);
   for (const error of errors.slice(0, MAX_PROBLEMS)) {
     const named = recalls.find(({ parameters }) => {
       const file = parameters.split(',')[0].trim().toUpperCase().replace(/^.:/, '');
@@ -258,6 +280,8 @@ const describe = (tokens) =>
  * if the ZPL were printed, so give it copies.
  *
  * Resolves to the problems in the order of the ZPL. Each is { severity, message, command, line, column, start, end }.
+ * If there are more than 100, warnings are left out before errors. A last one tells how many are, also as omitted:
+ * { error, warning, info }.
  * severity is one of:
  * - error: something is not printed, or the printer does not know it
  * - warning: it prints, but probably not what was meant
@@ -338,7 +362,7 @@ async function check(text, printer) {
     closeLabel();
   }
   for (const { tokens: ofLabel, sent } of labels) await checkLabel(ofLabel, sent, printer, report);
-  return report.sorted;
+  return report.result;
 }
 
 module.exports = { check, describeCommands };

@@ -14,7 +14,7 @@ Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio
 - **Mistakes:** unknown commands, wrong parameters, fields that are cut off and barcodes that a scanner cannot read are underlined.
 - **Commands:** type `^` or `~` for a list. Point at a command to see what it does and what its parameters mean.
 - **Colors, folding, snippets and formatting:** "Format Document" puts every field on a line of its own. Type `label`, `text`, `code128`, `qr` or `box` for a snippet.
-- **Images:** "Save PNG" saves all labels of the file.
+- **Images:** "Save PNG" saves all labels of the file, up to 500, and tells which ones cannot be printed.
 
 ## Label size
 

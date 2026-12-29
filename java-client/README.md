@@ -2,6 +2,12 @@
 
 Test what your application prints on Zebra printers. This is the Java client for [ZPL Printer Emulator](https://github.com/sshaizkhan/zpl-printer-emulator), which has to be running, or is [started in a container](#testcontainers). It needs Java 17 or later and version 6.6 or later of the emulator. Its only dependency is Gson.
 
+It is not on Maven Central yet. Install it from a copy of the emulator's repository:
+
+```bash
+mvn install -DskipTests -f java-client
+```
+
 ```xml
 <dependency>
   <groupId>io.github.sshaizkhan</groupId>
@@ -9,12 +15,6 @@ Test what your application prints on Zebra printers. This is the Java client for
   <version>6.16.0</version>
   <scope>test</scope>
 </dependency>
-```
-
-To install it from a copy of the emulator's repository instead of Maven Central:
-
-```bash
-mvn install -DskipTests -f java-client
 ```
 
 ## Example

@@ -142,6 +142,8 @@ Format: `^FBw,l,s,j,i`
 | j | `L` left, `C` centre, `R` right, `J` both edges. |
 | i | Indent of all lines but the first, in dots. |
 | \\& | Starts a new line in the text. |
+| \\- | Where a word can be divided. The hyphen is only printed there. |
+| \\\\ | Prints one backslash. |
 
 <a id="text-block"></a>
 
@@ -168,6 +170,7 @@ Format: `^TBo,w,h`
 | o | Orientation: `N`, `R`, `I` or `B`. |
 | w | Width of the block in dots. |
 | h | Height of the block in dots. Lines below it are not printed. |
+| <<> | Prints `<`. Other text between `<` and `>` is not printed. |
 
 <a id="text-direction"></a>
 

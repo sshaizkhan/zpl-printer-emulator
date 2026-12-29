@@ -3,9 +3,9 @@
  * fit on the label, whose text does not fit in its block, or whose barcode cannot be scanned.
  */
 const { PNG } = require('pngjs');
-const { PRINTS_NOTHING, render } = require('../render');
+const { PRINTS_NOTHING, completePositions, render } = require('../render');
 const { DOTS, dpi, followUnit } = require('../units');
-const { SETUP } = require('../tokens');
+const { SETUP, originOfParts } = require('../tokens');
 const { scanBarcodes } = require('./scan');
 const { groupFields, tokenize } = require('./tokens');
 
@@ -88,13 +88,14 @@ function shiftOf(tokens) {
 
 /** Why a field that starts outside the label is not printed, or null. */
 function startsOutside(field, { width, height }, shift) {
-  const origin = field.tokens.find(({ code }) => /^F[OT]$/.test(code));
+  const parts = originOfParts(field.tokens);
+  const origin = field.tokens.find(({ code }) => (parts ? code === 'FM' : /^F[OT]$/.test(code)));
   if (!origin || !field.hasContent) return null;
-  const [x, y] = position(origin).map((value, i) => Math.round(value + field.home[i] + shift[i]));
+  const [x, y] = position(origin).map((value, i) => Math.round(value + (parts ? 0 : field.home[i]) + shift[i]));
   // ^FT places the bottom of the field, and a field aligned to the right ends at x
-  const isEdge = origin.code === 'FT' || origin.parameters.split(',')[2]?.trim() === '1';
+  const isEdge = origin.code === 'FT' || (!parts && origin.parameters.split(',')[2]?.trim() === '1');
   if (isEdge ? x > width : x >= width) return `It starts at x ${x}, but the label is ${width} dots wide`;
-  if (y >= height && origin.code === 'FO') return `It starts at y ${y}, but the label is ${height} dots long`;
+  if (y >= height && origin.code !== 'FT') return `It starts at y ${y}, but the label is ${height} dots long`;
   return null;
 }
 
@@ -113,10 +114,11 @@ function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
   const parts = [prefix, `^XA^LH${MARGIN},${MARGIN}`];
   for (const field of fields) {
     for (const token of field.tokens) {
-      if (token.code === 'LH') {
+      if (token.code === 'LH' || (token.code === 'FM' && chosen.has(field))) {
         const margin = MARGIN / token.dots;
-        const [x, y = 0] = numbersOf(token);
-        parts.push(`^LH${x + margin},${y + margin}`);
+        const [x, y = '0'] = token.parameters.split(',');
+        const moved = [x, y].map((value) => (/E/i.test(value) ? value : (parseFloat(value) || 0) + margin));
+        parts.push(`${token.text.slice(0, 3)}${moved}`);
       } else if (
         SHIFT.test(token.code) ||
         SETUP.test(token.code) ||
@@ -134,7 +136,9 @@ function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
  * is that of the paper in dots. Resolves to [{ index, message, severity }], where index tells which field
  * of the label it is about.
  */
-async function checkLayout(zpl, { density, width, height }) {
+async function checkLayout(sent, { density, width, height }) {
+  const size = { density, width: width / dpi(density), height: height / dpi(density), unit: '1' };
+  const zpl = await completePositions(sent, size);
   const start = Math.max(zpl.search(/\^XA/i), 0);
   const prefix = zpl.slice(0, start); // the graphics that it recalls
   const fields = groupFields(tokenize(zpl.slice(start)));

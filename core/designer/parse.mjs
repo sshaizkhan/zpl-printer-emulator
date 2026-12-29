@@ -117,6 +117,9 @@ export const dataOf = (field, delimiters) =>
     .map(({ text }) => text)
     .join('');
 
+/** Whether a field recalls a stored format. */
+export const isRecall = ({ tokens }) => tokens.some(({ code }) => code === 'XF');
+
 /** The barcode command of a field, or undefined. */
 export const barcodeOf = (field) => field.tokens.findLast(({ code }) => BARCODE.test(code));
 
@@ -124,8 +127,56 @@ export const barcodeOf = (field) => field.tokens.findLast(({ code }) => BARCODE.
 export const correctionOf = (field) =>
   (QR_PREFIX.exec(dataOf(field))?.[1] || parametersOf(field.tokens, 'BQ')[3] || 'Q').toUpperCase();
 
-// The ZPL that prints one field on its own. What is white or reversed is black here, the canvas colors it.
-function pieceOf(field, setup, stored) {
+// The name of a stored format, without its drive
+const nameIn = (tokens, code) =>
+  (parametersOf(tokens, code)[0] ?? '').replace(/^\w:/, '').replace(/\..*$/, '').toUpperCase();
+
+// The labels that store what these commands recall (^XF), each after those that it recalls itself. formats are the labels
+// by name. Which one of the same name counts is up to the printer.
+const recalledBy = (tokens, formats) => [
+  ...new Set(
+    tokens
+      .filter(({ code }) => code === 'XF')
+      .flatMap((token) => formats.get(nameIn([token], 'XF')) ?? [])
+      .flatMap((label) => [...label.recalled, label])
+  ),
+];
+
+// The commands of a stored format without those that move or turn the whole label, as for all pieces
+const formatText = ({ tokens }) =>
+  `^XA${tokens
+    .filter(({ code }) => code === 'DF' || !BETWEEN.test(code))
+    .map(({ text }) => text)
+    .join('')}^XZ\n`;
+
+// What a label gives to a stored format that is drawn on its own. A printer prints a value that no format uses, which
+// must not happen when another one uses it, or when it is drawn as a field of its own. So a field outside takes it.
+const givenText = (values, isOnly) =>
+  values
+    .map(({ tokens, slot, valueOf }) => {
+      const isOwn = valueOf === null;
+      const own = tokens.filter(({ code }) => code !== 'FS' && !BETWEEN.test(code) && !(isOwn && /^F[OT]$/.test(code)));
+      return `${isOnly && !isOwn ? '' : `^FO32000,32000^FN${slot.number}^FS`}${own.map(({ text }) => text).join('')}^FS`;
+    })
+    .join('');
+
+// The numbered fields before one with ^FE, which can have their data in its own. They are not on the label here
+function sourcesOf(field, values) {
+  if (!field.tokens.some(({ code }) => code === 'FE')) return [];
+  const sources = values.filter(({ index }) => index < field.index);
+  return sources.flatMap(({ tokens }) => [
+    '^FO32000,32000',
+    ...tokens.filter(({ code }) => /^F[EHN]$/.test(code) || DATA.test(code)).map(({ text }) => text),
+    '^FS',
+  ]);
+}
+
+// The ZPL that prints one field on its own. What is white or reversed is black here, the canvas colors it. label has
+// the formats that a ^XF recalls, and the values for them.
+function pieceOf(field, setup, stored, { recalled = [], fields = [] } = {}) {
+  if (field.valueOf !== null) return '';
+  const values = fields.filter(({ slot }) => slot && !slot.isOpen);
+  const used = [...field.tokens, ...recalled.flatMap(({ tokens }) => tokens)];
   const isBarcode = field.kind === 'barcode';
   const before = setup.filter(({ code }) => code !== 'LR' && (isBarcode || code !== 'BY')).map(({ text }) => text);
   const commands = field.tokens
@@ -139,16 +190,28 @@ function pieceOf(field, setup, stored) {
   const files = stored
     .filter(({ code, parameters }) =>
       code === 'DU' || /^[^,]*,[^,]*,\s*T/i.test(code === 'DY' ? parameters : '')
-        ? [...setup, ...field.tokens].some((token) => FONT.test(token.code))
-        : field.tokens.some((token) => RECALLS.test(token.code))
+        ? [...setup, ...used].some((token) => FONT.test(token.code))
+        : used.some((token) => RECALLS.test(token.code))
     )
     .map(({ text }) => `${text}\n`);
-  return [...files, '^XA', ...before, ...commands, '^FS^XZ'].join('');
+  const given = isRecall(field) ? givenText(values, fields.filter(isRecall).length === 1) : '';
+  return [
+    ...files,
+    ...recalled.map(formatText),
+    '^XA',
+    ...before,
+    ...sourcesOf(field, values),
+    ...commands,
+    '^FS',
+    given,
+    '^XZ',
+  ].join('');
 }
 
 /**
- * The labels in ZPL. Each is { start, end, insertAt, before, width, length, isStored, tokens, fields, settingsBefore,
- * settings }, with its size in dots, or null when neither it nor a label before it sets one. before are the commands of
+ * The labels in ZPL. Each is { start, end, insertAt, before, width, length, isStored, recalled, tokens, fields,
+ * settingsBefore, settings }, with its size in dots, or null when neither it nor a label before it sets one. recalled
+ * are the labels before it that store the formats which it recalls. before are the commands of
  * other labels that count for it. isStored tells that it is a format, which counts for no other label. settingsBefore
  * and settings are those at its start and end, see settings.mjs. A token has those before it, and the dots in one unit
  * of ^MU as its unit. A field is:
@@ -161,13 +224,17 @@ function pieceOf(field, setup, stored) {
  * - group: the number that it shares with other fields, or null
  * - slot: { number, prompt, isOpen, source } of ^FN, or null. source is the data that another field of the label has
  *   for this number, or null
- * - zpl: a label with only this field
+ * - valueOf: the index of the field with ^XF that prints this one, because it is a value for a stored format, or null
+ * - isFixed: whether it has no place of its own, as such a value and ^XF itself
+ * - given: for one with ^XF, the values as [{ field, prompt }], where the prompt is that of the format
+ * - zpl: a label with only this field, or nothing for such a value
  */
 export function parse(zpl, { density = 8 } = {}) {
   const labels = [];
   let setup = []; // the commands that count for the next field
   let kept = []; // the same with those that move or turn a whole label, at the start of the next label
   const stored = [];
+  const formats = new Map(); // the labels that store them, by name
   let label = null;
   let group = [];
   let settings = defaultSettings(density);
@@ -198,11 +265,39 @@ export function parse(zpl, { density = 8 } = {}) {
         group: tokens.map(groupIn).findLast(Boolean) ?? null,
         slot: slotOf(tokens),
       };
-      field.zpl = pieceOf(field, before, stored);
       label.fields.push(field);
     }
-    setup.push(...group.filter(({ code }) => SETUP.test(code)));
+    setup.push(...group.filter(({ code }) => SETUP.test(code) && code !== 'FE')); // ^FE counts for one field
     group = [];
+  };
+
+  const closeLabel = () => {
+    closeField();
+    const { fields, tokens } = label;
+    label.settings = settings;
+    label.isStored = tokens.some(({ code }) => code === 'DF');
+    label.recalled = recalledBy(tokens, formats);
+    const recall = fields.find(isRecall);
+    for (const field of fields) {
+      const hasPlace = field.tokens.some(({ code }) => /^F[OT]$/.test(code));
+      const isValue = recall && field.slot && !field.slot.isOpen && (!hasPlace || field.index > recall.index);
+      field.valueOf = isValue ? recall.index : null;
+      field.isFixed = isValue || isRecall(field);
+    }
+    for (const field of fields) {
+      const recalled = isRecall(field) ? recalledBy(field.tokens, formats) : [];
+      field.zpl = pieceOf(field, field.before, stored, { recalled, fields });
+      if (!isRecall(field)) continue;
+      const slots = recalled.flatMap((format) => format.fields.map(({ slot }) => slot)).filter(Boolean);
+      const prompts = new Map(slots.map(({ number, prompt }) => [number, prompt]));
+      field.given = fields
+        .filter(({ slot }) => slot && !slot.isOpen)
+        .map((value) => ({ field: value, prompt: prompts.get(value.slot.number) ?? '' }));
+    }
+    if (!label.isStored) return;
+    const name = nameIn(tokens, 'DF');
+    const isOther = (format) => parametersOf(format.tokens, 'DF')[0] !== parametersOf(tokens, 'DF')[0]; // on another drive
+    formats.set(name, [...(formats.get(name) ?? []).filter(isOther), label]);
   };
 
   for (const token of tokenize(zpl)) {
@@ -219,9 +314,8 @@ export function parse(zpl, { density = 8 } = {}) {
     }
     if (!label) continue;
     if (code === 'XZ') {
-      closeField();
-      Object.assign(label, { end: token.end, insertAt: token.start, settings });
-      label.isStored = label.tokens.some(({ code: other }) => other === 'DF');
+      Object.assign(label, { end: token.end, insertAt: token.start });
+      closeLabel();
       // Like core/label-defaults.js: the next label has the settings of this one, except ^MU and ^PA. A stored format has
       // not set anything yet
       if (label.isStored) [setup, settings] = [setupAtStart, label.settingsBefore];
@@ -245,14 +339,15 @@ export function parse(zpl, { density = 8 } = {}) {
     settings = follow(settings, token);
     if (code === 'FS') closeField();
   }
-  if (label) {
-    closeField();
-    label.settings = settings;
-  }
+  if (label) closeLabel();
 
   for (const each of labels) {
-    [each.width] = each.settings.PW;
-    [each.length] = each.settings.LL;
+    // A format sets the size of the label that recalls it, too
+    const tokens = each.tokens.flatMap((token) =>
+      token.code === 'XF' ? each.recalled.flatMap((format) => format.tokens) : [token]
+    );
+    const { PW, LL } = each.recalled.length ? followAll(each.settingsBefore, tokens) : each.settings;
+    [each.width, each.length] = [PW[0], LL[0]];
     for (const field of each.fields) {
       // The rest of the group can be gone
       if (field.group && !each.fields.some((other) => other !== field && other.group === field.group))
@@ -350,6 +445,7 @@ export function boxStyle(field) {
 export function describeField(field, content) {
   const names = { circle: 'Circle', ellipse: 'Ellipse', diagonal: 'Diagonal line', image: 'Image', symbol: 'Symbol' };
   const text = field.slot?.isOpen ? field.slot.prompt || `Field ${field.slot.number}` : content;
+  if (isRecall(field)) return `Format ${parametersOf(field.tokens, 'XF')[0]}`;
   if (field.kind === 'text') return text || 'Empty text';
   if (field.kind === 'barcode') return `${BARCODES[barcodeOf(field).code]?.label ?? 'Barcode'}: ${text}`;
   if (field.kind === 'box') return { line: 'Line', filled: 'Filled box' }[boxStyle(field)] ?? 'Box';

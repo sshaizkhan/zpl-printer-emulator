@@ -24,7 +24,6 @@ const NO_CHARACTER = '\ufffd'; // stands for bytes that were not UTF-8, which ar
 const ASCII = /^[\0-\x7f]*$/;
 const encoder = new TextEncoder();
 const isBarcode = (tokens) => tokens.some(({ name }) => /^\^B[^Y]$/.test(name ?? ''));
-const isBlock = (tokens) => tokens.some(({ name }) => name === '^FB' || name === '^TB');
 const dataOf = (tokens) => tokens.findLast(({ name }) => name === '^FD' || name === '^FV');
 const readCharset = (parameters) => parseInt(parameters) || 0;
 
@@ -52,6 +51,28 @@ const printText = (data, tokens, charset) =>
     .map(({ text }) => text)
     .join('');
 
+/**
+ * The characters of a text with those that a ^CI replaces, as { text, written }. In a text block, some \\ start a code
+ * that is read later, such as \\&. Two of them are one character in ^FB.
+ */
+function replaceCharacters(characters, tokens, replacements = new Map()) {
+  const [hasCodes, hasBreaks] = ['^FB', '^TB'].map((block) => tokens.some(({ name }) => name === block));
+  const replaced = [];
+  for (let i = 0; i < characters.length; i++) {
+    const { text, written } = characters[i];
+    const next = characters[i + 1]?.text;
+    const isCode = text === '\\' && (hasCodes ? next !== '\\' : hasBreaks && next === '&');
+    const replacement = isCode ? undefined : replacements.get(text);
+    if (replacement === undefined || replacement === text) {
+      replaced.push({ text, written });
+      continue;
+    }
+    replaced.push({ text: replacement, written: replacement });
+    if (hasCodes && text === '\\') i++;
+  }
+  return replaced;
+}
+
 /** Writes the texts as UTF-8 with ^CI28, because Labelize reads few other characters as a printer does. */
 function toUtf8(zpl) {
   if (!/\^(?:FH|CI)|[^\0-\x7f]/i.test(zpl)) return zpl;
@@ -66,17 +87,13 @@ function toUtf8(zpl) {
       }
       const data = dataOf(tokens);
       if (!data || charset === UTF_8 || isBarcode(tokens)) return tokens; // a barcode has the bytes
-      const replacements = new Map(REPLACEMENTS[charset]);
-      if (isBlock(tokens)) replacements.delete('\\'); // it starts \& there
-      const characters = readText(data.parameters, tokens, charset).map(({ text, written }) => ({
-        text: replacements.get(text) ?? text,
-        written,
-      }));
+      const text = readText(data.parameters, tokens, charset);
+      const characters = replaceCharacters(text, tokens, REPLACEMENTS[charset]);
       if (characters.every(({ text }) => ASCII.test(text))) return tokens;
       const written = characters.map((character) => (ASCII.test(character.text) ? character.written : character.text));
-      const text = `^CI${UTF_8}${data.name}${written.join('')}`;
+      const utf8 = `^CI${UTF_8}${data.name}${written.join('')}`;
       // Labelize looks at ^CI when the field ends
-      return [...tokens.map((token) => (token === data ? { text } : token)), { text: command }];
+      return [...tokens.map((token) => (token === data ? { text: utf8 } : token)), { text: command }];
     })
     .map(({ text }) => text)
     .join('');

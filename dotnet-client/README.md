@@ -2,11 +2,7 @@
 
 Test what your application prints on Zebra printers. This is the .NET client for [ZPL Printer Emulator](https://github.com/sshaizkhan/zpl-printer-emulator), which has to be running. It needs .NET 8 or later and has no dependencies.
 
-```bash
-dotnet add package ZplPrinterClient
-```
-
-Or use the project in a copy of the repository:
+It is not on NuGet yet. Use the project in a copy of the repository:
 
 ```bash
 dotnet add reference <copy of the repository>/dotnet-client/src/ZplPrinterClient.csproj

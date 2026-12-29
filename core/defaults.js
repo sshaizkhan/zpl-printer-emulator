@@ -51,7 +51,7 @@ module.exports = Object.freeze({
   hqesPrintheadDetectionError: false,
   // ~HQES warning flags
   hqesMediaNearEnd: false,
-  hqesRibbonNearEnd: false,
+  hqesNeedToCalibrateMedia: false,
   hqesReplacePrinthead: false,
   hqesCleanPrinthead: false,
 });

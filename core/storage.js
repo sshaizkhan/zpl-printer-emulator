@@ -4,15 +4,13 @@
  * They stay until they are deleted. This only keeps them in memory: see kept for what must survive a restart.
  */
 const { isComplete, readDownload, withoutRest } = require('./downloads');
+const { fillFields } = require('./field-numbers');
 const { isLabel } = require('./formats');
 const { findDamage } = require('./image-data');
 const { RAM_KB, FLASH_BYTES_FREE } = require('./replies');
-const { groupFields, tokenize } = require('./tokens');
 
 const DRIVES = ['R', 'E', 'B', 'A']; // in the order they are searched
 const OBJECT_TYPES = { G: 'GRF', P: 'PNG', B: 'BMP', X: 'PCX', T: 'TTF', E: 'TTE' }; // of ~DY
-const DATA = /^(?:F[DV]|SN)$/;
-const OF_FIELD = /^(?:A@?|B[^Y]|F[^EW]|G[BCDEFS]|I[LM]|S[FN]|TB|XG)$/; // the others also count for the fields after it
 
 // ~DGR:LOGO.GRF,... Without a drive, drive is undefined.
 function parsePath(text, defaultExtension) {
@@ -101,7 +99,7 @@ class Storage {
   }
 
   /**
-   * Do what a format asks of the storage. Returns:
+   * Do what a format asks of the storage. charset: the parameters of the ^CI that counts at its start. Returns:
    * - zpl: the rest of it, with recalled formats filled in, or null for a format that was stored instead
    * - graphics: the files it recalls, see withGraphics()
    * - prints: whether it is a label to print
@@ -109,7 +107,7 @@ class Storage {
    * - messages: what was stored or deleted
    * - errors: which files are missing
    */
-  process(zpl) {
+  process(zpl, charset) {
     const messages = [];
     const errors = [];
     const unchanged = []; // not worth a message for a graphic that comes with every label
@@ -174,7 +172,7 @@ class Storage {
     }
     if (!rest.trim()) return nothing();
 
-    rest = fillFields(this._recallFormats(rest, errors));
+    rest = fillFields(this._recallFormats(rest, errors), charset);
     const { label, graphics } = this._recallGraphics(rest, errors);
     this._delete(rest, messages);
     const hasContent = isLabel(label);
@@ -315,45 +313,5 @@ const withGraphics = async (zpl, graphics) => (await partsOf(zpl, graphics)).joi
 
 /** A label without the fonts before it. They can have megabytes, and the printer still has them. */
 const withoutFonts = (zpl) => zpl.replace(/~D(?:U[^,^~]*|Y[^,^~]*,[^,^~]*,\s*[TE]\s*),[^^~]*/gi, '');
-
-/**
- * Merge the fields that have the same number (^FN). The first one with data fills those without,
- * and is then not printed itself, unless it has a position and comes before them.
- */
-function fillFields(zpl) {
-  if (!/\^FN/i.test(zpl)) return zpl;
-  const fields = groupFields(tokenize(zpl)).map((commands, index) => {
-    const number = commands.find(({ name }) => name === '^FN');
-    return {
-      index,
-      number: number && (parseInt(number.parameters, 10) || 0),
-      hasData: commands.some(({ code }) => DATA.test(code)),
-      hasPosition: commands.some(({ code }) => /^F[OT]$/.test(code)),
-      commands: commands.filter(({ name }) => name !== '^FN'),
-    };
-  });
-  const isNumbered = ({ number }) => number !== undefined;
-  const sources = new Map();
-  for (const field of fields) {
-    if (isNumbered(field) && field.hasData && !sources.has(field.number)) sources.set(field.number, field);
-  }
-
-  const used = new Set();
-  const filled = fields.map(({ commands, ...field }) => {
-    if (!isNumbered(field) || field.hasData) return commands;
-    const source = sources.get(field.number);
-    if (source && (field.index < source.index || !source.hasPosition)) used.add(source);
-    // Without data, nothing is printed, not even an empty barcode
-    if (!source) return commands.filter(({ code }) => !/^B[^Y]$/.test(code));
-    // ^FH and ^FC tell how to read the data
-    const data = source.commands.filter(({ code }) => DATA.test(code) || /^F[HC]$/.test(code));
-    const end = commands.length - (commands.at(-1)?.name === '^FS' ? 1 : 0);
-    return [...commands.slice(0, end), ...data, ...commands.slice(end)];
-  });
-  return filled
-    .flatMap((commands, i) => (used.has(fields[i]) ? commands.filter(({ code }) => !OF_FIELD.test(code)) : commands))
-    .map(({ text }) => text)
-    .join('');
-}
 
 module.exports = { Storage, partsOf, withGraphics, withoutFonts };

@@ -183,11 +183,39 @@ test('~JR and ^JU go back to what ^JUS has saved, or to the start', async () => 
     assert.deepEqual((await kept(settings, '^XA^JUS^XZ', '^XA^LH1,1^PW99^PR2^MMT^XZ', reset)).set, before.set, reset);
     assert.deepEqual((await kept(settings, reset)).set, start, reset); // nothing was saved
   }
-  assert.deepEqual((await kept('^XA^JUS^LH50,40^PW300^PR4^MMP^XZ', '^XA^JUF^LH1,1^XZ', '~JR')).set, before.set);
+  assert.deepEqual((await kept('^XA^LH50,40^PW300^PR4^MMP^JUS^XZ', '^XA^JUF^LH1,1^XZ', '~JR')).set, before.set);
   assert.deepEqual((await kept('! U1 setvar "print.tone" "20"\r\n', '~JR')).set, start);
   const printer = createPrinter();
   await printer.receive('~JR');
   assert.deepEqual(printer.told, ['~JR: The printer is reset']);
+});
+
+test('^JUS, ^JUR and ^JUF count at their place in a label', async () => {
+  const after = async (...sent) => {
+    const printer = createPrinter();
+    for (const zpl of sent) await printer.receive(zpl);
+    const { mode, printWidth, length, defaults } = printer.commands.media.current;
+    return [mode, printWidth, length, defaults.LH];
+  };
+  const set = (mode, number) => `^MM${mode}^PW${number}00^LL${number}00^LH${number},${number}`;
+  const [one, two, start] = [['cutter', 100, 100, '1,1'], ['peel off', 200, 200, '2,2'], await after()];
+  const saved = `^XA${set('C', 1)}^JUS^XZ`;
+  assert.deepEqual(await after(saved, `^XA${set('P', 2)}^JUR^XZ`), one);
+  assert.deepEqual(await after(saved, `^XA^JUR${set('P', 2)}^XZ`), two);
+  assert.deepEqual(await after(saved, `^XA${set('P', 2)}^JUF^XZ`), start);
+  assert.deepEqual(await after(saved, `^XA^JUF${set('P', 2)}^XZ`), two);
+  const between = `^XA${set('C', 1)}^JUS${set('P', 2)}^XZ`;
+  assert.deepEqual([await after(between), await after(between, '~JR')], [two, one]);
+  assert.deepEqual(await after(`^XA${set('C', 1)}^JUS${set('P', 2)}^JUR^XZ`), one);
+  assert.deepEqual(await after(`^XA${set('C', 1)}^JUS^JUF${set('P', 2)}^JUS^XZ`, '~JR'), two);
+  assert.deepEqual((await after('^XA^MUM^JUS^LH1,1^XZ')).at(-1), '8,8'); // the unit stays
+
+  // What comes after the fields is for the labels after this one
+  const printer = createPrinter();
+  await printer.receive(`${saved}^XA${set('P', 2)}^XZ^XA${FIELDS}^JUR^XZ^XA${FIELDS}^XZ`);
+  assert.deepEqual(printer.zpl, [`^XA^PW200^LH2,2${FIELDS}^JUR^XZ`, `^XA^PW100^LH1,1${FIELDS}^XZ`]);
+  await printer.receive(`^XA${FIELDS}^LL300^JUS^XZ^XA^LL99^JUR^XZ`);
+  assert.equal(printer.commands.media.length, 300); // as without ^JUS
 });
 
 test('a recording and its replay have what ^JUS has saved', async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { matchColumns, parseCsv } from '@core/designer/csv.mjs';
 import * as edit from '@core/designer/edit.mjs';
 import { align, distribute, unionOf } from '@core/designer/geometry.mjs';
@@ -19,9 +19,8 @@ import {
   toFormatPath,
 } from '@core/designer/slots.mjs';
 import { labelSizeDots } from '@core/label-size.mjs';
-import { Prefixes } from '@core/prefixes.js';
 import { listFiles, print } from '../../api';
-import { useDesign, valuesOf } from '../../design';
+import { useDesign, valuesOf, withUsualPrefixes } from '../../design';
 import { attempt, useActivePrinter, useStore } from '../../store';
 import { useCheck } from '../../useCheck';
 import Canvas from './Canvas';
@@ -46,6 +45,7 @@ import { useItems } from './useItems';
 import VariablesPanel from './VariablesPanel';
 import ZplPane from './ZplPane';
 
+const LISTS_WIDTH = 960; // pixels. With less, the left column has no room for lists, see index.css
 const EMPTY_LABEL = '^XA\n^CI28\n^XZ\n';
 const ARROWS = [
   ['ArrowUp', 0, -1],
@@ -55,13 +55,11 @@ const ARROWS = [
 ];
 const FONT_FILE = /\.(?:TTF|TTE|OTF|FNT)$/;
 
-// ZPL with the usual prefixes, which is what the designer can read and write
-const withUsualPrefixes = (zpl) => new Prefixes().normalize(zpl);
+// The ZPL of copied elements, and how often it was pasted
+let clipboard = { copied: [], times: 0 };
 
-let clipboard = []; // the ZPL of copied elements
-
-const isTyping = ({ target }) =>
-  target.matches?.('input, textarea, select') || target.isContentEditable || !!document.querySelector('dialog[open]');
+const hasKeysOf = (target, controls) => target.matches?.(controls) || target.isContentEditable;
+const isDialogOpen = () => !!document.querySelector('dialog[open]');
 
 export default function DesignerTab() {
   const printer = useActivePrinter();
@@ -73,8 +71,16 @@ export default function DesignerTab() {
   const [dialog, setDialog] = useState(null); // { type } of the one that is open
   const [scale, setScale] = useState(1);
   const [stored, setStored] = useState({ version: 0, fonts: [] }); // on the printer
-  const resizing = useRef(null);
   const inputs = { zpl: useRef(null), image: useRef(null), table: useRef(null) };
+  const root = useRef(null);
+  const [hasLists, setHasLists] = useState(true);
+  useLayoutEffect(() => {
+    const measure = () => setHasLists(root.current.clientWidth >= LISTS_WIDTH);
+    const observer = new ResizeObserver(measure);
+    observer.observe(root.current);
+    measure();
+    return () => observer.disconnect();
+  }, []);
   const typed = design.zpl ?? '';
   // Until the first change on the canvas, the design can have other prefixes than what is read here
   const { zpl, toOriginal: toTyped } = useMemo(() => withUsualPrefixes(typed), [typed]);
@@ -164,10 +170,11 @@ export default function DesignerTab() {
       ),
       { kind }
     );
-  const paste = (copied) => {
+  // Each time a little further, so that they do not cover the originals, nor each other
+  const paste = (copied, times = 1) => {
     if (!copied.length) return;
-    // A little further, so that they do not cover the originals
-    const next = edit.pasteFields(base, label, regroup(copied, fields), { dx: mm(2), dy: mm(2) });
+    const by = mm(2) * times;
+    const next = edit.pasteFields(base, label, regroup(copied, fields), { dx: by, dy: by });
     setZpl(next, { selection: copied.map((_, i) => fields.length + i) });
   };
 
@@ -181,7 +188,8 @@ export default function DesignerTab() {
   const setZplLater = async (promise) => {
     let next = zpl;
     await attempt(async () => (next = await promise), 'Not resized');
-    if (next === zpl || useDesign.getState().zpl !== design.zpl) return false;
+    const now = useDesign.getState();
+    if (next === zpl || now.zpl !== design.zpl || now.id !== design.id) return false;
     setZpl(next);
     return true;
   };
@@ -240,19 +248,20 @@ export default function DesignerTab() {
     setCopies: (count) => setZpl(edit.setCopies(base, label, count), { kind: 'copies' }),
   };
 
-  // Each step starts from the ZPL before the drag, so that rounding does not add up
-  const resize = ({ index, handle, drawn }, { dx, dy }) => {
-    resizing.current ??= { zpl, fields };
-    const { zpl: before, fields: fieldsBefore } = resizing.current;
-    const next = resizeField(before, fieldsBefore, fieldsBefore[index], handle, { dx, dy, drawn });
-    if (fieldsBefore[index].kind === 'image') return setZplLater(Promise.resolve(next));
-    return setZpl(next, { kind: 'resize' });
-  };
+  // Each step starts from the ZPL at the start of the drag, so that rounding does not add up
+  const startResize =
+    ({ index, handle, drawn }) =>
+    ({ dx, dy }) => {
+      const next = resizeField(zpl, fields, fields[index], handle, { dx, dy, drawn });
+      if (fields[index].kind === 'image') return setZplLater(Promise.resolve(next));
+      return setZpl(next, { kind: 'resize' });
+    };
 
   // Where the text of the selected element is typed
   const editText = ({ slot }) => {
     const input =
-      document.getElementById('property-content') ?? document.getElementById(`value-${slotName(slot?.number)}`);
+      document.querySelector('.designer-inspector textarea') ??
+      document.getElementById(`value-${slotName(slot?.number)}`);
     input?.select();
   };
 
@@ -263,6 +272,7 @@ export default function DesignerTab() {
       'Not printed'
     );
     if (!done) return;
+    if (/[\^~]D[FGUY]/i.test(zpl)) readStored(); // other labels can recall it now
     if (path) notify(`${printer.name} stored ${path} and printed it`, 'success');
     else notify(reply ? `Sent to ${printer.name}, which replied` : `Sent to ${printer.name}`, 'success');
   };
@@ -306,11 +316,14 @@ export default function DesignerTab() {
     for (const file of event.dataTransfer.files) await attempt(() => openFile(file), 'Not opened');
   };
 
+  const copy = () => (clipboard = { copied: chosen.map(edit.copyField), times: 0 });
   useEffect(() => {
     const handleKey = (event) => {
-      if (isTyping(event)) return;
       const { key, shiftKey } = event;
       const withCtrl = event.ctrlKey || event.metaKey;
+      // A checkbox or a list uses some keys, but none with Ctrl
+      const controls = withCtrl ? 'input:not([type=checkbox]), textarea' : 'input, textarea, select';
+      if (hasKeysOf(event.target, controls) || isDialogOpen()) return;
       const direction = ARROWS.findIndex(([name]) => name === key);
       const shortcuts = {
         z: () => (shiftKey ? design.redo() : design.undo()),
@@ -321,12 +334,12 @@ export default function DesignerTab() {
           if (shiftKey) actions.ungroup();
           else if (chosen.length > 1) actions.group();
         },
-        c: () => (clipboard = chosen.map(edit.copyField)),
+        c: copy,
         x: () => {
-          clipboard = chosen.map(edit.copyField);
+          copy();
           actions.remove();
         },
-        v: () => paste(clipboard),
+        v: () => paste(clipboard.copied, ++clipboard.times),
       };
       let run = null;
       if (withCtrl) {
@@ -367,9 +380,18 @@ export default function DesignerTab() {
 
   const updateScale = useCallback((value) => setScale(value), []);
   const closeDialog = () => setDialog(null);
+  const variablesPanel = (
+    <VariablesPanel
+      variables={fillable}
+      onOpenTable={() => inputs.table.current.click()}
+      onCheckTable={() => setDialog({ type: 'table' })}
+      onDelimiters={() => setDialog({ type: 'delimiters' })}
+    />
+  );
 
   return (
     <div
+      ref={root}
       className="designer"
       onDragOver={(event) => event.dataTransfer.types.includes('Files') && event.preventDefault()}
       onDrop={dropFiles}
@@ -377,7 +399,7 @@ export default function DesignerTab() {
       <TabBar />
       <TooLarge />
       <DocumentBar
-        items={items}
+        canPrint={allFields.length > 0}
         onDraw={() =>
           drawLabel(printer.id, previewOfLabel(base, labelNumber, values, delimiters), size, design.rotation)
         }
@@ -388,21 +410,23 @@ export default function DesignerTab() {
 
       <div className="designer-body">
         <SidePanel items={items} onAdd={add}>
-          <VariablesPanel
-            variables={fillable}
-            onOpenTable={() => inputs.table.current.click()}
-            onCheckTable={() => setDialog({ type: 'table' })}
-            onDelimiters={() => setDialog({ type: 'delimiters' })}
-          />
+          {hasLists && variablesPanel}
         </SidePanel>
         <div className="designer-stage">
           <Canvas
+            key={`${design.id} ${labelNumber}`}
             size={size}
             density={density}
             items={items}
-            onMove={({ dx, dy }) => move(chosen.map(() => ({ dx, dy })))}
-            onResize={resize}
-            onResized={() => (resizing.current = null)}
+            onMove={({ moving, dx, dy }) =>
+              setZpl(
+                edit.moveFields(
+                  zpl,
+                  moving.map((index) => ({ field: fields[index], dx, dy }))
+                )
+              )
+            }
+            onResize={startResize}
             onDrop={add}
             onEdit={editText}
             onScale={updateScale}
@@ -456,6 +480,7 @@ export default function DesignerTab() {
               actions={actions}
             />
           )}
+          {!hasLists && <div className="border-t border-line p-4">{variablesPanel}</div>}
         </aside>
       </div>
 

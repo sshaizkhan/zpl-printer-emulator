@@ -55,6 +55,23 @@ test('many changes are written together, and checking writes nothing', async (t)
   assert.equal(names(start().printers.first).length, 50);
 });
 
+test('what could not be saved is saved a few seconds after it is possible, without another change', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const file = path.join(folder, 'stored-files');
+  fs.writeFileSync(file, 'a file where the folder should be');
+  const { printers, files } = start();
+  const later = t.mock.method(global, 'setTimeout');
+  await printers.first.print('~DGE:A.GRF,1,1,FF');
+  await files.saving;
+  assert.match(printers.first.currentStatus.saveErrors[0], /^Stored files not saved: E/);
+  fs.rmSync(file);
+  const [retry, ms] = later.mock.calls.at(-1).arguments;
+  assert.ok(ms <= 10000);
+  await retry();
+  assert.equal(printers.first.currentStatus.saveErrors, undefined);
+  assert.deepEqual(names(start().printers.first), ['E:A']);
+});
+
 test('a name never becomes a path', async () => {
   const { printers, files } = start();
   await printers.first.print('~DGE:../../EVIL.GRF,1,1,FF~DGE:/TMP/X.GRF,1,1,FF');

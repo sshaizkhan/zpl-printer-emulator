@@ -35,7 +35,7 @@ export default [
     summary: 'Sets where a field starts: the line that the text stands on.',
     when: 'Use it to put texts of different sizes on one line.',
     parts: {
-      x: { name: 'x', text: 'Dots from the left edge.' },
+      x: { name: 'x', text: 'Dots from the left edge. Without `x` or `y`, the field goes on where the last one ends.' },
       y: { name: 'y', text: 'Dots from the top edge to the baseline, the line that the letters stand on.' },
       fo: { name: '^FO', text: 'Positions the top of the text instead.' },
     },

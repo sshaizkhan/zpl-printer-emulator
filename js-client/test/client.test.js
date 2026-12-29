@@ -371,3 +371,13 @@ test('another server than the emulator is reported', async (t) => {
     return err instanceof ZplPrinterError && err.status === 502;
   });
 });
+
+test('a timeout can have a fraction, and an address needs its http://', async () => {
+  await assert.rejects(printer.waitForLabel({ timeout: 100 / 3 }), /0 of 1 matching labels after 33 ms/);
+  const address = url.replace('http://', '');
+  assert.throws(() => new ZplPrinter(address), {
+    name: 'TypeError',
+    message: `The address must start with http:// or https://, not "${address}"`,
+  });
+  await assert.rejects(ZplPrinter.create(address), /must start with http/);
+});

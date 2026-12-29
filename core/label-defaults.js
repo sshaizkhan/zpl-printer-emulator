@@ -73,12 +73,12 @@ const EXPRESSION = /\^(LH|LS|PO|PM|LR|CI|FW|CF|BY|CW|MU)([^^~]*)/gi;
 
 /**
  * The defaults after a format: { LH: '100,100', CWT: ',E:LOGO.TTF', ... } with only those that differ from the start.
- * before: those before it. changes: what to tell about a format that only has settings.
+ * before: those before it. changes: what to tell about a format that only has settings. unit: that of ^MU before it, if
+ * it is only a part of a format.
  */
-function readDefaults(format, before, density) {
+function readDefaults(format, before, density, unit = DOTS) {
   const after = { ...before };
   const changes = [];
-  let unit = DOTS;
   for (const [, name, parameters] of format.matchAll(EXPRESSION)) {
     const code = name.toUpperCase();
     const values = parameters.split(',').map((value) => value.trim().toUpperCase());

@@ -12,6 +12,12 @@ const LIMITS = {
 };
 const UNIT_NAMES = { 1: 'inches', 2: 'cm', 3: 'mm', 4: 'pixels' };
 
+const OLD_NAMES = new Map([['hqesRibbonNearEnd', 'hqesNeedToCalibrateMedia']]);
+
+/** Settings of an older version, or of a client that was made for it, with the names of today. */
+const withNewNames = (settings) =>
+  Object.fromEntries(Object.entries(settings).map(([key, value]) => [OLD_NAMES.get(key) ?? key, value]));
+
 // A rule says what a value must be, and reads it: undefined if it is something else. Settings also come as text.
 const isText = (value) => typeof value === 'string' || typeof value === 'number';
 const whole = (min, max, read = Number) => ({
@@ -33,6 +39,10 @@ const LENGTH = {
   },
 };
 const RULES = {
+  name: {
+    expected: 'text that is not empty',
+    read: (value) => (TEXT.read(value)?.trim() ? String(value) : undefined),
+  },
   density: oneOf(['6', '8', '12', '24'], '6, 8, 12 or 24'),
   width: LENGTH,
   height: LENGTH,
@@ -91,4 +101,4 @@ function checkSize(settings, accepted, nameOf) {
   }
 }
 
-module.exports = { LIMITS, parseSettings, parseWhole };
+module.exports = { LIMITS, parseSettings, parseWhole, withNewNames };

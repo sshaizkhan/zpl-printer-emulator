@@ -72,10 +72,11 @@ const toStarted = (job) => ({
  * - command ({ command, message, response })
  *   Also for files that are stored or deleted, and for ZPL that prints nothing: only
  *   ^XA...^XZ with something to print is a label
- * - label ({ id, zpl, image, width, height, queued, started, finished }) when a copy is printed, render-error (Error)
+ * - label ({ id, zpl, fields, image, width, height, density, queued, started, finished }) when a copy is printed
  *   queued, started and finished are times in milliseconds, all of the same clock. A label that waited over a restart was queued then.
  *   zpl also contains the stored formats and graphics that the label recalls, but no fonts, and has the usual
- *   prefixes
+ *   prefixes. fields are its texts and barcodes, see fields.js
+ * - render-error (Error) for a label that is not printed, or one that is printed without a barcode
  * - status ({ waiting, heldBy, full, labelsLeft, presented }) when printing stops or resumes, and for each label held
  * - saved ({ fileName, folder }), save-error (Error)
  * - config-changed

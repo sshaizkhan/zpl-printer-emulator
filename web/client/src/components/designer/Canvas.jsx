@@ -23,23 +23,16 @@ export const limitZoom = (scale) => Math.min(ZOOM.max, Math.max(ZOOM.min, scale)
 
 /**
  * The label, with each field as the printer draws it.
- * items: [{ field, box, piece, isEmpty, error, hollow }]. onMove, onResize and onDrop get distances in dots.
- * onResize resolves to whether that changed an image, which is only drawn anew after the drag.
+ * items: [{ field, box, piece, isEmpty, error, hollow }]. onMove gets { moving, dx, dy }, with indexes and dots.
+ * onResize gets { index, handle, drawn } when a handle is taken, and returns what is called with { dx, dy } from there.
+ * For an image, which is only drawn anew after the drag, that resolves to whether it has changed.
  * onPoint gets the dot under the pointer, or null.
+ *
+ * A gesture belongs to the pointer that started it and to the label as it is then: any other change of the ZPL ends
+ * it. Give this component a key for the label that is shown, so that no gesture goes on in another one.
  */
-export default function Canvas({
-  size,
-  density,
-  items,
-  onMove,
-  onResize,
-  onResized,
-  onDrop,
-  onEdit,
-  onScale,
-  onPoint,
-}) {
-  const { selection, select, unit, zoom, setZoom, snaps, rotation } = useDesign();
+export default function Canvas({ size, density, items, onMove, onResize, onDrop, onEdit, onScale, onPoint }) {
+  const { zpl, selection, select, unit, zoom, setZoom, snaps, rotation } = useDesign();
   const viewport = useRef(null);
   const paper = useRef(null);
   const [room, setRoom] = useState(null);
@@ -105,20 +98,27 @@ export default function Canvas({
   const selected = selection.filter((index) => items[index]);
   const fields = items.map(({ field }) => field);
 
-  const startDrag = (event, handle = null) => {
+  // Those that can be clicked. The values for a stored format are drawn with it.
+  const onCanvas = items.filter(({ field }) => field.valueOf === null);
+
+  const startDrag = (event) => {
     if (event.button !== 0) return;
+    if (latestDrag.current && latestDrag.current.pointer !== event.pointerId) return; // another finger
     document.activeElement?.blur(); // a size that was typed is applied before another element is selected
     const start = pointOf(event);
+    // By what stays, because a handle can go away while it is dragged
     event.currentTarget.setPointerCapture(event.pointerId);
+    const gesture = { pointer: event.pointerId, zpl, start };
+    const { handle } = event.target.dataset;
     if (handle) {
-      event.stopPropagation();
       const [index] = selected;
-      setDrag({ type: 'resize', handle, index, start, drawn: items[index].box });
+      const taken = { index, handle, drawn: items[index].box };
+      setDrag({ ...gesture, type: 'resize', ...taken, resize: onResize(taken) });
       return;
     }
-    const target = hit(items, start, scale);
+    const target = hit(onCanvas, start, scale);
     if (!target) {
-      setDrag({ type: 'area', start, end: start, kept: event.shiftKey ? selected : [] });
+      setDrag({ ...gesture, type: 'area', end: start, kept: event.shiftKey ? selected : [] });
       if (!event.shiftKey) select([]);
       return;
     }
@@ -131,16 +131,27 @@ export default function Canvas({
         : [...new Set([...selected, ...together])];
     else if (!selected.includes(index)) next = together;
     select(next);
-    if (next.includes(index)) setDrag({ type: 'move', start, moving: next, dx: 0, dy: 0, guides: [] });
+    const moving = next.filter((other) => !fields[other].isFixed);
+    if (moving.includes(index)) setDrag({ ...gesture, type: 'move', moving, dx: 0, dy: 0, guides: [] });
+  };
+
+  // The gesture of a pointer, or null
+  const dragOf = ({ pointerId }) => {
+    const drag = latestDrag.current;
+    if (drag?.pointer !== pointerId) return null;
+    if (drag.zpl === useDesign.getState().zpl) return drag;
+    setDrag(null);
+    return null;
   };
 
   const followPointer = (event) => {
+    if (latestDrag.current && latestDrag.current.pointer !== event.pointerId) return;
     const { x, y } = pointOf(event);
     onPoint(x >= 0 && y >= 0 && x < size.width && y < size.height ? { x: Math.floor(x), y: Math.floor(y) } : null);
     continueDrag(event);
   };
   const continueDrag = (event) => {
-    const drag = latestDrag.current;
+    const drag = dragOf(event);
     if (!drag) return;
     const point = pointOf(event);
     const [dx, dy] = [point.x - drag.start.x, point.y - drag.start.y];
@@ -148,7 +159,8 @@ export default function Canvas({
       const by = { dx, dy };
       setDrag({ ...drag, by, stretch: stretchOf(items[drag.index].field, drag.handle, { ...by, drawn: drag.drawn }) });
     } else if (drag.type === 'resize') {
-      onResize(drag, { dx: Math.round(dx), dy: Math.round(dy) });
+      drag.resize({ dx: Math.round(dx), dy: Math.round(dy) });
+      drag.zpl = useDesign.getState().zpl; // its own change
     } else if (drag.type === 'area') {
       const box = unionOf([drag.start, point].map(({ x, y }) => ({ x, y, width: 0, height: 0 })));
       const isInside = ({ box: other }) =>
@@ -158,7 +170,7 @@ export default function Canvas({
         other.y + other.height > box.y;
       const inside = withGroups(
         fields,
-        items.filter(isInside).map(({ field }) => field.index)
+        onCanvas.filter(isInside).map(({ field }) => field.index)
       );
       select([...new Set([...drag.kept, ...inside])]);
       setDrag({ ...drag, end: point });
@@ -183,23 +195,26 @@ export default function Canvas({
     }
   };
 
-  const stopDrag = () => {
-    const drag = latestDrag.current;
-    if (drag?.stretch) resizeImage(drag);
-    if (drag?.type === 'move' && (drag.dx || drag.dy)) onMove(drag);
-    if (drag?.type === 'resize') onResized();
+  const finishDrag = (event) => {
+    const drag = dragOf(event);
+    if (!drag) return;
     setDrag(null);
+    if (drag.stretch) resizeImage(drag);
+    if (drag.type === 'move' && (drag.dx || drag.dy)) onMove(drag);
+  };
+  const cancelDrag = ({ pointerId }) => {
+    if (latestDrag.current?.pointer === pointerId) setDrag(null);
   };
 
   const resizeImage = async (drag) => {
-    const { index, stretch, by } = drag;
+    const { index, stretch, by, resize } = drag;
     setStretched({ index, stretch, piece: items[index].piece });
-    if (!(await onResize(drag, by))) setStretched(null);
+    if (!(await resize(by))) setStretched(null);
   };
 
   // An element was clicked twice: only it is selected, also in a group
   const editElement = (event) => {
-    const target = hit(items, pointOf(event), scale);
+    const target = hit(onCanvas, pointOf(event), scale);
     if (!target) return;
     flushSync(() => select([target.field.index])); // what is typed next must find the input
     onEdit(target.field);
@@ -276,8 +291,10 @@ export default function Canvas({
           onPointerDown={startDrag}
           onPointerMove={followPointer}
           onPointerLeave={() => onPoint(null)}
-          onPointerUp={stopDrag}
-          onPointerCancel={() => setDrag(null)}
+          onPointerUp={finishDrag}
+          onPointerCancel={cancelDrag}
+          onLostPointerCapture={(event) => event.target === event.currentTarget && cancelDrag(event)}
+          style={{ cursor: drag?.type === 'resize' ? CURSORS[drag.handle][rotation % 2] : undefined }}
           onDoubleClick={editElement}
           onDragOver={(event) => event.dataTransfer.types.includes(DRAG_TYPE) && event.preventDefault()}
           onDrop={drop}
@@ -323,15 +340,6 @@ export default function Canvas({
                       <span
                         key={handle}
                         data-handle={handle}
-                        onPointerDown={(event) => startDrag(event, handle)}
-                        onPointerMove={(event) => {
-                          event.stopPropagation(); // the canvas would do it again
-                          continueDrag(event);
-                        }}
-                        onPointerUp={(event) => {
-                          event.stopPropagation();
-                          stopDrag();
-                        }}
                         style={{ cursor: CURSORS[handle][rotation % 2] }}
                         className={`designer-handle ${HANDLES[handle]}`}
                       />

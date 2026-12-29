@@ -91,6 +91,24 @@ const tests = {
       fs.rmSync(target.fsPath, { force: true });
     }
   },
+
+  async 'a label that is not saved is named, and the others keep their numbers'({ extension }) {
+    const { showSaveDialog, showWarningMessage } = window;
+    const messages = [];
+    window.showSaveDialog = async () => inFolder('some.png');
+    window.showWarningMessage = async (message) => messages.push(message);
+    const label = (content) => `^XA^FO20,20${content}^FS^XZ`;
+    const content = label('^A0N,40^FDA') + label('^BEN,40^FDletters') + label('^A0N,40^FDC');
+    try {
+      await extension.saveImages(await workspace.openTextDocument({ language: 'zpl', content }));
+      const saved = [1, 2, 3].map((number) => fs.existsSync(inFolder(`some-${number}.png`).fsPath));
+      assert.deepEqual(saved, [true, false, true]);
+      assert.match(messages.join(), /^Saved 2 labels\. Label 2 is missing: /);
+    } finally {
+      Object.assign(window, { showSaveDialog, showWarningMessage });
+      for (const number of [1, 3]) fs.rmSync(inFolder(`some-${number}.png`).fsPath, { force: true });
+    }
+  },
 };
 
 exports.run = async () => {

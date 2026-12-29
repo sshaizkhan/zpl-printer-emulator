@@ -703,3 +703,58 @@ test('finds what does not fit in a stored format, and fills it in from a table',
     'Cy',
   ]);
 });
+
+test('starts with the first label that prints something, as drivers send others before it', async ({
+  open,
+  server,
+}) => {
+  const second = '^XA^PW400^LL300^FO20,20^A0N,30^FDone^FS^XZ';
+  const zpl = `^XA^LH0,0^CI0^XZ\n${second}\n`;
+  const page = await open(linkTo(zpl));
+  const designer = new Designer(page);
+  const shown = page.getByLabel('Label', { exact: true }).and(page.locator('select'));
+  await expect(designer.elements).toHaveText(['one']);
+  await expect(shown).toHaveValue('1');
+  // Print sends all labels, whichever is shown
+  await shown.selectOption('Label 1 of 2');
+  await expect(designer.elements).toHaveCount(0);
+  await button(page, 'Print').click();
+  await expect.poll(() => server.printer.labels.length).toBe(1);
+
+  await page
+    .getByLabel('ZPL file')
+    .setInputFiles(file('driver.prn', zpl.replace(/\^/g, '+').replace('+XA', '^CC++XA')));
+  await expect(designer.tabs).toHaveCount(2);
+  await expect(designer.elements).toHaveText(['one']);
+  await page.reload();
+  await view(page, 'Designer').click();
+  await expect(designer.elements).toHaveText(['one']);
+
+  await view(page, 'Labels').click();
+  await button(page, 'Design').click();
+  await expect(designer.tabs).toHaveCount(3);
+  await expect(designer.elements).toHaveText(['one']);
+
+  await page.getByLabel('ZPL file').setInputFiles(file('nothing.zpl', '^XA^LH0,0^XZ^XA^CI28^XZ'));
+  await expect(designer.tabs).toHaveCount(4);
+  await expect(button(page, 'Print')).toBeDisabled();
+});
+
+test('reads tables that Excel saves as Unicode text', async ({ design }) => {
+  const { page, variables } = await design(VARIABLE);
+  const text = 'name\tsize\r\nJosé €\t1\r\nŁódź\t2\r\n';
+  const little = Buffer.from(`\uFEFF${text}`, 'utf16le');
+  const big = Buffer.from(little).swap16();
+  for (const [name, bytes] of [
+    ['little.txt', little],
+    ['big.txt', big],
+    ['unmarked.txt', little.subarray(2)],
+    ['utf8.txt', Buffer.from(`\uFEFF${text}`)],
+  ]) {
+    await page.getByLabel('Table file').setInputFiles(file(name, bytes));
+    await expect(page.getByRole('dialog', { name }).getByRole('button', { name: 'Print 2 labels' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(variables.getByLabel('name')).toHaveValue('José €');
+    await expect(variables).toContainText('Row 1 of 2');
+  }
+});

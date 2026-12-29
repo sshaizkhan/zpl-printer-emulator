@@ -14,7 +14,7 @@ export function useItems({ printer, fields, size, values, delimiters, drawnFor }
     size,
     drawnFor
   );
-  return fields.map((field, i) => {
+  const items = fields.map((field, i) => {
     const { piece, dx, dy } = pieces[i];
     const error = piece?.error;
     const isDrawn = piece && !error;
@@ -33,4 +33,8 @@ export function useItems({ printer, fields, size, values, delimiters, drawnFor }
       hollow: thickness && !isFilled ? thickness : 0,
     };
   });
+  // A value is seen in the format that it is for
+  return items.map((item) =>
+    item.field.valueOf === null ? item : { ...item, box: items[item.field.valueOf].box, isEmpty: false }
+  );
 }

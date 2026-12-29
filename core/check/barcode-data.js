@@ -1,5 +1,5 @@
 /** Mistakes in the data of a barcode that a printer does not complain about. */
-const { RETAIL } = require('../retail-digits');
+const { RETAIL, checkDigit } = require('../retail-digits');
 
 // The last product number of a UPC-E, by the last digits of the manufacturer. Others start with 0.
 const PRODUCTS = [
@@ -7,11 +7,6 @@ const PRODUCTS = [
   [/00$/, '00099'],
   [/0$/, '00009'],
 ];
-
-function checkDigit(digits) {
-  const sum = [...digits].reverse().reduce((total, digit, i) => total + digit * (i % 2 ? 1 : 3), 0);
-  return String((10 - (sum % 10)) % 10);
-}
 
 // Why the printer makes the UPC-E of another product, or null
 function checkUpcE(digits) {
@@ -80,9 +75,13 @@ function checkBarcodeData(code, data, parameters) {
         ? null
         : warn('The data of a QR code must start with its error correction and mode, such as ^FDQA,');
     case 'BX':
-      return parameters[2] === '200'
-        ? null
-        : warn('Most scanners cannot read this old kind of Data Matrix. Set the quality to 200, such as ^BXN,8,200');
+      if (parameters[2] !== '200')
+        return warn(
+          'Most scanners cannot read this old kind of Data Matrix. Set the quality to 200, such as ^BXN,8,200'
+        );
+      return data.startsWith('_1') && !parameters[6]
+        ? warn('This prints the characters _1. For the FNC1 of GS1, name _ as the escape character: ^BXN,8,200,,,,_')
+        : null;
     default:
       return null;
   }
