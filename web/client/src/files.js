@@ -6,13 +6,19 @@ export function download(blob, name, extension) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Read a text. Excel saves CSV in the character set of Windows, and "Unicode Text" as UTF-16. */
-export async function readText(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  // Without a byte order mark, the first letter shows it
+// UTF-16, or null. Without a byte order mark, the first letter shows it
+function decodeUtf16(bytes) {
   const start = bytes.subarray(0, 2).join();
   if (start === '255,254' || /^[1-9]\d*,0$/.test(start)) return new TextDecoder('utf-16le').decode(bytes);
   if (start === '254,255' || /^0,[1-9]\d*$/.test(start)) return new TextDecoder('utf-16be').decode(bytes);
+  return null;
+}
+
+/** Read a text. Excel saves CSV in the character set of Windows, and "Unicode Text" as UTF-16. */
+export async function readText(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const unicode = decodeUtf16(bytes);
+  if (unicode !== null) return unicode;
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
@@ -32,6 +38,11 @@ const toHex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).toUpperCa
  */
 export async function readZpl(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // Windows PowerShell and Notepad can save it so. Binary images cannot be in such a file
+  const unicode = decodeUtf16(bytes);
+  if (unicode !== null) {
+    return { zpl: unicode, warning: 'is in UTF-16, but is saved and sent as UTF-8. A printer cannot read UTF-16.' };
+  }
   const characters = new TextDecoder('windows-1252').decode(bytes); // one for each byte
   const parts = []; // bytes of text, and texts
   let from = 0;

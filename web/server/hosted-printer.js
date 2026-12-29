@@ -250,6 +250,11 @@ class HostedPrinter extends EventEmitter {
     return this.virtual.draw(zpls, size);
   }
 
+  /** Write the coordinates that each ^FT leaves out, see VirtualPrinter. */
+  place(zpl, size) {
+    return this.virtual.place(zpl, size);
+  }
+
   /** text: part of a text on the label. barcode: the exact data of a barcode on it. */
   findLabels({ text, barcode }) {
     return this.labels.filter(

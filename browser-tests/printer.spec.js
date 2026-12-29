@@ -693,3 +693,29 @@ test('warns of UTF-8 that is printed as other characters', async ({ page, server
   await expect(page.getByText('"é" is printed as "├®". Put ^CI28 before it')).toBeVisible();
   await expect(thumbnails(page)).toHaveCount(1);
 });
+
+test('Send ZPL opens a file in UTF-16', async ({ page }) => {
+  await button(page, 'Send ZPL').click();
+  const zpl = '^XA^FO50,50^A0N,30^FDHello^FS^XZ';
+  const buffer = Buffer.from(`\ufeff${zpl}`, 'utf16le');
+  await page.getByLabel('Open file').setInputFiles({ name: 'a.zpl', mimeType: '', buffer });
+  await expect(page.getByLabel('ZPL', { exact: true })).toHaveValue(zpl);
+  await expect(notice(page, 'is in UTF-16')).toBeVisible();
+});
+
+test('diagnostics tell a label without a barcode from one that is not printed', async ({ page, server }) => {
+  await button(page, 'Diagnostics').click();
+  const events = page.getByRole('list', { name: 'Events' });
+  await server.printer.virtual.receive('^XA^FO50,50^BEN,100^FDabc^FS^XZ');
+  await expect(events.getByText('Not printed', { exact: true })).toHaveCount(1);
+  await server.printer.virtual.receive('^XA^FO50,50^A0N,40^FDHello^FS^FO50,200^BEN,100^FDabc^FS^XZ');
+  await expect(events.getByText('Printed without a barcode')).toHaveCount(1);
+  await expect(events.getByText('Not printed', { exact: true })).toHaveCount(1);
+});
+
+test('a printer whose port is taken tells why it is off', async ({ page, server }) => {
+  server.printer.virtual.stop();
+  server.printer.virtual.emit('server-error', new Error('listen EADDRINUSE: address already in use'));
+  await page.reload();
+  await expect(page.getByText('It could not be turned on: listen EADDRINUSE')).toBeVisible();
+});

@@ -265,15 +265,22 @@ function createApi(printers, { labelaryUrl, login }) {
   api.get('/profiles', (req, res) => res.json(profiles));
   api.get('/commands', (req, res) => res.json(describeCommands()));
 
-  // Used by the label designer: draws fields one by one
-  postJson('/draw', async (printer, { body }) => {
-    const { zpl, width, height } = body ?? {};
+  // Used by the label designer: draws fields one by one, and tells where a ^FT without coordinates is
+  const readSize = ({ width, height }) => {
     const isSize = (dots) => Number.isInteger(dots) && dots > 0 && dots <= MAX_DOTS;
+    if (!isSize(width) || !isSize(height)) throw new HttpError(400, `width and height must be 1 to ${MAX_DOTS} dots`);
+    return { width, height };
+  };
+  postJson('/draw', async (printer, { body }) => {
+    const { zpl, ...size } = body ?? {};
     if (!Array.isArray(zpl) || zpl.length > MAX_PIECES || !zpl.every((label) => typeof label === 'string')) {
       throw new HttpError(400, `zpl must be a list of up to ${MAX_PIECES} labels`);
     }
-    if (!isSize(width) || !isSize(height)) throw new HttpError(400, `width and height must be 1 to ${MAX_DOTS} dots`);
-    return { pieces: await printer.draw(zpl, { width, height }) };
+    return { pieces: await printer.draw(zpl, readSize(size)) };
+  });
+  postJson('/place', async (printer, { body }) => {
+    const zpl = requireText(body?.zpl, 'No ZPL data provided');
+    return { zpl: await printer.place(zpl, readSize(body)) };
   });
 
   route('get', '/labels', (printer, { query }) => printer.findLabels(takeOnly(query, 'text', 'barcode')));

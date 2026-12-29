@@ -519,6 +519,11 @@ test('the designer preview renders without printing', async () => {
 const print = (zpl) => api('POST', '/api/print', zpl, 'text/plain');
 
 test('the designer draws fields without printing them', async () => {
+  const place = (body) => api('POST', '/api/place', { width: 400, height: 300, ...body });
+  const open = '^XA^FO20,20^A0N,30^FDHello^FS^FT^A0N,30^FDWorld^FS^XZ';
+  assert.equal((await place({ zpl: open })).body.zpl, open.replace('^FT', '^FT83,43'));
+  assert.equal((await place({ zpl: open, width: 0 })).status, 400);
+  assert.equal((await place({})).status, 400);
   const draw = (body) => api('POST', '/api/draw', body);
   const size = { width: 812, height: 1218 };
   const { body } = await draw({ zpl: ['^XA^FO20,30^GB80,8,8^FS^XZ', '^XA^FO9,9^FD^FS^XZ'], ...size });

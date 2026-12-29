@@ -68,6 +68,7 @@ const api = {
   listCommands: () => describeCommands(),
   listFiles: (printerId) => printers.get(printerId).files,
   draw: (printerId, zpl, size) => printers.get(printerId).draw(zpl, size),
+  place: (printerId, zpl, size) => printers.get(printerId).place(zpl, size),
   renderPreview: (zpl, { density, width, height, unit }) => renderPreview(zpl, { density, width, height, unit }),
 };
 

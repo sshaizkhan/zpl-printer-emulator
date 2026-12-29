@@ -199,6 +199,12 @@
 - The check tells which characters of a text the emulator cannot print, such as Cyrillic ones in font 0. They were missing on the label without a word.
 - The check reads graphics and fonts in binary form (`~DYR:LOGO,B,G`) as the printer does. It had an error for each byte that looks like a command.
 - Barcodes with placeholders such as `{{ean}}` pass the check, also those that can only have digits. The GitHub Action failed.
+- Designer: a text that goes on after the last one (`^FT` without a position) is shown where it is printed, and moved from there. It was in the corner.
+- Designer: what comes after a recalled format (`^XF`) is shown with the settings of the format, as it is printed.
+- Designer: storing a label as a format keeps the font and size of all labels after it, also when another format comes between.
+- Designer: a new number of a format field (`^FN`) counts when it is typed completely. After the first digit, the field could take the value of another one.
+- Send ZPL and the designer open files in UTF-16, which Windows PowerShell and Notepad can save.
+- Diagnostics no longer show "Not printed" for a label that was printed without one barcode.
 - The GitHub Action and the GitLab template only warn about a format (`^XF`) that is stored in another file, as [their guide](docs/github-action.md) says.
 
 ## 6.16.0

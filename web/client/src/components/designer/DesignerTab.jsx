@@ -42,6 +42,7 @@ import TableDialog from './TableDialog';
 import { fromTemplate, TEMPLATES } from './templates';
 import TooLarge from './TooLarge';
 import { useItems } from './useItems';
+import { usePlaces } from './usePlaces';
 import VariablesPanel from './VariablesPanel';
 import ZplPane from './ZplPane';
 
@@ -111,10 +112,10 @@ export default function DesignerTab() {
   const labelNumber = Math.max(Math.min(design.labelNumber, labels.length - 1), 0);
   // Without a label, there is an empty one as soon as something is added or set
   const base = labels.length ? zpl : zpl + EMPTY_LABEL;
-  const label = labels[labelNumber] ?? parse(base, { density })[0];
-  const { fields } = label;
+  const label = useMemo(() => labels[labelNumber] ?? parse(base, { density })[0], [labels, labelNumber, base, density]);
   const allFields = labels.flatMap((each) => each.fields); // a value of ^FN counts for its number on every label
   const size = { width: label.width ?? paper.width, height: label.length ?? paper.height };
+  const fields = usePlaces({ printer, zpl: base, label, labelNumber, density, size, values, delimiters });
   const variables = variablesOf(zpl, delimiters);
   const copies = parseInt(parametersOf(label.tokens, 'PQ')[0], 10) || 1;
   const fillable = [...variables.map((name) => ({ name, label: name })), ...slotsOf(labels)];

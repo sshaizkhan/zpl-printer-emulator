@@ -5,7 +5,7 @@ const { realClock } = require('./clock');
 const { ZplCommands } = require('./commands');
 const { CopyPrinter } = require('./copy-printer');
 const { Dispatcher } = require('./dispatcher');
-const { drawPiece } = require('./pieces');
+const { completePlaces, drawPiece } = require('./pieces');
 const { PrintEngine } = require('./print-engine');
 const { render: renderHere } = require('./render');
 const { Scenario } = require('./scenario');
@@ -417,6 +417,11 @@ class VirtualPrinter extends EventEmitter {
       pieces.push(await drawPiece(zpl, { storage, density: configs.density, width, height }));
     }
     return pieces;
+  }
+
+  /** Write the coordinates that each ^FT of a label leaves out, because its field goes on after the last one. */
+  place(zpl, { width, height }) {
+    return completePlaces(zpl, { storage: this.storage, density: this.configs.density, width, height });
   }
 
   // Call after changing configs: handles delayed data that is now due, and prints the waiting

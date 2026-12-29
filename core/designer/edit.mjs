@@ -24,6 +24,13 @@ const DATA = /^(?:F[DV]|SN)$/;
 const BARCODE = /^B[^Y]$/;
 const LENGTHS = /^(?:PW|LL)$/;
 
+// The commands in changed ZPL of a field, with what the formats that it recalls set
+const tokensIn = (text, field) =>
+  tokenize(text).map((token) => {
+    const recall = token.code === 'XF' && field.tokens.find((other) => other.sets && other.text === token.text);
+    return recall ? { ...token, sets: recall.sets } : token;
+  });
+
 const apply = (zpl, edits) => replaceWithOffsets(zpl, edits).text;
 
 // The ZPL of a field with such edits
@@ -113,7 +120,7 @@ function replaceFields(zpl, changes) {
   let now = changes[0].field.settingsBefore;
   const edits = changes.map(({ field, text }, i) => {
     const { start, end } = field;
-    const after = followAll(now, tokenize(text));
+    const after = followAll(now, tokensIn(text, field));
     const relied = findRelied(labels, after, end, changes[i + 1]?.field.start);
     now = relied.settings;
     const restored = transition(after, field.settings, relied.codes);
@@ -229,12 +236,12 @@ function neededBy(field) {
 const endOf = (field) => (field && field.tokens.at(-1).code !== 'FS' ? '^FS' : '');
 const withEnd = (text) => `${text}${/\^FS\s*$/i.test(text) ? '' : '^FS'}`;
 
-// Put ZPL of fields where settings count, each with those that it needs: [{ text, settings, codes }]
+// Put ZPL of fields where settings count, each with those that it needs: [{ field, text, settings, codes }]
 function place(settings, parts) {
   let now = settings;
   const texts = parts.map((part) => {
     const text = transition(now, part.settings, part.codes) + part.text;
-    now = followAll(now, tokenize(text));
+    now = followAll(now, tokensIn(text, part.field));
     return text;
   });
   return { texts, settings: now };
@@ -253,7 +260,7 @@ export function addField(zpl, label, commands, { x, y }) {
   const [left, top] = [x, y].map((value, i) => Math.max(value - label.settings.LH[i], 0));
   const justified = label.settings.FW[1] === '0' ? '' : ',0'; // else it would end where it is put
   const text = `^FO${left},${top}${justified}${commands}`;
-  return addAtEnd(zpl, label, [{ text, settings: afterLabel(label.settings), codes: ['MU'] }]);
+  return addAtEnd(zpl, label, [{ field: label, text, settings: afterLabel(label.settings), codes: ['MU'] }]);
 }
 
 /**
@@ -287,7 +294,7 @@ export function copyField(field) {
 function partOf(zpl, field, target) {
   const edits = Array.from(withOwnFont(field, target), ([token, text]) => ({ ...token, text }));
   const text = withEnd(applyInside(zpl, field, edits));
-  return { text, settings: field.settingsBefore, codes: neededElsewhere(field) };
+  return { field, text, settings: field.settingsBefore, codes: neededElsewhere(field) };
 }
 
 /** Add copies of fields at the end of a label, moved by dx and dy dots. */
@@ -461,6 +468,20 @@ export function setSlot(zpl, field, changes) {
 }
 
 /**
+ * The edits that put back what the labels after this one rely on, when other settings (now) count after it. A stored format
+ * keeps its settings to itself, so the label after it needs them too.
+ */
+function restoreAfter(labels, label, now) {
+  const later = labels.filter(({ start }) => start > label.start);
+  const last = later.findIndex(({ isStored }) => !isStored);
+  return later.slice(0, last < 0 ? later.length : last + 1).map((next) => {
+    const { codes } = findRelied(next.isStored ? [next] : labels, now, next.start);
+    const start = next.start + 3; // after ^XA
+    return { start, end: start, text: transition(now, next.settingsBefore, codes) };
+  });
+}
+
+/**
  * Store a label on the printer instead of printing it, or print it when path is null. What it sets does not count for the
  * labels after it while it is stored, so the next one gets what it relies on.
  */
@@ -474,14 +495,8 @@ export function setFormat(zpl, label, path) {
     ? [{ start: token.start, end: token.end + rest.length, text: '' }]
     : [{ start: at, end: at, text: `\n^DF${path}^FS` }];
   const labels = parse(zpl, { density: label.settings.density });
-  const next = labels.find(({ start }) => start > label.start);
-  if (next) {
-    const now = token ? afterLabel(label.settings) : label.settingsBefore;
-    const { codes } = findRelied(labels, now, next.start);
-    const start = next.start + 3;
-    edits.push({ start, end: start, text: transition(now, next.settingsBefore, codes) });
-  }
-  return apply(zpl, edits);
+  const now = token ? afterLabel(label.settings) : label.settingsBefore;
+  return apply(zpl, [...edits, ...restoreAfter(labels, label, now)]);
 }
 
 /** Make another kind of barcode of a field. Its data is replaced if the new one cannot be expected to hold it. */

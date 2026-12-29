@@ -199,7 +199,9 @@ function Property({ property, value, onChange, density, variables, fonts }) {
         />
       )}
       {type === 'text' && <DraftInput value={value} onChange={onChange} />}
-      {type === 'number' && <DraftInput type="number" min={min} max={max} value={value} onChange={changeNumber} />}
+      {type === 'number' && (
+        <DraftInput type="number" min={min} max={max} value={value} onChange={changeNumber} waits={waits} />
+      )}
     </Field>
   );
 }

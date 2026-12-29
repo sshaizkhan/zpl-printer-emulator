@@ -66,7 +66,11 @@ const EVENTS = {
     title: `Cancelled ${copies === 1 ? '1 copy' : `${copies} copies`}`,
     details: active && 'The one that is on its way out is still printed',
   }),
-  error: ({ message }) => ({ title: 'Not printed', details: message, level: 'bad' }),
+  error: ({ message, isPrinted }) => ({
+    title: isPrinted ? 'Printed without a barcode' : 'Not printed',
+    details: message,
+    level: 'bad',
+  }),
   'not-saved': ({ label, message }) => ({ title: `Label ${label} not saved`, details: message, level: 'bad' }),
   status: ({ waiting, heldBy, labelsLeft }) => {
     const left = labelsLeft === undefined ? '' : `${labelsLeft} left on the roll`;

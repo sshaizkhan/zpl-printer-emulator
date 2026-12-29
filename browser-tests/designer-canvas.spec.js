@@ -788,3 +788,12 @@ for (const width of [390, 1024, 1200]) {
     await expect(designer.variables.getByLabel('name')).toHaveValue('Alex');
   });
 }
+
+test('moves a field that goes on after the last text from where it is printed', async ({ design }) => {
+  const designer = await design('^FO20,20^A0N,30^FDHello^FS\n^FT^A0N,30^FDWorld^FS');
+  await designer.drawn(2);
+  await designer.select(1);
+  await expect(designer.property('X')).toHaveValue('10.4'); // mm
+  await designer.page.keyboard.press('ArrowRight');
+  await designer.expectZpl('^FT84,43^A0N,30^FDWorld^FS');
+});

@@ -71,3 +71,7 @@ export const listFiles = (printerId) => request('GET', `${printerPath(printerId)
 /** Draw labels with one field each, see core/pieces.js. width and height are the size of the label in dots. */
 export const draw = async (printerId, zpl, { width, height }) =>
   (await request('POST', `${printerPath(printerId)}/draw`, { zpl, width, height })).pieces;
+
+/** A label with the coordinates that each ^FT leaves out. width and height are its size in dots. */
+export const place = async (printerId, zpl, { width, height }) =>
+  (await request('POST', `${printerPath(printerId)}/place`, { zpl, width, height })).zpl;

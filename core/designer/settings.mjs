@@ -66,8 +66,9 @@ const WHOLE = {
   },
 };
 
-/** The settings after a command. What it leaves out stays as it was. */
-export function follow(settings, { code, parameters }) {
+/** The settings after a command. What it leaves out stays as it was. sets are the commands of a format that it recalls. */
+export function follow(settings, { code, parameters, sets }) {
+  if (sets) return followAll(settings, sets);
   const values = parameters.split(',').map((value) => value.trim().toUpperCase());
   if (code === 'CW') return values[0] && values[1] ? { ...settings, [`CW${values[0]}`]: [values[1]] } : settings;
   if (!Object.hasOwn(settings, code)) return settings;

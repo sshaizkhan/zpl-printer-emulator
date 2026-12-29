@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import * as edit from '../designer/edit.mjs';
-import { parametersOf, parse } from '../designer/parse.mjs';
+import { hasOpenPlaces, parametersOf, parse, withPlaces } from '../designer/parse.mjs';
 import { propertiesOf, resizeField } from '../designer/properties.mjs';
 import { previewOfLabel } from '../designer/slots.mjs';
 
@@ -193,6 +193,67 @@ test('a label has the size of the one before it, also after that has changed', (
     [400, null],
     [null, null],
   ]);
+});
+
+test('a label that becomes a format leaves its settings to all labels that rely on them', async () => {
+  const format = '^XA^DFR:G.ZPL^FS^FO5,5^FDthree^FS^XZ';
+  for (const between of ['', format, format + format.replace('G.', 'H.')]) {
+    const zpl = `^XA^CF0,60^FO20,20^FDone^FS^XZ${between}^XA^FO20,20^FDtwo^FS^XZ`;
+    const stored = edit.setFormat(zpl, parse(zpl)[0], 'R:F.ZPL');
+    assert.deepEqual((await widths(stored)).slice(1), (await widths(zpl)).slice(1), stored);
+    assert.deepEqual(await widths(edit.setFormat(stored, parse(stored)[0], null)), await widths(zpl));
+  }
+});
+
+test('a field after a recalled format has the settings of the format', async () => {
+  const format = '^XA^DFR:F.ZPL^FS^CF0,60^LH60,60^FWR^BY4^FO0,0^FN1^FS^XZ';
+  const nested = '^XA^DFR:N.ZPL^FS^XFR:F.ZPL^FS^XZ';
+  for (const [stored, name] of [
+    [format, 'F'],
+    [format + nested, 'N'],
+  ]) {
+    const zpl = `${stored}^XA^XFR:${name}.ZPL^FS^FO0,100^FDabc^FS^FO0,200${CODE}^XZ^XA^FO9,9^FDnext^FS^XZ`;
+    const on = new VirtualPrinter({ ...defaults, width: '4', height: '3', unit: '1' });
+    const images = [];
+    on.on('label', ({ image }) => images.push(PNG.sync.read(image)));
+    await on.receive(zpl);
+    for (const [i, label] of parse(zpl).slice(-2).entries()) {
+      for (const field of label.fields.filter(({ kind }) => kind !== 'other')) {
+        const piece = await draw(field.zpl);
+        const isDark = (x, y) => images[i].data[(y * images[i].width + x) * 4] < 128;
+        const row = Math.ceil(piece.width / 8);
+        const bits = Buffer.from(piece.bits, 'base64');
+        for (let y = 0; y < piece.height; y++)
+          for (let x = 0; x < piece.width; x++) {
+            if ((bits[y * row + (x >> 3)] >> (7 - (x & 7))) & 1) assert.ok(isDark(piece.x + x, piece.y + y), field.zpl);
+          }
+      }
+    }
+  }
+  // Changes do not repeat what the format sets
+  const zpl = `${format}^XA^XFR:F.ZPL^FS^FO0,100^FDabc^FS^FO0,200^FDdef^FS^XZ`;
+  const [, { fields }] = parse(zpl);
+  assert.equal(edit.removeFields(zpl, fields, [fields[1]]), zpl.replace('^FO0,100^FDabc^FS', ''));
+});
+
+test('a field that goes on after the last text is shown and moved where it is printed', async () => {
+  const hello = '^FO20,20^A0N,30^FDHello^FS';
+  for (const [zpl, moved] of [
+    [`^XA${hello}^FT^A0N,30^FDWorld^FS^XZ`, `^XA${hello}^FT84,43^A0N,30^FDWorld^FS^XZ`],
+    [`^XA^LH50,50${hello}^FT,60^A0N,30^FDWorld^FS^XZ`, `^XA^LH50,50${hello}^FT84,60^A0N,30^FDWorld^FS^XZ`],
+    ['^XA^MUM^FO5,5^A0N,5^FDHello^FS^FT^A0N,5^FDWorld^FS^XZ', /\^FT15\.5,8\.875\^A0N,5\^FDWorld/],
+  ]) {
+    const [label] = parse(zpl);
+    assert.ok(hasOpenPlaces(label));
+    const fields = withPlaces(label, parse(await printer.place(zpl, PAPER)).at(-1));
+    const [first, second, all] = [await draw(fields[0].zpl), await draw(fields[1].zpl), await draw(zpl)];
+    assert.ok(second.x > first.x + first.width);
+    assert.equal(second.x + second.width, all.x + all.width, zpl);
+    const result = edit.moveFields(zpl, [{ field: fields[1], dx: 1, dy: 0 }]);
+    if (typeof moved === 'string') assert.equal(result, moved);
+    else assert.match(result, moved);
+  }
+  assert.equal(hasOpenPlaces(parse(`^XA${hello}^FT9,9^FDa^FS^XZ`)[0]), false);
 });
 
 /* Random designs, and every kind of change to them */

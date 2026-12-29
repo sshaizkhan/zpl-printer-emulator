@@ -33,3 +33,4 @@ export const renderPreview = remote('renderPreview');
 export const listCommands = remote('listCommands');
 export const listFiles = remote('listFiles');
 export const draw = remote('draw');
+export const place = remote('place');

@@ -143,6 +143,7 @@ const SLOT_NUMBER = {
   type: 'number',
   min: 0,
   max: 9999,
+  waits: true, // its first digits can be the number of another field
   get: ({ slot }) => slot.number,
   set: (zpl, field, value) => edit.setSlot(zpl, field, { number: value }),
 };
@@ -487,7 +488,7 @@ const givenProperties = ({ given }) =>
  * - set(zpl, field, value, { fields, width, prompt, content, delimiters }) returns the new ZPL, or a promise of it for
  *   an image.
  *   width is that of the drawn field. prompt and content are the new name or text of a field when slot is changed.
- * - waits: whether it takes so long that it should wait until the whole value is typed
+ * - waits: whether only the whole value counts, and not each key
  */
 export function propertiesOf(field) {
   if (isRecall(field)) return givenProperties(field);
