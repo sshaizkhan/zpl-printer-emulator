@@ -183,6 +183,8 @@
 - A `^FT` without `x` or `y` goes on after the last field, also after a barcode or a field with `^FO`. `fields` and the check have the position where it is printed.
 - A field without a position is at the `^LH` also after other fields. It was in the corner of the label.
 - `^FM` places a PDF417 or MicroPDF417, with [its first position](README.md#limitations).
+- A QR code (`^BQ`) keeps every `|` in its data. They were left out, so `WIFI:S:My|Net;;` was read as another network. Such a code can be a little larger than on a printer when most of its data is digits or capital letters.
+- Designer: values of variables, tables and format fields with a `>` are printed as they are in Code 128, those with a `\` in a text box, and those with a `<` in a `^TB`. `A>B` was read as `A`, and `AC\DC` was printed as `ACDC`. A text keeps its backslashes when it is put into a text box.
 
 ## 6.16.0
 

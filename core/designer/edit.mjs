@@ -1,7 +1,7 @@
 /** Changes to the ZPL of a design. All return the new ZPL, and leave the rest of it as it was. */
 import { CONTENT } from '../tokens.js';
 import { BARCODES, isTurnable } from './barcodes.mjs';
-import { joinLines, newLines, QR_PREFIX, rewriteData, writeData } from './data.mjs';
+import { joinLines, QR_PREFIX, readData, rewriteData, writeData } from './data.mjs';
 import {
   barcodeOf,
   charactersOf,
@@ -390,15 +390,43 @@ export function setCorrection(zpl, field, level) {
   return replaceCommand(zpl, data, `${data.name}${level}${mode}${data.parameters.slice(prefix.length)}`);
 }
 
+const readField = (field, data) =>
+  readData(data, {
+    hex: field.tokens.findLast(({ code }) => code === 'FH'),
+    delimiters: DELIMITERS,
+    ...encodingOf(field),
+  });
+
+// Data for a ^FB, where \\ starts a code
+const intoBlock = (field, data) =>
+  readField(field, data)
+    .map(({ text, written }) => (text === '\\' ? written + written : written))
+    .join('')
+    .replace(/ \n/g, '\\&');
+
+// Data of a ^FB without its codes, see readCodes() in text-block.js
+function outOfBlock(field, data) {
+  const characters = readField(field, data);
+  let result = '';
+  for (let i = 0; i < characters.length; i++) {
+    const { text, written } = characters[i];
+    if (text !== '\\') result += written;
+    else {
+      const next = characters[++i];
+      result += { '&': ' \n', '-': '' }[next?.text] ?? next?.written ?? '';
+    }
+  }
+  return result;
+}
+
 /**
  * Put a text into a box, with its ^FB, or take it out with null. Outside of one, a new line is written as a space and a
  * line break. Printers leave out the line break, and the next box starts a new line there again.
  */
 export function setBlock(zpl, field, command) {
-  const hex = field.tokens.findLast(({ code }) => code === 'FH');
-  const [from, to] = command ? [/ \n/g, '\\&'] : [newLines(hex), ' \n'];
   const data = dataToken(field);
-  const edits = data ? [{ ...data, text: data.text.replace(from, to) }] : [];
+  const change = command ? intoBlock : outOfBlock;
+  const edits = data ? [{ ...data, text: data.name + change(field, data.parameters) }] : [];
   const { start } = mainToken(field);
   if (command) edits.push({ start, end: start, text: command });
   else for (const token of field.tokens.filter(({ code }) => code === 'FB')) edits.push({ ...token, text: '' });

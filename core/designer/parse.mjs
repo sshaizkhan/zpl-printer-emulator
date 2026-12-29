@@ -96,6 +96,24 @@ export function lineBreakOf(tokens) {
   return isBlock(tokens) ? '\\&' : ' ';
 }
 
+const CODE_128_START = /^>[9:;]/;
+
+/**
+ * A value as the data of a field, so that it is printed as it is: > starts a code in Code 128, \\ does in ^FB, and < in
+ * ^TB. In the modes A and U of Code 128, that is only so in data with a start code.
+ */
+export function escapeValue(tokens, value) {
+  const barcode = tokens.findLast(({ code }) => BARCODE.test(code));
+  if (barcode?.code === 'BC') {
+    const data = tokens.findLast(({ code }) => DATA.test(code))?.parameters ?? '';
+    const isPlain = /^[AU]/i.test(parametersOf([barcode], 'BC')[5] ?? '') && !CODE_128_START.test(data.trimStart());
+    return isPlain ? value : value.replaceAll('>', '>0');
+  }
+  if (barcode) return value;
+  if (tokens.some(({ code }) => code === 'FB')) return value.replaceAll('\\', '\\\\');
+  return tokens.some(({ code }) => code === 'TB') ? value.replaceAll('<', '<<>') : value;
+}
+
 /** How the codes of a field are read: the number of its ^CI, and whether they are UTF-8, as the bytes of a barcode are. */
 export function encodingOf({ tokens, settings }) {
   const charset = parseInt(settings.CI[0]) || 0;
@@ -395,13 +413,14 @@ export const fillText = (text, values, delimiters = DELIMITERS) =>
 
 /**
  * ZPL with the values of its variables, as { text, toOriginal }. Each value is printed as it is: what would start a
- * command is written with ^FH. The names of variables without a value are printed.
+ * command is written with ^FH, and see escapeValue(). The names of variables without a value are printed.
  */
 export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
   const found = Array.from(zpl.matchAll(placeholders(delimiters)), ({ 0: variable, 1: name, index }) => ({
     start: index,
     end: index + variable.length,
     text: Object.hasOwn(values, name) ? values[name] : variable,
+    hasValue: Object.hasOwn(values, name),
   }));
   if (!found.length) return replaceWithOffsets(zpl, []);
   const edits = [];
@@ -411,17 +430,22 @@ export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
     for (const token of tokens) {
       const first = next;
       while (next < found.length && found[next].start < token.end) next++;
-      if (next > first) edits.push(...fillToken(token, found.slice(first, next), hex, lineBreakOf(tokens)));
+      if (next > first) edits.push(...fillToken(token, found.slice(first, next), hex, tokens));
     }
   }
   return replaceWithOffsets(zpl, edits);
 }
 
-// The edits that put texts into a command: [{ start, end, text }]
-function fillToken(token, found, hex, lineBreak) {
-  const variables = found.map((variable) => ({ ...variable, text: breakLines(variable.text, lineBreak) }));
+// The edits that put texts into a command of a field with these tokens: [{ start, end, text }]
+function fillToken(token, found, hex, tokens) {
+  const lineBreak = lineBreakOf(tokens);
+  const isData = DATA.test(token.code);
+  const variables = found.map(({ hasValue, ...variable }) => {
+    const text = hasValue && isData ? escapeValue(tokens, variable.text) : variable.text;
+    return { ...variable, text: breakLines(text, lineBreak) };
+  });
   const edit = (write) => variables.map((variable) => ({ ...variable, text: write(variable.text) }));
-  if (!DATA.test(token.code)) return edit((text) => text.replace(/[\^~]/g, ' '));
+  if (!isData) return edit((text) => text.replace(/[\^~]/g, ' '));
   const write = (ownHex) => edit((text) => writeData(text, { hex: ownHex, code: token.code, lineBreak }).data);
   if (hex || !variables.some(({ text }) => needsHex(text, token.code))) return write(hex);
   // With a ^FH, the underlines that are there would start codes too

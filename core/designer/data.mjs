@@ -75,9 +75,6 @@ const encode = (text, mark, special) =>
 /** Whether a text can only be printed with ^FH. code: the command that has it. */
 export const needsHex = (text, code) => (code === 'SN' ? ENDS_COUNTER : COMMANDS).test(text);
 
-/** Finds \\& in data, whose backslash can be a code of ^FH. */
-export const newLines = (hex) => new RegExp(`(?:\\\\${hex ? `|${escape(markOf(hex))}5C` : ''})&`, 'gi');
-
 /** A text with the line breaks of a field, see lineBreakOf(). */
 export const breakLines = (text, lineBreak) => text.replace(/\r\n?|\n/g, () => lineBreak);
 

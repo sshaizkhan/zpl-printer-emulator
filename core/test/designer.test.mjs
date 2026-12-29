@@ -44,7 +44,7 @@ import {
 import { describeLabelSize, labelSizeDots } from '../label-size.mjs';
 
 const require = createRequire(import.meta.url);
-const { VirtualPrinter, defaults, readLabel } = require('../index.js');
+const { VirtualPrinter, defaults, readLabel, render } = require('../index.js');
 const { fields: fieldsIn } = require('../fields.js');
 const { tokenize: tokenizeForCheck } = require('../check/tokens.js');
 
@@ -755,6 +755,54 @@ test('values of variables are printed as they are', async () => {
   for (const part of ['^FO1', '^FO9', 'end']) assert.equal(toOriginal(text.indexOf(part)), zpl.indexOf(part), part);
 });
 
+test('values with characters that start codes in a barcode or text box are printed as they are', async () => {
+  const scan = async (zpl) => (await readLabel(await render(zpl, defaults), [])).barcodes.map(({ data }) => data);
+  for (const [commands, value, printed = value] of [
+    ['^BY2^BCN,60^FD{{v}}^FS', 'A>B'],
+    ['^BY2^BCN,60^FD{{v}}^FS', 'X>5Y'],
+    ['^BY2^BCN,60^FD{{v}}^FS', '>;12'],
+    ['^BY2^BCN,60^FD>:N{{v}}^FS', '1>8^2', 'N1>8^2'], // the codes of the ZPL itself still count
+    ['^BY2^BCN,60,,,,A^FD{{v}}^FS', 'A>5B'], // here > is a character
+    ['^BY2^BCN,60,,,,A^FD>:{{v}}^FS', 'A>5B'],
+    ['^BY2^BAN,60^FD{{v}}^FS', 'A>B'],
+    ['^BXN,6,200^FD{{v}}^FS', 'A>B\\C'],
+  ]) {
+    const zpl = `^XA^FO20,20${commands}^XZ`;
+    assert.deepEqual(await scan(fillIn(zpl, { v: value })), [printed], `${commands} ${value}`);
+    assert.deepEqual(dataIn(fillIn(zpl, { v: value })), [printed], commands);
+  }
+  for (const value of ['AC\\DC', '\\\\srv\\temp', 'R\\&D', 'a\\-b', 'a<b>c', '<<>']) {
+    for (const block of ['^FB500,3', '^TBN,500,90', '^FH\\^FB500,3', '']) {
+      if (block.startsWith('^TB') && value.includes('\\&')) continue; // it has no code for these characters
+      const field = `^FO20,20^A0N,30${block}^FD{{v}}^FS`;
+      assert.deepEqual(dataIn(fillIn(`^XA${field}^XZ`, { v: value })), [value], `${block} ${value}`);
+    }
+  }
+  const lines = { v: 'a\\b\nc' };
+  assert.equal(fillIn('^FB90,2^FD{{v}} \\& {{w}}^FS', lines), '^FB90,2^FDa\\\\b\\&c \\& {{w}}^FS');
+  const angles = { open: '<', close: '>' };
+  assert.equal(fillIn('^BCN,60^FD<a><b>^FS', { a: '1>' }, angles), '^BCN,60^FD1>0<b>^FS');
+});
+
+test('a stored format gets values that its barcodes and text boxes print as they are', async () => {
+  const own = new VirtualPrinter({ ...defaults });
+  const labels = [];
+  own.on('label', (label) => labels.push(label));
+  // The text with the number of the barcode gets the same data
+  const zpl = '^XA^DFR:V.ZPL^FS^FO20,300^A0N,30^FN1^FS^FO20,20^BY2^BCN,60^FN1^FS^FO20,200^A0N,30^FB500,2^FN2^FS^XZ';
+  const values = { '^FN1': 'A>B', '^FN2': 'C:\\temp' };
+  await own.receive(printable(zpl, [values]));
+  assert.deepEqual((await readLabel(labels[0].image, [])).barcodes[0].data, 'A>B');
+  assert.deepEqual(dataIn(labels[0].zpl).slice(1), ['A>B', 'C:\\temp']);
+  const { fields } = parse(zpl)[0];
+  assert.match(previewOf(fields[0], values), /\^FDA>B\^FS/);
+  assert.match(previewOf(fields[1], values), /\^FDA>0B\^FS/);
+
+  // Data in the ZPL itself can have codes
+  const [, second] = fieldsOf('^XA^FO9,9^FN1^FD>;12^FS^FO9,90^BCN,60^FN1^FS^XZ');
+  assert.match(previewOf(second, {}), /\^FD>;12\^FS/);
+});
+
 test('a field with ^FE is drawn with the data of the fields before it', async () => {
   const zpl = '^XA^FO9,9^FN1^FDab^FS^FO9,50^FN2^FH^FDX_5E^FS^FE#^FO50,150^BY2^BCN,60^FD#1#-#2#^FS^FO9,90^FD#1#^FS^XZ';
   const pieces = await printer.draw(
@@ -965,6 +1013,23 @@ test('a text without its box has no \\\\&, and a new box finds the lines again',
     assert.equal(edit.readContent(fieldsOf(on)[0]), edit.readContent(field));
     assert.deepEqual(await printer.check(off), []);
   }
+});
+
+test('a text keeps its backslashes with and without its box', async () => {
+  for (const [commands, boxed] of [
+    ['^FDC:\\temp^FS', '^FDC:\\\\temp^FS'],
+    ['^FDone\\two \\ three^FS', '^FDone\\\\two \\\\ three^FS'],
+    ['^FH^FDC:_5Ctemp^FS', '^FDC:_5C_5Ctemp^FS'],
+  ]) {
+    const [zpl, field] = only(`^FO20,20^A0N,30${commands}`);
+    const on = property(field, 'block').set(zpl, field, true, { width: 500 });
+    assert.ok(on.includes(boxed), on);
+    assert.deepEqual(dataIn(on), dataIn(zpl));
+    assert.equal((await print(on)).width, (await print(zpl)).width);
+    assert.equal(property(field, 'block').set(on, fieldsOf(on)[0], false), zpl);
+  }
+  // Codes that only a box has go with it
+  assert.equal(change('^FO9,9^FB90,2^FDa\\-b\\xc\\^FS', 'block', false), '^FO9,9^FDabxc^FS');
 });
 
 test('the error correction of a QR code changes nothing else', () => {
