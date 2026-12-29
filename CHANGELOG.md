@@ -196,6 +196,10 @@
 - Names that `/api/roll`, `labels/wait` and the other requests do not know are refused, such as `?txt=Order`. They were ignored, and a test found any label.
 - A Set-Get-Do command can arrive in pieces also after a command with parameters, such as `~SD15`.
 - Headless mode no longer writes `PRINTING RESUMED` for each label on a roll.
+- The check tells which characters of a text the emulator cannot print, such as Cyrillic ones in font 0. They were missing on the label without a word.
+- The check reads graphics and fonts in binary form (`~DYR:LOGO,B,G`) as the printer does. It had an error for each byte that looks like a command.
+- Barcodes with placeholders such as `{{ean}}` pass the check, also those that can only have digits. The GitHub Action failed.
+- The GitHub Action and the GitLab template only warn about a format (`^XF`) that is stored in another file, as [their guide](docs/github-action.md) says.
 
 ## 6.16.0
 

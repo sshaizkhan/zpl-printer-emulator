@@ -356,10 +356,10 @@ class VirtualPrinter extends EventEmitter {
   }
 
   /** Find mistakes in ZPL without printing it, see check(). It can recall what the printer has stored. */
-  check(zpl) {
+  check(zpl, { isAlone = false } = {}) {
     const { media, prefixes } = this.commands;
     const { configs, storage } = this;
-    return check(zpl, { configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
+    return check(zpl, { isAlone, configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
   }
 
   /** A new roll of paper. null is an endless one, and no number the same as before. left: for one that was used. */

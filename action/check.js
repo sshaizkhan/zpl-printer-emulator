@@ -38,7 +38,7 @@ async function checkFiles(folder, patterns, paper) {
   for (const file of files) {
     // Each file gets a new printer, without what other files have stored or set
     const printer = new VirtualPrinter({ ...defaults, ...paper });
-    const found = await printer.check(fs.readFileSync(path.join(folder, file), 'utf8'));
+    const found = await printer.check(fs.readFileSync(path.join(folder, file)), { isAlone: true });
     problems.push(...found.map((problem) => ({ file, ...problem })));
   }
   return { files, problems };

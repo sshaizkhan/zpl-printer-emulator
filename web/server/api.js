@@ -257,7 +257,7 @@ function createApi(printers, { labelaryUrl, login }) {
   });
 
   route('post', '/check', async (printer, { body, query }) => ({
-    problems: await printer.check(requireZpl(body).toString(), escapesOf(query)),
+    problems: await printer.check(requireZpl(body), escapesOf(query)),
   }));
 
   route('get', '/files', (printer) => printer.files);

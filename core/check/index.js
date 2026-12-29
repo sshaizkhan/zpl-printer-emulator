@@ -1,12 +1,14 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
 const { serialCharacters } = require('../copies');
 const { findMisread, readCharset } = require('../character-sets');
-const { decodeHex } = require('../hex');
+const { UTF_8, decodeHex } = require('../hex');
 const { addDefaults } = require('../label-defaults');
+const { hasBinary } = require('../prefixes');
 const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
+const { findMissing } = require('./characters');
 const { COMMANDS, describeCommands, NUMBER, PARAMETERS, isKnown } = require('./commands');
-const { checkLayout } = require('./layout');
+const { PLACEHOLDER, checkLayout } = require('./layout');
 const { groupFields, tokenize } = require('./tokens');
 
 const MAX_PROBLEMS = 100;
@@ -14,14 +16,17 @@ const SEVERITIES = { error: 'error', warning: 'warning', info: 'note' }; // the 
 const PRINTS = /^(?:F[DV]|SN|G[BCDEFS]|XG|XF|IM|IL)$/;
 const RECALLS = /^(?:XG|XF|IM|IL)$/;
 const BUILT_IN_FONTS = /^[0A-HP-V]$/;
+const NO_FORMAT = /^The format .* is not stored/;
 const WITHOUT_PARAMETERS = /^(?:XA|XZ|FS|FR)$/;
 const SGD = /! ?U1?\s[^\r\n]*/g; // Set-Get-Do commands
 
 const quote = (value) => `"${value.length > 20 ? `${value.slice(0, 20)}...` : value}"`;
 
-/** Collects the problems of one text. Each is reported about a token, or a part of one. */
+/**
+ * Collects the problems of one text. Each is reported about a token, or a part of one. toOriginal turns an offset of a
+ * token into one in this text.
+ */
 class Report {
-  // toOriginal turns an offset of a token into one in this text
   constructor(text, toOriginal) {
     this.text = text;
     this.toOriginal = toOriginal;
@@ -30,9 +35,8 @@ class Report {
   }
 
   add(severity, { name, ...token }, message) {
-    const [start, end] = [this.toOriginal(token.start), this.toOriginal(token.end)];
     this.counts[severity]++;
-    this.problems.push({ severity, message, command: name ?? null, start, end });
+    this.problems.push({ severity, message, command: name ?? null, start: token.start, end: token.end });
   }
 
   // The errors, then the warnings if there is room, in the order of the text. A last one tells what is left out
@@ -54,11 +58,13 @@ class Report {
     return [...listed, { severity: 'info', message, command: null, start, end, omitted }];
   }
 
-  /** What is listed, with lines and columns. Each line break is only passed once. */
+  /** What is listed, with lines, columns and offsets in the text that was sent. Each line break is only passed once. */
   get result() {
     const findBreak = (from) => (this.text.indexOf('\n', from) + 1 || Infinity) - 1;
     let [line, lineStart, lineEnd] = [1, 0, findBreak(0)];
-    return this.listed.map(({ start, end, ...problem }) => {
+    return this.listed.map((listed) => {
+      const { start: from, end: to, ...problem } = listed;
+      const [start, end] = [this.toOriginal(from), this.toOriginal(to)];
       while (lineEnd < start) {
         line++;
         lineStart = lineEnd + 1;
@@ -162,6 +168,7 @@ function readSettings({ code, parameters }, state) {
   if (code === 'MU' && /[DIM]/.test(first)) state.unit = first;
   if (code === 'CI' && /^\d+/.test(parameters)) state.charset = readCharset(parameters);
   if (code === 'CW' && first) state.fonts.add(first);
+  if (code === 'CF' && /[A-Z0-9]/.test(first)) state.font = first;
 }
 
 function checkField({ tokens, hasContent, closed }, state, report) {
@@ -204,7 +211,17 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     state.warnedUnicode = true;
     report.add('warning', data, misread);
   }
-  if (drawn && !isTemplate && !find(/^F[CE]$/)) {
+  if (!drawn && state.charset === UTF_8) {
+    const [named] = tokens.findLast(({ code }) => /^A@?$/.test(code))?.parameters.toUpperCase() ?? '';
+    const isOwn = !!find(/^A@$/); // from a file, or it is only known in the label that recalls this
+    const font = /[A-Z0-9]/.test(named) ? named : state.font;
+    if (!isOwn && !(isTemplate && !named) && BUILT_IN_FONTS.test(font) && !state.fonts.has(font)) {
+      state.texts.push({ token: data, font, text });
+    }
+  }
+  // What a placeholder stands for is not known. ^BX has a parameter to check
+  const isUnknown = PLACEHOLDER.test(text) && drawn?.code !== 'BX';
+  if (drawn && !isTemplate && !isUnknown && !find(/^F[CE]$/)) {
     const values = drawn.parameters.split(',').map((value) => value.trim());
     const problem = text
       ? checkBarcodeData(drawn.code, text, values)
@@ -214,7 +231,7 @@ function checkField({ tokens, hasContent, closed }, state, report) {
 }
 
 // What the printer does with a complete label: tokens are its commands from ^XA to ^XZ
-async function checkLabel(tokens, sent, { storage, media, configs }, report) {
+async function checkLabel(tokens, sent, { storage, media, configs, isAlone }, report) {
   const { zpl, graphics, images, errors } = storage.process(sent, media.defaults.CI);
   const recalls = tokens.filter(({ code }) => RECALLS.test(code ?? ''));
   // Each is looked for in the whole label, so only as many as can be told. The others are counted
@@ -224,7 +241,8 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
       const file = parameters.split(',')[0].trim().toUpperCase().replace(/^.:/, '');
       return file && error.toUpperCase().includes(file);
     });
-    report.add('error', named ?? recalls[0] ?? tokens[0], error);
+    const isElsewhere = isAlone && NO_FORMAT.test(error);
+    report.add(isElsewhere ? 'warning' : 'error', named ?? recalls[0] ?? tokens[0], error);
   }
 
   const missing = storage.fontsOf(zpl ?? '').filter(({ file }) => !file);
@@ -276,8 +294,25 @@ const describe = (tokens) =>
   ).name;
 
 /**
- * Check ZPL without printing it. printer is { configs, storage, media, prefixes }: all but configs are changed as
- * if the ZPL were printed, so give it copies.
+ * Reads ZPL with the usual prefixes. Binary images in a Buffer become hexadecimal ones, because their bytes can look
+ * like commands. Returns { text, zpl, toOriginal }: what was sent as a text, and a function that turns an offset in zpl
+ * into one in it.
+ */
+function read(sent, prefixes) {
+  const text = sent.toString();
+  if (!Buffer.isBuffer(sent) || !hasBinary(sent.toString('latin1'))) return { text, ...prefixes.normalize(text) };
+  const { zpl: bytes, toOriginal } = prefixes.normalizeBytes(sent.toString('latin1'));
+  const written = Buffer.from(bytes, 'latin1');
+  const zpl = written.toString();
+  // Characters before an offset are not as many as bytes, unless all is ASCII
+  const toByte = (offset) => (zpl.length === written.length ? offset : Buffer.byteLength(zpl.slice(0, offset)));
+  return { text, zpl, toOriginal: (offset) => sent.subarray(0, toOriginal(toByte(offset))).toString().length };
+}
+
+/**
+ * Check ZPL, a text or a Buffer, without printing it. printer is { configs, storage, media, prefixes }: all but configs are changed as
+ * if the ZPL were printed, so give it copies. With isAlone, formats can be stored elsewhere, so a missing one is only a
+ * warning.
  *
  * Resolves to the problems in the order of the ZPL. Each is { severity, message, command, line, column, start, end }.
  * If there are more than 100, warnings are left out before errors. A last one tells how many are, also as omitted:
@@ -287,13 +322,20 @@ const describe = (tokens) =>
  * - warning: it prints, but probably not what was meant
  * - info: good to know
  */
-async function check(text, printer) {
-  const { zpl, toOriginal } = printer.prefixes.normalize(text);
+async function check(sent, printer) {
+  const { text, zpl, toOriginal } = read(sent, printer.prefixes);
   const report = new Report(text, toOriginal);
   // Earlier labels can have given letters to fonts, and chosen the character set
   const { defaults } = printer.media;
   const letters = Object.keys(defaults).flatMap((code) => /^CW(.)/.exec(code)?.[1] ?? []);
-  const state = { unit: 'D', fonts: new Set(letters), charset: readCharset(defaults.CI), warnedUnicode: false };
+  const state = {
+    unit: 'D',
+    fonts: new Set(letters),
+    font: defaults.CF?.[0] ?? 'A',
+    charset: readCharset(defaults.CI),
+    warnedUnicode: false,
+    texts: [], // { token, font, text }
+  };
   const tokens = tokenize(zpl);
   const labels = [];
   let label = null; // the tokens since ^XA
@@ -362,6 +404,13 @@ async function check(text, printer) {
     closeLabel();
   }
   for (const { tokens: ofLabel, sent } of labels) await checkLabel(ofLabel, sent, printer, report);
+  for (const { token, font, text: printed } of state.texts) {
+    const missing = await findMissing(font, printed);
+    if (!missing.length) continue;
+    const others = missing.length > 5 ? ' and others' : '';
+    const message = `Font ${font} of the emulator does not have ${missing.slice(0, 5).join(' ')}${others}. They are not printed here`;
+    report.add('warning', token, message);
+  }
   return report.result;
 }
 
