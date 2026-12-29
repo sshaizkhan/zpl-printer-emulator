@@ -47,8 +47,13 @@ test('there is a printer even if the file is damaged or has none', (t) => {
 test('settings that cannot be saved do not stop the server', (t) => {
   const log = t.mock.method(console, 'error', () => {});
   fs.writeFileSync(path.dirname(file), 'a file where the folder should be');
-  createStore({ file }).save([{ id: 'a' }]);
+  const store = createStore({ file });
+  store.save([{ id: 'a' }]);
   assert.match(log.mock.calls[0].arguments[0], /Failed to save/);
+  assert.match(store.saveError, /^Settings not saved: E/);
+  fs.rmSync(path.dirname(file));
+  store.save([{ id: 'a' }]);
+  assert.equal(store.saveError, null);
 });
 
 test('a write that fails leaves the old file as it was', (t) => {
@@ -111,4 +116,60 @@ test('a file that cannot be replaced is written in place', { skip: process.platf
   t.mock.method(console, 'error', () => {});
   load('{"printers":[');
   assert.equal(fs.readdirSync(path.dirname(file)).filter((name) => name.includes('damaged')).length, 1);
+});
+
+const refuse = (code) => {
+  throw Object.assign(new Error(`${code}: refused`), { code });
+};
+
+test('a file is written in place when nothing can be added to its folder', (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const store = createStore({ file });
+  store.save([{ id: 'a' }]);
+  const { writeFileSync } = fs;
+  for (const [i, code] of ['EACCES', 'EPERM', 'EROFS'].entries()) {
+    const mock = t.mock.method(fs, 'writeFileSync', (name, ...args) =>
+      name === fs.realpathSync(file) || name === file ? writeFileSync(name, ...args) : refuse(code)
+    );
+    store.save([{ id: `b${i}` }]);
+    mock.mock.restore();
+    assert.deepEqual([store.load()[0].id, store.saveError], [`b${i}`, null]);
+  }
+  assert.equal(log.mock.callCount(), 0);
+
+  // Then no copy of a damaged file can be made either, and it is not overwritten
+  fs.writeFileSync(file, '{"printers":[');
+  t.mock.method(fs, 'renameSync', () => refuse('EACCES'));
+  t.mock.method(fs, 'copyFileSync', () => refuse('EACCES'));
+  store.load();
+  store.save([{ id: 'c' }]);
+  assert.match(store.saveError, /is damaged/);
+  assert.equal(fs.readFileSync(file, 'utf8'), '{"printers":[');
+});
+
+test('the file keeps who can use it, and its links', { skip: process.platform === 'win32' }, (t) => {
+  const store = createStore({ file });
+  fs.mkdirSync(path.dirname(file));
+  const target = path.join(folder, 'elsewhere.json');
+  fs.symlinkSync('../elsewhere.json', file); // to nothing yet
+  store.save([{ id: 'a' }]);
+  assert.equal(JSON.parse(fs.readFileSync(target, 'utf8')).printers[0].id, 'a');
+
+  const isRoot = process.getuid() === 0;
+  if (isRoot) fs.chownSync(target, 1234, 2345);
+  for (const mode of [0o600, 0o666]) {
+    fs.chmodSync(target, mode);
+    store.save([{ id: String(mode) }]);
+    const stats = fs.statSync(target);
+    assert.equal(stats.mode & 0o777, mode);
+    if (isRoot) assert.deepEqual([stats.uid, stats.gid], [1234, 2345]);
+    assert.equal(store.load()[0].id, String(mode));
+  }
+  assert.equal(fs.lstatSync(file).isSymbolicLink(), true);
+
+  t.mock.method(console, 'error', () => {});
+  fs.rmSync(file);
+  fs.symlinkSync('config.json', file); // to itself
+  store.save([{ id: 'b' }]);
+  assert.match(store.saveError, /ELOOP/);
 });

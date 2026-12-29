@@ -76,6 +76,7 @@ class Printers {
 
   /** Start the printers that were on when the server was stopped, and print what no fault holds any more. */
   startAll() {
+    if (!this.store.exists()) this._save(); // the variables of a container only count at the first start
     for (const { settings, virtual } of this.list) {
       if (settings.isOn) virtual.start();
       virtual.update();
@@ -128,7 +129,12 @@ class Printers {
   }
 
   _save() {
-    this.store.save(this.list.map((printer) => this.examples.before(printer)));
+    const { store, list } = this;
+    store.save(list.map((printer) => this.examples.before(printer)));
+    for (const printer of list) printer.settingsError = store.saveError;
+    if (store.saveError) {
+      this.broadcast('notification', { text: store.saveError, type: 'error', timestamp: Date.now() });
+    }
   }
 
   _listChanged() {

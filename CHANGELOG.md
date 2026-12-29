@@ -111,6 +111,10 @@
 - `x` and `y` in `fields` are in dots, also with `^MUM` and `^MUI`.
 - The check warns when a UPC-E is that of another product, because its manufacturer cannot have the product number, when mode U of `^BC` does not have 19 digits, and when `^GS` has no letter from A to E.
 - Checking ZPL with thousands of mistakes no longer takes long.
+- The [variables](docs/docker.md#environment-variables) of the first start are saved at once. A new container with the same volume but without them had the default size, unless a setting was changed meanwhile.
+- Settings are saved again when only `config.json` can be written, and not its folder. The file also keeps its owner and permissions, and a link to a file that does not exist yet stays a link.
+- When the settings cannot be saved, `saveErrors` in [`/api/status`](docs/api.md#faults-and-waiting-labels) and the web app say so. Only the log had the reason.
+- A damaged `config.json` that cannot be copied is not overwritten.
 
 ## 6.16.0
 

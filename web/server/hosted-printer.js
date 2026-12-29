@@ -38,7 +38,9 @@ class HostedPrinter extends EventEmitter {
     this.settings = settings;
     this.labels = []; // newest first
     this.renderErrors = []; // since the labels were last cleared, like the next one
-    this.saveErrors = [];
+    this.saveErrors = []; // of labels
+    this.settingsError = null; // until they are saved
+    this.heldPort = null; // of a new printer, see held-port.js
     this.lastChange = Promise.resolve(); // of the settings, see _inTurn()
     this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath, files, waiting });
     this.timeline = new Timeline(this.virtual);
@@ -70,10 +72,11 @@ class HostedPrinter extends EventEmitter {
 
   /**
    * The same, with printing: whether a copy is being printed, which ~JA does not stop. saveErrors tells why labels
-   * were not saved, if there are any.
+   * and settings were not saved, if there are any.
    */
   get currentStatus() {
-    const { printStatus, saveErrors, virtual } = this;
+    const { printStatus, virtual, settingsError } = this;
+    const saveErrors = settingsError ? [settingsError, ...this.saveErrors] : this.saveErrors;
     return { ...printStatus, printing: virtual.printing !== null, ...(saveErrors.length && { saveErrors }) };
   }
 

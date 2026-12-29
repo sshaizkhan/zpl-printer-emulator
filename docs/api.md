@@ -240,7 +240,9 @@ While a fault is set, the printer accepts labels but does not print them. `/api/
 
 `saveErrors` is there when labels could not be saved to disk, for example because the folder is not writable. It lists the reasons since the labels were last cleared, the newest first. They are also in the log of the server, and as `not-saved` in the [diagnostics](#diagnostics). `print` does not fail then, because the label is printed.
 
-Waiting labels survive a restart of the emulator, also in headless mode: they still wait if the fault is still set, and are printed otherwise. They are kept in the folder `waiting-labels` beside the settings file. If the emulator is killed while it prints them, the last label can be printed again.
+It also has a reason that starts with `Settings not saved`, for every printer, for as long as the settings file cannot be written. The settings count, but are lost when the emulator is restarted.
+
+Waiting labels survive a restart of the emulator, also in headless mode: they still wait if the fault is still set, and are printed otherwise. They are kept in the folder `waiting-labels` beside the settings file. If the emulator is killed while it prints them, the labels of the last moment are printed again, which can be 25 or more at full speed: what is left is only saved a few times a second.
 
 When the emulator is asked to stop, as with Ctrl + C or `docker stop`, it finishes the copy that is being printed, and keeps the others for the next start in the same way, with the complete labels that had just arrived. Only headless mode without [print speed](#print-speed) goes on for up to 5 seconds before that, because nobody may start it again.
 
