@@ -7,14 +7,14 @@ const { Printers } = require('../printers');
 const BEFORE = { width: '4', height: '6', zplPaperOut: true };
 
 /** Printers whose settings are saved in saved, and a function that connects a page to them. */
-function start() {
+function start(settings) {
   const nothing = { load: () => [], save() {}, remove() {} };
   const saved = [];
   const store = {
     defaults,
     files: nothing,
     waiting: nothing,
-    load: () => ['a', 'b'].map((id) => ({ ...defaults, ...BEFORE, id, name: id, isOn: false })),
+    load: () => ['a', 'b'].map((id) => ({ ...defaults, ...BEFORE, ...settings, id, name: id, isOn: false })),
     save: (printers) => saved.push(structuredClone(printers)),
   };
   const printers = new Printers({ store, broadcast() {} });
@@ -42,11 +42,13 @@ test('an example that ends puts back what it has changed, and nothing else', asy
   await send('example-settings', 'a', { height: '3' });
   await printers.first.configure({ density: '12', zplHeadOpen: true, height: '5' });
   assert.deepEqual(sizeOf(printers.first.settings), { width: '4', height: '5', zplPaperOut: false });
-  for (const [printer] of saved) assert.deepEqual(sizeOf(printer), BEFORE); // for a server that is stopped now
+  // For a server that is stopped now
+  for (const [printer] of saved.slice(0, -1)) assert.deepEqual(sizeOf(printer), BEFORE);
+  assert.deepEqual(sizeOf(saved.at(-1)[0]), { ...BEFORE, height: '5' });
   assert.equal(saved.at(-1)[0].density, '12');
 
   await send('example-end');
-  assert.deepEqual(sizeOf(printers.first.settings), BEFORE);
+  assert.deepEqual(sizeOf(printers.first.settings), { ...BEFORE, height: '5' });
   assert.deepEqual([printers.first.settings.density, printers.first.settings.zplHeadOpen], ['12', true]);
   await printers.first.configure({ height: '1' });
   await send('example-end'); // has nothing to do
@@ -93,4 +95,76 @@ test('a printer can be removed during an example, and mistakes are answered', as
     saved.at(-1).map(({ id }) => id),
     ['a']
   );
+});
+
+test('what somebody else changes during an example stays, and is saved', async () => {
+  const { printers, saved, connect } = start({ zplPaperOut: false, height: '1' });
+  const send = connect();
+  const { first } = printers;
+  await send('example-settings', 'a', { width: '2', height: '1', zplPaperOut: true });
+  await first.configure({ zplPaperOut: true, width: '3' }); // also what the example has set already
+  assert.deepEqual(sizeOf(saved.at(-1)[0]), { width: '3', height: '1', zplPaperOut: true });
+  await send('example-end');
+  assert.deepEqual(sizeOf(first.settings), { width: '3', height: '1', zplPaperOut: true });
+
+  // One that is refused changes nothing, and one after the other counts, also of the example
+  await send('example-settings', 'a', { width: '2', density: '12' });
+  await assert.rejects(first.configure({ width: '99' }));
+  await Promise.all([first.configure({ density: '6' }), send('example-settings', 'a', { density: '24' })]);
+  await send('example-end');
+  assert.deepEqual([first.settings.width, first.settings.density], ['3', '6']);
+  assert.deepEqual([saved.at(-1)[0].width, saved.at(-1)[0].density], ['3', '6']);
+});
+
+test('a size that somebody else changes keeps its unit', async () => {
+  const { printers, connect } = start({ width: '100', height: '150', unit: '3' });
+  const send = connect();
+  const { settings } = printers.first;
+  const size = () => [settings.width, settings.height, settings.unit];
+  await send('example-settings', 'a', { width: '4', height: '2', unit: '1' });
+  await printers.first.configure({ width: '3' });
+  await send('example-end');
+  assert.deepEqual(size(), ['3', '2', '1']);
+});
+
+test('a fault of a scenario stays after an example', async () => {
+  const { printers, saved, connect } = start({ zplPaperOut: false });
+  const send = connect();
+  await send('example-settings', 'a', { zplPaperOut: false, zplHeadOpen: false });
+  printers.first.runScenario({ version: 1, steps: [{ after: 1, set: { zplPaperOut: true } }] });
+  while (printers.first.scenario.state === 'running') await new Promise(setImmediate);
+  assert.equal(printers.first.settings.zplPaperOut, true);
+  await send('example-end');
+  assert.equal(printers.first.settings.zplPaperOut, true);
+  assert.equal(saved.at(-1)[0].zplPaperOut, true);
+});
+
+test('a profile that an example sets takes nothing along', async () => {
+  const { printers, connect } = start();
+  const send = connect();
+  const before = structuredClone(printers.first.settings);
+  await send('example-settings', 'a', { profile: 'generic-300dpi' });
+  assert.equal(printers.first.settings.density, '12');
+  await send('example-end');
+  assert.deepEqual(printers.first.settings, before);
+});
+
+test('settings of an older version that are refused now are put back', async () => {
+  const old = { width: '16', height: 40, unit: 'mm' };
+  const { printers, saved, connect } = start({ ...old, zplPaperOut: false });
+  const { settings } = printers.first;
+  const before = structuredClone(settings);
+  const send = connect();
+  await send('example-settings', 'a', { width: '4', height: '2', unit: '1', density: '8' });
+  await send('example-settings', 'a', { zplPaperOut: true });
+  assert.deepEqual(await send('example-end'), { error: undefined });
+  assert.deepEqual(settings, before);
+  assert.deepEqual(saved.at(-1)[0], before);
+
+  // Another client can do the same, as pytest does with --zpl-attach
+  await printers.first.configure({ ...before, name: 'New' });
+  await printers.first.configure({ width: 3, height: 1, unit: '1' });
+  await printers.first.configure(before);
+  assert.deepEqual(settings, before);
+  await assert.rejects(printers.first.configure({ width: '17' }), /at most 15 inches/);
 });

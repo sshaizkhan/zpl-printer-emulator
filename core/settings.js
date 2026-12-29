@@ -44,8 +44,12 @@ const RULES = {
 };
 const ruleOf = (key) => RULES[key] ?? (typeof defaults[key] === 'boolean' ? SWITCH : TEXT);
 
-function parse({ expected, read }, name, value) {
+const isSame = (one, other) => String(one) === String(other); // 4 and "4" are
+
+// accepted: a value that counts as valid whatever it is
+function parse({ expected, read }, name, value, accepted) {
   const result = read(value);
+  if (result === undefined && accepted !== undefined && isSame(value, accepted)) return accepted;
   if (result === undefined) throw new Error(`${name} must be ${expected}, not ${JSON.stringify(value)}`);
   return result;
 }
@@ -56,22 +60,28 @@ const parseWhole = (name, value, max) => parse(whole(0, max), name, value);
 /**
  * The changes as the printer needs them, with those of a profile, which count less than the others. Throws if one is
  * not valid, or if the size is not possible together with the settings that stay. Those with undefined are left out.
- * nameOf: what a setting is called in the message.
+ * - nameOf: what a setting is called in the message
+ * - accepted: settings whose values are valid, although an older version may have allowed more
  */
-function parseSettings(changes, settings, nameOf = (key) => key) {
+function parseSettings(changes, settings = {}, { nameOf = (key) => key, accepted = settings } = {}) {
   const given = Object.entries(changes).filter(([, value]) => value !== undefined);
   const { profile } = changes;
-  if (profile !== undefined && !findProfile(profile)) throw new Error(`There is no profile ${profile}`);
-  const parsed = Object.fromEntries(given.map(([key, value]) => [key, parse(ruleOf(key), nameOf(key), value)]));
+  if (profile !== undefined && !findProfile(profile) && !isSame(profile, accepted.profile))
+    throw new Error(`There is no profile ${profile}`);
+  const parsed = Object.fromEntries(
+    given.map(([key, value]) => [key, parse(ruleOf(key), nameOf(key), value, accepted[key])])
+  );
   const result = { ...findProfile(profile)?.settings, ...parsed };
-  if (['width', 'height', 'unit'].some((key) => key in parsed)) checkSize({ ...settings, ...result }, nameOf);
+  if (['width', 'height', 'unit'].some((key) => key in parsed)) checkSize({ ...settings, ...result }, accepted, nameOf);
   return result;
 }
 
 // Larger labels cannot be rendered, and are mostly a wrong unit
-function checkSize(settings, nameOf) {
+function checkSize(settings, accepted, nameOf) {
   const unit = UNIT_NAMES[settings.unit] ? settings.unit : '1'; // like labelSize()
   const size = labelSize(settings);
+  const known = labelSize(accepted);
+  if (isSame(size.width, known.width) && isSame(size.height, known.height)) return;
   for (const [side, max] of Object.entries(MAX_INCHES)) {
     if (size[side] > 0 && size[side] <= max) continue;
     const limit = Number((max * UNITS_PER_INCH[unit]).toFixed(2));

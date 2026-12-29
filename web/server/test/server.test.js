@@ -287,6 +287,11 @@ test('a printer runs out of labels, and prints on with a new roll', async (t) =>
   assert.equal((await api('POST', '/api/roll', { labels: 9, left: 4 })).body.labelsLeft, 4); // a used one
   assert.equal((await api('POST', '/api/roll')).body.labelsLeft, 9);
   await api('POST', '/api/roll', { labels: null });
+  for (const body of [{ left: 20 }, { left: 'x' }, { labels: null, left: 20 }, { left: 0 }]) {
+    const { status, body: answer } = await api('POST', '/api/roll', body);
+    assert.deepEqual([status, answer.error], [400, 'left needs a roll: send how many labels it has, too']);
+  }
+  assert.equal((await api('POST', '/api/roll', { labels: null, left: null })).status, 200); // as in the settings
   const endless = await api('POST', '/api/roll');
   assert.deepEqual([endless.status, endless.body.labelsLeft], [200, undefined]);
 });

@@ -111,9 +111,10 @@ test('a reply is explained part by part', async ({ open }) => {
 
 test('tells when an example cannot go on', async ({ open, server }) => {
   const page = await open('#examples/host-status');
-  server.printer.configure = async () => {
+  const fail = async () => {
     throw new Error('Out of order');
   };
+  Object.assign(server.printer, { configure: fail, restore: fail });
   await button(article(page, 'Host status'), 'Watch').click();
   await expect(notice(page, 'The example stopped: Out of order')).toBeVisible();
   await expect(notice(page, 'were not restored: Out of order')).toBeVisible();

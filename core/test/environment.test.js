@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { defaults, readEnvironment } = require('..');
+const fs = require('node:fs');
+const path = require('node:path');
+const { defaults, parseSettings, readEnvironment } = require('..');
+const { SERVER_VARIABLES } = require('../environment');
 
 test('environment variables replace settings', () => {
   const settings = readEnvironment(
@@ -65,4 +68,33 @@ test('numbers and switches are read as such', () => {
   const settings = readEnvironment({ TCP_DELAY: '20', ROLL_SIZE: '7', SAVE_LABELS: '1', IS_ON: '0' }, defaults);
   const { tcpDelay, rollSize, labelsLeft, saveLabels, isOn } = settings;
   assert.deepEqual([tcpDelay, rollSize, labelsLeft, saveLabels, isOn], [20, 7, 7, true, false]);
+});
+
+test('a value that was accepted before stays valid, in any type', () => {
+  const old = { ...defaults, width: '16', height: 40, unit: 'mm', density: '10', profile: 'gone', tcpDelay: '2s' };
+  const read = (changes, settings = old) => parseSettings(changes, settings, { accepted: old });
+  assert.deepEqual(read({ width: 16, height: '40', unit: 'mm', density: 10, profile: 'gone', tcpDelay: '2s' }), {
+    width: 16,
+    height: '40',
+    unit: 'mm',
+    density: '10',
+    profile: 'gone',
+    tcpDelay: '2s',
+  });
+  // Back from another size, also from one with another unit
+  const other = { ...old, width: '4', height: '2', unit: '1' };
+  assert.deepEqual(read({ width: '16', height: 40, unit: 'mm' }, other), { width: '16', height: 40, unit: 'mm' });
+  assert.throws(() => read({ width: '16' }, { ...other, height: '3' }), /width must be above 0 and at most 15 inches/);
+  assert.throws(() => read({ width: '17' }), /width must be above 0/);
+  for (const changes of [{ unit: 'cm' }, { density: '11' }, { profile: 'other' }, { tcpDelay: '3s' }]) {
+    assert.throws(() => read(changes), undefined, JSON.stringify(changes));
+  }
+});
+
+test('the variables of the server are all that it reads', () => {
+  const folder = path.join(__dirname, '..', '..', 'web', 'server');
+  const code = fs.readFileSync(path.join(folder, 'index.js'), 'utf8');
+  const read = [...code.matchAll(/\benv\.([A-Z_]+)/g)].map(([, name]) => name);
+  assert.ok(read.includes('LABELARY_URL'));
+  for (const name of read) assert.ok(SERVER_VARIABLES.includes(name), name);
 });

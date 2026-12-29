@@ -51,7 +51,7 @@ function readEnvironment(env, settings) {
   const changes = Object.fromEntries(given.map(([name, setting]) => [setting, env[name]]));
   if (Object.hasOwn(UNITS, changes.unit)) changes.unit = UNITS[changes.unit];
   const nameOf = (setting) => Object.keys(VARIABLES).find((name) => VARIABLES[name] === setting);
-  const result = { ...settings, ...parseSettings(changes, settings, nameOf) };
+  const result = { ...settings, ...parseSettings(changes, settings, { nameOf }) };
   if (env.ROLL_SIZE) result.labelsLeft = result.rollSize;
   return result;
 }

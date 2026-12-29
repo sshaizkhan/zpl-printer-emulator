@@ -112,12 +112,16 @@
 - The check warns when a UPC-E is that of another product, because its manufacturer cannot have the product number, when mode U of `^BC` does not have 19 digits, and when `^GS` has no letter from A to E.
 - Checking ZPL with thousands of mistakes no longer takes long.
 - The [variables](docs/docker.md#environment-variables) of the first start are saved at once. A new container with the same volume but without them had the default size, unless a setting was changed meanwhile.
+- A printer with a setting that is refused today, such as a width of 16 inches from an older version, has all its settings back after an example and after a test with `--zpl-attach`. It kept those of the example or the test.
 - Settings are saved again when only `config.json` can be written, and not its folder. The file also keeps its owner and permissions, and a link to a file that does not exist yet stays a link.
 - When the settings cannot be saved, `saveErrors` in [`/api/status`](docs/api.md#faults-and-waiting-labels) and the web app say so. Only the log had the reason.
 - A damaged `config.json` that cannot be copied is not overwritten.
 - The [GitHub Action](docs/github-action.md) and the [check for GitLab](docs/gitlab-ci.md) refuse a label size that cannot be printed, such as 101 x 152 without `unit: mm`. They checked for a label of 101 inches, and found no mistakes.
 - The printer of the GitHub Action and of the GitLab template ignores a variable `LABELARY_URL` of the workflow or job. It sent all labels there.
+- pytest: `@pytest.mark.zpl_printer(profile=...)` also changes the density, model and firmware with `--zpl-attach`.
 - The GitHub Action and the check for GitLab also check files that are links, or in folders that are links. They only read the folders that a pattern can match, so another one without permission does not stop them.
+- `/api/roll` refuses `left` for an endless roll. It answered with success, and did nothing.
+- A setting that somebody changes while an example plays on the same printer stays, and is saved. The end of the example undid it.
 
 ## 6.16.0
 

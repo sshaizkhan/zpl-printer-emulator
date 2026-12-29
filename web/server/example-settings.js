@@ -1,6 +1,8 @@
+const SIZE = ['width', 'height', 'unit'];
+
 /**
  * The settings that examples change while pages play them. What they were before is remembered, and put back when the
- * last page that plays an example on the printer has ended it, or is gone.
+ * last page that plays an example on the printer has ended it, or is gone. What somebody else changes meanwhile stays.
  */
 class ExampleSettings {
   constructor() {
@@ -9,13 +11,13 @@ class ExampleSettings {
 
   /** Change settings of a printer until the example of a page ends. */
   async change(page, printer, changes) {
+    if (!changes) throw new Error('There are no settings');
     if (!this.changed.has(printer)) this.changed.set(printer, { pages: new Set(), before: {} });
     const { pages, before } = this.changed.get(printer);
     pages.add(page);
-    for (const [key, value] of Object.entries(printer.settings)) {
-      if (key in changes && !(key in before)) before[key] = value;
-    }
-    await printer.configure(changes);
+    await printer.configure(changes, (settings, current) => {
+      for (const key of Object.keys(settings)) if (!(key in before)) before[key] = current[key];
+    });
   }
 
   /** A page has ended its example, or is gone. */
@@ -23,11 +25,21 @@ class ExampleSettings {
     for (const [printer, { pages, before }] of this.changed) {
       if (!pages.delete(page) || pages.size) continue;
       try {
-        await printer.configure(before);
+        await printer.restore(before);
       } finally {
         if (!pages.size) this.changed.delete(printer); // or else another example has started meanwhile
       }
     }
+  }
+
+  /** Somebody else has changed settings of a printer. current: all of them until now */
+  keep(printer, settings, current) {
+    const before = this.changed.get(printer)?.before ?? {};
+    const keys = Object.keys(settings);
+    // A length needs its unit, so with another one, the whole size stays
+    const hasOtherUnit = 'unit' in before && String(before.unit) !== String(current.unit);
+    if (hasOtherUnit && keys.some((key) => SIZE.includes(key))) keys.push(...SIZE);
+    for (const key of keys) delete before[key];
   }
 
   /** The settings of a printer without what examples have changed. */

@@ -122,7 +122,8 @@ def _attach(printer: ZplPrinter, settings: dict[str, Any]) -> Iterator[ZplPrinte
     roll = {"labels": before["rollSize"], "left": before["labelsLeft"]}  # configure() leaves it as it is
     try:
         _empty(printer)
-        printer.configure(**{**before, **settings})
+        # Only what the test needs, because other settings would count more than those of a profile
+        printer.configure(**{**{name: before[name] for name in WHILE_EMPTYING}, **settings})
         printer.start()
         yield printer
     finally:

@@ -15,6 +15,7 @@ const {
 const { HttpError, refuseInvalid } = require('./http-error');
 
 const MAX_LABELS = 50;
+const isSet = (value) => value !== null && value !== undefined;
 
 // The server keeps these itself; clients must not overwrite them with stale copies
 const SERVER_MANAGED = ['isOn', 'counter', 'rollSize', 'labelsLeft'];
@@ -26,6 +27,7 @@ const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_M
  * Events:
  * - message (name, data): something the web clients should hear about, see docs/api.md
  * - settings-changed: the settings must be saved
+ * - configured (settings, before): somebody has changed these settings, and they are saved next. Not for an example
  * - files-changed: storedFiles must be saved
  * - waiting-changed: waitingLabels must be saved
  * - label: a label was printed
@@ -36,6 +38,7 @@ class HostedPrinter extends EventEmitter {
     super();
     this.setMaxListeners(0); // every request that waits for a label listens
     this.settings = settings;
+    this.loaded = { ...settings }; // clients can put them back, also if a newer version allows less
     this.labels = []; // newest first
     this.renderErrors = []; // since the labels were last cleared, like the next one
     this.saveErrors = []; // of labels
@@ -103,26 +106,24 @@ class HostedPrinter extends EventEmitter {
   /**
    * Change settings. Others than those a client may change are ignored. Changes nothing if one is not valid, or if
    * the printer is on and cannot listen at its new address. A profile also changes the settings that it has, unless
-   * they are given.
+   * they are given. onChange gets the changes and all settings before them.
    */
-  async configure(changes) {
+  configure(changes, onChange = (...change) => this.emit('configured', ...change)) {
     const known = Object.fromEntries(CONFIGURABLE.map((key) => [key, changes?.[key]]));
-    await this._inTurn(async () => {
-      const settings = refuseInvalid(() => parseSettings(known, this.settings));
-      const { host, port } = { ...this.settings, ...settings };
-      if (this.virtual.running && (host !== this.settings.host || port !== this.settings.port)) {
-        await this._move({ host, port });
-      }
-      this._saveSettings(settings);
-    });
-    this.virtual.update();
-    this._announceSettings();
+    const read = () => refuseInvalid(() => parseSettings(known, this.settings, { accepted: this.loaded }));
+    return this._change(read, onChange);
+  }
+
+  /** Put back settings that the printer has had. */
+  restore(settings) {
+    return this._change(() => settings);
   }
 
   /** A new roll of paper. null is an endless one, and undefined one of the same size as before. left: if it was used. */
   refill(labels, left) {
     if (labels === undefined) labels = this.settings.rollSize;
-    const size = labels === null ? null : refuseInvalid(() => parseWhole('labels', labels, LIMITS.rollSize));
+    const size = !isSet(labels) ? null : refuseInvalid(() => parseWhole('labels', labels, LIMITS.rollSize));
+    if (size === null) this._refuse(400, isSet(left) && 'left needs a roll: send how many labels it has, too');
     const isUsed = left !== undefined && size !== null;
     this.virtual.refill(size, isUsed ? refuseInvalid(() => parseWhole('left', left, size)) : size);
   }
@@ -255,6 +256,22 @@ class HostedPrinter extends EventEmitter {
     return result;
   }
 
+  async _change(read, onChange) {
+    await this._inTurn(async () => {
+      const before = { ...this.settings };
+      const settings = read();
+      const { host, port } = { ...before, ...settings };
+      if (host !== before.host || port !== before.port) {
+        this.heldPort?.release();
+        if (this.virtual.running) await this._move({ host, port });
+      }
+      onChange?.(settings, before);
+      this._saveSettings(settings);
+    });
+    this.virtual.update();
+    this._announceSettings();
+  }
+
   // Listen at another address, or still at the old one if that fails
   async _move(address) {
     const { error, isOff } = await this.virtual.move(address);
@@ -337,6 +354,9 @@ class HostedPrinter extends EventEmitter {
     });
     virtual.on('files-changed', () => this.emit('files-changed'));
     virtual.on('waiting-changed', () => this.emit('waiting-changed'));
+    virtual.on('trace', ({ type, by, changes }) => {
+      if (type === 'settings' && by === 'scenario') this.emit('configured', changes, this.settings);
+    });
     // The printer paused or resumed itself, or saved a label and counted it
     virtual.on('config-changed', () => {
       this.emit('settings-changed');

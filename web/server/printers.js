@@ -113,6 +113,7 @@ class Printers {
       waiting: waiting.load(settings.id),
     });
     printer.on('message', this.broadcast);
+    printer.on('configured', (...change) => this.examples.keep(printer, ...change));
     printer.on('settings-changed', () => this._save());
     printer.on('files-changed', () => files.save(settings.id, () => printer.storedFiles));
     printer.on('waiting-changed', () => waiting.save(settings.id, () => printer.waitingLabels));

@@ -276,7 +276,7 @@ curl -X POST localhost:4000/api/roll -H 'Content-Type: application/json' -d '{"l
 
 Each printed copy takes one label. After the last one the printer is out of paper: the other labels wait, `heldBy` has `labelsLeft`, and `~HS` and `~HQES` report it. `/api/status` has the number in `labelsLeft`.
 
-Send `/api/roll` again for a new roll. Without `labels`, it has as many as the one before, and `null` is endless again. `left` puts in one that was used, as in `{"labels":500,"left":20}`. That does not clear other faults. A restart does not add paper: `labelsLeft` and the waiting labels are kept, and a batch goes on where it stopped. Settings that are sent to `/api/config` do not change the roll either.
+Send `/api/roll` again for a new roll. Without `labels`, it has as many as the one before, and `null` is endless again. `left` puts in one that was used, as in `{"labels":500,"left":20}`, but not an endless one. That does not clear other faults. A restart does not add paper: `labelsLeft` and the waiting labels are kept, and a batch goes on where it stopped. In headless mode, another `ROLL_SIZE` is a new roll. Settings that are sent to `/api/config` do not change the roll either.
 
 ## Print speed
 
@@ -538,4 +538,4 @@ Changed settings and the odometer start again when the emulator is restarted.
 The web app sends two events while it plays an example. The server answers both with `{}`, or with an `error`:
 
 - `example-settings` (printer ID, settings) — Change settings for as long as the example runs. They are not saved
-- `example-end` — Put the settings back. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one
+- `example-end` — Put the settings back, except those that somebody else has changed meanwhile, for example with `/api/config`. These are saved. The server also does this when the connection ends. If several pages play an example on the same printer, it waits for the last one
