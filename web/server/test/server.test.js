@@ -670,6 +670,7 @@ test('what happened can be read, recorded and replayed', async () => {
   const reply = body.events.find(({ type }) => type === 'reply');
   assert.equal(reply.result, 'returned');
   assert.equal(reply.data, undefined);
+  assert.ok(new Date(body.started) <= new Date(body.events[0].time));
   assert.equal((await api('GET', `/api/diagnostics?after=${reply.seq}`)).body.events.length, 0);
   assert.equal((await api('GET', '/api/diagnostics?after=x')).status, 400);
   assert.equal((await api('POST', '/api/diagnostics', { data: true })).body.data, true);

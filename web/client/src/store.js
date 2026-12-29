@@ -61,6 +61,8 @@ export const useStore = create((set, get) => ({
   login: { required: false, loggedIn: true },
   setLogin: (login) => set({ login }),
 
+  connected: true, // false when the server is gone, and all of the above is old
+
   // State of the user interface
   activePrinterId: null,
   activeTab: linkedExample() ? 'examples' : 'labels', // or designer
@@ -129,6 +131,10 @@ export const useStore = create((set, get) => ({
 /** The settings of the selected printer. Only for components that are shown once the server state is there. */
 export const useActivePrinter = () =>
   useStore(({ printers, activePrinterId }) => printers.find(({ id }) => id === activePrinterId));
+
+/** Whether a printer accepts connections, as far as the page can know. */
+export const useRunning = (printerId) =>
+  useStore(({ connected, tcpStatuses }) => connected && !!tcpStatuses[printerId]?.running);
 
 /** Run a request, and show the reason if it fails. Resolves to true when it succeeded. */
 export async function attempt(action, failure) {

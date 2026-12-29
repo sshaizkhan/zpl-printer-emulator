@@ -20,12 +20,14 @@ function describe({ type, ...event }, keepsData) {
 
 /**
  * The last things that happened to a printer: { seq, time, type, ... }, see trace.js. seq counts on when the
- * events are cleared. Received data and replies are only kept while keepsData is true, and only their start.
+ * events are cleared, but from 1 after a restart, which another time in started tells. Received data and replies
+ * are only kept while keepsData is true, and only their start.
  */
 class Timeline {
   constructor(printer) {
     this.events = []; // oldest first
     this.lastSeq = 0;
+    this.started = new Date().toISOString();
     this.keepsData = false;
     printer.on('trace', (event) => {
       const time = new Date(printer.clock.now()).toISOString();

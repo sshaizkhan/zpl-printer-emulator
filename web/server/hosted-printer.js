@@ -183,6 +183,7 @@ class HostedPrinter extends EventEmitter {
     const { timeline, recorder } = this;
     return {
       printerId: this.id,
+      started: timeline.started,
       data: timeline.keepsData,
       recording: recorder?.summary ?? null,
       events: timeline.after(after),

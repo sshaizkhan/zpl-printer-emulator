@@ -1,7 +1,7 @@
 import { LogOut, Moon, Plus, Sun, X } from 'lucide-react';
 import * as api from '../../api';
 import { IS_DEMO } from '../../is-demo';
-import { attempt, useStore } from '../../store';
+import { attempt, useRunning, useStore } from '../../store';
 
 const REPOSITORY = 'https://github.com/sshaizkhan/zpl-printer-emulator';
 
@@ -96,8 +96,10 @@ function PrinterItem({ printer: { id, name, port }, removable }) {
 }
 
 function StatusLight({ printerId }) {
-  const running = useStore((state) => state.tcpStatuses[printerId]?.running);
+  const connected = useStore((state) => state.connected);
+  const running = useRunning(printerId);
   const reason = useStore((state) => state.printStatuses[printerId]?.reason);
+  if (!connected) return <span className="led" title="No connection" />;
   if (reason) return <span className="led led-held" title={`Not printing: ${reason}`} />;
   return <span className={`led ${running ? 'led-on' : ''}`} title={running ? 'On' : 'Off'} />;
 }

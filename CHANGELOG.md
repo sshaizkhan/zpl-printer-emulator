@@ -49,6 +49,8 @@
 - Two browser tabs with the designer no longer overwrite each other's designs. After a reload, each tab has what was opened, changed and closed in any of them. If the same label was changed in two tabs, both versions are kept, and a message tells it. Labels that were torn off at different printers stay so too.
 - The designer tells when a label or its table is too large for the browser to keep. The other labels are still kept, also when they are changed later.
 - An example that is played puts the settings of the printer back also when the page is closed or loaded again, or the desktop app is closed.
+- Diagnostics show new events after a restart of the server, without opening them again. `/api/diagnostics` has the time when the numbers of the events [started](docs/api.md#diagnostics).
+- The web app shows when it has no connection to the server, and when it is back. The printer still said "Ready".
 
 ## 6.16.0
 

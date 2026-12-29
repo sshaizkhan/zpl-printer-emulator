@@ -23,11 +23,17 @@ export default function DiagnosticsPanel() {
   const { id, name } = useActivePrinter();
   const notify = useStore((state) => state.notify);
   const [paused, setPaused] = useState(false);
-  const { events: received, data, recording, update } = useDiagnostics(id, paused);
+  const { started, events: received, data, recording, update } = useDiagnostics(id, paused);
   const [source, setSource] = useState(ALL);
   const [job, setJob] = useState(null);
   const [text, setText] = useState('');
   const [result, setResult] = useState(null);
+
+  // After a restart of the server, the same numbers mean other connections and jobs
+  useEffect(() => {
+    setSource(ALL);
+    setJob(null);
+  }, [started]);
 
   // Commands and labels only have a job, which belongs to a connection
   const connectionOf = new Map(
@@ -241,8 +247,8 @@ const timeOf = (time) => {
 
 /** Asks the server for new events while the panel is open. */
 function useDiagnostics(printerId, paused) {
-  const [state, setState] = useState({ events: [], data: false, recording: null });
-  const lastSeq = useRef(0);
+  const [state, setState] = useState({ started: null, events: [], data: false, recording: null });
+  const last = useRef({ started: null, seq: 0 }); // which events the page has
   const [round, setRound] = useState(0);
 
   useEffect(() => {
@@ -250,12 +256,21 @@ function useDiagnostics(printerId, paused) {
     let isOver = false;
     const load = async () => {
       try {
-        const { events, data, recording } = await api.getDiagnostics(printerId, lastSeq.current);
+        let answer = await api.getDiagnostics(printerId, last.current.seq);
+        // The server was started again, and counts events, jobs and connections from 1
+        const isNew = answer.started !== last.current.started;
+        if (isNew && last.current.seq) answer = await api.getDiagnostics(printerId, 0);
         if (isOver) return;
-        lastSeq.current = events.at(-1)?.seq ?? lastSeq.current;
-        setState((before) => ({ data, recording, events: [...before.events, ...events].slice(-MAX_EVENTS) }));
+        const { started, events, data, recording } = answer;
+        last.current = { started, seq: events.at(-1)?.seq ?? (isNew ? 0 : last.current.seq) };
+        setState((before) => ({
+          started,
+          data,
+          recording,
+          events: isNew ? events : [...before.events, ...events].slice(-MAX_EVENTS),
+        }));
       } catch {
-        // The page shows elsewhere that the server is gone
+        // ConnectionState shows that the server is gone
       }
       if (!isOver && !paused) timer = setTimeout(load, POLL_MS);
     };

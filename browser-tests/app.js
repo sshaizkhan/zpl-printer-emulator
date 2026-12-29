@@ -17,8 +17,8 @@ async function freePort() {
   return port;
 }
 
-/** Starts a server. password and labelaryUrl are those of createWebServer(). */
-async function startServer(options) {
+/** Starts a server. webPort: that of a server that was closed. password and labelaryUrl: see createWebServer(). */
+async function startServer({ webPort = 0, ...options } = {}) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-browser-'));
   const port = await freePort();
   const store = createStore({
@@ -29,7 +29,7 @@ async function startServer(options) {
   const { server, printers } = createWebServer({ store, client: CLIENT_FOLDER, ...options });
   const sockets = new Set();
   server.on('connection', (socket) => sockets.add(socket));
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(webPort, '127.0.0.1', resolve));
   printers.startAll();
   const [printer] = printers.list;
 

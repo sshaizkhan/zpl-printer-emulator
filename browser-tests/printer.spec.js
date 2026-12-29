@@ -1,7 +1,7 @@
 // The virtual printer, its labels, and the panels beside it
 const net = require('node:net');
 const { PNG } = require('../core/node_modules/pngjs');
-const { beforeReload, button, copied, expect, file, notice, saved, test, view } = require('./app');
+const { beforeReload, button, copied, expect, file, notice, saved, startServer, test, view } = require('./app');
 
 const label = (text) => `^XA^FO50,50^A0N,60^FD${text}^FS^XZ`;
 
@@ -244,6 +244,41 @@ test('tells when the server cannot be reached', async ({ open }) => {
   await faults.getByLabel('Paper out').click();
   await expect(notice(page, 'Fault not changed')).toBeVisible();
   await expect(faults.getByLabel('Paper out')).not.toBeChecked();
+});
+
+test('shows when the server is gone, and goes on when it is back', async ({ open, server }) => {
+  const page = await open('', { allowed: /Failed to load|WebSocket|can.t establish|NetworkError|access control/ });
+  const diagnostics = await openPanel(page, 'Diagnostics');
+  const events = diagnostics.getByRole('list', { name: 'Events' }).getByRole('listitem');
+  const power = page.getByRole('switch');
+  await expect(display(page)).toContainText('Ready');
+  for (let i = 0; i < 5; i++) await server.printer.print('~HS');
+  await expect(events.filter({ hasText: '~HS' })).toHaveCount(5);
+  await events.first().getByTitle('Only this job').click();
+
+  await server.close();
+  await expect(notice(page, 'No connection to the server')).toBeVisible();
+  await expect(display(page)).toContainText('No connection');
+  await expect(power).not.toBeChecked();
+  await expect(power).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'This printer is off' })).toHaveCount(0);
+  await view(page, 'Designer').click();
+  await expect(notice(page, 'No connection to the server')).toBeVisible();
+  await view(page, 'Labels').click();
+
+  const next = await startServer({ webPort: new URL(server.url).port });
+  try {
+    await expect(notice(page, 'Connected to the server again')).toBeVisible();
+    await expect(notice(page, 'No connection to the server')).toHaveCount(0);
+    await expect(power).toBeChecked();
+    await expect(display(page)).toContainText('Ready');
+    // Its events, jobs and connections have the same numbers as the ones before
+    await next.printer.print('~HI');
+    await expect(events.filter({ hasText: '~HI' })).toHaveCount(1);
+    await expect(events.filter({ hasText: '~HS' })).toHaveCount(0);
+  } finally {
+    await next.close();
+  }
 });
 
 test('changes the settings', async ({ page, server }) => {

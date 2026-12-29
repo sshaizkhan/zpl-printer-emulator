@@ -9,6 +9,7 @@ import FaultsPanel from './components/panels/FaultsPanel';
 import SendPanel from './components/panels/SendPanel';
 import SettingsPanel from './components/panels/SettingsPanel';
 import LabelsTab from './components/printer/LabelsTab';
+import ConnectionState from './components/layout/ConnectionState';
 import DemoBanner from './components/layout/DemoBanner';
 import ConfirmDialog from './components/ui/ConfirmDialog';
 import Notifications from './components/ui/Notifications';
@@ -41,6 +42,7 @@ export default function App() {
       <Sidebar />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {IS_DEMO && <DemoBanner />}
+        <ConnectionState />
         <TopBar />
         <div className="relative flex min-h-0 flex-1">
           <main className="min-w-0 flex-1">
