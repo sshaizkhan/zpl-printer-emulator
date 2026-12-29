@@ -130,7 +130,7 @@
 - The desktop app ends when it is asked to quit while nothing is printed. It went on without a window, and could not be started again.
 - Code 93, Code 11, Codabar, EAN, UPC and other barcodes with a text look the same in millimetres and inches (`^MUM`, `^MUI`) as in dots. The text was in the wrong place, or the label was not printed.
 - `^CI` stays for later labels, as on a printer and in the designer.
-- Codes of `^FH` such as `_E1` print the characters of code page 850 without `^CI28`, here ß, and those of Windows with `^CI27` and `^CI31` to `^CI36`. More than half of them were others. `fields` have the same characters.
+- Codes of `^FH` such as `_E1` print the characters of code page 850 without `^CI28`, here ß, and those of Windows with `^CI27` and `^CI31` to `^CI36`. More than half of them were others. `fields` have the same characters. The check warns of UTF-8 in codes, such as `_C3_A9`, without `^CI28`.
 - `^A` without a size has that of `^CF` also for a letter from P to V that `^CW` gives a font.
 - A text with letters that are larger than any label no longer takes seconds to draw.
 - `^CF` without a size has the last one, and with only a width, the height is in proportion.

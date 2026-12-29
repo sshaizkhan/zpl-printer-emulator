@@ -100,4 +100,6 @@ test('a wrong port is refused, and an empty one is not set', async (t) => {
   const server = run(t, { PORT: '' });
   while (!/running on|EADDRINUSE/.test(server.output)) await once(server.stdout, 'data').catch(() => {});
   assert.match(server.output, /:4000/); // also if another program uses it
+  server.kill();
+  if (server.exitCode === null && server.signalCode === null) await once(server, 'close');
 });

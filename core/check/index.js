@@ -1,6 +1,6 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
 const { serialCharacters } = require('../copies');
-const { decodeHex } = require('../hex');
+const { changeCodes } = require('../hex');
 const { addDefaults } = require('../label-defaults');
 const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
@@ -135,6 +135,7 @@ function checkImage(token, report) {
 }
 
 const UTF_8 = 28; // of ^CI
+const BARCODE = /^B[^Y]$/;
 
 // How the text is read, and which fonts there are. This stays for the labels after it.
 function readSettings({ code, parameters }, state) {
@@ -169,6 +170,7 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     return;
   }
 
+  let [special] = /[^\x00-\x7F]/u.exec(data.parameters) ?? [];
   let text = data.code === 'SN' ? data.parameters.split(',')[0] : data.parameters;
   const hex = find(/^FH$/);
   if (hex) {
@@ -177,9 +179,12 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     if (new RegExp(`${escaped}(?![0-9A-F]{2})`, 'i').test(text.replaceAll(mark + mark, ''))) {
       report.add('warning', data, `With ^FH, two hexadecimal digits must follow ${mark}`);
     }
-    text = decodeHex(text, mark, state.charset);
+    text = changeCodes(text, mark, state.charset, (character) => {
+      const isUtf8 = character.written.length > `${mark}41`.length;
+      if (isUtf8 && !BARCODE.test(drawn?.code)) special ??= character.text; // a barcode has the bytes
+      return character.text;
+    });
   }
-  const [special] = /[^\x00-\x7F]/u.exec(data.parameters) ?? [];
   if (special && state.charset !== UTF_8 && !state.warnedUnicode) {
     state.warnedUnicode = true;
     report.add('warning', data, `Put ^CI28 before it, or printers do not read "${special}" as UTF-8`);
