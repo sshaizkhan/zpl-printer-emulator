@@ -17,7 +17,16 @@ const WIDTH_OF_B = 11; // Labelize multiplies the width of font B by this instea
 
 const isGiven = (value) => value !== undefined;
 
-/** Gives ^A without a size the last one of ^CF, except for fonts P to V, which only have one size. */
+// The height for a width in dots that is given alone
+const heightFor = (font, width) => {
+  const [height, one] = BITMAP_FONTS[font] ?? [1, 1];
+  return (width / one) * height;
+};
+
+/**
+ * Gives ^A and ^CF without a size the last one of ^CF, except for fonts P to V, which only have one size. ^CF with only
+ * a width gets its height, because Labelize takes the one before.
+ */
 function completeSizes(zpl, dpmm) {
   let unit = DOTS;
   let usual; // the height and the width of ^CF in dots, 0 for one that is not given
@@ -28,11 +37,14 @@ function completeSizes(zpl, dpmm) {
       return command;
     }
     const size = [high, wide].map((value) => parseFloat(value) * unit.dots || 0);
+    const isUsual = code.toUpperCase() === 'CF';
     if (size.some(Boolean)) {
-      if (code.toUpperCase() === 'CF') usual = size;
-      return command;
+      if (!isUsual) return command;
+      usual = size;
+      if (size[0]) return command;
+      return `^CF${[first, heightFor(first.trim().toUpperCase(), size[1]) / unit.dots, wide].join()}`;
     }
-    if (!usual || code.toUpperCase() === 'CF') return command;
+    if (!usual) return command;
     return [`^${code}${first}`, ...usual.map((value) => (value ? value / unit.dots : '')), ...others].join();
   });
 }

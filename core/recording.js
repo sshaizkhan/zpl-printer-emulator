@@ -41,6 +41,7 @@ function toRecord({ data, zpl, image, ...event }, redacted) {
     if (type === 'error' || type === 'not-saved') event = { ...event, message: undefined };
     if (type === 'rendered' && event.error) event = { ...event, error: true };
     if (type === 'settings') event = { ...event, changes: withoutSecrets(event.changes) };
+    if (type === 'zpl-settings') event = { type };
     return event;
   }
   if (data) event.data = data.toString('base64');

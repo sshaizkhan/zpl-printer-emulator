@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, SendHorizontal, SkipForward, Square, Terminal } from 'lucide-react';
 import { print } from '../../api';
 import { copyText } from '../../clipboard';
+import { hangingLabels } from '../../hanging-labels';
 import { IS_DEMO } from '../../is-demo';
 import { attempt, NO_LABELS, useActivePrinter, useStore } from '../../store';
 import LabelStage from '../printer/LabelStage';
@@ -20,13 +21,13 @@ export default function Example({ example }) {
   );
   const labels = useStore((state) => state.labels[printer.id] ?? NO_LABELS);
   const [earlier, setEarlier] = useState(() => new Set(labels.map(({ id }) => id))); // not from this example
-  const tornAt = useStore((state) => state.tornAt[printer.id] ?? '');
+  const torn = useStore((state) => state.torn[printer.id]);
   const [openedId, setOpenedId] = useState(null);
   const [zpl, setZpl] = useState(example.zpl);
   const [mark, setMark] = useState(null); // the part of the ZPL that a step is about
   const [reply, setReply] = useState(null); // null: nothing was sent yet
   const [sending, setSending] = useState(false);
-  const hanging = labels.filter(({ id, timestamp }) => !earlier.has(id) && timestamp > tornAt);
+  const hanging = hangingLabels(labels, torn).filter(({ id }) => !earlier.has(id));
 
   const send = async (text) => {
     setSending(true);

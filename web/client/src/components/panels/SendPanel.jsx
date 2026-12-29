@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { FileUp, SendHorizontal } from 'lucide-react';
 import { print } from '../../api';
 import { unescapeLines } from '../../clipboard';
+import { readZpl } from '../../files';
 import { HELLO_WORLD, SHIPPING_LABEL } from '../../samples';
 import { attempt, useActivePrinter, useStore } from '../../store';
 import { useCheck } from '../../useCheck';
@@ -39,8 +40,11 @@ export default function SendPanel() {
 
   const loadFile = async ({ target }) => {
     const [file] = target.files;
-    if (file) setZpl(await file.text());
     target.value = ''; // so that the same file can be loaded again
+    if (!file) return;
+    const { zpl: text, warning } = await readZpl(file);
+    setZpl(text);
+    if (warning) notify(`${file.name} ${warning}`, 'warning');
   };
 
   const paste = (event) => {

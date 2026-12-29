@@ -4,7 +4,7 @@ import * as api from '../../api';
 import { describeEvent } from '../../diagnostics';
 import { IS_DEMO } from '../../is-demo';
 import { attempt, useActivePrinter, useStore } from '../../store';
-import { download } from '../designer/files';
+import { download } from '../../files';
 import { Checkbox, Input, Select } from '../ui/fields';
 import Panel from '../ui/Panel';
 

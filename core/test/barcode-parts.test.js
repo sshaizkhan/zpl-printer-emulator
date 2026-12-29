@@ -118,6 +118,33 @@ test('the digits below small EAN-13, EAN-8 and UPC-A barcodes are as wide as tho
   }
 });
 
+test('barcodes with a text are the same in each unit', async () => {
+  const DATA = { E: '400638133393', 8: '1234567', U: '12345678901', 9: '0234574', S: '12345', 5: '01234567890' };
+  for (const [type, before = ''] of [
+    ...['A', 'C', 'E', '8', 'U', '9', 'S', 'Z', '5'].map((type) => [type]),
+    ...['1', 'K', 'P'].map((type) => [type, 'N,']),
+  ]) {
+    for (const [turn, above, module] of [
+      ['N', 'N', 2],
+      ['R', 'Y', 3],
+    ]) {
+      const inUnit = (command, dots) => {
+        const [size, x, height] = [module, 200, 80].map((value) => value / dots);
+        const code = `^B${type}${turn},${before}${height},Y,${above}`;
+        return draw(`${command}^BY${size}^FO${x},${x}${code}^FD${DATA[type] ?? '123456'}^FS`);
+      };
+      const expected = await inUnit('', 1);
+      assert.ok(inkOf(expected)[2] > 200, type);
+      for (const [command, dots] of [
+        ['^MUM', 8],
+        ['^MUI', 203 + 1e-6], // Labelize rounds heights up
+        ['^MUD,150,300', 2],
+      ])
+        assert.deepEqual(inkOf(await inUnit(command, dots)), inkOf(expected), `^B${type} ${command} ${turn}`);
+    }
+  }
+});
+
 test('a small barcode with digits can be turned, and placed with ^FT', async () => {
   const data = { E: '978020137962', U: '03600029145', 8: '1234567' };
   for (const [zpl, expected] of [

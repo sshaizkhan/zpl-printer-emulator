@@ -2,7 +2,7 @@
  * Reads the labels in ZPL for the designer. The ZPL itself is the design: a field knows where it stands in the
  * text, so that a change only touches the commands that it is about.
  */
-import { CONTENT, groupFields, SETUP, tokenize as readTokens } from '../tokens.js';
+import { CONTENT, endsAtPosition, groupFields, SETUP, tokenize as readTokens } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
 import { decode, DEFAULT_HEX, needsHex, placeholders, writeData } from './data.mjs';
 import { defaultSettings, follow, followAll, unitOf } from './settings.mjs';
@@ -206,7 +206,7 @@ export function parse(zpl, { density = 8 } = {}) {
       label = null;
       continue;
     }
-    if (/^F[OT]$/.test(code) && group.some((other) => CONTENT.test(other.code))) closeField();
+    if (/^F[OT]$/.test(code) && endsAtPosition(group)) closeField();
     label.tokens.push(token);
     group.push(token);
     token.unit = unitOf(settings);

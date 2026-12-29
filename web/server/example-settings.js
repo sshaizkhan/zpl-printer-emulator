@@ -3,16 +3,20 @@ const SIZE = ['width', 'height', 'unit'];
 /**
  * The settings that examples change while pages play them. What they were before is remembered, and put back when the
  * last page that plays an example on the printer has ended it, or is gone. What somebody else changes meanwhile stays.
+ * What ZPL has set for later labels is put back too, whoever has sent it, because nobody can tell that apart.
  */
 class ExampleSettings {
   constructor() {
-    this.changed = new Map(); // printer => { pages: those that play an example, before: the settings that they changed }
+    // printer => { pages: those that play an example, before: the settings that they changed, zpl: what ZPL had set }
+    this.changed = new Map();
   }
 
   /** Change settings of a printer until the example of a page ends. */
   async change(page, printer, changes) {
     if (!changes) throw new Error('There are no settings');
-    if (!this.changed.has(printer)) this.changed.set(printer, { pages: new Set(), before: {} });
+    if (!this.changed.has(printer)) {
+      this.changed.set(printer, { pages: new Set(), before: {}, zpl: printer.zplSettings });
+    }
     const { pages, before } = this.changed.get(printer);
     pages.add(page);
     await printer.configure(changes, (settings, current) => {
@@ -22,10 +26,11 @@ class ExampleSettings {
 
   /** A page has ended its example, or is gone. */
   async end(page) {
-    for (const [printer, { pages, before }] of this.changed) {
+    for (const [printer, { pages, before, zpl }] of this.changed) {
       if (!pages.delete(page) || pages.size) continue;
       try {
         await printer.restore(before);
+        if (!pages.size) printer.restoreZplSettings(zpl);
       } finally {
         if (!pages.size) this.changed.delete(printer); // or else another example has started meanwhile
       }

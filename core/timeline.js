@@ -7,6 +7,7 @@ const BINARY = ['data', 'image', 'zpl'];
 function describe({ type, ...event }, keepsData) {
   const details = Object.fromEntries(Object.entries(event).filter(([key]) => !BINARY.includes(key)));
   if (type === 'scenario') details.scenario = `${event.scenario.steps.length} steps`;
+  if (type === 'zpl-settings') return { type };
   if (keepsData) {
     if (event.data) details.data = event.data.toString('utf8').slice(0, MAX_DATA);
     return { type, ...details };

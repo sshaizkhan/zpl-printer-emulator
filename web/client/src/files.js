@@ -24,7 +24,7 @@ const toHex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).toUpperCa
 
 /**
  * Read ZPL. Images and files in binary form are written as text, because an editor cannot keep them. Resolves to
- * { zpl, warning }, where warning tells what else than the file itself will be saved, or is null.
+ * { zpl, warning }, where warning tells what else than the file itself will be saved or sent, or is null.
  */
 export async function readZpl(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -58,9 +58,9 @@ export async function readZpl(file) {
     zpl = read(new TextDecoder('windows-1252'));
   }
   const warnings = [
-    COMPRESSED.test(zpl) && 'has compressed binary data, which is damaged when you save it here.',
+    COMPRESSED.test(zpl) && 'has compressed binary data, which is damaged when you save or send it here.',
     hasBinary && 'has binary images or files. They are written as text here, which prints the same.',
-    !isUtf8 && 'is not in UTF-8, but is saved like that. A printer needs ^CI28 to read it.',
+    !isUtf8 && 'is not in UTF-8, but is saved and sent like that. A printer needs ^CI28 to read it.',
   ].filter(Boolean);
   return { zpl, warning: warnings.join(' It ') || null };
 }

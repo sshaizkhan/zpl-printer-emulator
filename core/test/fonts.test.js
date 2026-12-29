@@ -59,6 +59,11 @@ test('^A without a size has the last one of ^CF', async () => {
     ['^CF0,60^FO9,9^A0R^FDAB^FS', '^FO9,9^A0R,60^FDAB^FS'],
     ['^CF0,60,30^FO9,9^A0N^FDAB^FS', '^FO9,9^A0N,60,30^FDAB^FS'],
     ['^CF0,,30^FO9,9^A0N,^FDAB^FS', '^FO9,9^A0N,,30^FDAB^FS'],
+    // The same for ^CF, where a width without a height is in proportion, whatever was before
+    ['^CFB,36,27^CF0^FO9,9^FDAB^FS', '^FO9,9^A0N,36,27^FDAB^FS'],
+    ['^CF0,40^CF0,,30^FO9,9^FDAB^FS', '^FO9,9^A0N,30,30^FDAB^FS'],
+    ['^CF0,40^CFA,,10^FO9,9^FDAB^FS', '^FO9,9^AAN,18,10^FDAB^FS'],
+    ['^MUM^CF0,9^CF0,,4^CF0^FO1,1^FDAB^FS', '^FO8,8^A0N,32,32^FDAB^FS'],
     ['^CF0,60^CFB^FO9,9^A0N^FDAB^FS', '^FO9,9^A0N,60^FDAB^FS'],
     ['^CFA,27^FO9,9^AB^FDAB^FS', '^FO9,9^ABN,27^FDAB^FS'],
     ['^CF0,60^FO9,9^AGN^FDAB^FS', '^FO9,9^AGN,60^FDAB^FS'],

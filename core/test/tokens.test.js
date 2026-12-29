@@ -92,13 +92,17 @@ test('a ~ starts no command of a label', () => {
   ]);
 });
 
-test('fields end at ^FS, or at the next position after something to print', () => {
-  assert.deepEqual(texts('^XA^CF0,30^FO1,1^FDa^FS^BCN^FO2,2^FT3,3^FDb^FO4,4^GB9,9^XZ'), [
+test('fields end at ^FS, and a graphic at the next position too', () => {
+  assert.deepEqual(texts('^XA^CF0,30^FO1,1^FDa^FS^BCN^FO2,2^FT3,3^FDb^FO4,4^XZ'), [
     '^XA',
     '^CF0,30^FO1,1^FDa^FS',
-    '^BCN^FO2,2^FT3,3^FDb',
-    '^FO4,4^GB9,9',
+    '^BCN^FO2,2^FT3,3^FDb^FO4,4',
     '^XZ',
+  ]);
+  assert.deepEqual(texts('^FO1,1^GB9,9^FO2,2^GB8,8^FO3,3^FDa^FO4,4^FN1^FS'), [
+    '^FO1,1^GB9,9',
+    '^FO2,2^GB8,8',
+    '^FO3,3^FDa^FO4,4^FN1^FS',
   ]);
   assert.deepEqual(texts('^FO1,1^FDa~FO2,2^FS'), ['^FO1,1^FDa~FO2,2^FS']);
 });

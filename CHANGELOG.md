@@ -126,6 +126,14 @@
 - The GitHub Action and the check for GitLab also check files that are links, or in folders that are links. They only read the folders that a pattern can match, so another one without permission does not stop them.
 - `/api/roll` refuses `left` for an endless roll. It answered with success, and did nothing.
 - A setting that somebody changes while an example plays on the same printer stays, and is saved. The end of the example undid it.
+- After an example, what its labels have set for later ones, such as `^FW` and `^LS`, is put back. All later labels were turned or shifted.
+- The desktop app ends when it is asked to quit while nothing is printed. It went on without a window, and could not be started again.
+- Code 93, Code 11, Codabar, EAN, UPC and other barcodes with a text look the same in millimetres and inches (`^MUM`, `^MUI`) as in dots. The text was in the wrong place, or the label was not printed.
+- `^CI` stays for later labels, as on a printer and in the designer.
+- `^CF` without a size has the last one, and with only a width, the height is in proportion.
+- Without `^FS`, a text or barcode goes on after the next `^FO`, so only its last data and position count. The designer and `fields` now tell the same as the label.
+- "Send ZPL" opens files with binary images, and files that are not in UTF-8.
+- Labels that are still printed when others are torn off stay in the printer. With copies, some of them were gone too.
 
 ## 6.16.0
 

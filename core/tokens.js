@@ -17,6 +17,7 @@ const BINARY = /^\^GF[BC],(\d+),[^,]*,[^,]*,/i; // gives the number of bytes, wh
 
 /** Makes a field print something. */
 const CONTENT = /^(?:F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF)$/;
+const DATA = /^(?:F[DVN]|SN)$/;
 /** Settings that also count for the fields after them. */
 const SETUP = /^(?:BY|CF|CI|CW|FE|FW|LH|LR|MU|PA)$/;
 
@@ -55,25 +56,24 @@ function tokenize(zpl) {
   return tokens;
 }
 
+/** Whether the next ^FO or ^FT ends a field of these tokens: only after a graphic. Data needs an ^FS, or it moves too. */
+const endsAtPosition = (tokens) =>
+  tokens.some(({ code }) => CONTENT.test(code)) && !tokens.some(({ code }) => DATA.test(code));
+
 /**
- * Group tokens into fields: [[token]]. ^FS ends a field, and so does the next ^FO or ^FT after something to print, as on
- * a printer. ^XA is on its own, and ^XZ starts a group.
+ * Group tokens into fields: [[token]]. ^FS ends a field, see endsAtPosition() too. ^XA is on its own, and ^XZ starts a
+ * group.
  */
 function groupFields(tokens) {
   const groups = [[]];
-  let hasContent = false;
-  const startGroup = () => {
-    groups.push([]);
-    hasContent = false;
-  };
   for (const token of tokens) {
-    const { name, code } = token;
-    if (name === '^XA' || name === '^XZ' || (hasContent && (name === '^FO' || name === '^FT'))) startGroup();
+    const { name } = token;
+    const isPosition = name === '^FO' || name === '^FT';
+    if (name === '^XA' || name === '^XZ' || (isPosition && endsAtPosition(groups.at(-1)))) groups.push([]);
     groups.at(-1).push(token);
-    hasContent ||= name?.[0] === '^' && CONTENT.test(code);
-    if (name === '^FS' || name === '^XA') startGroup();
+    if (name === '^FS' || name === '^XA') groups.push([]);
   }
   return groups.filter((group) => group.length);
 }
 
-module.exports = { CONTENT, SETUP, groupFields, tokenize };
+module.exports = { CONTENT, SETUP, endsAtPosition, groupFields, tokenize };

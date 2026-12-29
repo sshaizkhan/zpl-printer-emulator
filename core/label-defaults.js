@@ -1,6 +1,6 @@
 /**
  * What a label sets for the labels after it too, until other ZPL does or the printer is switched off: its home, shift,
- * orientation, mirroring and reversal, the defaults of its fields, and the letters of fonts. Zebra tells so about each
+ * orientation, mirroring and reversal, the character set, the defaults of its fields, and the letters of fonts. Zebra tells so about each
  * of these commands.
  *
  * A label is rendered by itself, so the ones that it needs are written into it.
@@ -35,6 +35,12 @@ const COMMANDS = {
   PO: { start: 'N', name: 'print orientation', read: letter('NI') },
   PM: { start: 'N', name: 'mirror image', read: letter('NY') },
   LR: { start: 'N', name: 'label reverse print', read: letter('NY') },
+  CI: {
+    start: '0',
+    name: 'character set',
+    // With the characters that it replaces
+    read: (values) => (Number(values[0]) <= 36 && values.every((value) => /^\d+$/.test(value)) ? values : null),
+  },
   FW: {
     start: 'N,',
     name: 'field orientation',
@@ -63,7 +69,7 @@ const COMMANDS = {
     },
   },
 };
-const EXPRESSION = /\^(LH|LS|PO|PM|LR|FW|CF|BY|CW|MU)([^^~]*)/gi;
+const EXPRESSION = /\^(LH|LS|PO|PM|LR|CI|FW|CF|BY|CW|MU)([^^~]*)/gi;
 
 /**
  * The defaults after a format: { LH: '100,100', CWT: ',E:LOGO.TTF', ... } with only those that differ from the start.
@@ -102,6 +108,7 @@ const CONTENT = 'F[DVN]|SN|G[BCDEFS]|XG|IM|IL|XF';
 const USED_BY = {
   LH: `F[OT]|${CONTENT}`,
   LR: CONTENT,
+  CI: 'F[DV]|SN|XF',
   FW: `A|B[^Y]|${CONTENT}`,
   CF: `A|${CONTENT}`,
   BY: 'B[^Y]|XF',

@@ -3,7 +3,7 @@ import { copyText } from '../../clipboard';
 import { useDesign } from '../../design';
 import { useStore } from '../../store';
 import Menu from '../ui/Menu';
-import { download } from './files';
+import { download } from '../../files';
 import { IconButton } from './Inspector';
 
 /** The name of the design, and what can be done with all of it. onDraw resolves to an image of the label, a Blob. */

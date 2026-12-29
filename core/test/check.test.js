@@ -79,7 +79,8 @@ test('missing ends and starts are found', async () => {
   await assertFound('^XA^FO9,9^FDx^FS', /^error \^XA .*it has no \^XZ/);
   await assertFound('^FO9,9^FDx^FS^FDy^FS^XZ', /^error \^FD Fields without \^XA/, /^warning \^XZ There is no \^XA/);
   await assertFound('^XA^FDx^FS^XA^FO9,50^FDx^FS^XZ', /^warning \^XA \^XZ is missing/);
-  await assertFound(inLabel('^FO9,9^FDx^FO9,50^FDy^FS'), /^warning \^FD \^FS is missing/);
+  await assertFound(inLabel('^FO9,9^FDx^FO9,50^FDy^FS'), /^warning \^FD This field already has data/);
+  await assertFound(inLabel('^FO9,9^GB9,9,1^FO9,50^FDy^FS'), /^warning \^GB \^FS is missing/);
   await assertFound(inLabel('^FO9,9^FDx^FDy^FS'), /^warning \^FD This field already has data/);
   await assertFound(inLabel('^FO9,9^BCN,50^FS'), /^warning \^BC It prints nothing/);
 });
@@ -100,6 +101,16 @@ test('parameters are compared with what a printer accepts', async () => {
   );
   await assertFound(inLabel('^FO9,9^FDAA^SFAA,b^FS'), /^warning \^SF "b" .* from A to Z$/);
   await assertFound(inLabel('^MUM^FOx,9^GB9,9,0.1^FS'), /x position must be a number, not "x"/);
+});
+
+test('the character set of an earlier label counts', async () => {
+  const printer = new VirtualPrinter({ ...defaults, port: 0 }, { display: false });
+  const label = inLabel('^FO9,9^FDé^FS');
+  assert.match((await printer.check(label))[0].message, /Put \^CI28 before it/);
+  await printer.receive('^XA^CI28^XZ');
+  assert.deepEqual(await printer.check(label), []);
+  await printer.receive('^XA^CI0^XZ');
+  assert.equal((await printer.check(label)).length, 1);
 });
 
 test('data that does not suit its field is found', async () => {

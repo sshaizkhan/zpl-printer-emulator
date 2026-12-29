@@ -9,7 +9,7 @@ export const NO_LABELS = []; // always the same, so that nothing is drawn again
 
 let lastNotificationId = 0;
 
-const savedTornAt = () => recall('tornAt') ?? {};
+const savedTorn = () => recall('torn') ?? {};
 
 // Keep the selected printer if it still exists
 const selectExisting = (printers, printerId) =>
@@ -70,7 +70,7 @@ export const useStore = create((set, get) => ({
   openPanel: null, // send, faults, settings or diagnostics
   zpl: '', // what the user is about to send
   darkMode: initialDarkMode(),
-  tornAt: savedTornAt(), // by printer ID: labels up to this timestamp do not hang out of the printer any more
+  torn: savedTorn(), // by printer ID: the last label that was torn off, see hanging-labels.js
   confirmation: null,
   notifications: [],
   loading: false, // the renderer, in the online demo
@@ -87,12 +87,12 @@ export const useStore = create((set, get) => ({
     history.replaceState(null, '', `#examples/${exampleId}`);
     set({ exampleId });
   },
-  tearOff: ({ printerId, timestamp }) =>
+  tearOff: ({ printerId, id, timestamp }) =>
     set((state) => {
       // With what other tabs of the browser have torn off meanwhile
-      const tornAt = { ...state.tornAt, ...savedTornAt(), [printerId]: timestamp };
-      remember('tornAt', JSON.stringify(tornAt));
-      return { tornAt };
+      const torn = { ...state.torn, ...savedTorn(), [printerId]: { id, timestamp } };
+      remember('torn', JSON.stringify(torn));
+      return { torn };
     }),
   togglePanel: (panel) => set(({ openPanel }) => ({ openPanel: openPanel === panel ? null : panel })),
   setZpl: (zpl) => set({ zpl }),
