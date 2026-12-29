@@ -1,7 +1,7 @@
 // The web server as Docker starts it: its variables, and what is there after a restart
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const { once } = require('node:events');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -103,3 +103,19 @@ test('a wrong port is refused, and an empty one is not set', async (t) => {
   server.kill();
   if (server.exitCode === null && server.signalCode === null) await once(server, 'close');
 });
+
+test(
+  'the health check of the Docker image asks at the port of the server, also with an empty PORT',
+  { skip: process.platform === 'win32' },
+  () => {
+    const dockerfile = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'Dockerfile'), 'utf8');
+    const [, address] = /^HEALTHCHECK[^]*?(http:\S+)/m.exec(dockerfile);
+    for (const [PORT, port] of [
+      ['', 4000],
+      ['8080', 8080],
+    ]) {
+      const asked = execFileSync('/bin/sh', ['-c', `printf %s ${address}`], { env: { PORT }, encoding: 'utf8' });
+      assert.equal(asked, `http://127.0.0.1:${port}/api/health`);
+    }
+  }
+);
