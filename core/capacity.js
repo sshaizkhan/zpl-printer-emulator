@@ -36,12 +36,16 @@ class Capacity {
     return bytes <= 0 || this.countBytes() + bytes <= this.maxBytes || this.labelBytes + bytes <= this.maxBytes;
   }
 
-  /** Why a label does not fit, or null. */
+  /** Why a label does not fit, or null: { limit, message }. limit is bytes or copies. */
   findProblem(copies, bytes) {
     const { maxBytes, maxCopies } = this;
     const waiting = this.countCopies();
-    if (waiting + copies > maxCopies) return `${waiting} of at most ${maxCopies} labels wait, and it has ${copies}`;
-    if (!this.fits(bytes)) return `it keeps at most ${maxBytes} bytes, and the label has ${bytes}`;
+    if (!this.fits(bytes)) {
+      return { limit: 'bytes', message: `it keeps at most ${maxBytes} bytes, and the label has ${bytes}` };
+    }
+    if (waiting + copies > maxCopies) {
+      return { limit: 'copies', message: `${waiting} of at most ${maxCopies} labels wait, and it has ${copies}` };
+    }
     return null;
   }
 }

@@ -21,7 +21,7 @@ class Intake {
   constructor({ configs, clock, capacity, prefixes, handle }) {
     Object.assign(this, { capacity, prefixes, handle });
     this.connections = new Set(); // also closed ones, as long as they have data
-    this.rests = new Map(); // what of a connection was looked at, and is not complete
+    this.rests = new Map(); // { data, isCounted } of a connection: what was looked at, and is not complete
     this.handling = null; // the item whose turn it is, with the data that is left of it
     this.schedule = new Schedule({
       clock,
@@ -56,10 +56,14 @@ class Intake {
     if (connection.isClosed && !isHandled && !this.bytesOf(connection)) this.connections.delete(connection);
   }
 
+  _restOf(connection) {
+    return this.rests.get(connection)?.data ?? NOTHING;
+  }
+
   // In the order in which it was sent
   _partsOf(connection) {
     const waiting = this.schedule.items.filter((item) => item.connection === connection).map(({ data }) => data);
-    return [this.rests.get(connection) ?? NOTHING, ...waiting, connection.buffer];
+    return [this._restOf(connection), ...waiting, connection.buffer];
   }
 
   bytesOf(connection) {
@@ -68,7 +72,7 @@ class Intake {
 
   /** How many of these are not known to be complete: without what tcpDelay holds. */
   incompleteOf(connection) {
-    return (this.rests.get(connection) ?? NOTHING).length + connection.buffer.length;
+    return this._restOf(connection).length + connection.buffer.length;
   }
 
   /** Whether some of its data is not handled yet, without what comes after the last silence. */
@@ -82,13 +86,19 @@ class Intake {
 
   // While something is handled, only what came before it, so that it does not matter what has arrived meanwhile
   get _counted() {
-    if (this.handling) return [...this.rests.values()];
-    return [...this.connections].map((connection) => Buffer.concat(this._partsOf(connection)));
+    const isCounted = (connection) => this.rests.get(connection)?.isCounted ?? true;
+    if (this.handling) return [...this.rests.keys()].filter(isCounted).map((connection) => this._restOf(connection));
+    return [...this.connections].map((connection) =>
+      Buffer.concat(this._partsOf(connection).slice(isCounted(connection) ? 0 : 1))
+    );
   }
 
   /** What takes room in the printer, see capacity.js. */
   get countedBytes() {
-    return this.handling ? sum([...this.rests.values()].map(({ length }) => length)) : this.bytes;
+    const rests = [...this.rests.values()];
+    const bytesOf = (counted) =>
+      sum(rests.filter(({ isCounted }) => isCounted === counted).map(({ data }) => data.length));
+    return this.handling ? bytesOf(true) : this.bytes - bytesOf(false);
   }
 
   /** How much of that is commands. */
@@ -107,18 +117,18 @@ class Intake {
 
   _handleItem({ connection, data, isEnd }) {
     const { capacity, prefixes, rests } = this;
-    const handling = { connection, data: Buffer.concat([rests.get(connection) ?? NOTHING, data]) };
+    const handling = { connection, data: Buffer.concat([this._restOf(connection), data]), accepted: 0 };
     rests.delete(connection);
     this.handling = handling;
     try {
       // The printer can also be switched off meanwhile
       while (handling.data.length && this.handling === handling) {
         const { isRefused } = connection;
-        const { verdict, length } = decide(handling.data, { prefixes, capacity, isEnd, isRefused });
+        const { verdict, length, isCounted } = decide(handling.data, { prefixes, capacity, isEnd, isRefused });
         if (verdict === 'accept') this._accept(connection, length);
         else {
-          if (verdict === 'wait') rests.set(connection, handling.data);
-          if (verdict === 'refuse') this._refuse(connection);
+          if (verdict === 'wait') rests.set(connection, { data: handling.data, isCounted });
+          if (verdict === 'refuse') this.refuse();
           break;
         }
       }
@@ -132,12 +142,21 @@ class Intake {
     const { handling } = this;
     const part = handling.data.subarray(0, length);
     handling.data = handling.data.subarray(length);
+    handling.accepted = length;
     this.handle(connection, part, handling.data.length > 0 || this.bytesOf(connection) > 0);
+    handling.accepted = 0;
   }
 
-  // What it has sent after the data that does not fit is lost too
-  _refuse(connection) {
-    const bytes = this.handling.data.length + this.bytesOf(connection);
+  /**
+   * What is handled does not fit. handle() calls this too, when a label turns out to be larger than what was sent. What
+   * the connection has sent after it is lost too.
+   */
+  refuse() {
+    const { handling } = this;
+    if (!handling) return; // switched off meanwhile
+    const { connection, data, accepted } = handling;
+    const bytes = accepted + data.length + this.bytesOf(connection);
+    handling.data = NOTHING;
     connection.buffer = NOTHING;
     this.schedule.remove((item) => item.connection === connection);
     connection.refuse(bytes);

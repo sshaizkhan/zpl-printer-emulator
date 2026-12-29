@@ -184,7 +184,7 @@ class TcpServer {
       return;
     }
 
-    await this.receive(text, job, reply);
+    await this.receive(text, job, reply, () => this.intake.refuse());
     if (!isKept) sock.end();
   }
 }

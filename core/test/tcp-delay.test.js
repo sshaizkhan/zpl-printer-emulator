@@ -2,6 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const { PNG } = require('pngjs');
 const { ManualClock, Recorder, VirtualPrinter, defaults, findRecordingProblem, replay } = require('..');
 const { Schedule } = require('../schedule');
 
@@ -12,12 +13,13 @@ const settle = async () => {
   for (let i = 0; i < 12; i++) await new Promise(setImmediate);
 };
 const render = async (zpl) => Buffer.from(zpl);
+const drawDot = async () => PNG.sync.write(new PNG({ width: 1, height: 1 })); // ^IS reads what is drawn
 
 /** A paused printer with a clock that only moves with advance(), and room for one label. */
-function create(configs, start = 1000) {
+function create(configs, start = 1000, draw = render) {
   const clock = new ManualClock(start);
   const limits = { zplPrinterPaused: true, maxPendingBytes: ABC.length, tcpDelay: 200 };
-  const printer = new VirtualPrinter({ ...defaults, height: '1', ...limits, ...configs }, { clock, render });
+  const printer = new VirtualPrinter({ ...defaults, height: '1', ...limits, ...configs }, { clock, render: draw });
   printer.tcp.server = { listening: true, close() {} };
   const printed = [];
   const errors = [];
@@ -698,4 +700,123 @@ test('a full printer stores a format and changes settings over TCP', async () =>
   sock.send('^XA^XFR:A.ZPL^FN1^FDxyz^FS^XZ');
   await advance(300);
   assert.deepEqual([sock.isReset, printer.status.waiting], [true, 1]);
+});
+
+const FORM = '^XA^DFR:F.ZPL^FS^FO10,10^A0N,24^FD12345678901234567890^FS^XZ';
+const RECALL = '^XA^XFR:F.ZPL^FS^XZ'; // 19 bytes
+const EXPANDED = '^XA^FO10,10^A0N,24^FD12345678901234567890^FS^FS^XZ'; // the same label, 50 bytes
+
+test('nothing after a recalled label that does not fit is handled, as after the same label without a recall', async () => {
+  const base64 = (zpl) => Buffer.from(zpl).toString('base64');
+  const post = (zpl) => `POST / HTTP/1.1\r\n\r\n${zpl}`;
+  for (const [tcpDelay, wait] of [0, 300].flatMap((delay) => [0, 20, 230].map((wait) => [delay, wait]))) {
+    for (const zpl of [EXPANDED, RECALL, ...(wait ? [] : [base64, post])]) {
+      const { printer, printed, errors, connect, advance, resume } = create({ tcpDelay, maxPendingBytes: 60 });
+      const dropped = [];
+      printer.on('trace', ({ type, bytes, waiting }) => type === 'dropped' && dropped.push([bytes, waiting]));
+      await printer.receive(FORM);
+      await printer.receive(ABC);
+      const [sock, other] = [connect(), connect()];
+      const isWrapped = typeof zpl === 'function';
+      const parts = isWrapped ? [zpl(`${RECALL}^XA^CT+^XZ~JA~HS`)] : [zpl, '^XA^CT+^XZ~JA~HS'];
+      if (wait) {
+        sock.send(parts[0]);
+        await advance(wait);
+        sock.send(parts[1]);
+      } else sock.send(parts.join(''));
+      await advance(1000);
+      const name = `${tcpDelay} ms, ${wait} ms, ${isWrapped ? zpl.name : zpl}`;
+      assert.deepEqual([sock.isReset, sock.received.includes('\x02')], [true, false], name);
+      assert.ok(errors.some((message) => /was reset, because the printer is full/.test(message)));
+      const isApart = wait > 100 && !tcpDelay; // it was reset before the rest came
+      if (!isWrapped) assert.deepEqual(dropped, [[isApart ? zpl.length : parts.join('').length, 0]], name);
+      other.send('~HS'); // the prefixes are as before
+      await advance(1000);
+      assert.match(other.received, /^\x02030,0,1,/, name);
+      await resume();
+      assert.deepEqual(printed, ['abc'], name);
+    }
+  }
+});
+
+test('a recalled label that fits is printed, and one with too many copies does not end the connection', async () => {
+  for (const [configs, printedThen] of [
+    [{ maxPendingBytes: 80 }, ['abc', '12345678901234567890', 'xyz']],
+    [{ maxPendingBytes: 0, maxWaitingLabels: 2 }, ['abc', 'xyz']],
+  ]) {
+    const { printer, printed, errors, connect, advance, resume } = create({ tcpDelay: 0, ...configs });
+    await printer.receive(FORM);
+    await printer.receive(ABC);
+    const sock = connect();
+    sock.send(configs.maxWaitingLabels ? RECALL.replace('^XZ', '^PQ2^XZ') + XYZ : RECALL);
+    await advance(200);
+    assert.deepEqual([sock.isReset, errors.length], [false, configs.maxWaitingLabels ? 1 : 0]);
+    await resume();
+    if (!configs.maxWaitingLabels) await printer.receive(XYZ);
+    assert.deepEqual(printed, printedThen);
+  }
+});
+
+test('commands within a recalled label count before it is refused, and over HTTP those after it do too', async () => {
+  const { printer, connect, advance } = create({ tcpDelay: 0, maxPendingBytes: 60 });
+  await printer.receive(FORM);
+  await printer.receive(ABC);
+  assert.equal(await printer.receive(`${RECALL}~JA`), 1);
+  assert.equal(printer.status.waiting, 0);
+  await printer.receive(ABC);
+  const sock = connect();
+  sock.send(RECALL.replace('^XA', '^XA~JA')); // it makes room
+  await advance(200);
+  assert.deepEqual([sock.isReset, printer.status.waiting], [false, 1]);
+});
+
+test('a full printer stores an image that is not printed, wherever its ZPL is cut', async () => {
+  const image = `${XYZ.slice(0, -3)}^ISR:SNAP.GRF,N^FS^XZ`;
+  const cuts = [27, image.indexOf('^IS'), image.indexOf(',N'), image.indexOf('N^FS'), image.length - 3];
+  const cases = [0, 300].flatMap((delay) => cuts.flatMap((cut) => [50, 99, 101, 175].map((gap) => [delay, cut, gap])));
+  const zpl = new Set();
+  for (const [tcpDelay, cut, gap] of cases) {
+    const { printer, printed, errors, connect, advance, resume } = create({ tcpDelay }, 1000, drawDot);
+    await printer.receive(ABC);
+    const sock = connect();
+    sock.send(image.slice(0, cut));
+    await advance(gap);
+    sock.send(image.slice(cut));
+    await advance(500);
+    assert.deepEqual([sock.isReset, errors, printer.status.waiting], [false, [], 1], `${tcpDelay}, ${cut}, ${gap}`);
+    assert.deepEqual(printer.files.map(({ name }) => name).length, 1);
+    zpl.add(JSON.stringify(printer.storedFiles));
+    await resume();
+    assert.deepEqual(printed, ['abc']);
+  }
+  assert.equal(zpl.size, 1);
+  // The same with a label that is printed
+  for (const rest of ['^ISR:SNAP.GRF,Y^FS^XZ', '^FS^XZ', '']) {
+    const { printer, printed, connect, advance, resume } = create({ tcpDelay: 0 }, 1000, drawDot);
+    await printer.receive(ABC);
+    const sock = connect();
+    sock.send(image.slice(0, 27));
+    await advance(175);
+    assert.equal(sock.isReset, false);
+    sock.send(rest);
+    await advance(rest ? 200 : 3200);
+    await resume();
+    assert.deepEqual([sock.isReset, printer.files.length, printed], [true, 0, ['abc']], rest);
+  }
+});
+
+test('an incomplete label that does not fit takes no room from the labels of others', async () => {
+  const { printer, printed, errors, connect, advance, resume } = create({ tcpDelay: 0, maxPendingBytes: 60 });
+  await printer.receive(ABC);
+  const [one, two] = [connect(), connect()];
+  one.send(EXPANDED.slice(0, -3));
+  await advance(200);
+  two.send(XYZ);
+  await advance(200);
+  assert.deepEqual([one.isReset, two.isReset, errors, printer.status.waiting], [false, false, [], 2]);
+  one.send('^XZ');
+  await advance(200);
+  assert.deepEqual([one.isReset, two.isReset], [true, false]);
+  await resume();
+  assert.deepEqual([printed, printer.pendingBytes], [['abc', 'xyz'], 0]);
 });

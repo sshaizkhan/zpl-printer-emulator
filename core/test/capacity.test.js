@@ -102,7 +102,7 @@ test('a connection that sends too much is reset, and what was complete is printe
   other.write('^XA');
   await received;
   const printed = once(printer, 'label');
-  sock.write('x'.repeat(200));
+  sock.write('x'.repeat(200 + 1024));
   await Promise.all([closed(sock), printed]);
   assert.deepEqual(printer.printed, ['a']);
   assert.equal(printer.errors.length, 1);

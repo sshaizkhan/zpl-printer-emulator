@@ -22,7 +22,10 @@
 - A recording that starts while a connection is open can be replayed with `tcpDropAfter`, and after a change of `keepTcpSocket`. It now has the connections that were open.
 - Commands that wait behind a change of a prefix by another connection no longer count as labels when they arrive. A full printer could reset the connection, and lose a `~JA`.
 - A format that prints nothing, such as one with settings or a stored one, is never refused over TCP either. A full printer reset the connection.
-- Diagnostics only count what is really lost when a full printer resets a connection.
+- An image that is only stored, with `^IS` and `N`, reaches a full printer over TCP also when its ZPL arrives in parts. The connection was reset before the `^IS` came.
+- An incomplete label that does not fit takes no room from the labels of other connections while its end is awaited.
+- Over TCP, nothing after a label is handled any more that gets too large for `maxPendingBytes` with the format that it recalls. A `~JA` behind it cancelled the labels before.
+- Diagnostics only count what is really lost when a full printer resets a connection, and tell how much was not read yet.
 - When a full printer resets a connection, the complete labels that fit are printed, also if more followed in the same moment.
 - With `tcpDelay`, a connection was closed after its first job, so the answer to a command that it had sent meanwhile was lost.
 - A replay could stand still for ever at a job that `tcpDelay` holds.

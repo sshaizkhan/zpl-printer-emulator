@@ -6,6 +6,8 @@ const { partsOf } = require('./storage');
 
 const ONLY_PREFIXES = /^(?=.*C[CDT])(?:\s|\^X[AZ]|[\^~]C(?:C\^|T~|D,))*$/is; // told when they change
 const REFUSED = 'refused';
+const TOO_LARGE = 'too large'; // refused because of the limit of bytes
+const isRefused = (result) => result === REFUSED || result === TOO_LARGE;
 
 // Returns the decoded text, or null when the input is not strictly base64.
 // Buffer.from() silently skips invalid characters, so ZPL such as "CT~~CD,~CC^~CT~"
@@ -27,8 +29,11 @@ class Dispatcher {
     this.labelCount = 0; // since the start, for the numbers in trace events
   }
 
-  /** Handle the job with this number. See receive() of VirtualPrinter. */
-  async receive(data, job, onResponse) {
+  /**
+   * Handle the job with this number. See receive() of VirtualPrinter. With onTooLarge, a label that maxPendingBytes
+   * refuses ends the job: nothing after it is handled, and onTooLarge is called right away, after onResponse.
+   */
+  async receive(data, job, onResponse, onTooLarge) {
     const { prefixes } = this.commands;
     let sent = data.toString('utf8');
     if (!prefixes.startsCommand(sent)) {
@@ -40,6 +45,7 @@ class Dispatcher {
     let labelData = '';
     const labels = [];
     let hasQuery = false; // a query such as ^HH was taken out of the current label
+    const isOver = () => !!onTooLarge && labels.includes(TOO_LARGE);
     for (const { zpl: text, undo } of prefixes.formats(sent)) {
       // A command applies to the labels before it, not to those after it
       const parts = this.commands.split(text);
@@ -51,24 +57,28 @@ class Dispatcher {
           if (/\^XZ/i.test(part)) hasQuery = false;
           if (i === parts.length - 1) break;
           const end = isUnfinished(labelData) ? labelData.toUpperCase().lastIndexOf('^XA') : labelData.length;
-          labels.push(...this._addLabels(labelData.slice(0, end), job));
+          labels.push(...this._addLabels(labelData.slice(0, end), job, !!onTooLarge));
+          if (isOver()) break;
           labelData = labelData.slice(end);
         } else {
           if (part.startsWith('^')) hasQuery = true;
           response += this._runCommand(part, job);
         }
       }
-      const last = this._addLabels(labelData, job); // what follows the last command
+      if (isOver()) break;
+      const last = this._addLabels(labelData, job, !!onTooLarge); // what follows the last command
       labelData = '';
-      if (last.includes(REFUSED)) undo();
+      if (last.some(isRefused)) undo();
       labels.push(...last);
+      if (isOver()) break;
     }
     if (prefixes.description !== before) this.events.tell({ command: '^CC', message: prefixes.description }, job);
     if (response) onResponse(Buffer.from(response, 'utf8'));
+    if (isOver()) onTooLarge();
 
     this.engine.run();
     const results = await Promise.all(labels);
-    return results.filter((result) => result === REFUSED).length;
+    return results.filter(isRefused).length;
   }
 
   _runCommand(command, job) {
@@ -92,12 +102,13 @@ class Dispatcher {
     return result.response || '';
   }
 
-  // Returns REFUSED or a promise per label, which resolves once it is printed, held or cancelled
-  _addLabels(data, received) {
+  // Returns REFUSED, TOO_LARGE or a promise per label, which resolves once it is printed, held or cancelled
+  _addLabels(data, received, stopsWhenTooLarge) {
     const labels = []; // and images
     for (const { zpl, error } of splitFormats(data)) {
       if (error) this.events.error(new Error(error), received);
       else labels.push(...this._addFormat(zpl, received));
+      if (stopsWhenTooLarge && labels.includes(TOO_LARGE)) break;
     }
     return labels;
   }
@@ -111,8 +122,8 @@ class Dispatcher {
       const before = sent.slice(0, sent.search(/\^XA/i));
       const others = before.trim() ? this._addFormat(before, received) : [];
       for (const message of errors) events.error(new Error(message), received);
-      events.error(new Error(`A label is not printed, because the printer is full: ${problem}`), received);
-      return [...others, REFUSED];
+      events.error(new Error(`A label is not printed, because the printer is full: ${problem.message}`), received);
+      return [...others, problem.limit === 'bytes' ? TOO_LARGE : REFUSED];
     }
     for (const message of errors) events.error(new Error(message), received);
     for (const message of messages) events.tell(message, received);

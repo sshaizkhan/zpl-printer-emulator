@@ -18,15 +18,19 @@ const withPrefixes = (change = '') => {
 function decideFor(zpl, { used = 0, change, ...options } = {}) {
   const counts = { countCopies: () => 0, countBytes: () => used };
   const capacity = new Capacity({ maxPendingBytes: 30, maxWaitingLabels: 0 }, counts);
-  const { verdict, length } = decide(Buffer.from(zpl), { prefixes: withPrefixes(change), capacity, ...options });
-  return [verdict, length];
+  const { verdict, length, isCounted } = decide(Buffer.from(zpl), {
+    prefixes: withPrefixes(change),
+    capacity,
+    ...options,
+  });
+  return isCounted === undefined ? [verdict, length] : [verdict, length, isCounted];
 }
 
 test('what is complete is accepted, and what is not waits', () => {
   assert.deepEqual(decideFor(LABEL), ['accept', 30]);
   assert.deepEqual(decideFor(`${LABEL}~HS`), ['accept', 33]);
-  assert.deepEqual(decideFor(LABEL.slice(0, 20)), ['wait', 0]);
-  assert.deepEqual(decideFor('~H'), ['wait', 0]);
+  assert.deepEqual(decideFor(LABEL.slice(0, 20)), ['wait', 0, true]);
+  assert.deepEqual(decideFor('~H'), ['wait', 0, true]);
   assert.deepEqual(decideFor('~HS^XA^FD'), ['accept', 3]);
   assert.deepEqual(decideFor('/XA/FDx/FS/XZ/XA', { change: '^CC/' }), ['accept', 13]);
 });
@@ -34,7 +38,6 @@ test('what is complete is accepted, and what is not waits', () => {
 test('a full printer accepts commands up to the first label, and refuses that', () => {
   assert.deepEqual(decideFor(`~JA${LABEL}`, { used: 30 }), ['accept', 3]);
   assert.deepEqual(decideFor(`${LABEL}~JA`, { used: 30 }), ['refuse', 30]);
-  assert.deepEqual(decideFor(LABEL.slice(0, 24), { used: 30 }), ['refuse', 0]);
   assert.deepEqual(decideFor(LABEL + LABEL), ['accept', 30]);
 });
 
@@ -43,7 +46,26 @@ test('what prints nothing is also accepted by a full printer', () => {
     assert.deepEqual(decideFor(zpl, { used: 30 }), ['accept', zpl.length], zpl);
     assert.deepEqual(decideFor(zpl + LABEL, { used: 30 }), ['accept', zpl.length], zpl);
   }
-  assert.deepEqual(decideFor('^XA^DFR:A.ZPL^FO9,9^FD', { used: 30 }), ['wait', 0]);
+});
+
+test('what is incomplete is only refused at the end, because it can still become an image that is not printed', () => {
+  const start = LABEL.slice(0, -3);
+  for (const zpl of [start, `${start}^ISR:A.GRF`, `${start}^ISR:A.GRF,N`]) {
+    assert.deepEqual(decideFor(zpl, { used: 30 }), ['wait', 0, false], zpl); // it takes no room from others
+    assert.deepEqual(decideFor(zpl, { used: 30, isEnd: true })[0], zpl.endsWith('N') ? 'accept' : 'refuse', zpl);
+  }
+  assert.deepEqual(decideFor(`${start}^ISR:A.GRF,N^XZ`, { used: 30 })[0], 'accept');
+  assert.deepEqual(decideFor(`${start}^ISR:A.GRF,Y^XZ`, { used: 30 })[0], 'refuse');
+});
+
+test('a label that can take more room than it has bytes is accepted without what follows', () => {
+  const [recall, short] = ['^XA^XFR:A.ZPL^FS^XZ', '^XA^FDx^XZ'];
+  assert.deepEqual(decideFor(`${recall}~JA`), ['accept', recall.length]);
+  assert.deepEqual(decideFor(`~HS${recall}~JA`), ['accept', 3]);
+  assert.deepEqual(decideFor(`${short}~JA`), ['accept', short.length + 3]);
+  assert.deepEqual(decideFor('/XA/XFR:A.ZPL/XZ~JA', { change: '^CC/' }), ['accept', 16]);
+  const latin1 = Buffer.concat([Buffer.from('^XA^FD'), Buffer.from([0xe9]), Buffer.from('^XZ')]);
+  assert.deepEqual(decideFor(Buffer.concat([latin1, Buffer.from('~JA')])), ['accept', latin1.length]);
 });
 
 test('at the end of the input, the printer gets what is incomplete, unless it was full', () => {

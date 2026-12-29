@@ -412,6 +412,32 @@ test('shows what happens at the printer, and records it for a replay', async ({ 
   await expect(notice(page, 'Not replayed: This is not a recording')).toBeVisible();
 });
 
+test('tells how much a full printer has lost, and what it had not read yet', async ({ page, server }) => {
+  const diagnostics = await openPanel(page, 'Diagnostics');
+  const drops = diagnostics.getByRole('listitem').filter({ hasText: 'Connection reset' });
+  const labels = (count) =>
+    Array.from({ length: count }, (_, i) => `^XA^FO10,10^A0N,24^FD${String(i + 1).padStart(3, '0')}^FS^XZ`).join('');
+  await server.printer.configure({ maxPendingBytes: 30, zplPrinterPaused: true });
+  const send = (zpl) =>
+    new Promise((resolve) => {
+      const socket = net.connect(server.port, '127.0.0.1', () => socket.write(zpl));
+      socket.on('error', () => {}).on('close', resolve);
+    });
+  await send(labels(2));
+  await expect(drops.first()).toContainText('Connection reset, 30 bytes lost');
+  await expect(drops.first()).toContainText('because the printer is full');
+  await expect(drops.first()).not.toContainText('not read yet');
+  await server.printer.print('~JA');
+  await button(diagnostics, 'Clear the events').click();
+  await send(labels(36));
+  await expect(drops).toHaveCount(1);
+  await expect(drops).toContainText('Connection reset, at least 26 bytes lost');
+  await expect(drops).toContainText('1054 bytes received before were not read yet');
+  await server.printer.configure({ tcpDropAfter: 5 });
+  await send('~HS~HS');
+  await expect(drops.filter({ hasText: 'Connection reset after 5 bytes' })).toContainText('as set in Faults');
+});
+
 test('keeps the theme, which first is that of the system', async ({ page }) => {
   const root = page.locator('html');
   await expect(root).not.toHaveClass(/dark/);
