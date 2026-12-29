@@ -14,7 +14,7 @@ const { PrinterFiles } = require('./printer-files');
 const { Timeline } = require('./timeline');
 const { newPrinter, unescapeZpl } = require('./helpers');
 const { render } = require('./render');
-const { LIMITS, parseSettings, parseWhole } = require('./settings');
+const { LIMITS, parseSettings, parseWhole, withNewNames } = require('./settings');
 const { StoredFiles } = require('./stored-files');
 const { WaitingLabels } = require('./waiting-labels');
 const defaults = require('./defaults');
@@ -47,4 +47,5 @@ module.exports = {
   render,
   replay,
   unescapeZpl,
+  withNewNames,
 };

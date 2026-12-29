@@ -512,7 +512,7 @@ Simulated faults are `true` or `false`:
 - **Reported by `~HS`:** `zplPaperOut`, `zplPrinterPaused`, `zplHeadOpen`, `zplRibbonOut`, `zplHeadTooHot`
 - **Not reported by any command:** `zplPaperJam`, `zplCutterFault`, `zplMotorOverheat`, `zplRewindFault`
 - **Errors reported by `~HQES`:** `hqesMediaOut`, `hqesRibbonOut`, `hqesHeadOpen`, `hqesCutterFault`, `hqesPrintheadOverTemp`, `hqesMotorOverTemp`, `hqesBadPrintheadElement`, `hqesPrintheadDetectionError`
-- **Warnings reported by `~HQES`:** `hqesMediaNearEnd`, `hqesRibbonNearEnd`, `hqesReplacePrinthead`, `hqesCleanPrinthead`
+- **Warnings reported by `~HQES`:** `hqesMediaNearEnd`, `hqesNeedToCalibrateMedia` (`hqesRibbonNearEnd` up to version 6.16, which still works), `hqesReplacePrinthead`, `hqesCleanPrinthead`
 
 All of them stop printing, except `hqesBadPrintheadElement`, `hqesPrintheadDetectionError` and the warnings. `~HQES` also reports `zplPrinterPaused`. Apart from that, `~HS` and `~HQES` report only their own settings: to simulate paper out for both, set `zplPaperOut` and `hqesMediaOut`.
 

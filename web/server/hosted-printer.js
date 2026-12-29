@@ -11,6 +11,7 @@ const {
   parseSettings,
   parseWhole,
   unescapeZpl,
+  withNewNames,
 } = require('../../core');
 const { HttpError, refuseInvalid } = require('./http-error');
 
@@ -120,7 +121,7 @@ class HostedPrinter extends EventEmitter {
    * they are given. onChange gets the changes and all settings before them.
    */
   configure(changes, onChange = (...change) => this.emit('configured', ...change)) {
-    const given = changes ?? {};
+    const given = withNewNames(changes ?? {});
     const known = Object.fromEntries(CONFIGURABLE.map((key) => [key, given[key]]));
     const read = () => {
       const all = [...CONFIGURABLE, ...Object.keys(this.settings)]; // an older version may have saved others

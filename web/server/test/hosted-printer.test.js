@@ -316,3 +316,23 @@ test('the positions of fields are in the dots of the printer', async (t) => {
   await printer.print('^XA^MUM^FO10,5^MUD^A0N,30^FDx^FS^XZ');
   assert.deepEqual(printer.labels[0].fields, [{ type: 'text', data: 'x', x: 120, y: 60 }]);
 });
+
+test('the old name of a warning still works', async (t) => {
+  const printer = new HostedPrinter({ ...defaults, id: 'printer-1', name: 'One' }, {});
+  t.after(() => printer.remove());
+  const needsCalibration = async () => /WARNINGS: +1 0+ 0+1\b/.test(await printer.print('~HQES'));
+  await printer.configure({ hqesNeedToCalibrateMedia: true });
+  assert.equal(await needsCalibration(), true);
+  await printer.configure({ hqesRibbonNearEnd: false });
+  assert.equal(await needsCalibration(), false);
+
+  printer.startRecording({ redacted: false });
+  await printer.configure({ hqesRibbonNearEnd: true });
+  assert.equal(await needsCalibration(), true);
+  printer.recorder.stop();
+  const text = JSON.stringify(printer.recording).replaceAll('hqesNeedToCalibrateMedia', 'hqesRibbonNearEnd');
+  assert.equal((await replay(JSON.parse(text))).match, true);
+  printer.runScenario({ version: 1, steps: [{ after: 0, set: { hqesRibbonNearEnd: false } }] });
+  await until(() => printer.scenario.state === 'done');
+  assert.equal(await needsCalibration(), false);
+});

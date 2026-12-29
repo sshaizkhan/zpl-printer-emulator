@@ -11,6 +11,7 @@ const { VirtualPrinter } = require('./printer');
 const { heldBy } = require('./faults');
 const { Recorder } = require('./recording');
 const { render: renderHere } = require('./render');
+const { withNewNames } = require('./settings');
 const { SETTINGS } = require('./trace');
 
 const LATE_MS = 1000; // timers of the real printer are not exact, so what is missing gets more time
@@ -228,7 +229,9 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
   let working = 0;
   let lastWork = 0;
 
-  const known = Object.entries(settings).filter(([key]) => SETTINGS.includes(key) || key === 'labelsLeft');
+  const known = Object.entries(withNewNames(settings)).filter(
+    ([key]) => SETTINGS.includes(key) || key === 'labelsLeft'
+  );
   const printer = new VirtualPrinter(
     { ...defaults, ...Object.fromEntries(known) },
     {
@@ -299,7 +302,8 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
     disconnected: ({ connection }) => lines.get(connection)?.destroy(),
     settings({ by, changes }) {
       if (by !== 'user') return;
-      for (const key of SETTINGS) if (Object.hasOwn(changes, key)) printer.configs[key] = changes[key];
+      const changed = withNewNames(changes);
+      for (const key of SETTINGS) if (Object.hasOwn(changed, key)) printer.configs[key] = changed[key];
       printer.update();
     },
     'zpl-settings': ({ settings }) => printer.restoreZplSettings(settings),

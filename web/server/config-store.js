@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { StoredFiles, WaitingLabels, defaults: coreDefaults } = require('../../core');
+const { StoredFiles, WaitingLabels, defaults: coreDefaults, withNewNames } = require('../../core');
 
 // EBUSY: Docker has mounted the file by itself. The others: only the file can be written, but not its folder
 const IRREPLACEABLE = ['EBUSY', 'EACCES', 'EPERM', 'EROFS'];
@@ -81,8 +81,8 @@ function createStore({ file, defaults: ownDefaults, firstPrinter }) {
       try {
         const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
         // Before version 5 the file held the settings of a single printer
-        if (!saved.printers) return [first(saved)];
-        if (saved.printers.length) return saved.printers.map((printer) => ({ ...defaults, ...printer }));
+        if (!saved.printers) return [first(withNewNames(saved))];
+        if (saved.printers.length) return saved.printers.map((printer) => ({ ...defaults, ...withNewNames(printer) }));
       } catch (err) {
         console.error('Failed to load the settings:', err.message);
         this.keepDamaged();

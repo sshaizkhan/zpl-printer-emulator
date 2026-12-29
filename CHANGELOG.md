@@ -161,6 +161,7 @@
 - The README tells how to install the Java and the .NET client from a copy of the repository. They are not on Maven Central and NuGet yet.
 - VS Code: "Save PNG" saves up to 500 labels, and not only 50. It tells which labels cannot be printed, and the others keep their numbers.
 - A misspelled [setting](docs/api.md#settings), such as `zplPaperout`, is refused with its name, and so is an empty name of a printer. The answer was `success`, and nothing had changed.
+- The warning "Need to Calibrate Media" of `~HQES` is set with `hqesNeedToCalibrateMedia`. Its name was `hqesRibbonNearEnd`, which still works, but has nothing to do with the ribbon.
 
 ## 6.16.0
 
