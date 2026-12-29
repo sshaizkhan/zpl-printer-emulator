@@ -10,8 +10,10 @@ import {
   describeSlot,
   formatOf,
   nextSlot,
+  previewOfLabel,
   printable,
   recall,
+  shiftsOf,
   slotName,
   slotsOf,
   toFormatPath,
@@ -25,6 +27,7 @@ import { useCheck } from '../../useCheck';
 import Canvas from './Canvas';
 import DelimitersDialog from './DelimitersDialog';
 import DocumentBar from './DocumentBar';
+import { drawLabel } from './drawing';
 import { readText, readZpl } from './files';
 import FontDialog from './FontDialog';
 import ImageDialog from './ImageDialog';
@@ -375,7 +378,9 @@ export default function DesignerTab() {
       <TooLarge />
       <DocumentBar
         items={items}
-        size={size}
+        onDraw={() =>
+          drawLabel(printer.id, previewOfLabel(base, labelNumber, values, delimiters), size, design.rotation)
+        }
         onNew={() => setDialog({ type: 'new' })}
         onLink={() => setDialog({ type: 'link' })}
         onPrint={send}
@@ -408,6 +413,7 @@ export default function DesignerTab() {
             density={density}
             selected={selected.length === 1 ? selected[0] : null}
             labels={labels}
+            shifts={shiftsOf(label)}
             labelNumber={labelNumber}
             scale={scale}
             problems={problems}

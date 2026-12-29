@@ -34,8 +34,10 @@ import {
   formatOf,
   nextSlot,
   previewOf,
+  previewOfLabel,
   printable,
   recall,
+  shiftsOf,
   slotsOf,
   toFormatPath,
 } from '../designer/slots.mjs';
@@ -971,4 +973,23 @@ test('the lower handle of a PDF417 follows the pointer', async () => {
   // Without a height of its own, all rows together have that of ^BY
   const [, auto] = only('^BY2,3,100^B7N^FDabcdefg^FS');
   assert.deepEqual([property(auto, 'barHeight').get(auto), handlesOf(auto)], [0, ['e']]);
+});
+
+test('an image of a label has what moves or turns all of it', async () => {
+  for (const shift of ['^LT40', '^LS-40', '^POI', '^PMY']) {
+    const zpl = `^XA^FO20,20${shift}^A0N,40^FD{{name}}^FS^XZ`;
+    assert.deepEqual(shiftsOf(parse(zpl)[0]), [shift]);
+    const image = await print(previewOfLabel(zpl, 0, { name: 'Hello' }));
+    assert.deepEqual(image, await print(zpl.replace('{{name}}', 'Hello')), shift);
+    assert.notDeepEqual(image, await print('^XA^FO20,20^A0N,40^FDHello^FS^XZ'));
+  }
+  assert.deepEqual(shiftsOf(parse('^XA^LT0^LS^PON^PMN^XZ')[0]), []);
+
+  // The second label, with a file and settings from before it, and fields that are filled in later
+  const zpl =
+    '~DGR:A.GRF,2,1,FFFF\n^XA^CF0,40^FDno^FS^XZ^XA^DFR:B.ZPL^FS^FO8,8^XGR:A.GRF^FS^FO50,50^FN1^FS^FO50,150^FN2"Name"^FS^XZ';
+  assert.deepEqual(
+    await print(previewOfLabel(zpl, 1, { '^FN1': 'a^b' })),
+    await print('^XA^CF0,40^FO8,8^GB8,2^FS^FO50,50^FH^FDa_5Eb^FS^FO50,150^FDName^FS^XZ')
+  );
 });

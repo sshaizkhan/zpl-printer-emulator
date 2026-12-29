@@ -2,6 +2,7 @@
  * Stored formats: labels that a printer keeps (^DF), with fields that are filled in when it prints them (^FN).
  * Their values are kept with those of the variables, by a name such as ^FN1 that no variable can have.
  */
+import { SETUP } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
 import { DEFAULT_HEX, QR_PREFIX, writeData } from './data.mjs';
 import {
@@ -12,6 +13,7 @@ import {
   parametersOf,
   parse,
   replaceWithOffsets,
+  tokenize,
 } from './parse.mjs';
 
 export const slotName = (number) => `^FN${number}`;
@@ -69,6 +71,36 @@ function withoutFormat(label) {
   const [{ start, end }, next] = label.tokens.slice(store);
   return [{ start, end: next?.code === 'FS' ? next.end : end, text: '' }];
 }
+
+/** The ZPL that prints one of the labels, with the same values as the fields that are drawn. */
+export function previewOfLabel(zpl, labelNumber, values, delimiters) {
+  const { text } = fillInWithOffsets(zpl, values, delimiters);
+  const labels = parse(text);
+  const label = labels[labelNumber];
+  const slots = label.fields.filter(openSlot).map((field) => ({ ...slotToken(field), text: shownData(field, values) }));
+  const edits = [...withoutFormat(label), ...slots].map(({ start, end, text: part }) => ({
+    start: start - label.start,
+    end: end - label.start,
+    text: part,
+  }));
+  const { text: own } = replaceWithOffsets(text.slice(label.start, label.end), edits);
+  // What it needs of the ZPL before it: files, and the settings that parse() keeps from label to label
+  const files = tokenize(text).filter(({ code, end }) => end <= label.start && /^D[GUY]$/.test(code));
+  const settings = labels.slice(0, labelNumber).flatMap(({ tokens }) => tokens);
+  return [
+    ...files.map((token) => `${token.text}\n`),
+    '^XA',
+    ...settings.filter(({ code }) => SETUP.test(code) && code !== 'MU').map((token) => token.text),
+    own.slice(3),
+  ].join('');
+}
+
+/** The commands that move, turn or mirror the whole label, such as ^POI. Fields are drawn without them. */
+export const shiftsOf = ({ tokens }) =>
+  ['LT', 'LS', 'PO', 'PM']
+    .map((code) => tokens.findLast((token) => token.code === code))
+    .filter((token) => /^(?:L[TS]\s*[+-]?0*[1-9]|PO\s*I|PM\s*Y)/i.test(token?.text.slice(1) ?? ''))
+    .map((token) => token.text.trim());
 
 /** A path such as SHIP or E:SHIP.ZPL with its drive and extension, or null if it cannot be one. */
 export function toFormatPath(text) {
