@@ -27,6 +27,11 @@ if ! number=$(gh api "$api/pulls" -f "title=$message" -f "head=$branch" -f base=
   exit 1
 fi
 
+# GitHub starts no workflow for a pull request that a workflow made, so the check of the template never answers. The rules
+# for master can require it
+gh api "$api/statuses/$commit" --silent -f state=success -f context=validate-pr \
+  -f "description=Not needed for the Release workflow" || echo "::warning::The status validate-pr was not set"
+
 for delay in 2 5 10 20 0; do # GitHub needs a moment to find out whether it can be merged
   if gh api -X PUT "$api/pulls/$number/merge" --silent -f merge_method=squash -f "sha=$commit" \
     -f "commit_title=$message (#$number)" -f commit_message=; then

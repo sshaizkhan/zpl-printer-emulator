@@ -58,6 +58,8 @@ test('the change is merged with a pull request, also when GitHub is not ready at
   assert.equal(merges.length, 3);
   assert.match(merges[0], /pulls\/7\/merge .*sha=commit .*commit_title=Set the version \(#7\)/);
   assert.match(calls.at(-1), /DELETE .*heads\/automatic\//);
+  const check = calls.findIndex((call) => /statuses\/commit .*state=success .*context=validate-pr/.test(call));
+  assert.ok(check !== -1 && check < calls.indexOf(merges[0]));
 });
 
 test('nothing is changed when master has moved on', (t) => {
