@@ -30,7 +30,7 @@ HTTP Basic works too, with any user name, such as `curl -u :<password>`. Without
 | POST | `/api/logout` | Log the browser out |
 | GET | `/api/commands` | List the commands of ZPL: `[{ "name": "^LH", "label": "Origin of the label", "parameters": [{ "name": "x position", "expected": "a number from 0 to 32000" }, ...] }]` |
 | GET | `/api/printers` | List all printers and get state |
-| POST | `/api/printers` | Add a new printer, with a `name` if you like. It gets the first port from 9100 that no printer or other program uses |
+| POST | `/api/printers` | Add a new printer, with a `name` if you like. It gets the first port from 9100 that no printer or other program uses. The server holds it until the printer is started, for up to 10 seconds |
 | DELETE | `/api/printers/:printerId` | Remove a printer (requires at least one remaining) |
 | GET | `/api/printers/:printerId/config` | Get printer config |
 | POST | `/api/printers/:printerId/config` | Update printer config |

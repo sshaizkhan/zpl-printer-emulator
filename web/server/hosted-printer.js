@@ -85,7 +85,7 @@ class HostedPrinter extends EventEmitter {
 
   start() {
     return this._inTurn(async () => {
-      const error = await this.virtual.start();
+      const error = await this.virtual.start(this.heldPort?.take());
       if (error) throw new HttpError(409, error);
       this._saveSettings({ isOn: true });
     });
@@ -99,6 +99,7 @@ class HostedPrinter extends EventEmitter {
   }
 
   remove() {
+    this.heldPort?.release();
     this.virtual.remove();
     this.emit('removed');
   }

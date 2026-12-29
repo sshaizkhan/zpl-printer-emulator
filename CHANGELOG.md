@@ -122,6 +122,7 @@
 - Headless mode keeps how many labels are left on the roll. Each restart put in a new one. For a new roll, start it with another `ROLL_SIZE`, or once without it.
 - The [documentation](docs/api.md#faults-and-waiting-labels) says how many labels can be printed again after the emulator was killed.
 - The web server refuses a wrong `PORT`, such as `80a`, and an empty one is 4000.
+- Two emulators on one computer no longer give new printers the same port when both add one at the same time. A new printer does not get a port either that another program only uses at `127.0.0.1`.
 - The GitHub Action and the check for GitLab also check files that are links, or in folders that are links. They only read the folders that a pattern can match, so another one without permission does not stop them.
 - `/api/roll` refuses `left` for an endless roll. It answered with success, and did nothing.
 - A setting that somebody changes while an example plays on the same printer stays, and is saved. The end of the example undid it.

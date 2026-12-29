@@ -270,9 +270,12 @@ class VirtualPrinter extends EventEmitter {
     return this.engine.queue.bytes + this.tcp.intake.bytes;
   }
 
-  /** Resolves to null once listening, or to an error message if the port could not be opened. */
-  async start() {
-    return this.removed ? 'The printer was removed' : this.tcp.start();
+  /**
+   * Resolves to null once listening, or to an error message if the port could not be opened. held: a server of net with
+   * allowHalfOpen that listens at the address already
+   */
+  async start(held) {
+    return this.removed ? 'The printer was removed' : this.tcp.start(held);
   }
 
   /**

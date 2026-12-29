@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { ZplPrinter } = require('../../../js-client');
 
 let folder;
 beforeEach(() => (folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-start-'))));
@@ -72,6 +73,21 @@ test('a client is told that settings are not saved', async (t) => {
     await fetch(`${url}/config`, { method: 'POST', headers, body: '{"width":"3"}' });
     assert.equal((await getJson(`${url}/status`)).saveErrors, undefined);
   });
+});
+
+test('two emulators at once give their new printers different ports', async (t) => {
+  const other = path.join(folder, 'other');
+  await withServer(t, {}, (one) =>
+    withServer(t, { CONFIG_DIR: other }, async (two) => {
+      const urls = [one, two].map((url) => url.replace('/api', ''));
+      for (let i = 0; i < 20; i++) {
+        const printers = await Promise.all(urls.map((url) => ZplPrinter.create(url)));
+        const configs = await Promise.all(printers.map((printer) => printer.config()));
+        assert.notEqual(configs[0].port, configs[1].port);
+        for (const printer of printers) await printer.remove();
+      }
+    })
+  );
 });
 
 test('a wrong port is refused, and an empty one is not set', async (t) => {

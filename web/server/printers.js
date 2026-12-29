@@ -1,23 +1,10 @@
-const net = require('net');
 const { newPrinter, parseSettings } = require('../../core');
 const { ExampleSettings } = require('./example-settings');
+const { holdPort } = require('./held-port');
 const { HostedPrinter } = require('./hosted-printer');
 const { HttpError, refuseInvalid } = require('./http-error');
 
 const MAX_BUSY_PORTS = 1000;
-
-/** Whether no program listens at this port. Other problems are told when the printer is started. */
-function isFree({ host, port }) {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.on('error', ({ code }) => resolve(code !== 'EADDRINUSE' && code !== 'EACCES')); // Windows reserves some
-    server.on('listening', () => {
-      server.on('close', () => resolve(true));
-      server.close();
-    });
-    server.listen(Number(port), host);
-  });
-}
 
 /**
  * Every printer of the server. store keeps their settings, stored files and waiting labels, and
@@ -43,23 +30,25 @@ class Printers {
     return printer;
   }
 
-  /** Add a printer on the first port from 9100 that is free, also of other programs. */
+  /** Add a printer on the first port from 9100 that is free, also of other programs. It is held until the start. */
   async add(requested) {
     const { name } = refuseInvalid(() => parseSettings({ name: requested ?? undefined }));
     const busyPorts = [];
-    let freePort = null;
+    let held = null;
     for (;;) {
       // Others can be added while a port is tried, so this is worked out again each time
       const settings = newPrinter(this._settings(), { ...this.store.defaults, name }, busyPorts);
       const { port } = settings;
-      if (port === freePort) {
+      if (port === held?.port) {
         const printer = this._host(settings);
+        printer.heldPort = held;
         this._listChanged();
         return printer;
       }
+      held?.release();
       if (busyPorts.length === MAX_BUSY_PORTS) throw new HttpError(409, 'No port is free for another printer');
-      if (await isFree(settings)) freePort = port;
-      else busyPorts.push(Number(port));
+      held = await holdPort(settings);
+      if (!held) busyPorts.push(Number(port));
     }
   }
 
