@@ -24,7 +24,7 @@ export function usePieces(printerId, density, zpls, fields, { width, height }, {
   useEffect(() => {
     if (busy.current) return;
     const all = [...new Set(zpls.filter((zpl) => !cache.current.has(prefix + zpl)))];
-    const missing = all.slice(0, Math.min(Math.max(AT_ONCE, Math.ceil(all.length / STEPS)), MAX_AT_ONCE));
+    const missing = all.slice(0, Math.min(Math.max(AT_ONCE, Math.ceil(zpls.length / STEPS)), MAX_AT_ONCE));
     if (!missing.length) return;
     busy.current = true;
     draw(printerId, missing, { width, height })
