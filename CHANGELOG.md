@@ -21,6 +21,7 @@
 - `tcpDropAfter` counts from zero again when it was switched off and on, also for a connection that sent nothing meanwhile.
 - A recording that starts while a connection is open can be replayed with `tcpDropAfter`. It now has how much each connection had sent.
 - When a full printer resets a connection, the complete labels that fit are printed, also if more followed in the same moment.
+- With `tcpDelay`, a connection was closed after its first job, so the answer to a command that it had sent meanwhile was lost.
 - A replay could stand still for ever at a job that `tcpDelay` holds.
 - A [replay](docs/api.md#record-and-replay) finds a label that is printed too often also after a `~JA` that had nothing to stop.
 - A recording can start in the middle of a copy, or after the start signal for one. Its replay waited for another signal, or printed the copy again.

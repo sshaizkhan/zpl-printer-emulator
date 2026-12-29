@@ -356,6 +356,18 @@ test('silence decides whether a query after a label is a job of its own', async 
   }
 });
 
+test('a connection that closes after its job is answered for all that it has sent until then', async () => {
+  const { connect, advance } = create({ tcpDelay: 400, keepTcpSocket: false });
+  const sock = connect();
+  sock.send('~HI');
+  await advance(160);
+  sock.send('~HQSN');
+  await advance(345);
+  assert.deepEqual([sock.destroyed, sock.received.split('\x03').length], [undefined, 2]);
+  await advance(1000);
+  assert.deepEqual([sock.destroyed, sock.received.split('\x03').length], [true, 3]);
+});
+
 test('all commands that wait share their room, also those after labels that do not fit yet', async () => {
   const { printer, connect, advance, errors } = create({ tcpDelay: 60000 });
   await printer.receive(ABC);
