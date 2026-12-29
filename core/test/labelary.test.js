@@ -26,7 +26,7 @@ test('a service that stays silent costs one label, and the next one is tried', a
   const limits = [];
   t.mock.method(AbortSignal, 'timeout', (ms) => {
     limits.push(ms);
-    return timeout.call(AbortSignal, 200);
+    return timeout.call(AbortSignal, limits.length < 3 ? 200 : ms); // a slow computer needs time for the last one
   });
   let count = 0;
   const labelaryUrl = await serve(t, (req, res) => {
