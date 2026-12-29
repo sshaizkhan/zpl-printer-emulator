@@ -83,6 +83,27 @@ test('the types are those of the fields', async () => {
   }
 });
 
+test('Code 39 has the characters of the ZPL, also those that stand for others in extended Code 39', async () => {
+  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+  const cases = [...'$%/+'].flatMap((sign) => [
+    letters.slice(0, 13).map((letter) => sign + letter),
+    letters.slice(13).map((letter) => sign + letter),
+  ]);
+  const settings = { width: '8', height: '3' };
+  for (const text of ['PART/A1', '-12345678', ...cases.map((pairs) => pairs.join(''))]) {
+    for (const [command, type, hasCheck] of [
+      ['^B3N,N,50', 'code39', false],
+      ['^B3N,Y,50', 'code39', true], // with a check character
+      ['^BLN,50', 'logmars', true],
+    ]) {
+      const { read, unread } = await readBack(`^FO30,60^BY1^FD${text}${command}^FS`, settings);
+      assert.equal(read.length, 1, text);
+      assert.equal(read[0].slice(0, hasCheck ? -1 : undefined), `${type} ${text}`);
+      assert.deepEqual(unread, []);
+    }
+  }
+});
+
 test('a barcode that the reader does not know is unsupported', async () => {
   assert.deepEqual(await readBack(`^FO60,300^B1N,N,50^FD123^FS${CODE_128}`), {
     read: ['code128 PACK-42'],

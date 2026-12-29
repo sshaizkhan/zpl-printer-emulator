@@ -184,7 +184,7 @@ curl -s localhost:4000/api/labels/latest/scan
 `barcodes` has everything that was read, also from images on the label. A barcode that is there twice is listed twice.
 
 - `type` has the names of `fields`.
-- `data` is what a scanner returns, with check digits. In GS1 barcodes, the application identifiers are in parentheses, such as `(00)`. UPC-E has the 12 digits of the UPC-A number that it stands for. Codabar has its start and stop letters.
+- `data` is what a scanner returns, with check digits. Code 39 is read without its extension to all ASCII characters, so `/A` stays `/A`. In GS1 barcodes, the application identifiers are in parentheses, such as `(00)`. UPC-E has the 12 digits of the UPC-A number that it stands for. Codabar has its start and stop letters.
 - `x` and `y` are about the left upper corner in the image, in dots.
 
 `unread` has the barcodes of the ZPL for which nothing was read, with `type` and `data` as in `fields`. `reason` is one of:
