@@ -422,6 +422,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      statuses: write # for the check that the rules can require
     steps:
       - uses: actions/checkout@v7
       - name: Update the badges on master
@@ -450,6 +451,7 @@ jobs:
       actions: write
       contents: write
       pull-requests: write
+      statuses: write # for the check that the rules can require
     steps:
       - uses: actions/checkout@v7
         with:
