@@ -22,6 +22,30 @@ test('codes print the characters of the character set', async () => {
   }
 });
 
+test('^CI1 to ^CI12 print other characters for some of ASCII, in one text', async () => {
+  const data = '# @ [ \\ ] ^ ` { | } ~'.replace('^', '_5E').replace('~', '_7E');
+  for (const [charset, expected] of [
+    [1, '# @ ⅓ ¢ ⅔ ^ ` ¼ ½ ¾ ~'],
+    [2, '£ @ [ ¢ ] ^ ` { | } ~'],
+    [3, 'ƒ § [ IJ ] ^ ` { ij } ~'],
+    [4, '# @ Æ Ø Å ^ ` æ ø å ~'],
+    [5, 'Ü É Ä Ö Å Ü é ä ö å ü'],
+    [6, '# § Ä Ö Ü ^ ` ä ö ü ß'],
+    [7, '£ à [ ç ] ^ ` é | ù è'],
+    [8, '# à â ç ê î ô é ù è û'],
+    [9, '£ § [ ç é ^ ù à ò è ì'],
+    [10, '# § ¡ Ñ ¿ ^ ` { ñ ç ~'],
+    [11, '£ É Ä Ö Ü ^ ä ë ï ö ü'],
+    [12, '# @ [ ¥ ] ^ ` { | } ~'],
+  ]) {
+    const printed = await draw('^CI28', `^FH^FD${expected.replace('^', '_5E').replace('~', '_7E')}`);
+    assert.ok((await draw(`^CI${charset}`, `^FH^FD${data}`)).equals(printed), `^CI${charset}`);
+    // A block has two backslashes for one
+    const block = await draw(`^CI${charset}^FB700,1`, `^FH^FD${data.replace('\\', '\\\\')}`);
+    assert.ok(block.equals(printed), `^CI${charset} in a block`);
+  }
+});
+
 test('each code prints what fields tells', async () => {
   for (const setup of ['^CI0', '^CI27']) {
     for (let i = 0; i < HIGH.length; i += 16) {
