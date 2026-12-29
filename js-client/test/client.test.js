@@ -53,7 +53,7 @@ beforeEach(async () => {
 async function sendTcp(to, zpl) {
   const { port } = await to.config();
   const sock = net.connect(Number(port), '127.0.0.1', () => sock.end(zpl));
-  await new Promise((resolve, reject) => sock.once('close', resolve).once('error', reject));
+  await new Promise((resolve, reject) => sock.once('close', resolve).once('error', reject).resume()); // reads replies
 }
 
 test('ZPL is printed and checked as it is', async () => {
