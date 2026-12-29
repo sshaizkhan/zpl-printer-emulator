@@ -72,7 +72,7 @@ function createStore({ file, defaults: ownDefaults, firstPrinter }) {
 
     /** Resolves once everything is written. Wait for this before the program ends. */
     async finish() {
-      await Promise.all([this.files.saving, this.waiting.saving]);
+      await Promise.all([this.files.finish(), this.waiting.finish()]);
     },
 
     /** There is always at least one printer. */

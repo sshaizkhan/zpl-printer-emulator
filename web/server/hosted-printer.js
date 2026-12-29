@@ -35,7 +35,7 @@ const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_M
  * - removed
  */
 class HostedPrinter extends EventEmitter {
-  constructor(settings, { labelaryUrl, savePath, files, waiting }) {
+  constructor(settings, { labelaryUrl, savePath, files, waiting, storeErrors = () => [] }) {
     super();
     this.setMaxListeners(0); // every request that waits for a label listens
     this.settings = settings;
@@ -43,7 +43,7 @@ class HostedPrinter extends EventEmitter {
     this.labels = []; // newest first
     this.renderErrors = []; // since the labels were last cleared, like the next one
     this.saveErrors = []; // of labels
-    this.settingsError = null; // until they are saved
+    this.storeErrors = storeErrors; // returns why settings, stored files and waiting labels are not saved
     this.heldPort = null; // of a new printer, see held-port.js
     this.lastChange = Promise.resolve(); // of the settings, see _inTurn()
     this.virtual = new VirtualPrinter(settings, { labelaryUrl, savePath, files, waiting });
@@ -75,12 +75,12 @@ class HostedPrinter extends EventEmitter {
   }
 
   /**
-   * The same, with printing: whether a copy is being printed, which ~JA does not stop. saveErrors tells why labels
-   * and settings were not saved, if there are any.
+   * The same, with printing: whether a copy is being printed, which ~JA does not stop. saveErrors tells why
+   * something was not saved, if there is any.
    */
   get currentStatus() {
-    const { printStatus, virtual, settingsError } = this;
-    const saveErrors = settingsError ? [settingsError, ...this.saveErrors] : this.saveErrors;
+    const { printStatus, virtual } = this;
+    const saveErrors = [...this.storeErrors(), ...this.saveErrors];
     return { ...printStatus, printing: virtual.printing !== null, ...(saveErrors.length && { saveErrors }) };
   }
 

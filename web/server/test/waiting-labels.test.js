@@ -202,3 +202,51 @@ test('a server that is stopped keeps the labels that it is printing', { skip: wi
     Array.from({ length: 200 }, (_, i) => String(i + 1).padStart(3, '0'))
   );
 });
+
+test('labels and files that cannot be saved are named, and saved at the latest at the stop', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const folders = ['stored-files', 'waiting-labels'].map((name) => path.join(folder, name));
+  for (const file of folders) fs.writeFileSync(file, 'a file where the folder should be');
+  const { store, printers, printer } = start();
+  const messages = [];
+  printers.broadcast = (name, data) => name === 'notification' && messages.push(data.text);
+  await printer.configure({ zplPaperOut: true });
+  await printer.print(`^XA^DFE:F.ZPL^FS^FO9,9^FN1^FS^XZ${label('A')}`);
+  await printers.finish(); // tries it twice, and tells it once
+  const { saveErrors } = printer.currentStatus;
+  assert.match(saveErrors.join('\n'), /^Stored files not saved: E.*\nWaiting labels not saved: E.*$/);
+  assert.deepEqual([messages.sort(), log.mock.callCount()], [saveErrors, 2]);
+  printer.clearLabels(); // these are errors of labels
+  assert.deepEqual(printer.currentStatus.saveErrors, saveErrors);
+
+  for (const file of folders) fs.rmSync(file);
+  await store.finish();
+  assert.equal(printer.currentStatus.saveErrors, undefined);
+  const restarted = start().printer;
+  assert.deepEqual([restarted.printStatus.waiting, restarted.files[0].name], [1, 'E:F.ZPL']);
+});
+
+test('what does not fit on a full disk is saved later, without labels that were printed meanwhile', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { store, printer } = start();
+  await printer.configure({ zplPaperOut: true });
+  const { writeFile } = fs.promises;
+  const write = t.mock.method(fs.promises, 'writeFile', async (name) => {
+    await writeFile(name, '{"texts":');
+    throw new Error('ENOSPC: no space left on device');
+  });
+  await printer.print(label('A') + label('B'));
+  await store.finish();
+  assert.deepEqual(printer.currentStatus.saveErrors, ['Waiting labels not saved: ENOSPC: no space left on device']);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), []); // half a file only takes room
+
+  await printer.print('^XA^FO9,9^GB9,9^FS^PQ2,1^XZ');
+  await printer.configure({ zplPaperOut: false }); // it pauses after one of the two
+  await printer.virtual.printing;
+  write.mock.restore();
+  await store.finish();
+  assert.deepEqual(
+    [printer.currentStatus.saveErrors, saved().labels.length, saved().labels[0].printed],
+    [undefined, 1, 1]
+  );
+});

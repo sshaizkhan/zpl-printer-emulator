@@ -86,7 +86,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     // Print what does not take long, because nobody may start it again. The next start prints the rest.
     if (!isTruthy(configs.simulateSpeed)) await Promise.race([printer.printing, setTimeout(PATIENCE_MS)]);
     await printer.finish();
-    await Promise.all([store.saving, labelStore.saving, rollStore.saving]);
+    await Promise.all([store, labelStore, rollStore].map((files) => files.finish()));
     process.exit(0);
   });
 }

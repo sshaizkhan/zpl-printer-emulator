@@ -229,3 +229,18 @@ test('a restart does not add paper, but another roll does', { skip: windows }, a
     assert.equal(await print({ ROLL_SIZE: '1' }), 1, damaged);
   }
 });
+
+test('what could not be saved is saved before the end', { skip: windows }, async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-headless-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const config = path.join(folder, 'config');
+  fs.writeFileSync(config, 'a file where the folder should be');
+  const first = await start(t, folder, { ZPL_PAPER_OUT: 'true' });
+  await first.send('^XA^DFE:FORM.ZPL^FS^FO9,9^FN1^FS^XZ^XA^FO9,9^GB9,9^FS^XZ~HI');
+  await new Promise((resolve) => setTimeout(resolve, 500)); // it has tried
+  fs.rmSync(config);
+  await first.stop();
+
+  const second = await start(t, folder, { ZPL_PAPER_OUT: 'true' });
+  await until(() => /Stored files: E:FORM.ZPL\nLabels from before the restart: 1/.test(second.output()));
+});
