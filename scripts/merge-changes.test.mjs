@@ -15,13 +15,14 @@ case "$*" in
   *git/trees*) cat > /dev/null; echo tree ;;
   *git/commits*) echo commit ;;
   *git/ref/heads/master*) if grep -q /merge "$CALLS"; then echo "$MASTER_LATER"; else echo "$MASTER"; fi ;;
+  *branches/master*) [ -n "$REQUIRED" ] && echo "$REQUIRED" ;;
   *DELETE*) ;;
   */merge*) [ "$(grep -c /merge "$CALLS")" -gt "$REFUSALS" ] ;;
   */pulls*) [ -n "$MAY_CREATE" ] && echo 7 ;;
 esac
 `;
 
-function run(t, { refusals = 0, mayCreate = 'yes', master, masterLater } = {}) {
+function run(t, { refusals = 0, mayCreate = 'yes', master, masterLater, required = ['validate-pr'] } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'merge-changes-'));
   t.after(() => rmSync(folder, { recursive: true }));
   const git = (...args) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8' }).trim();
@@ -41,6 +42,7 @@ function run(t, { refusals = 0, mayCreate = 'yes', master, masterLater } = {}) {
     MASTER_LATER: masterLater ?? git('rev-parse', 'HEAD'),
     REFUSALS: refusals,
     MAY_CREATE: mayCreate,
+    REQUIRED: required.join('\n'),
     MERGE_DELAY: 0,
     GITHUB_REPOSITORY: 'me/printer',
     GITHUB_RUN_ID: 1,
@@ -60,6 +62,27 @@ test('the change is merged with a pull request, also when GitHub is not ready at
   assert.match(calls.at(-1), /DELETE .*heads\/automatic\//);
   const check = calls.findIndex((call) => /statuses\/commit .*state=success .*context=validate-pr/.test(call));
   assert.ok(check !== -1 && check < calls.indexOf(merges[0]));
+});
+
+test('every check that master requires is set before the merge, once each', (t) => {
+  const required = ['Code checks', 'VS Code extension (Linux, oldest VS Code)', 'validate-pr'];
+  const { status, calls } = run(t, { required });
+  assert.equal(status, 0);
+  const checks = calls
+    .slice(
+      0,
+      calls.findIndex((call) => call.includes('/merge'))
+    )
+    .filter((call) => /statuses/.test(call));
+  assert.ok(checks.every((call) => /statuses\/commit .*state=success/.test(call)));
+  assert.deepEqual(checks.map((call) => call.match(/context=(.*) -f description=/)[1]).sort(), required);
+});
+
+test('the check of the template is set also when the required ones cannot be read', (t) => {
+  const { status, stdout, calls } = run(t, { required: [] });
+  assert.equal(status, 0);
+  assert.match(stdout, /::warning::.*required checks/);
+  assert.equal(calls.filter((call) => /statuses\/commit .*context=validate-pr/.test(call)).length, 1);
 });
 
 test('nothing is changed when master has moved on', (t) => {
