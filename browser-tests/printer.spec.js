@@ -584,7 +584,6 @@ test('sends a file with a binary image, and one that is not in UTF-8', async ({ 
 });
 
 test('warns of UTF-8 that is printed as other characters', async ({ page, server }) => {
-  await page.goto(server.url);
   await expect(page.getByRole('heading', { name: 'Waiting for a label' })).toBeVisible();
   await server.printer.virtual.receive('^XA^FO20,20^A0N,40^FDCafé^FS^XZ');
   await expect(page.getByText('"é" is printed as "├®". Put ^CI28 before it')).toBeVisible();
