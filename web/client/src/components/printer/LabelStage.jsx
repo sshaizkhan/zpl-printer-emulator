@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, Code, Copy, Download, PenTool, Scissors, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { describeLabelSize } from '@core/label-size.mjs';
 import { configurePrinter, print, refill, removeLabel, startPrint, startPrinter, takeLabel } from '../../api';
@@ -8,6 +8,7 @@ import { isTruthy } from '../../flags';
 import { IS_DEMO } from '../../is-demo';
 import { SHIPPING_LABEL } from '../../samples';
 import { attempt, useActivePrinter, useRunning, useStore } from '../../store';
+import LabelRoll from './LabelRoll';
 import LabelStrip, { Paper } from './LabelStrip';
 
 // What ends each reason that is not a fault. The other ones are settings.
@@ -28,6 +29,7 @@ export default function LabelStage({ hanging, opened, onOpen, empty }) {
   const connected = useStore((state) => state.connected);
   const [actualSize, setActualSize] = useState(false);
   const [feeding, setFeeding] = useState(0); // labels that are not all the way out of the printer
+  const rollRef = useRef(null);
   const label = opened ?? hanging[0];
   const alone = opened || (label && actualSize);
   const finished = hanging.slice(feeding);
@@ -55,9 +57,14 @@ export default function LabelStage({ hanging, opened, onOpen, empty }) {
             )}
           </div>
         ) : (
-          <div className="flex min-h-full flex-col items-center overflow-clip px-4 pb-10 pt-6">
-            <PrinterFront printer={printer} printing={feeding > 0} />
-            <LabelStrip labels={hanging} onOpen={({ id }) => onOpen(id)} onFeeding={setFeeding} />
+          <div className="stage-printer">
+            <PrinterFront printer={printer} printing={feeding > 0} rollRef={rollRef} />
+            <LabelStrip
+              labels={hanging}
+              onOpen={({ id }) => onOpen(id)}
+              onFeeding={setFeeding}
+              onFed={(pixels) => rollRef.current.turn(pixels)}
+            />
             {!label && (empty ?? (connected && <FirstSteps printer={printer} />))}
           </div>
         )}
@@ -127,7 +134,7 @@ function describePaper(printer) {
   return isTruthy(printer.sizeFromZpl) ? `Size from the ZPL, or ${size}` : size;
 }
 
-function PrinterFront({ printer, printing }) {
+function PrinterFront({ printer, printing, rollRef }) {
   const connected = useStore((state) => state.connected);
   const running = useRunning(printer.id);
   const status = useStore((state) => state.printStatuses[printer.id] ?? PRINTING);
@@ -146,38 +153,41 @@ function PrinterFront({ printer, printing }) {
     }, 'The printer cannot continue');
 
   return (
-    <div className="printer">
-      <div className="printer-display" role="status">
-        <span className={`led ${held ? 'led-held' : busy ? 'led-printing' : running ? 'led-on' : ''}`} />
-        <div className="min-w-0 flex-1 leading-snug">
-          <p className={held ? 'text-warn' : ''}>
-            {!connected
-              ? 'No connection'
-              : held
-                ? `Not printing: ${reason}`
-                : loading
-                  ? 'Warming up'
-                  : printing
-                    ? 'Printing'
-                    : running
-                      ? 'Ready'
-                      : 'Offline'}
-          </p>
-          <p className="text-xs text-muted">
-            {held ? `${waiting} label${waiting === 1 ? '' : 's'} waiting` : describePaper(printer)}
-            {labelsLeft > 0 && `, ${labelsLeft} left on the roll`}
-          </p>
+    <div className="relative z-10 w-full max-w-[440px] flex-none">
+      <LabelRoll key={printer.id} ref={rollRef} size={printer.rollSize} left={printer.labelsLeft} />
+      <div className="printer">
+        <div className="printer-display" role="status">
+          <span className={`led ${held ? 'led-held' : busy ? 'led-printing' : running ? 'led-on' : ''}`} />
+          <div className="min-w-0 flex-1 leading-snug">
+            <p className={held ? 'text-warn' : ''}>
+              {!connected
+                ? 'No connection'
+                : held
+                  ? `Not printing: ${reason}`
+                  : loading
+                    ? 'Warming up'
+                    : printing
+                      ? 'Printing'
+                      : running
+                        ? 'Ready'
+                        : 'Offline'}
+            </p>
+            <p className="text-xs text-muted">
+              {held ? `${waiting} label${waiting === 1 ? '' : 's'} waiting` : describePaper(printer)}
+              {labelsLeft > 0 && `, ${labelsLeft} label${labelsLeft === 1 ? '' : 's'} left`}
+            </p>
+          </div>
+          {held && (
+            <button
+              onClick={continuePrinting}
+              className="flex-none rounded-md bg-warn px-2.5 py-1.5 font-sans font-medium text-black"
+            >
+              {(heldBy.length === 1 && CONTINUE[heldBy[0]]) || 'Clear and print'}
+            </button>
+          )}
         </div>
-        {held && (
-          <button
-            onClick={continuePrinting}
-            className="flex-none rounded-md bg-warn px-2.5 py-1.5 font-sans font-medium text-black"
-          >
-            {(heldBy.length === 1 && CONTINUE[heldBy[0]]) || 'Clear and print'}
-          </button>
-        )}
+        <div className="printer-slot" />
       </div>
-      <div className="printer-slot" />
     </div>
   );
 }
