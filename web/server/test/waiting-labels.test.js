@@ -97,6 +97,22 @@ test('~JA and removing the printer delete them', async () => {
   assert.deepEqual(fs.readdirSync(path.dirname(file)), []);
 });
 
+test('labels that come right after a queue are not printed again after a restart', async () => {
+  for (const release of ['~JA', '~PS']) {
+    const { store, printer } = start();
+    await printer.print(`~PP${label('A')}`);
+    await store.finish();
+    await printer.print(release);
+    await printer.virtual.printing;
+    // They arrive before the file is written, and are printed until the end
+    const [, printed] = [printer.print('~PS'), printer.print(Array.from({ length: 60 }, (_, i) => label(i)).join(''))];
+    await printed;
+    await store.finish();
+    assert.equal(fs.existsSync(file), false, release);
+    assert.equal(start().printer.printStatus.waiting, 0);
+  }
+});
+
 test('labels that print right away are not written, and a queue shares its fonts', async (t) => {
   const { store, printer } = start();
   const write = t.mock.method(store.waiting, '_write');

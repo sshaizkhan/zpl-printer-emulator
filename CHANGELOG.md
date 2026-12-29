@@ -21,7 +21,7 @@
 - `~JR` [resets the printer](docs/api.md#settings-for-later-labels), and `^JUS`, `^JUR` and `^JUF` save its settings and go back to them. They only did so for the prefixes.
 - The `zpl` of a label, and raw files, have [what earlier labels have set](docs/api.md#settings-for-later-labels) for it. Printed elsewhere, they looked different.
 - `^FC` prints the time of the time zone that the emulator runs in, and not UTC. The replay of a [recording](docs/api.md#record-and-replay) prints the time of the recording.
-- Complete labels that arrived over TCP just before the emulator is stopped are printed at the next start. They were lost.
+- Complete labels that arrived over TCP just before the emulator is stopped are printed at the next start. They were lost. This also counts for headless mode, which prints them before it ends if it can.
 - `^SN` counts with the last 12 digits, as a printer does.
 - `setvar` takes `up` and `down` for `media.speed`, and steps such as `+2.5` for `print.tone`.
 - `~HM` and `memory.ram_free` tell what is free on drive `R:`.

@@ -49,7 +49,7 @@ saveRoll();
 const printer = new VirtualPrinter(configs, { display: false, labelaryUrl: env.LABELARY_URL, files, waiting });
 printer.on('files-changed', () => store.save(ID, () => printer.storedFiles));
 printer.on('config-changed', saveRoll);
-printer.on('waiting-changed', () => labelStore.save(ID, () => printer.waitingLabels));
+printer.on('waiting-changed', (hasLabels) => labelStore.save(ID, () => (hasLabels ? printer.waitingLabels : [])));
 
 printer.on('started', () => {
   const { host, port, density, width, height, unit, keepTcpSocket } = configs;
@@ -82,7 +82,7 @@ printer.start();
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {
     console.log(`${signal} received, shutting down`);
-    printer.stop();
+    printer.stopReceiving();
     // Print what does not take long, because nobody may start it again. The next start prints the rest.
     if (!isTruthy(configs.simulateSpeed)) await Promise.race([printer.printing, setTimeout(PATIENCE_MS)]);
     await printer.finish();

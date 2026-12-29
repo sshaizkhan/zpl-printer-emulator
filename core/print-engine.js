@@ -234,7 +234,7 @@ class PrintEngine {
     if (this.removed || !this.needsSaving || !(isWaiting || this.isSaved)) return;
     this.needsSaving = false;
     this.isSaved = hasLabels;
-    this.events.emit('waiting-changed');
+    this.events.emit('waiting-changed', hasLabels);
   }
 
   // Labels on their way to print are not reported, only those that are held

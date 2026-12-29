@@ -105,7 +105,9 @@ class Printers {
     printer.on('configured', (...change) => this.examples.keep(printer, ...change));
     printer.on('settings-changed', () => this._save());
     printer.on('files-changed', () => files.save(settings.id, () => printer.storedFiles));
-    printer.on('waiting-changed', () => waiting.save(settings.id, () => printer.waitingLabels));
+    printer.on('waiting-changed', (hasLabels) =>
+      waiting.save(settings.id, () => (hasLabels ? printer.waitingLabels : []))
+    );
     this.list.push(printer);
     return printer;
   }

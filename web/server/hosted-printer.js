@@ -29,7 +29,7 @@ const CONFIGURABLE = ['name', ...Object.keys(defaults).filter((key) => !SERVER_M
  * - settings-changed: the settings must be saved
  * - configured (settings, before): somebody has changed these settings, and they are saved next. Not for an example
  * - files-changed: storedFiles must be saved
- * - waiting-changed: waitingLabels must be saved
+ * - waiting-changed (hasLabels): waitingLabels must be saved, or an empty list
  * - label: a label was printed
  * - removed
  */
@@ -363,7 +363,7 @@ class HostedPrinter extends EventEmitter {
       this._notify(`Save error: ${err.message}`, 'error');
     });
     virtual.on('files-changed', () => this.emit('files-changed'));
-    virtual.on('waiting-changed', () => this.emit('waiting-changed'));
+    virtual.on('waiting-changed', (hasLabels) => this.emit('waiting-changed', hasLabels));
     virtual.on('trace', ({ type, by, changes }) => {
       if (type === 'settings' && by === 'scenario') this.emit('configured', changes, this.settings);
     });
