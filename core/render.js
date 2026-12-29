@@ -3,6 +3,7 @@
  * (WebAssembly), or by a Labelary server when a base URL for one is given.
  */
 const { PNG } = require('pngjs');
+const { completeSizes } = require('./barcode-sizes');
 const { linkBoxFont } = require('./box-font');
 const { localTime } = require('./clock');
 const { fixEscapes } = require('./data-matrix');
@@ -82,7 +83,8 @@ async function renderOffline(sent, { density }, { width, height }, { format, tim
   };
   try {
     const fonts = limitFonts(zpl, dpmm, Math.round(side * dpmm));
-    return draw(placeFields(fonts, dpmm, measure), mm(width), mm(height), format === 'pdf');
+    const placed = placeFields(completeSizes(fonts, dpmm, measure), dpmm, measure);
+    return draw(placed, mm(width), mm(height), format === 'pdf');
   } catch (err) {
     if (err instanceof WebAssembly.RuntimeError) {
       engine = undefined; // it crashed: load a fresh copy next time

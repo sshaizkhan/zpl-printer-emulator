@@ -1,5 +1,5 @@
 /** Mistakes in the data of a barcode that a printer does not complain about. */
-const { RETAIL } = require('../retail-digits');
+const { RETAIL, checkDigit } = require('../retail-digits');
 
 // The last product number of a UPC-E, by the last digits of the manufacturer. Others start with 0.
 const PRODUCTS = [
@@ -7,11 +7,6 @@ const PRODUCTS = [
   [/00$/, '00099'],
   [/0$/, '00009'],
 ];
-
-function checkDigit(digits) {
-  const sum = [...digits].reverse().reduce((total, digit, i) => total + digit * (i % 2 ? 1 : 3), 0);
-  return String((10 - (sum % 10)) % 10);
-}
 
 // Why the printer makes the UPC-E of another product, or null
 function checkUpcE(digits) {

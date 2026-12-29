@@ -980,8 +980,8 @@ test('fields that move together keep their distances at the edge', () => {
 
 test('the lower handle of a PDF417 follows the pointer', async () => {
   for (const [commands, handle, dx, dy] of [
-    ['^FO20,20^BY2^B7N,5,3^FDabcdefg^FS', 's', 0, 21],
-    ['^FO20,20^BY2^B7R,5,3^FDabcdefg^FS', 'e', 21, 0],
+    ['^FO20,20^BY2^B7N,5,3^FDabcdefg^FS', 's', 0, 22],
+    ['^FO20,20^BY2^B7R,5,3^FDabcdefg^FS', 'e', 22, 0],
   ]) {
     const [zpl, field] = only(commands);
     const drawn = await print(zpl);

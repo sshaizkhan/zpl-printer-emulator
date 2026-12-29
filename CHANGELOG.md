@@ -156,6 +156,7 @@
 - Designer: labels with more than 1000 elements are drawn completely. The designer drew them again and again, without end.
 - Designer: a table that was too large to be kept is kept as soon as there is room for it, for example when another label is closed.
 - A `_` in the data of a Data Matrix (`^BX`) is printed as it is, unless the command names `_` as the escape character. `PART_123` became other data, and `user_name` lost the label. `~` can be the escape character too.
+- The text of `^BC` has the font of `^A` in the same field. Without a size, the squares of `^BX` and the rows of `^BF` follow from the height of `^BY`, and `^B7` without columns has the shape that Labelary gives it.
 
 ## 6.16.0
 
