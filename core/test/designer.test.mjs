@@ -993,3 +993,26 @@ test('an image of a label has what moves or turns all of it', async () => {
     await print('^XA^CF0,40^FO8,8^GB8,2^FS^FO50,50^FH^FDa_5Eb^FS^FO50,150^FDName^FS^XZ')
   );
 });
+
+test('a label has the settings of those before it, as on the printer', async () => {
+  const second = '^XA^FO20,30^A0,20^FDab^FS^FO20,60^FDc^FS^FO20,90^BCN,,N^FD12^FS^XZ';
+  const printLast = async (zpl) => {
+    const images = [];
+    const own = new VirtualPrinter({ ...defaults, width: '3', height: '2' });
+    own.on('label', ({ image }) => images.push(image));
+    await own.receive(zpl);
+    return images.at(-1);
+  };
+  const plain = await printLast(second);
+  for (const command of ['^LH50,40', '^LS-20', '^POI', '^PMY', '^FWR', '^CF0,40', '^BY4', '^MUM^LH5,4^BY,,5', '^MUM']) {
+    const first = `^XA${command}^FO1,1^FDx^FS^XZ`;
+    const printed = await printLast(first + second);
+    assert.deepEqual(await printLast(previewOfLabel(first + second, 1, {})), printed, command);
+    assert.equal(printed.equals(plain), command === '^MUM', command);
+  }
+  const [, turned] = parse(`^XA^LT9^POI^PMY^XZ^XA^PMN^XZ`);
+  assert.deepEqual(shiftsOf(turned), ['^POI']);
+  const stored = parse(`^XA^LH9,9^XZ^XA^DFR:A^FS^LH50,50^BY5^FN1^FS^XZ${second}`)[2];
+  assert.deepEqual(stored.fields[0].settings.LH, [9, 9]);
+  assert.doesNotMatch(stored.fields[2].zpl, /BY5/);
+});

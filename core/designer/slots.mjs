@@ -2,7 +2,6 @@
  * Stored formats: labels that a printer keeps (^DF), with fields that are filled in when it prints them (^FN).
  * Their values are kept with those of the variables, by a name such as ^FN1 that no variable can have.
  */
-import { SETUP } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
 import { DEFAULT_HEX, QR_PREFIX, writeData } from './data.mjs';
 import {
@@ -84,21 +83,20 @@ export function previewOfLabel(zpl, labelNumber, values, delimiters) {
     text: part,
   }));
   const { text: own } = replaceWithOffsets(text.slice(label.start, label.end), edits);
-  // What it needs of the ZPL before it: files, and the settings that parse() keeps from label to label
+  // What it needs of the ZPL before it: files, and the settings of other labels
   const files = tokenize(text).filter(({ code, end }) => end <= label.start && /^D[GUY]$/.test(code));
-  const settings = labels.slice(0, labelNumber).flatMap(({ tokens }) => tokens);
   return [
     ...files.map((token) => `${token.text}\n`),
     '^XA',
-    ...settings.filter(({ code }) => SETUP.test(code) && code !== 'MU').map((token) => token.text),
+    ...label.before.map((token) => token.text),
     own.slice(3),
   ].join('');
 }
 
 /** The commands that move, turn or mirror the whole label, such as ^POI. Fields are drawn without them. */
-export const shiftsOf = ({ tokens }) =>
+export const shiftsOf = ({ before, tokens }) =>
   ['LT', 'LS', 'PO', 'PM']
-    .map((code) => tokens.findLast((token) => token.code === code))
+    .map((code) => [...before, ...tokens].findLast((token) => token.code === code))
     .filter((token) => /^(?:L[TS]\s*[+-]?0*[1-9]|PO\s*I|PM\s*Y)/i.test(token?.text.slice(1) ?? ''))
     .map((token) => token.text.trim());
 

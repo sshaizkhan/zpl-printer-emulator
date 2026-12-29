@@ -8,6 +8,7 @@ import { decode, DEFAULT_HEX, needsHex, placeholders, writeCounter, writeData } 
 import { defaultSettings, follow, followAll, unitOf } from './settings.mjs';
 
 const RECALLS = /^(?:XG|IM|IL)$/;
+const KEPT_SHIFT = /^(?:LS|PO|PM)$/; // move or turn a whole label, and those after it
 const BETWEEN = /^(?:FX|DF|LL|LS|LT|MC|MD|MM|MN|MT|PM|PO|PQ|PR|PW|JM|JU|JZ|SD|PH|PP|PF|PS|LF|HT|FL|SE)$/;
 const BARCODE = /^B(?!Y)[A-Z0-9]$/;
 const FONT = /^(?:A@|CW)$/;
@@ -119,8 +120,9 @@ function pieceOf(field, setup, stored) {
 }
 
 /**
- * The labels in ZPL. Each is { start, end, insertAt, width, length, tokens, fields }, with its size in dots, or
- * null when it does not set one. Its settings are those at its end. A token has the number of dots in one unit of ^MU as
+ * The labels in ZPL. Each is { start, end, insertAt, before, width, length, tokens, fields }, with its size in dots, or
+ * null when it does not set one. before are the commands of other labels that count for it. Its settings are those at its
+ * end. A token has the number of dots in one unit of ^MU as
  * its unit. A field is:
  * - kind: text, barcode, box, circle, ellipse, diagonal, image, symbol or other
  * - tokens, start, end: its commands, and where they stand in the ZPL
@@ -135,12 +137,14 @@ function pieceOf(field, setup, stored) {
  */
 export function parse(zpl, { density = 8 } = {}) {
   const labels = [];
-  const setup = [];
+  let setup = []; // the commands that count for the next field
+  let kept = []; // the same with those that move or turn a whole label, at the start of the next label
   const stored = [];
   const startOf = new Map(); // the settings before each command
   let label = null;
   let group = [];
   let settings = defaultSettings(density);
+  let atStart; // setup and settings at the start of the label
 
   const closeField = () => {
     const first = group.findIndex(({ code }) => !SETUP.test(code) && !BETWEEN.test(code));
@@ -179,15 +183,26 @@ export function parse(zpl, { density = 8 } = {}) {
     if (/^D[GUY]$/.test(code)) stored.push(token);
     if (code === 'XA') {
       if (label) continue;
-      label = { start: token.start, end: zpl.length, insertAt: zpl.length, tokens: [], fields: [] };
+      label = { start: token.start, end: zpl.length, insertAt: zpl.length, before: kept, tokens: [], fields: [] };
+      atStart = { setup: [...setup], settings };
       labels.push(label);
-      settings = { ...settings, MU: ['D'] };
       continue;
     }
     if (!label) continue;
     if (code === 'XZ') {
       closeField();
       Object.assign(label, { end: token.end, insertAt: token.start, settings });
+      // Like core/label-defaults.js: the next label has the settings of this one, except the unit. A stored format has
+      // not set anything yet
+      const isStored = label.tokens.some(({ code: other }) => other === 'DF');
+      if (isStored) ({ setup, settings } = atStart);
+      else {
+        const inDots = settings.MU[0] === 'D' ? [] : [{ code: 'MU', text: '^MUD' }];
+        setup.push(...inDots);
+        const own = label.tokens.filter((each) => SETUP.test(each.code) || KEPT_SHIFT.test(each.code));
+        if (own.length) kept = [...kept, ...own, ...inDots];
+        settings = { ...settings, MU: ['D'] };
+      }
       label = null;
       continue;
     }
