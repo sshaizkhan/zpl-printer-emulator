@@ -219,13 +219,31 @@ test('thousands of problems take no longer than their number', async () => {
   const names = Array.from({ length: 10000 }, (_, i) => `^FO9,9^XGR:A${i}.GRF^FS`).join('');
   const start = performance.now();
   const problems = await createPrinter().check(many);
+  assert.deepEqual(problems.at(-1).omitted, { error: 39900, warning: 0, info: 0 });
   assert.deepEqual(
-    problems.map(({ line, column, start: from }) => [line, column, from]),
+    problems.slice(0, 100).map(({ line, column, start: from }) => [line, column, from]),
     Array.from({ length: 100 }, (_, i) => [i + 1, 1, i * 9])
   );
-  assert.equal((await createPrinter().check('^'.repeat(200000))).length, 100);
-  assert.equal((await createPrinter().check(inLabel(names))).length, 100);
+  const last = async (zpl) => (await createPrinter().check(zpl)).at(-1).message;
+  assert.equal(await last('^'.repeat(200000)), 'Only 100 problems are listed. Left out: 199900 errors');
+  assert.equal(await last(inLabel(names)), 'Only 100 problems are listed. Left out: 9900 errors');
   assert.ok(performance.now() - start < 5000);
+});
+
+test('an error is listed however many warnings come before it', async () => {
+  const warnings = (count) => '^XA stray^XZ\n'.repeat(count);
+  const count = (problems, severity) => problems.filter((problem) => problem.severity === severity).length;
+  const all = await createPrinter().check(`${warnings(99)}^XA^F050,50^XZ`);
+  assert.deepEqual([all.length, count(all, 'warning'), all.at(-1).line], [100, 99, 100]);
+
+  const cut = await createPrinter().check(`${warnings(150)}^XA^F050,50^XZ\n${warnings(1)}`);
+  assert.deepEqual([cut.length, count(cut, 'warning'), count(cut, 'error')], [101, 99, 1]);
+  const [error, note] = cut.slice(-2);
+  assert.deepEqual([error.severity, error.line], ['error', 151]);
+  assert.deepEqual(
+    [note.severity, note.message, note.line],
+    ['info', 'Only 100 problems are listed. Left out: 52 warnings', 151]
+  );
 });
 
 test('a PDF417 that is too small for its data is found', async () => {

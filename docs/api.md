@@ -98,7 +98,7 @@ curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @la
 }
 ```
 
-`problems` follows the order of the ZPL, has at most 100 entries, and is empty when nothing was found.
+`problems` follows the order of the ZPL, and is empty when nothing was found. If there are more than 100, warnings are left out before errors. One more entry at the end then tells how many are missing, also as numbers in `omitted`: `{ "error": 0, "warning": 52, "info": 0 }`.
 
 - `severity` is `error` when something is not printed or not a command, `warning` when it probably prints something else than meant, and `info` for what is good to know.
 - `command` is the command it is about, or `null` for text that belongs to none.

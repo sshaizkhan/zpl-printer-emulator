@@ -97,6 +97,8 @@ export interface Problem {
   /** Offsets in the ZPL */
   start: number;
   end: number;
+  /** How many problems are not in the list. Only in the last one, if there are more than 100 */
+  omitted?: { error: number; warning: number; info: number };
 }
 
 export interface Faults {

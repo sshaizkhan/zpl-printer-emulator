@@ -188,6 +188,23 @@ test('an error in a file fails the step, and is shown at its line', async () => 
   assert.equal(outputs.warnings, '2');
 });
 
+const MANY = `${'^XA stray^XZ\n'.repeat(150)}^XA^F050,50^XZ`;
+
+test('an error after many warnings fails the step, and the numbers are those of all problems', async () => {
+  fs.writeFileSync(path.join(folder, 'many.txt'), MANY);
+  const { code, log, outputs, summary } = await runAction({ files: 'many.txt' });
+  assert.equal(code, 1);
+  assert.match(log, /^::error file=many.txt,line=151,/m);
+  assert.match(log, /^::notice .*Left out: 51 warnings$/m);
+  for (const text of [log, summary]) assert.match(text, /^1 file checked: 1 error, 150 warnings$/m);
+  assert.deepEqual([outputs.errors, outputs.warnings], ['1', '150']);
+
+  const gitlab = await runGitLab({ files: 'many.txt' });
+  assert.equal(gitlab.code, 1);
+  assert.match(gitlab.log, /^error: many.txt:151:.*\ninfo: .*Left out: 51 warnings\n.*1 error, 150 warnings$/m);
+  assert.deepEqual(readReport().at(-2).location, { path: 'many.txt', lines: { begin: 151 } });
+});
+
 test('fail-on and the size of the labels count', async () => {
   const codes = await [
     { files: 'labels/wide.zpl' },

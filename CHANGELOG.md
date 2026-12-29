@@ -155,6 +155,7 @@
 - Designer: a new format field gets a number that no other label of the design has. Both had the same value.
 - Designer: labels with more than 1000 elements are drawn completely. The designer drew them again and again, without end.
 - Designer: a table that was too large to be kept is kept as soon as there is room for it, for example when another label is closed.
+- An error in ZPL is no longer left out of the [check](docs/api.md#check-zpl) when more than 100 warnings come before it, so the GitHub Action and GitLab CI fail then. If there are more than 100 problems, it tells how many are missing.
 
 ## 6.16.0
 
