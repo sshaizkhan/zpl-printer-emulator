@@ -11,7 +11,7 @@ const QUIET = 20; // dots that must be free beside a barcode, for bars of 2 dots
 const FORMATS = {
   aztec: ['Aztec'],
   codabar: ['Codabar'],
-  code39: ['Code39'],
+  code39: ['Code39Std'], // not as extended Code 39 or PZN, which few scanners are set to
   code93: ['Code93'],
   code128: ['Code128'],
   datamatrix: ['DataMatrix'],
@@ -19,7 +19,7 @@ const FORMATS = {
   ean13: ['EAN13'],
   gs1databar: ['DataBar', 'DataBarExpanded', 'DataBarLimited', 'EAN13', 'EAN8', 'UPCE', 'Code128'],
   interleaved2of5: ['ITF'],
-  logmars: ['Code39'],
+  logmars: ['Code39Std'],
   maxicode: ['MaxiCode'],
   micropdf417: ['MicroPDF417'],
   pdf417: ['PDF417'],
@@ -78,6 +78,7 @@ function enlarge(image, { left, top, right, bottom }) {
 function typeOf(format) {
   if (format.startsWith('DataBar')) return 'gs1databar';
   if (format.startsWith('QRCode')) return 'qrcode';
+  if (format.startsWith('Code39')) return 'code39';
   return Object.keys(FORMATS).find((type) => FORMATS[type][0] === format) ?? format.toLowerCase();
 }
 

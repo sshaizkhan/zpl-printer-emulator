@@ -17,7 +17,9 @@ export function beautify(zpl) {
   for (const token of tokenize(zpl)) {
     // Text between commands is kept, such as Set-Get-Do commands
     const between = zpl.slice(end, token.start).trim();
-    if (between) {
+    if (between && inField) {
+      add(between); // what follows a ~ in its data
+    } else if (between) {
       newLine();
       add(between);
       newLine();

@@ -21,7 +21,7 @@ async function assertFoundOn(printer, zpl, ...expected) {
 
 test('correct ZPL has no problems', async () => {
   for (const zpl of [
-    inLabel('^CI28^FO50,50^A0N,60,60^FDCafé ~ 1^FS'),
+    inLabel('^CI28^FO50,50^A0N,60,60^FDCafé 1^FS'),
     'CT~~CD,~CC^~CT~\r\n^XA~TA000~JSN^LT0^MNW^MTT^PON^PMN^LH0,0^JMA^PR4,4~SD15^JUS^LRN^CI0^XZ\r\n',
     '^xa^fo10,10^by2^bcn,60,y,n^fd>;1234^fs^xz',
     inLabel('^FX A comment, with ~ and commas^FS^FO10,10^GB300,2,3^FS'),
@@ -36,6 +36,22 @@ test('correct ZPL has no problems', async () => {
   ]) {
     await assertFound(zpl);
   }
+});
+
+test('a ~ that ends the data is found', async () => {
+  const cut = /^warning \^FD The data ends here\. To print a ~, write _7E and put \^FH before \^FD$/;
+  for (const field of ['^BQN,2,5^FDQA,http://x/~joe', '^A0N,30^FDabout ~5 kg ~ ~x', '^A0N,30^FDa ~FO1,1 ~HS']) {
+    await assertFound(inLabel(`^FO50,50${field}^FS`), cut);
+  }
+  await assertFound(inLabel('^FO50,50^A0N,30^FD~tilde^FS'), cut);
+  await assertFound(`^CT+${inLabel('^FO50,50^A0N,30^FDa~b^FS')}`);
+  await assertFound(`^CT+${inLabel('^FO50,50^A0N,30^FDa+b^FS')}`, cut);
+  await assertFound(inLabel('^FO50,50^A0N,30^FH^FDa_7Eb^FS'));
+  await assertFound(inLabel('^FO50,50^A0N,30^FDa^FS^FX b ~ c ~JA ~d^FS'));
+  const zpl = inLabel('^FO9,9^FDa~b^FS');
+  const [{ start, end }] = await createPrinter().check(zpl);
+  assert.equal(start, zpl.indexOf('~'));
+  assert.equal(end, start + 1);
 });
 
 test('problems have a position', async () => {
@@ -104,6 +120,94 @@ test('data that does not suit its field is found', async () => {
   await assertFound(inLabel('^FO9,9^FH^FD_ZZ^FS'), /two hexadecimal digits must follow _/);
   await assertFound(inLabel('^FO9,9^FDé^FS^FO9,50^FDü^FS'), /Put \^CI28 before it/); // told once
   await assertFound(inLabel('^FO9,9^GFA,4,4,3,FF^FS'), /rows of 3/, /should have 4 bytes, but there are 1/);
+});
+
+test('a barcode of another product or number is found', async () => {
+  const upcE = (digits) => inLabel(`^FO50,9^BY2^B9N,50^FD${digits}^FS`);
+  for (const [manufacturer, from, to] of [
+    ['04000', '00000', '00999'],
+    ['04100', '00000', '00999'],
+    ['04200', '00000', '00999'],
+    ['04300', '00000', '00099'],
+    ['04900', '00000', '00099'],
+    ['04210', '00000', '00009'],
+    ['04290', '00000', '00009'],
+    ['04252', '00005', '00009'],
+  ]) {
+    const next = (product, step) => String(Number(product) + step).padStart(5, '0');
+    await assertFound(upcE(manufacturer + from));
+    await assertFound(upcE(manufacturer + to));
+    const other = new RegExp(`another product: .* ${manufacturer}, .* ${from} to ${to}, not ${next(to, 1)}$`);
+    await assertFound(upcE(manufacturer + next(to, 1)), other);
+    if (from !== '00000') await assertFound(upcE(manufacturer + next(from, -1)), /another product/);
+  }
+  await assertFound(upcE('042520000'), /needs 10 digits, but there are 9/);
+  await assertFound(upcE('425261')); // short already
+
+  const caseCode = (data) => inLabel(`^FO50,9^BY2^BCN,50,Y,N,N,U^FD${data}^FS`);
+  const digits = '0123456789012345678';
+  await assertFound(caseCode(digits));
+  await assertFound(caseCode(`>;${digits}`));
+  await assertFound(caseCode(digits.slice(1)), /^warning \^FD .* 19 digits, but there are 18\. .* zeros behind them$/);
+  await assertFound(caseCode(`${digits}9`), /there are 20\. The printer only uses the first 19$/);
+  await assertFound(caseCode('ABC'), /can only contain digits$/);
+  await assertFound(caseCode(digits).replace(',U', ',A'));
+});
+
+test('a symbol that does not exist is found', async () => {
+  const symbol = (data) => inLabel(`^FO50,50^GSN,50,50${data}^FS`);
+  for (const letter of 'ABCDE') await assertFound(symbol(`^FD${letter}`));
+  await assertFound(symbol('^FH^FD_41'));
+  for (const data of ['1', 'F', 'a']) await assertFound(symbol(`^FD${data}`), /^error \^FD .* letters A to E/);
+  await assertFound(symbol(''), /^warning \^GS It prints nothing, because the field has no \^FD$/);
+  await assertFound(`^XA^DFR:S.ZPL^FS^FO9,9^GSN,50,50^FN1^FS^XZ`);
+});
+
+test('a label that cannot be printed does not stop the check', async () => {
+  const missing = '^XA^FO20,20^BCN,50^FD123^GSN,40,40^FS^XZ';
+  const expected = [
+    /^error \^FD .* letters A to E/,
+    /^warning \^GS This field already has \^BC\. Is \^FS missing before it\?$/,
+  ];
+  await assertFound(missing, ...expected);
+  await assertFound(`${missing}\n^XA^FO9,9^QQ^FDx^FS^XZ`, ...expected, /^error \^QQ/);
+  await assertFound(missing.replace('123', 'A'), expected[1]);
+});
+
+test('no failure of the renderer stops the check', async (t) => {
+  const renderer = require('../render');
+  const modules = ['../check/layout', '../check'].map((name) => require.resolve(name));
+  const loaded = modules.map((path) => require.cache[path]);
+  const { render } = renderer;
+  t.after(() => {
+    renderer.render = render;
+    modules.forEach((path, i) => (require.cache[path] = loaded[i]));
+  });
+  const zpl = '^XA^FO20,20^BY2^BCN,50^FD123^FS^FO20,120^FB300,2^FDa b^FS^XZ';
+  for (let working = 0; working < 4; working++) {
+    let calls = 0;
+    renderer.render = (...args) => (calls++ < working ? render(...args) : Promise.reject(new Error('unreachable')));
+    for (const path of modules) delete require.cache[path];
+    const { check } = require('../check');
+    const { commands, storage, configs } = createPrinter();
+    const problems = await check(zpl, { configs, storage, media: commands.media, prefixes: commands.prefixes });
+    assert.ok(problems.every(({ message }) => /the renderer crashed/.test(message)));
+    if (!working) assert.equal(problems.length, 2);
+  }
+});
+
+test('thousands of problems take no longer than their number', async () => {
+  const many = '^F010,10\n'.repeat(40000);
+  const names = Array.from({ length: 10000 }, (_, i) => `^FO9,9^XGR:A${i}.GRF^FS`).join('');
+  const start = performance.now();
+  const problems = await createPrinter().check(many);
+  assert.deepEqual(
+    problems.map(({ line, column, start: from }) => [line, column, from]),
+    Array.from({ length: 100 }, (_, i) => [i + 1, 1, i * 9])
+  );
+  assert.equal((await createPrinter().check('^'.repeat(200000))).length, 100);
+  assert.equal((await createPrinter().check(inLabel(names))).length, 100);
+  assert.ok(performance.now() - start < 5000);
 });
 
 test('a PDF417 that is too small for its data is found', async () => {
@@ -193,6 +297,52 @@ test('a label that does not fit on a full drive is an error', async () => {
 test('the size of a field is found with other units and another label home', async () => {
   await assertFound(inLabel('^MUM^LH5,5^FO5,5^GB10,5,0.5^FS'));
   await assertFound(inLabel('^MUM^LH95,5^FO5,5^GB10,5,0.5^FS'), /^warning \^GB It does not fit/);
+});
+
+test('^LS and ^LT move all fields, also from an earlier label', async () => {
+  const box = (x, y) => `^FO${x},${y}^GB50,40,3^FS`;
+  const cases = [
+    // The same as without them: at the right edge, over it and outside, and the same at the bottom
+    ['^LS200', [962, 9], [762, 9]],
+    ['^LS200', [972, 9], [772, 9]],
+    ['^LS200', [1012, 9], [812, 9]],
+    ['^LS-200', [562, 9], [762, 9]],
+    ['^LS-200', [572, 9], [772, 9]],
+    ['^LS-200', [612, 9], [812, 9]],
+    ['^LT100', [9, 266], [9, 366]],
+    ['^LT100', [9, 280], [9, 380]],
+    ['^LT100', [9, 306], [9, 406]],
+    ['^LT-100', [9, 466], [9, 366]],
+    ['^LT-100', [9, 480], [9, 380]],
+    ['^LT-100', [9, 506], [9, 406]],
+    ['^MUM^LS25^LT-12.5^MUD', [972, 480], [772, 380]],
+  ];
+  for (const [shift, moved, plain] of cases) {
+    const expected = await find(inLabel(box(...plain)));
+    assert.deepEqual(await find(inLabel(shift + box(...moved))), expected, shift);
+    assert.deepEqual(await find(inLabel(box(...moved) + shift)), expected, `${shift} at the end`);
+    if (!/LT/.test(shift)) assert.deepEqual(await find(`^XA${shift}^XZ${inLabel(box(...moved))}`), expected, shift);
+  }
+  await assertFound(inLabel(`^LS50${box(20, 20)}`), /Cut off: 30 dots at the left$/);
+  await assertFound(inLabel(`^LT200${box(9, 306)}`)); // too much for a printer
+});
+
+test('a letter that an earlier label has given a font is known', async () => {
+  const text = inLabel('^FO9,9^AIN,30^FDx^FS');
+  await assertFound(text, /font "?I/i);
+  await assertFound(inLabel('^CWI,E:NONE.TTF') + text, /E:NONE\.TTF is not stored/);
+  const printer = createPrinter();
+  await printer.receive('~DYE:TEST,A,T,4,,00010000^XA^CWI,E:TEST.TTF^XZ');
+  assert.ok(!(await find(text, printer)).some((message) => /have no font/.test(message)));
+});
+
+test('the conversion of ^MU counts', async () => {
+  for (const same of ['150', '200', '300', '600'])
+    await assertFound(inLabel(`^MUd,${same},${same}^FO20,20^GB50,50,3^FS`));
+  await assertFound(inLabel('^MUd,150,250^FO20,20^GB50,50,3^FS'), /dpi must be 150, 200, 300 or 600, not "250"/);
+  await assertFound(inLabel('^MUd,150,300^FO406,20^GB50,50,3^FS'), /starts at x 812/);
+  await assertFound(inLabel('^MUd,150,300^LH100,0^FO281,20^GB25,25,3^FS'));
+  await assertFound(inLabel('^MUd,150,300^LH100,0^FO282,20^GB25,25,3^FS'), /Cut off: 2 dots at the right/);
 });
 
 test('a problem in a stored format is told where it is recalled', async () => {

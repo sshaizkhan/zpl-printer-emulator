@@ -17,7 +17,7 @@ const SAMPLES = {
   ),
   'spaces before ^FS': '^XA^FO20,20^FDAB  ^FS^XZ',
   'line breaks': '\r\n^XA\r\n^FO20,\r\n20 \r\n^FDa\r\nb\r\n^FS\r\n^XZ\r\n',
-  'tildes in data and comments': '^XA^FX a ~HS b^FO1,1^FD50~60^FS^XZ',
+  'tildes in data and comments': '^XA^FX a ~HS b^FO1,1^FD50~60 ~fo ~bc^FS^XZ',
   'codes of ^FH': '^XA^FO1,1^FH^FD_5E_7E é 😀^FS^XZ',
   'binary data': '^XA^FO1,1^GFB,9,9,1,^FS~HS,^X^FS^XZ',
   graphics: '~DGR:A.GRF,2,1,FF\n00\n~DYE:B,P,P,4,,:B64:AAAA:1234\n~DUE:C,2,FFFF^XA^FO1,1^GFA,2,2,1,FF\n00^FS^XZ',
@@ -73,6 +73,21 @@ test('the length of binary data only counts if a command follows it', () => {
     ['^GF', 'B,5,5,1,abc\ufffd'],
     ['^FS', ''],
     ['^FD', 'a'],
+    ['^FS', ''],
+  ]);
+});
+
+test('a ~ starts no command of a label', () => {
+  const { COMMANDS } = require('../check/commands');
+  for (const code of 'A A@ BC BY CF CI CW FD FH FN FO FS FT FV GB GF GS IM LH LS LT MU PO PQ PW SF SN TB XA XG XZ'.split(
+    ' '
+  )) {
+    assert.equal(tokenize(`~${code}`)[0].code, null, code);
+  }
+  for (const code of COMMANDS['~']) assert.equal(tokenize(`~${code}`)[0].code, code);
+  assert.deepEqual(read('^FDa~FO2,2^FS'), [
+    ['^FD', 'a'],
+    ['~FO', '2,2'],
     ['^FS', ''],
   ]);
 });

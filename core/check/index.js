@@ -1,6 +1,7 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
 const { serialCharacters } = require('../copies');
 const { decodeHex } = require('../hex');
+const { addDefaults } = require('../label-defaults');
 const { withGraphics } = require('../storage');
 const { checkBarcodeData } = require('./barcode-data');
 const { COMMANDS, describeCommands, NUMBER, PARAMETERS, isKnown } = require('./commands');
@@ -27,26 +28,28 @@ class Report {
 
   add(severity, { name, ...token }, message) {
     const [start, end] = [this.toOriginal(token.start), this.toOriginal(token.end)];
-    const before = this.text.slice(0, start);
-    this.problems.push({
-      severity,
-      message,
-      command: name ?? null,
-      line: before.split('\n').length,
-      column: start - before.lastIndexOf('\n'),
-      start,
-      end,
-    });
+    this.problems.push({ severity, message, command: name ?? null, start, end });
   }
 
+  /** The first problems, with their lines and columns. Each line break is only passed once. */
   get sorted() {
-    return this.problems.sort((a, b) => a.start - b.start).slice(0, MAX_PROBLEMS);
+    const first = this.problems.sort((a, b) => a.start - b.start).slice(0, MAX_PROBLEMS);
+    const findBreak = (from) => (this.text.indexOf('\n', from) + 1 || Infinity) - 1;
+    let [line, lineStart, lineEnd] = [1, 0, findBreak(0)];
+    return first.map(({ start, end, ...problem }) => {
+      while (lineEnd < start) {
+        line++;
+        lineStart = lineEnd + 1;
+        lineEnd = findBreak(lineStart);
+      }
+      return { ...problem, line, column: start - lineStart + 1, start, end };
+    });
   }
 }
 
 function reportUnknown(token, previous, report) {
-  const { code, name } = token;
-  const prefix = name[0];
+  const { name } = token;
+  const [prefix, code] = [name[0], name.slice(1)];
   const other = prefix === '^' ? '~' : '^';
   const hint = previous?.code === 'FD' && prefix === '^' ? '. To print a ^, write _5E and put ^FH before ^FD' : '';
   if (!code) report.add('error', token, `There is no command after ${prefix}${hint}`);
@@ -141,11 +144,14 @@ function readSettings({ code, parameters }, state) {
 
 function checkField({ tokens, hasContent, closed }, state, report) {
   const find = (codes) => tokens.find(({ code }) => codes.test(code));
-  const barcode = tokens.findLast(({ code }) => /^B[^Y]$/.test(code));
+  const codes = tokens.filter(({ code }) => /^(?:B[^Y]|GS)$/.test(code)); // barcodes and symbols are drawn from the data
+  const drawn = codes.at(-1);
   const [data, second] = tokens.filter(({ code }) => /^(?:F[DV]|SN)$/.test(code));
   const isTemplate = !!find(/^FN$/);
 
   if (second) report.add('warning', second, 'This field already has data. Is ^FS missing before it?');
+  if (codes.length > 1)
+    report.add('warning', drawn, `This field already has ${codes[0].name}. Is ^FS missing before it?`);
   if (hasContent && !closed) {
     const last = tokens.findLast(({ code }) => PRINTS.test(code)) ?? tokens.at(-1);
     report.add('warning', last, '^FS is missing at the end of this field');
@@ -155,8 +161,9 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     report.add('warning', block, 'Without a width, the text is not printed');
   }
   if (!data) {
-    const empty = barcode ?? find(/^A@?$/);
-    if (empty && !hasContent) report.add('warning', empty, 'It prints nothing, because the field has no ^FD');
+    const empty = drawn ?? find(/^A@?$/);
+    const isEmpty = drawn?.code === 'GS' ? !isTemplate : !hasContent; // ^GS alone counts as content
+    if (empty && isEmpty) report.add('warning', empty, 'It prints nothing, because the field has no ^FD');
     return;
   }
 
@@ -175,11 +182,11 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     state.warnedUnicode = true;
     report.add('warning', data, `Put ^CI28 before it, or printers do not read "${special}" as UTF-8`);
   }
-  if (barcode && !isTemplate && !find(/^F[CE]$/)) {
-    const values = barcode.parameters.split(',').map((value) => value.trim());
+  if (drawn && !isTemplate && !find(/^F[CE]$/)) {
+    const values = drawn.parameters.split(',').map((value) => value.trim());
     const problem = text
-      ? checkBarcodeData(barcode.code, text, values)
-      : { severity: 'warning', message: 'This barcode has no data, so it prints nothing' };
+      ? checkBarcodeData(drawn.code, text, values)
+      : { severity: 'warning', message: 'The data is empty, so it prints nothing' };
     if (problem) report.add(problem.severity, data, problem.message);
   }
 }
@@ -188,7 +195,8 @@ function checkField({ tokens, hasContent, closed }, state, report) {
 async function checkLabel(tokens, sent, { storage, media, configs }, report) {
   const { zpl, graphics, images, errors } = storage.process(sent);
   const recalls = tokens.filter(({ code }) => RECALLS.test(code ?? ''));
-  for (const error of errors) {
+  // Each is looked for in the whole label, so only as many as can be told
+  for (const error of errors.slice(0, MAX_PROBLEMS)) {
     const named = recalls.find(({ parameters }) => {
       const file = parameters.split(',')[0].trim().toUpperCase().replace(/^.:/, '');
       return file && error.toUpperCase().includes(file);
@@ -196,8 +204,8 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
     report.add('error', named ?? recalls[0] ?? tokens[0], error);
   }
 
-  for (const { key, file } of storage.fontsOf(zpl ?? '')) {
-    if (file) continue;
+  const missing = storage.fontsOf(zpl ?? '').filter(({ file }) => !file);
+  for (const { key } of missing.slice(0, MAX_PROBLEMS)) {
     const name = key.replace(/^.:/, '');
     const token = tokens.find(({ code, text }) => /^(?:A@|CW)$/.test(code ?? '') && text.toUpperCase().includes(name));
     report.add(
@@ -219,8 +227,9 @@ async function checkLabel(tokens, sent, { storage, media, configs }, report) {
   }
   if (!zpl || errors.length || !tokens.some(({ code }) => PRINTS.test(code ?? ''))) return;
 
+  const fonts = storage.fontFilesOf(addDefaults(zpl, paper.defaults, configs.density)); // also of earlier labels
   const { problems, fieldCount } = await checkLayout(
-    media.complete(await withGraphics(zpl, graphics), { defaults: paper.defaults }),
+    media.complete(await withGraphics(zpl, [...new Set([...graphics, ...fonts])]), { defaults: paper.defaults }),
     {
       density: configs.density,
       ...media.dotsFor(paper),
@@ -256,12 +265,16 @@ const describe = (tokens) =>
 async function check(text, printer) {
   const { zpl, toOriginal } = printer.prefixes.normalize(text);
   const report = new Report(text, toOriginal);
-  const state = { unit: 'D', fonts: new Set(), isUnicode: false, warnedUnicode: false };
+  // Earlier labels can have given letters to fonts
+  const letters = Object.keys(printer.media.defaults).flatMap((code) => /^CW(.)/.exec(code)?.[1] ?? []);
+  const state = { unit: 'D', fonts: new Set(letters), isUnicode: false, warnedUnicode: false };
   const tokens = tokenize(zpl);
   const labels = [];
   let label = null; // the tokens since ^XA
   let strayField = false;
   let sentFrom = 0;
+  let last = null; // the last command that starts with ^
+  let isCut = false; // a ~ has ended its data
 
   const closeLabel = () => {
     for (const field of groupFields(label)) {
@@ -276,6 +289,16 @@ async function check(text, printer) {
     if (name === null) {
       checkStrayText(token, 0, report);
       continue;
+    }
+    if (name[0] === '^') [last, isCut] = [token, false];
+    else if (/^F[DVX]$/.test(last?.code)) {
+      // A ~ in data ends it, and starts a command. A printer ignores one that does not exist, also in a comment
+      if (!isCut && last.code !== 'FX') {
+        const tilde = { name: last.name, start: token.start, end: token.start + 1 };
+        report.add('warning', tilde, 'The data ends here. To print a ~, write _7E and put ^FH before ^FD');
+      }
+      isCut = true;
+      if (!isKnown(token)) continue;
     }
     if (!isKnown(token)) {
       reportUnknown(token, tokens[i - 1], report);

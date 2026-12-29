@@ -2,6 +2,7 @@ const { START, hasCodes, modeOf } = require('./code128');
 const { decodeHex, indicatorOf } = require('./hex');
 const { firstSerial } = require('./serial');
 const { groupFields, tokenize } = require('./tokens');
+const { DOTS, followUnit } = require('./units');
 
 // Barcode commands and the type they are reported as
 const BARCODES = {
@@ -51,11 +52,13 @@ function barcodeData(type, data, mode) {
  * List the texts and barcodes of a label, in the order of its ZPL:
  * [{ type: 'text', data: 'Hello', x: 50, y: 50 }, { type: 'code128', data: '123', x: 50, y: 90 }]
  *
- * x and y are the values of ^FO or ^FT. data is what the ZPL contains, so a check digit
- * that the printer adds is missing.
+ * x and y are the values of ^FO or ^FT in dots, for a printer with this density in dots per mm. data is what the ZPL
+ * contains, so a check digit that the printer adds is missing.
  */
-function fields(zpl) {
+function fields(zpl, density = 8) {
   const found = [];
+  let unit = DOTS;
+  const toDots = (value) => Math.round(parseFloat(value) * unit.dots) || 0;
   for (const tokens of groupFields(tokenize(zpl))) {
     const hex = indicatorOf(tokens);
     let [type, data, mode, isBlock, x, y] = ['text', '', '', false, 0, 0];
@@ -63,8 +66,9 @@ function fields(zpl) {
       if (name === '^FD' || name === '^FV') data = parameters;
       else if (name === '^SN') data = firstSerial(parameters, hex);
       else if (name === '^FO' || name === '^FT') {
-        [x, y = 0] = parameters.split(',').map((value) => parseInt(value, 10) || 0);
-      } else if (name === '^FB') isBlock = true;
+        [x, y = 0] = parameters.split(',').map(toDots);
+      } else if (name === '^MU') unit = followUnit(parameters, density, unit);
+      else if (name === '^FB') isBlock = true;
       else if (name?.[0] === '^' && Object.hasOwn(BARCODES, code)) {
         type = BARCODES[code];
         if (code === 'BC') mode = modeOf(parameters);

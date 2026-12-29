@@ -98,8 +98,9 @@ class Translation {
     const [name] = /^(?:[A-Z][A-Z0-9@]?)?/i.exec(text.slice(start, start + 2));
     const code = name.toUpperCase();
     const from = start + name.length;
-    const isData = prefix === '^' && /^F[DVX]$/.test(code);
-    const end = findEnd(isData ? [CC] : [CC, CT], text, from); // data and comments can contain a tilde
+    const isData = prefix === '^' && /^F[DV]$/.test(code);
+    const isComment = prefix + code === '^FX';
+    const end = findEnd([CC, CT], text, from);
     this.isFormatOver = prefix + code === '^XZ';
     if (this.isFormatOver) {
       this.zpl += prefix + name;
@@ -119,12 +120,12 @@ class Translation {
       this.zpl += prefix + name + action;
       return from + action.length;
     }
-    if (isData && code !== 'FX') {
+    if (isData) {
       this.addData(prefix + name, text.slice(from, end));
       return end;
     }
 
-    const parameters = this.parameters(text.slice(from, end), isData ? 0 : (HEADERS[code] ?? Infinity));
+    const parameters = this.parameters(text.slice(from, end), isComment ? 0 : (HEADERS[code] ?? Infinity));
     const [header, ...bytes] = BINARY.exec(name + parameters) ?? [];
     if (header) {
       const binary = start + header.length;

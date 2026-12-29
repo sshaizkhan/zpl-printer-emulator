@@ -219,10 +219,10 @@ test('field numbers are merged like the documentation says', async () => {
     await merge('^XA^FO1,1^FN1^FDa^FS^FO2,2^FN1^FS^FO3,3^FN1^FO4,4^FDb^FS^XZ'),
     '^XA^FO1,1^FDa^FS^FO2,2^FDa^FS^FO3,3^FDa^FO4,4^FDb^FS^XZ'
   );
-  // The data of the stored format wins, and a tilde is part of the data
+  // The data of the stored format wins, and a tilde ends the data
   assert.equal(
     await merge('^XA^DFT^FS^FO1,1^FN1^FDa^FS^FO2,2^FN2^FS^XZ', '^XA^XFT^FS^FN2^FDb~c^FS^XZ'),
-    '^XA^FO1,1^FDa^FS^FO2,2^FDb~c^FS^FS^XZ'
+    '^XA^FO1,1^FDa^FS^FO2,2^FDb^FS^FS~c^XZ'
   );
   // Settings before the data also count for the other fields
   assert.equal(
@@ -949,8 +949,8 @@ test('Set-Get-Do can pause and resume the printer', async () => {
 
 test('the texts and barcodes of a label are listed', () => {
   const list = (zpl) => fields(zpl).map(({ type, data }) => [type, data]);
-  assert.deepEqual(fields('^XA^FX note^FO50,60^A0N,40,40^FDa~b, c^FS\n^FT10^BY3^BCN,80,Y^FD>:AB>8C>012^FS^XZ'), [
-    { type: 'text', data: 'a~b, c', x: 50, y: 60 },
+  assert.deepEqual(fields('^XA^FX note^FO50,60^A0N,40,40^FDa_b, c~d^FS\n^FT10^BY3^BCN,80,Y^FD>:AB>8C>012^FS^XZ'), [
+    { type: 'text', data: 'a_b, c', x: 50, y: 60 },
     { type: 'code128', data: 'AB\x1dC>12', x: 10, y: 0 },
   ]);
   assert.deepEqual(list('^xa^fo1,1^bqn,2,6^fdQA,https://x.y^fs^FO1,1^BQN,2,6^FDMM,Ahi^FS^xz'), [
@@ -975,6 +975,41 @@ test('the texts and barcodes of a label are listed', () => {
     { type: 'code128', data: '12', x: 1, y: 2 },
     { type: 'text', data: 'A', x: 3, y: 4 },
     { type: 'text', data: 'a\nb', x: 5, y: 6 },
+  ]);
+});
+
+test('a ~ ends the data of a field like on the label, unless it is a code of ^FH or only text', async () => {
+  const printer = createPrinter();
+  const dataOf = (zpl) => fields(printer.commands.prefixes.clone().normalize(zpl).zpl).map(({ data }) => data);
+  const url = '^XA^FO1,1^BQN,2,5^FDQA,http://x.example/~joe^FS^XZ';
+  assert.deepEqual(dataOf(url), ['http://x.example/']);
+  assert.deepEqual(dataOf(url.replace('^FD', '^FH^FD').replace('~', '_7E')), ['http://x.example/~joe']);
+  assert.deepEqual(dataOf(`^CT+${url}`), ['http://x.example/~joe']);
+  assert.deepEqual(dataOf('^CT+^XA^FDa~b+c^FS^XZ'), ['a~b']);
+  // What looks like a command of a label is none after ~
+  assert.deepEqual(fields('^XA^FO1,2^FDa ~fo3,4 ~fdb ~bc ~fs^FS^XZ'), [{ type: 'text', data: 'a ', x: 1, y: 2 }]);
+});
+
+test('the position of a field is in dots with each unit of ^MU', () => {
+  const at = (zpl, density) => fields(`^XA${zpl}^FDx^FS^XZ`, density).map(({ x, y }) => [x, y]);
+  for (const [density, millimeters, inches] of [
+    ['6', [60, 30], [76, 190]],
+    ['8', [80, 40], [102, 254]],
+    ['12', [120, 60], [150, 375]],
+    ['24', [240, 120], [300, 750]],
+  ]) {
+    assert.deepEqual(at('^FO10,5', density), [[10, 5]]);
+    assert.deepEqual(at('^MUM^FO10,5', density), [millimeters]);
+    assert.deepEqual(at('^MUI^FT.5,1.25^MUD', density), [inches]);
+    const changing = '^MUM^FO10,5^FDx^FS^FO10,5^MUI^FDx^FS^FO.5,1.25^FDx^FS^mud^FO10,5';
+    assert.deepEqual(at(changing, density), [millimeters, millimeters, inches, [10, 5]]);
+  }
+  assert.deepEqual(at('^MUM^FO12.5,12.5'), [[100, 100]]);
+  assert.deepEqual(at('^MUD,150,300^FO10,5^FDx^FS^MUM^FO10,5^FDx^FS^MUD^FO10,5^FDx^FS^MUD,300,300^FO10,5', '12'), [
+    [20, 10],
+    [120, 60],
+    [20, 10],
+    [10, 5],
   ]);
 });
 

@@ -101,8 +101,8 @@ curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @la
 It checks:
 
 - **Commands:** whether they exist, whether their parameters have values that [Zebra's guide](https://docs.zebra.com/us/en/printers/software/zpl-pg.html) allows, and text that belongs to no command.
-- **Structure:** a missing `^XA`, `^XZ` or `^FS`, fields without data, and formats or graphics that are not stored.
-- **Data:** whether it suits the barcode, whether it fits in a PDF417 with the given rows and columns, wrong check digits, the size of `^GF` and `~DG` images, and other characters than ASCII without `^CI28`.
+- **Structure:** a missing `^XA`, `^XZ` or `^FS`, fields without data, symbols (`^GS`) that do not exist, and formats or graphics that are not stored.
+- **Data:** whether it suits the barcode, or makes the barcode of another product, whether a `~` cuts it off, whether it fits in a PDF417 with the given rows and columns, wrong check digits, the size of `^GF` and `~DG` images, and other characters than ASCII without `^CI28`.
 - **Layout:** fields that start outside the label or are cut off, for the paper that is set for the printer, and texts that need more lines than their `^FB` allows. Texts with placeholders such as `{{name}}` are not checked for that. Labels of more than 16 million dots are only checked for where fields start.
 
 - **Barcodes:** whether a scanner can read them on the finished label. The barcodes are read back from the image with [ZXing](https://github.com/zxing-cpp/zxing-cpp), so this finds texts, lines and images that are over a barcode or too close to it, and barcodes that are white on black. Bars or squares of less than 0.15 mm are mentioned, because not every scanner can read them, and Data Matrix without quality 200 too. Barcodes with placeholders are not read. Neither are Code 11, Code 49, Codablock, MSI, Plessey, 2 of 5 except Interleaved, TLC39, postal barcodes and UPC/EAN extensions, which ZXing does not know.
@@ -142,8 +142,8 @@ Each label has an `id`, `zpl` (its source, including the stored formats and grap
 ```
 
 - `type` is `text` or the kind of barcode, such as `code128`, `ean13`, `qrcode` or `datamatrix`.
-- `data` is decoded from the ZPL, not [read from the image](#read-the-barcodes). A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`) is listed.
-- `x` and `y` are the values of `^FO` or `^FT`, in dots.
+- `data` is decoded from the ZPL, not [read from the image](#read-the-barcodes). A check digit that the printer adds is missing. Data that a label gives to a stored format (`^XF`) is listed. A `~` ends the data, as on a printer, unless it is written as `_7E` with `^FH`.
+- `x` and `y` are the values of `^FO` or `^FT`, in dots, also with `^MUM` and `^MUI`.
 
 Two filters work for `labels` and `labels/wait`. A label must match both if both are given:
 
@@ -184,7 +184,7 @@ curl -s localhost:4000/api/labels/latest/scan
 `barcodes` has everything that was read, also from images on the label. A barcode that is there twice is listed twice.
 
 - `type` has the names of `fields`.
-- `data` is what a scanner returns, with check digits. In GS1 barcodes, the application identifiers are in parentheses, such as `(00)`. UPC-E has the 12 digits of the UPC-A number that it stands for. Codabar has its start and stop letters.
+- `data` is what a scanner returns, with check digits. Code 39 is read without its extension to all ASCII characters, so `/A` stays `/A`. In GS1 barcodes, the application identifiers are in parentheses, such as `(00)`. UPC-E has the 12 digits of the UPC-A number that it stands for. Codabar has its start and stop letters.
 - `x` and `y` are about the left upper corner in the image, in dots.
 
 `unread` has the barcodes of the ZPL for which nothing was read, with `type` and `data` as in `fields`. `reason` is one of:
