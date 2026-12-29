@@ -22,7 +22,7 @@ import { EXAMPLES, GROUPS } from '../web/client/src/examples/index.js';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const VIDEOS = path.join(ROOT, 'docs/images/examples');
 const RECORDERS = 4; // printers that are recorded at the same time
-const VIEWPORT = { width: 920, height: 850 };
+const VIEWPORT = { width: 920, height: 894 };
 
 const NOTE = '<!-- Written by scripts/examples.mjs from web/client/src/examples. Do not edit it here. -->';
 
