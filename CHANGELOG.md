@@ -155,6 +155,7 @@
 - Designer: a new format field gets a number that no other label of the design has. Both had the same value.
 - Designer: labels with more than 1000 elements are drawn completely. The designer drew them again and again, without end.
 - Designer: a table that was too large to be kept is kept as soon as there is room for it, for example when another label is closed.
+- Designer: tables that Excel saves as Unicode text (UTF-16), or with a first line such as `sep=;`, are read correctly.
 
 ## 6.16.0
 

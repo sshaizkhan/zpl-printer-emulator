@@ -6,9 +6,13 @@ export function download(blob, name, extension) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Read a text. Excel saves CSV in the character set of Windows, unless told otherwise. */
+/** Read a text. Excel saves CSV in the character set of Windows, and "Unicode Text" as UTF-16. */
 export async function readText(file) {
-  const bytes = await file.arrayBuffer();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // Without a byte order mark, the first letter shows it
+  const start = bytes.subarray(0, 2).join();
+  if (start === '255,254' || /^[1-9]\d*,0$/.test(start)) return new TextDecoder('utf-16le').decode(bytes);
+  if (start === '254,255' || /^0,[1-9]\d*$/.test(start)) return new TextDecoder('utf-16be').decode(bytes);
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {

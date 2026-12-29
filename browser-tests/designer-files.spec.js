@@ -703,3 +703,22 @@ test('finds what does not fit in a stored format, and fills it in from a table',
     'Cy',
   ]);
 });
+
+test('reads tables that Excel saves as Unicode text', async ({ design }) => {
+  const { page, variables } = await design(VARIABLE);
+  const text = 'name\tsize\r\nJosé €\t1\r\nŁódź\t2\r\n';
+  const little = Buffer.from(`\uFEFF${text}`, 'utf16le');
+  const big = Buffer.from(little).swap16();
+  for (const [name, bytes] of [
+    ['little.txt', little],
+    ['big.txt', big],
+    ['unmarked.txt', little.subarray(2)],
+    ['utf8.txt', Buffer.from(`\uFEFF${text}`)],
+  ]) {
+    await page.getByLabel('Table file').setInputFiles(file(name, bytes));
+    await expect(page.getByRole('dialog', { name }).getByRole('button', { name: 'Print 2 labels' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(variables.getByLabel('name')).toHaveValue('José €');
+    await expect(variables).toContainText('Row 1 of 2');
+  }
+});

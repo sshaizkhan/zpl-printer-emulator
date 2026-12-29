@@ -434,6 +434,16 @@ test('tables are read with any usual separator', () => {
   );
 });
 
+test('a table can tell its separator, as for Excel', () => {
+  for (const separator of [';', ',', '\t', '|']) {
+    const table = `Name${separator}Size\r\nA${separator}1`;
+    for (const start of [`sep=${separator}`, `\uFEFFSEP=${separator}`, `"sep=${separator}"`])
+      assert.deepEqual(parseCsv(`${start}\r\n${table}`), { columns: ['Name', 'Size'], rows: [['A', '1']] });
+  }
+  assert.deepEqual(parseCsv('sep=;\nonly, one\nx').columns, ['only, one']);
+  assert.deepEqual(parseCsv('sep=x\n1').columns, ['sep=x']);
+});
+
 const canDeflate = (() => {
   try {
     return !!new CompressionStream('deflate-raw');
