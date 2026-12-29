@@ -97,18 +97,12 @@ class Intake {
   }
 
   /**
-   * How many bytes of data, which this connection has just received, can be kept. All connections together can hold as
-   * much as the printer, even if it is full: what waits can be a ~JA that makes room.
+   * How many bytes more can be on the way, for all connections together: as much as the printer keeps, even if it is
+   * full, because what waits can be a ~JA that makes room. The room of commands comes on top. Which bytes are commands
+   * is not known yet, so labels can use it too until it is their turn.
    */
-  roomFor(connection, data) {
-    const { maxBytes } = this.capacity;
-    const { bytes } = this;
-    if (bytes + data.length <= maxBytes) return data.length;
-    const all = [...this.connections].map((other) =>
-      Buffer.concat([...this._partsOf(other), other === connection ? data : NOTHING])
-    );
-    const commands = sum(all.map((part) => commandBytes(part, this.prefixes)));
-    return Math.max(maxBytes + Math.min(commands, CONTROL_BYTES) - bytes, 0);
+  get room() {
+    return Math.max(this.capacity.maxBytes + CONTROL_BYTES - this.bytes, 0);
   }
 
   _handleItem({ connection, data, isEnd }) {
@@ -143,9 +137,10 @@ class Intake {
 
   // What it has sent after the data that does not fit is lost too
   _refuse(connection) {
-    connection.refuse(this.handling.data.length + this.bytesOf(connection));
+    const bytes = this.handling.data.length + this.bytesOf(connection);
     connection.buffer = NOTHING;
     this.schedule.remove((item) => item.connection === connection);
+    connection.refuse(bytes);
   }
 }
 

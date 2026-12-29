@@ -38,7 +38,7 @@ function findRecordingProblem(recording) {
   if (active?.cancelled ? !isLabel(active.cancelled) : active && !waiting.length) return 'The recording is damaged';
   if (!waiting.every(isLabel)) return 'The recording is damaged';
   const { connections = [] } = recording; // missing in those of older versions
-  if (!isList(connections) || !connections.every(({ counted }) => counted > 0)) return 'The recording is damaged';
+  if (!isList(connections) || !connections.every(({ counted }) => counted >= 0)) return 'The recording is damaged';
   const missing = files.filter(({ zpl }) => typeof zpl !== 'string');
   if (missing.length) {
     const names = missing.map(({ drive, name, extension }) => `${drive}:${name}.${extension}`);
@@ -101,7 +101,11 @@ const OUTPUTS = {
   ],
   printed: ({ zpl, image, width, height }) => ['labels', { zpl, image, width, height }],
   error: ({ message }) => ['errors', { message: withoutClient(message) }],
-  dropped: ({ connection, bytes, reason }) => [`dropped ${connection}`, { bytes, reason }],
+  // Older versions counted what a full printer loses in another way. The labels tell what was lost
+  dropped: ({ connection, bytes, reason }) => [
+    `dropped ${connection}`,
+    { reason, ...(reason !== 'full' && { bytes }) },
+  ],
   status: ({ waiting, heldBy, labelsLeft, full }) => ['status', { waiting, heldBy, labelsLeft, full }],
 };
 
@@ -297,13 +301,13 @@ async function replay(recording, { ignore = [], render = renderHere } = {}) {
 
   const lines = new Map(); // by the connection in the recording
   const numbers = new Map(); // the connection in the recording, by that of this printer
-  const connect = (connection) => {
+  const connect = (connection, { counted, isKept } = {}) => {
     const line = new Line();
     lines.set(connection, line);
-    const { counted } = connections.find((open) => open.connection === connection) ?? {};
-    numbers.set(printer.tcp.accept(line, { counted }), connection);
+    numbers.set(printer.tcp.accept(line, { counted, isKept }), connection);
     return line;
   };
+  for (const { connection, ...state } of connections) connect(connection, state);
   const inputs = {
     started: () => (printer.tcp.server = listener()),
     stopped: () => printer.stop(),

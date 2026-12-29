@@ -171,11 +171,11 @@ class VirtualPrinter extends EventEmitter {
 
   /**
    * Everything that another printer needs to go on where this one is: memory and waiting, see the options, and
-   * connections, with what counts for tcpDropAfter already: { connection, counted }.
+   * connections, those that are open: { connection, counted, isKept }, see Connection.
    */
   get snapshot() {
     const waiting = this.engine.queue.jobs.filter(({ parts }) => parts).map(toStarted);
-    return { memory: this.memory, waiting, connections: this.tcp.counts };
+    return { memory: this.memory, waiting, connections: this.tcp.openConnections };
   }
 
   /** What a printer forgets when it is switched off: what ZPL has set, and how much it has printed. */

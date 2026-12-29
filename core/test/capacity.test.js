@@ -120,9 +120,9 @@ test('delayed data counts until it is handled, and is gone when the printer is s
   (await connect(t, printer)).write(label('a'));
   await once(printer, 'received');
   const sock = await connect(t, printer);
-  sock.write('^XA'); // three bytes, one fits
+  sock.write('x'.repeat(1026)); // one byte and the room of commands are left
   await closed(sock);
-  assert.equal(printer.pendingBytes, size + 1);
+  assert.equal(printer.pendingBytes, size + 1 + 1024);
   printer.stop();
   assert.equal(printer.pendingBytes, 0);
 });
@@ -320,17 +320,18 @@ test('what connections send while the printer is full is limited for all of them
   let resetCount = 0;
   printer.on('trace', ({ type }) => type === 'dropped' && resetCount++);
   const socks = [];
+  const sent = `~JA${PRINT}`.padEnd(400);
   for (let i = 0; i < 6; i++) {
     const sock = await connect(t, printer);
     socks.push(sock);
     const arrived = once(printer, 'received');
-    sock.write(`~JA${PRINT}`);
+    sock.write(sent);
     await arrived;
   }
   assert.equal(resetCount, 4);
   await Promise.all(socks.slice(2).map((sock) => sock.destroyed || closed(sock))); // the first two stay open
   assert.deepEqual([socks[0].destroyed, socks[1].destroyed], [false, false]);
-  assert.equal(printer.pendingBytes, 60 + 2 * `~JA${PRINT}`.length + 4 * '~JA'.length);
+  assert.equal(printer.pendingBytes, 60 + 60 + 1024);
   printer.stop();
   assert.equal(printer.pendingBytes, 60);
 });

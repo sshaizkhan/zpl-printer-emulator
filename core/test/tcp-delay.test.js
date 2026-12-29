@@ -290,9 +290,8 @@ test('what looks like a command within a label takes room like the label', async
   await advance(110);
   assert.equal(printer.status.full, undefined);
   sock.send(label('~HS~HS~HS')); // the first one is still there
-  assert.deepEqual([sock.isReset, errors.length], [true, 1]);
   await advance(1000);
-  assert.equal(printer.status.waiting, 1);
+  assert.deepEqual([sock.isReset, errors.length, printer.status.waiting], [true, 1, 1]);
 });
 
 test('queries that wait behind a change of a prefix take no room from labels', async () => {
@@ -388,6 +387,7 @@ test('all commands that wait share their room, also those after labels that do n
   sock.send(`~JA${XYZ}`);
   await other.advance(160);
   sock.send(XYZ); // no command
+  await other.advance(1000);
   assert.equal(sock.isReset, true);
 });
 
@@ -546,8 +546,9 @@ test('a recording knows what open connections have sent before it, for the drop'
   );
   const recording = JSON.parse(JSON.stringify(recorder.recording));
   assert.deepEqual(recording.connections, [
-    { connection: 1, counted: 30 },
-    { connection: 2, counted: 15 },
+    { connection: 1, counted: 30, isKept: true },
+    { connection: 2, counted: 15, isKept: true },
+    { connection: 3, counted: 0, isKept: true },
   ]);
   assert.equal(findRecordingProblem(recording), null);
   assert.equal((await replay(recording, { render })).mismatch, null);
@@ -555,9 +556,146 @@ test('a recording knows what open connections have sent before it, for the drop'
   const { connections, ...older } = recording;
   assert.equal(findRecordingProblem(older), null);
   assert.equal((await replay(older, { render })).mismatch.type, 'dropped');
-  const other = { ...recording, connections: [connections[0], { connection: 2, counted: 14 }] };
+  const other = { ...recording, connections: [connections[0], { ...connections[1], counted: 14 }, connections[2]] };
   assert.equal((await replay(other, { render })).mismatch.type, 'dropped');
   for (const damaged of [{}, [1], [{ connection: 1, counted: 'x' }]]) {
     assert.match(findRecordingProblem({ ...recording, connections: damaged }), /damaged/);
   }
+});
+
+test('a replay starts with the connections that were open, also when the settings change before they send', async () => {
+  const off = { tcpDropAfter: 0 };
+  const on = { tcpDropAfter: 31 };
+  for (const [changes, isReset] of [
+    [[off, on], false],
+    [[off], false],
+    [[off, { ...on, keepTcpSocket: false }], false],
+    [[{ tcpDropAfter: 32 }], true], // it keeps what it has counted
+    [[], true],
+  ]) {
+    const { printer, connect, advance } = create({ ...on, tcpDelay: 0, maxPendingBytes: 0 });
+    const [one, two] = [connect(), connect()];
+    one.send(ABC);
+    two.send('~HS'.repeat(5));
+    await advance(110);
+    const recorder = new Recorder(printer, { redacted: false });
+    two.send('~HS');
+    await advance(110);
+    for (const configs of changes) {
+      change(printer, configs);
+      await advance(50);
+    }
+    const name = JSON.stringify(changes);
+    one.send('~HI'.repeat(10));
+    await advance(300);
+    assert.deepEqual([one.isReset, two.isReset, !!one.destroyed], [isReset, false, isReset], name);
+    one.send('~HI');
+    two.send('~HI');
+    await advance(300);
+    recorder.stop();
+    const recording = JSON.parse(JSON.stringify(recorder.recording));
+    assert.equal((await replay(recording, { render })).mismatch, null, name);
+    const events = recording.events.filter(({ type }) => type !== 'dropped');
+    if (isReset) assert.equal((await replay({ ...recording, events: renumber(events) }, { render })).match, false);
+  }
+});
+
+const renumber = (events) => events.map((event, i) => ({ ...event, n: i + 1 }));
+
+test('commands of one client are read with the prefix that another one changes before them', async () => {
+  const polls = '+HS'.repeat(7);
+  for (const [first, parts, command] of [
+    ['^XA^CT+^XZ', [`${polls}+JA`], '~JA'],
+    ['^XA^CT+^XZ', [`${polls}+J`, 'A'], '~JA'],
+    ['^XA^CT+^FDno^FS^PQ9^XZ', [`${polls}+JA`.replaceAll('+', '~')], '~JA'], // refused
+  ]) {
+    for (const wait of [0, 160, 550]) {
+      const configs = { tcpDelay: 300, maxWaitingLabels: 2 };
+      const { printer, printed, jobs, connect, advance, resume } = create(configs);
+      await printer.receive(ABC);
+      const [one, two] = [connect(), connect()];
+      one.send(first);
+      await advance(wait);
+      for (const part of parts) {
+        two.send(part);
+        await advance(20);
+      }
+      await advance(1000);
+      assert.deepEqual([two.isReset, two.received.split('\x02030').length], [false, 8], `${first} ${wait}`);
+      assert.equal(jobs.filter((job) => job === command).length, 1);
+      await resume();
+      assert.deepEqual(printed, []);
+    }
+  }
+  // Data is only read later, but not without a limit
+  const { connect, advance } = create({ tcpDelay: 300 });
+  const [one, two] = [connect(), connect()];
+  one.send('^XA^CT+^XZ');
+  await advance(160);
+  two.send('x'.repeat(ABC.length + 1024 - 10));
+  assert.equal(two.isReset, false);
+  two.send('x');
+  assert.equal(two.isReset, true);
+});
+
+test('after a refused label, the connection goes on with a limit of labels, and is reset with one of bytes', async () => {
+  for (const [configs, wait] of [0, 20, 200].flatMap((wait) => [
+    [{ maxWaitingLabels: 1, maxPendingBytes: 0 }, wait],
+    [{}, wait],
+  ])) {
+    const { printer, printed, errors, connect, advance, resume } = create({ tcpDelay: 0, ...configs });
+    await printer.receive(ABC);
+    const sock = connect();
+    sock.send(XYZ);
+    if (wait) await advance(wait);
+    sock.send('~JA~HS');
+    await advance(700);
+    const goesOn = 'maxWaitingLabels' in configs;
+    assert.deepEqual([sock.isReset, errors.length, printer.status.waiting], [!goesOn, 1, goesOn ? 0 : 1]);
+    assert.equal(sock.received.split(',')[4], goesOn ? '000' : undefined);
+    await resume();
+    assert.deepEqual(printed, goesOn ? [] : ['abc']);
+  }
+});
+
+test('the trace tells how many bytes a full printer has lost', async () => {
+  const large = 'x'.repeat(2000);
+  for (const [tcpDelay, parts, lost] of [
+    [0, [ABC + XYZ], [30, 0]],
+    [0, [ABC, XYZ], [30, 0]],
+    [300, [ABC, XYZ], [30, 0]],
+    [0, [`${ABC + XYZ}^XA^FD`], [36, 0]], // with what follows
+    [0, [ABC + large], [2000 - 1024, 1054]], // too much at once: what waits is not read yet
+    [300, [ABC, large], [2000 - 1024, 1054]],
+  ]) {
+    const { printer, printed, connect, advance, resume } = create({ tcpDelay });
+    const dropped = [];
+    printer.on('trace', ({ type, bytes, waiting = 0 }) => type === 'dropped' && dropped.push([bytes, waiting]));
+    const sock = connect();
+    for (const part of parts) {
+      sock.send(part);
+      await advance(200);
+    }
+    await advance(1000);
+    await resume();
+    const name = `${tcpDelay} ms, ${parts.map(({ length }) => length)}`;
+    assert.deepEqual([dropped, printed, printer.pendingBytes], [[lost], ['abc'], 0], name);
+  }
+});
+
+test('a full printer stores a format and changes settings over TCP', async () => {
+  const { printer, errors, connect, advance } = create({ tcpDelay: 0 });
+  await printer.receive(ABC);
+  const sock = connect();
+  sock.send('^XA^DFR:A.ZPL^FO9,9^FN1^FS^XZ');
+  await advance(110);
+  sock.send('^XA^CT+^XZ^XA^DFR:B.ZPL^FO9,9^F');
+  await advance(110);
+  sock.send('N1^FS^XZ+HS');
+  await advance(300);
+  assert.deepEqual([sock.isReset, errors, printer.files.length], [false, [], 2]);
+  assert.match(sock.received, /^\x02030,/);
+  sock.send('^XA^XFR:A.ZPL^FN1^FDxyz^FS^XZ');
+  await advance(300);
+  assert.deepEqual([sock.isReset, printer.status.waiting], [true, 1]);
 });
