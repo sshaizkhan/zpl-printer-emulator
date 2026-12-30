@@ -64,17 +64,16 @@ const inChunks = (...parts) => parts.map((part) => `${part.length.toString(16)}\
 test('only the label in a post needs room in the queue, even with long headers or chunks', async (t) => {
   const body = label('one');
   const header = 'POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n';
-  for (const request of [
-    post(body),
-    post(body, `X-Reference: ${'A'.repeat(120)}`),
-    header + inChunks(body.slice(0, 7), body.slice(7)) + '0\r\n\r\n',
-  ]) {
+  const chunked = header + inChunks(body.slice(0, 7), body.slice(7)) + '0\r\n\r\n';
+  const next = post(label('two') + '~JA') + post('~HI', 'Connection: close');
+  for (const request of [post(body), post(body, `X-Reference: ${'A'.repeat(120)}`), chunked]) {
     const printer = await startPrinter(t, { maxPendingBytes: body.length, zplPrinterPaused: true });
-    const answer = await send(printer, [request + post(label('two') + '~JA') + post('~HI', 'Connection: close')]);
+    const answer = await send(printer, [request + next]);
     assert.deepEqual(answer.match(/HTTP\/1\.1 \d+/g), ['HTTP/1.1 200', 'HTTP/1.1 507', 'HTTP/1.1 200']);
     assert.match(answer, /"success":false.*"refused":1/);
     assert.match(answer, /ZPL-EMULATOR/);
-    assert.deepEqual(printer.waitingLabels.map(({ parts }) => parts.join('')), [body]);
+    const waiting = printer.waitingLabels.map(({ parts }) => parts.join(''));
+    assert.deepEqual(waiting, [body]);
   }
 });
 
