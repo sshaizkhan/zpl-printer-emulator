@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.17.2
 
 ### Fixed
 - A printer on a busy TCP connection handles complete labels and replies after half a second even when the next field arrives a few letters at a time.

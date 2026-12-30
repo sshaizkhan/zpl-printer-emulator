@@ -12,7 +12,7 @@ mvn install -DskipTests -f java-client
 <dependency>
   <groupId>io.github.sshaizkhan</groupId>
   <artifactId>zpl-printer-client</artifactId>
-  <version>6.17.1</version>
+  <version>6.17.2</version>
   <scope>test</scope>
 </dependency>
 ```
