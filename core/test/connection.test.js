@@ -370,6 +370,9 @@ test('a job in Base64 is only read once it is complete, however long it takes', 
   printer.on('render-error', ({ message }) => errors.push(message));
   const sock = Object.assign(new EventEmitter(), { write: () => true, end() {}, destroy() {} });
   printer.tcp.accept(sock);
+  // A plain job on the same connection must not make the next one look like plain ZPL too.
+  sock.emit('data', Buffer.from('~HI'));
+  await clock.advance(100);
   const slow = 'slow '.repeat(20).trim();
   const text = Buffer.from(label(slow)).toString('base64');
   for (let i = 0; i < text.length; i += 4) {
