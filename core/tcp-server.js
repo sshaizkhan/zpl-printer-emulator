@@ -202,7 +202,10 @@ class TcpServer {
     let refused = 0;
     const printed = this.receive(post?.body ?? data, job, onResponse, {
       onRefused: (labels) => (refused = labels),
-      onTooLarge: () => this.intake.refuse(),
+      // Stop at the refused label in either case. A POST has a known end and gets a 507 instead of a reset.
+      onTooLarge: () => {
+        if (!post) this.intake.refuse();
+      },
     });
     if (post) {
       if (!isKept) client.stop(); // another one could not be answered any more

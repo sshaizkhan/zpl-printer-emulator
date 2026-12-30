@@ -24,6 +24,8 @@ function decide(reading, { capacity, isEnd, isRefused }) {
   const { first, left } = reading;
   if (!first)
     return isEnd ? { verdict: 'ignore', length: 0 } : { verdict: 'wait', length: 0, isCounted: fits(reading.end) };
+  // The input limit already covers the wire bytes. Only the dispatcher knows what the decoded body needs.
+  if (first.isPost) return { verdict: 'accept', length: first.length };
   // The dispatcher finds out how large a label is that grows. So nothing after it is handled before that
   const isKnown = capacity.maxBytes === Infinity || !left.growing;
   if (fits(left) && isKnown) return { verdict: 'accept', length: left.length };

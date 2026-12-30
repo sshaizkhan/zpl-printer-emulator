@@ -70,6 +70,42 @@ function create(configs, start = 1000, draw = render) {
   };
 }
 
+test('a busy connection passes a complete label and query while the next field is still arriving', async () => {
+  for (const early of [true, false]) {
+    const { printer, connect, advance, resume, printed } = create({ tcpDelay: 0, maxPendingBytes: 0 });
+    const sock = connect();
+    sock.send(`${ABC}~HI^XA^FO10,10^A0N,24^FD`);
+    // The same period arrives just before or just after the half second.
+    const pieces = Array(25).fill('A');
+    pieces[early ? 11 : 12] = early ? 'A.' : '.A';
+    for (const [i, piece] of pieces.entries()) {
+      await advance(40);
+      if (i === 12) assert.deepEqual([printer.status.waiting, sock.received], [0, '']);
+      sock.send(piece);
+      if (i === 12) {
+        assert.equal(printer.status.waiting, 1);
+        assert.match(sock.received, /ZPL-EMULATOR/);
+      }
+    }
+    sock.send('^FS^XZ');
+    await advance(100);
+    assert.equal(sock.received.split('ZPL-EMULATOR').length, 2);
+    await resume();
+    assert.deepEqual(printed, ['abc', 'AAAAAAAAAAAA.AAAAAAAAAAAAA']);
+  }
+});
+
+test('a busy stream stays plain ZPL across flushes even when the prefix is a slash', async () => {
+  const { printer, connect, advance } = create({ tcpDelay: 0, maxPendingBytes: 0 });
+  const sock = connect();
+  sock.send('^CC/');
+  for (let i = 1; i <= 27; i++) {
+    await advance(40);
+    sock.send('/XA/FDabc/FS/XZ');
+    if (i === 13 || i === 27) assert.equal(printer.status.waiting, i);
+  }
+});
+
 test('a cancel of another client also counts for a label that did not fit before', async () => {
   for (const tcpDelay of [0, 20, 200, 5000]) {
     const { printer, printed, errors, jobs, advance, connect, resume } = create({ tcpDelay });
@@ -726,8 +762,13 @@ test('nothing after a recalled label that does not fit is handled, as after the 
       } else sock.send(parts.join(''));
       await advance(1000);
       const name = `${tcpDelay} ms, ${wait} ms, ${isWrapped ? zpl.name : zpl}`;
-      assert.deepEqual([sock.isReset, sock.received.includes('\x02')], [true, false], name);
-      assert.ok(errors.some((message) => /was reset, because the printer is full/.test(message)));
+      if (zpl === post) {
+        assert.deepEqual([sock.isReset, dropped], [false, []], name);
+        assert.match(sock.received, /^HTTP\/1\.1 507 .*"success":false.*"refused":1}/s, name);
+      } else {
+        assert.deepEqual([sock.isReset, sock.received.includes('\x02')], [true, false], name);
+        assert.ok(errors.some((message) => /was reset, because the printer is full/.test(message)));
+      }
       const isApart = wait > 100 && !tcpDelay; // it was reset before the rest came
       if (!isWrapped) assert.deepEqual(dropped, [[isApart ? zpl.length : parts.join('').length, 0]], name);
       other.send('~HS'); // the prefixes are as before

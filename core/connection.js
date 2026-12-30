@@ -24,7 +24,8 @@ class Connection {
     this.isRefused = false; // whether that is so because the printer is full
     this.isEnded = false; // the client has finished sending, but can still read
     this.isClosed = false;
-    this.received = Buffer.alloc(0); // since the last silence
+    this.received = Buffer.alloc(0); // since the last pass to intake
+    this.maybeBase64 = true; // since the last silence
     this.stopTimer = () => {};
 
     intake.connections.add(this);
@@ -74,24 +75,27 @@ class Connection {
     const accepted = arrived.subarray(0, intake.room);
     this.pieces.push(accepted);
     this.receivedBytes += accepted.length;
+    // A plain text field can look like Base64 on its own. Check each piece only until one rules it out.
+    this.maybeBase64 &&= MAYBE_BASE64.test(accepted.toString('latin1'));
     events.emit('received', { client: this.client, bytes: intake.incompleteOf(this) });
     if (accepted.length < arrived.length) {
       this.refuse(data.length - accepted.length);
       this._pass({ isEnd: true });
     } else if (data.length >= left) this._drop();
     else {
-      if (this._isOverdue(accepted)) this._pass();
+      if (this._isOverdue()) this._pass();
       this.stopTimer = this.clock.after(IDLE_MS, () => this._onSilence());
     }
   }
 
   // Whether to handle what is complete, although the client goes on. Without keepTcpSocket, the silence also ends the
   // connection, so it cannot be left out.
-  _isOverdue(data) {
-    return this.isKept && this.clock.now() - this.waitsSince >= BUSY_MS && !MAYBE_BASE64.test(data.toString('latin1'));
+  _isOverdue() {
+    return this.isKept && !this.maybeBase64 && this.clock.now() - this.waitsSince >= BUSY_MS;
   }
 
   _onSilence() {
+    this.maybeBase64 = true;
     this._pass();
     if (this.isOver || !this.intake.hasDataOf(this)) return;
     this.stopTimer = this.clock.after(UNFINISHED_MS - IDLE_MS, () => this._pass({ isEnd: true }));

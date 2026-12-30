@@ -77,7 +77,7 @@ function partOf(zpl, bytes, isCommands) {
  * that are not taken yet, all together. rest: how many bytes after them are not read for that reason, or are incomplete.
  */
 class Reading {
-  /** data: a Buffer. Its parts are { length, commandBytes, canGrow, printsNothing }. */
+  /** data: a Buffer. Each part has length, commandBytes and canGrow, and either printsNothing or isPost. */
   constructor(data, prefixes) {
     Object.assign(this, { data, prefixes });
     this.parts = [];
@@ -86,7 +86,7 @@ class Reading {
     const text = data.toString('latin1');
     const post = postLength(text);
     if (post !== null) {
-      if (post) this._add({ length: post, commandBytes: 0, canGrow: true, printsNothing: false });
+      if (post) this._add({ length: post, commandBytes: 0, canGrow: true, isPost: true });
       this.incomplete = post ? '' : text;
     } else {
       const { zpl, toOriginal } = prefixes.clone().readUntilChange(text);
