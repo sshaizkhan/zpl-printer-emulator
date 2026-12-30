@@ -1,7 +1,7 @@
 /** Reads what a printer has received, and gives each part of it to whom it is for: commands, stored files and labels. */
 const { findMisreadText } = require('./character-sets');
 const { MAX_COPIES, printQuantity } = require('./copies');
-const { isUnfinished, lastOf, splitFormats } = require('./formats');
+const { isUnfinished, lastOf, printsNothing, splitFormats } = require('./formats');
 const { addDefaults } = require('./label-defaults');
 const { imageSource, toGraphic } = require('./images');
 const { partsOf } = require('./storage');
@@ -35,7 +35,7 @@ class Dispatcher {
   /**
    * Handle the job with this number. data is a Buffer. See receive() of VirtualPrinter. onRefused gets how many labels
    * were refused, before the others are printed. With onTooLarge, a label that maxPendingBytes refuses ends the job:
-   * nothing after it is handled, and onTooLarge is called right away, after onResponse.
+   * nothing after it is handled, its labels count as refused too, and onTooLarge is called right away, after onResponse.
    */
   async receive(data, job, onResponse, { onRefused = () => {}, onTooLarge } = {}) {
     const { prefixes } = this.commands;
@@ -50,6 +50,7 @@ class Dispatcher {
     const labels = [];
     let hasQuery = false; // a query such as ^HH was taken out of the current label
     const isOver = () => !!onTooLarge && labels.includes(TOO_LARGE);
+    let stateAtEnd = null; // the prefixes when the job was over. What follows is only read to count its labels
     for (const { zpl, undo } of prefixes.formats(sent)) {
       const text = Buffer.from(zpl, 'latin1').toString('utf8');
       // A command applies to the labels before it, not to those after it
@@ -62,21 +63,20 @@ class Dispatcher {
           if (/\^XZ/i.test(part)) hasQuery = false;
           if (i === parts.length - 1) break;
           const end = isUnfinished(labelData) ? lastOf(labelData, '^XA') : labelData.length;
-          labels.push(...this._addLabels(labelData.slice(0, end), job, !!onTooLarge));
-          if (isOver()) break;
+          labels.push(...this._addLabels(labelData.slice(0, end), job, { stops: !!onTooLarge, isOver: isOver() }));
           labelData = labelData.slice(end);
         } else {
           if (part.startsWith('^')) hasQuery = true;
-          response += this._runCommand(part, job);
+          if (!isOver()) response += this._runCommand(part, job);
         }
       }
-      if (isOver()) break;
-      const last = this._addLabels(labelData, job, !!onTooLarge); // what follows the last command
+      const last = this._addLabels(labelData, job, { stops: !!onTooLarge, isOver: isOver() }); // what follows the last command
       labelData = '';
       if (last.some(isRefused)) undo();
       labels.push(...last);
-      if (isOver()) break;
+      if (isOver()) stateAtEnd ??= prefixes.state;
     }
+    if (stateAtEnd) Object.assign(prefixes, stateAtEnd);
     if (prefixes.description !== before) this.events.tell({ command: '^CC', message: prefixes.description }, job);
     if (response) onResponse(Buffer.from(response, 'utf8'));
     const refused = labels.filter(isRefused).length;
@@ -109,13 +109,15 @@ class Dispatcher {
     return result.response || '';
   }
 
-  // Returns REFUSED, TOO_LARGE or a promise per label, which resolves once it is printed, held or cancelled
-  _addLabels(data, received, stopsWhenTooLarge) {
+  // Returns REFUSED, TOO_LARGE or a promise per label, which resolves once it is printed, held or cancelled.
+  // stops: whether nothing after a label that is too large is handled. isOver: whether there was one before.
+  _addLabels(data, received, { stops, isOver }) {
     const labels = []; // and images
     for (const { zpl, error } of splitFormats(data)) {
-      if (error) this.events.error(new Error(error), received);
+      if (isOver || (stops && labels.includes(TOO_LARGE))) {
+        if (!error && !printsNothing(zpl)) labels.push(REFUSED);
+      } else if (error) this.events.error(new Error(error), received);
       else labels.push(...this._addFormat(zpl, received));
-      if (stopsWhenTooLarge && labels.includes(TOO_LARGE)) break;
     }
     return labels;
   }

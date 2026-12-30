@@ -4,7 +4,7 @@
 
 ### Fixed
 - A printer on a busy TCP connection handles complete labels and replies after half a second even when the next field arrives a few letters at a time.
-- An HTTP `POST` to the printer port only needs room in the queue for its labels. Headers and chunk sizes could cause a connection reset. A label that exceeds the byte limit now gets a 507 response.
+- An HTTP `POST` to the printer port only needs room in the queue for its labels. Headers and chunk sizes could cause a connection reset. A label that exceeds the byte limit now gets a 507 response. Its `refused` also counts the labels after it, which are not printed either.
 
 ## 6.17.1
 

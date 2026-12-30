@@ -77,6 +77,29 @@ test('only the label in a post needs room in the queue, even with long headers o
   }
 });
 
+test('a post tells how many labels are not printed, with those after the one that does not fit', async (t) => {
+  const [one, two] = [label('one'), label('two')];
+  const slash = '/XA/FO10,10/A0N,24/FDabc/FS/XZ';
+  for (const [rest, refused] of [
+    [two, 1],
+    [two + label('three'), 2],
+    [`${two}~HI${label('three')}~JA${label('four')}`, 3],
+    [label('x'.repeat(99)) + '^XA^FDa^XZ', 2],
+    [`${two}^XA^DFR:A.ZPL^FDa^FS^XZ^XA^PW100^XZ^XA^HH^XZ`, 1], // the others print nothing
+    [`${two}${label('three').slice(0, -3)}`, 1], // the last one has no end
+    [`${two}^XA^CC//XZ${slash}${slash}`, 3],
+    [`${two}^XA^CC//FDa/FS/XZ${slash}`, 2], // a refused label does not change the prefixes
+  ]) {
+    const printer = await startPrinter(t, { maxPendingBytes: one.length, zplPrinterPaused: true });
+    const answer = await send(printer, [post(one + rest) + post('~HI')]);
+    assert.deepEqual(answer.match(/HTTP\/1\.1 \d+/g), ['HTTP/1.1 507', 'HTTP/1.1 200'], rest);
+    assert.equal(Number(/"refused":(\d+)/.exec(answer)[1]), refused, rest);
+    // Nothing else of the rest counts: no command, no file and no other prefixes
+    assert.equal(answer.split('ZPL-EMULATOR').length, 2, rest);
+    assert.deepEqual([printer.waitingLabels.length, printer.files.length], [1, 0], rest);
+  }
+});
+
 test('a post with a body in chunks is printed, however it is cut', async (t) => {
   const [one, two] = [label('one'), label('two')];
   const header = 'POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n';
