@@ -75,7 +75,7 @@ echo '^XA^FO50,50^A0N,60,60^FDHello^FS^XZ' | nc -w 1 localhost 9100
 
 ## Preview labels in VS Code
 
-The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the editor while you type, marks mistakes, and explains each command. It renders on your machine, like the emulator. [Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer).
+The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the editor while you type, marks mistakes, and explains each command. It renders on your machine, like the emulator. [Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer), or from [Open VSX](https://open-vsx.org/extension/sshaizkhan/zpl-printer) for VSCodium and other editors.
 
 ![VS Code with the ZPL of a shipping label, and the label beside it: a mistake is underlined and corrected, and a text is added](docs/images/vscode.gif)
 

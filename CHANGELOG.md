@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The VS Code extension is on [Open VSX](https://open-vsx.org/extension/sshaizkhan/zpl-printer) too, for VSCodium and other editors that do not use the Visual Studio Marketplace.
+
 ## 6.17.2
 
 ### Fixed
