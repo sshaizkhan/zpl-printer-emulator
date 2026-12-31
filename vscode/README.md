@@ -6,7 +6,7 @@ See your Zebra ZPL II labels in VS Code while you type, and find mistakes before
 
 ## Install
 
-Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer). It is not on Open VSX, which VSCodium and some other editors use. For these, download the `.vsix` file of the [latest release](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest) and choose "Install from VSIX..." in the menu of the Extensions view. Such an installation does not update itself.
+Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=sshaizkhan.zpl-printer), or from [Open VSX](https://open-vsx.org/extension/sshaizkhan/zpl-printer), which VSCodium and some other editors use. To install it without either, download the `.vsix` file of the [latest release](https://github.com/sshaizkhan/zpl-printer-emulator/releases/latest) and choose "Install from VSIX..." in the menu of the Extensions view. Such an installation does not update itself.
 
 ## What it does
 
