@@ -22,6 +22,8 @@ const SHIFT = /^L[ST]$/; // moves all of it too, wherever it stands
 
 const SOLID = 10; // dots. Nothing disappears on a thinner line
 const HIDDEN = 0.8; // how much of a text, so that it cannot be read
+const SPACE = 24; // dots between two words, where a line can go through a text
+const SHARED = 5; // dots that two fields have in common. Fewer only touch
 const THICKNESS = { GB: 2, GC: 1, GD: 2, GE: 2 }; // the parameter with the thickness of a line
 
 const PLACEHOLDER = /\{[^}]*\}|<[^>]*>/; // of a template, such as {{name}}: its length says nothing about the text
@@ -51,6 +53,88 @@ const canHide = ({ tokens }) =>
     const at = THICKNESS[token.code];
     return at ? position(token)[at] >= SOLID : /^(?:GF|XG|IM)$/.test(token.code);
   });
+
+/** Where a drawing is dark, as a sorted list. Its width tells where a row starts. */
+function listDark(png) {
+  const { width, dots } = readGray(png);
+  const list = [];
+  for (let i = 0; i < dots.length; i++) if (dots[i] < DARK) list.push(i);
+  return { width, list };
+}
+
+/** The same with the spaces between letters and words */
+function fillSpaces({ width, list }) {
+  const filled = [];
+  for (const dot of list) {
+    const last = filled.at(-1) ?? -Infinity;
+    const isNear = dot - last <= SPACE && Math.floor(dot / width) === Math.floor(last / width);
+    for (let i = isNear ? last + 1 : dot; i <= dot; i++) filled.push(i);
+  }
+  return { width, list: filled };
+}
+
+/** How many dots of a drawing are in the box around another one */
+function countInside({ width, list }, { list: inner }) {
+  let [left, right] = [Infinity, -1];
+  for (const dot of inner) [left, right] = [Math.min(left, dot % width), Math.max(right, dot % width)];
+  const [top, bottom] = [inner[0], inner.at(-1)].map((dot) => Math.floor(dot / width));
+  const isInside = (dot) => dot % width >= left && dot % width <= right;
+  return list.filter((dot) => dot >= top * width && dot < (bottom + 1) * width && isInside(dot)).length;
+}
+
+/** The dots that two sorted lists have in common */
+function sharedOf({ list: one }, { list: other }) {
+  const shared = [];
+  for (let i = 0, j = 0; i < one.length && j < other.length;) {
+    if (one[i] === other[j]) shared.push(one[i]);
+    if (one[i] < other[j]) i++;
+    else j++;
+  }
+  return shared;
+}
+
+const countShared = (one, other) => sharedOf(one, other).length;
+
+/**
+ * The numbers of the texts that may be printed over each other or over lines, in order, with few drawings. Each bit of
+ * these numbers parts the texts into two sets. If two texts have a dot in common, it is in both sets of each bit in
+ * which their numbers differ, and the other bits of both are those of the sets that have it.
+ */
+async function findSuspects(texts, lines, darkOf) {
+  const bits = Math.ceil(Math.log2(texts.length)) || 1; // for one text too, to compare it with the lines
+  const sets = [];
+  for (let at = 0; at < bits * 2; at++) {
+    const isIn = (_, i) => ((i >> (at >> 1)) & 1) === (at & 1);
+    sets.push(await darkOf(texts.filter(isIn)));
+  }
+  const suspects = new Set();
+  const find = (listed, isCounted) => {
+    const seen = new Map(); // by the dot, the sets that have it
+    listed.forEach(({ list }, at) => {
+      for (const dot of list) if (isCounted(dot)) seen.set(dot, (seen.get(dot) ?? 0) | (1 << at));
+    });
+    const counts = new Map(); // of the dots with the same sets
+    for (const mask of seen.values()) counts.set(mask, (counts.get(mask) ?? 0) + 1);
+    return counts;
+  };
+  const add = (mask) => {
+    for (const i of texts.keys()) {
+      const isIn = (bit) => mask & (1 << (2 * bit + ((i >> bit) & 1)));
+      if (Array.from({ length: bits }, (_, bit) => bit).every(isIn)) suspects.add(i);
+    }
+  };
+  const both = new Set();
+  for (let bit = 0; bit < bits; bit++) for (const dot of sharedOf(sets[2 * bit], sets[2 * bit + 1])) both.add(dot);
+  for (const [mask, count] of find(sets, (dot) => both.has(dot))) if (count >= SHARED) add(mask);
+  if (lines.list.length) {
+    const drawn = new Set(lines.list);
+    for (const mask of find(sets.map(fillSpaces), (dot) => drawn.has(dot)).keys()) add(mask);
+  }
+  return new Set([...suspects].sort((a, b) => a - b));
+}
+
+const dataOf = ({ tokens }) => tokens.findLast(hasData)?.parameters.trim();
+const quote = (text) => JSON.stringify(text.length > 30 ? `${text.slice(0, 30)}...` : text);
 
 /** How much of the ink of a text makes no difference on the label, from 0 to 1. */
 function shareHidden(text, background, label) {
@@ -159,9 +243,10 @@ function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
  *   of the label
  * - fieldCount: the number of its fields
  *
+ * withOverlaps also looks for texts that are printed over each other or over lines. It takes more time, and can be meant.
  * drawn keeps what was drawn and what was found out about it, for the next check of nearly the same label.
  */
-async function checkLayout(given, { density, drawn = new Map(), ...paperSize }) {
+async function checkLayout(given, { density, drawn = new Map(), withOverlaps = false, ...paperSize }) {
   // Doubled dots are checked as they are in the label, on paper that has half as many
   const isLarge = isDoubled(given);
   const [width, height] = [paperSize.width, paperSize.height].map((dots) => (isLarge ? halve(dots) : dots));
@@ -351,6 +436,34 @@ async function checkLayout(given, { density, drawn = new Map(), ...paperSize }) 
         'The text cannot be seen on what is printed there. Add ^FR to print it in white on black, or move it',
       ];
     });
+  }
+  // Reversed texts are meant to be on something
+  const isReversed = fields.some(({ tokens }) =>
+    tokens.some(({ code, parameters }) => code === 'LR' && /^Y/i.test(parameters))
+  );
+  const isHidden = (field) => problems.some(({ index, id }) => index === field.index && id === 'text_hidden');
+  const plain = texts.filter((field) => !isHidden(field) && !field.tokens.some(({ code }) => code === 'FR'));
+  if (withOverlaps && !isTooLarge && !isReversed && plain.length) {
+    const darkOf = async (chosen) => {
+      const png = chosen.length && (await draw(chosen).catch(() => null));
+      return png ? look(png, 'list', listDark) : { width: 1, list: [] };
+    };
+    const lines = await darkOf(drawable.filter((field) => !isText(field) && !barcodeOf(field)));
+    const suspects = await findSuspects(plain, lines, darkOf);
+    for (const [i, field] of plain.entries()) {
+      if (!suspects.has(i)) continue;
+      const own = await darkOf([field]);
+      let under = null;
+      for (const at of suspects) {
+        if (at >= i || under) continue;
+        // The same text twice, a dot apart, is bold
+        const isOver = dataOf(plain[at]) !== dataOf(field) && countShared(own, await darkOf([plain[at]])) >= SHARED;
+        if (isOver) under = plain[at];
+      }
+      if (under) report(field, 'text_overlaps', 'warning', `It is printed over the text ${quote(dataOf(under))}`);
+      else if (own.list.length && countInside(lines, own) >= SHARED)
+        report(field, 'text_overlaps', 'warning', 'It is printed over a line, a box or an image');
+    }
   }
   for (const field of unchecked) skip(field, 'layout', 'too_many_images');
   for (const field of fields) {

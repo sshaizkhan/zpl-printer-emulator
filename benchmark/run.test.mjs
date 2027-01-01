@@ -73,6 +73,11 @@ test('a run has the tokens and time of Claude Code, and the file at the end', as
   assert.deepEqual(sessions[0].files, [file]);
 });
 
+test('the folder is empty if the agent has to write the label', async () => {
+  const { value, sessions } = await withScript({ events: ['init', result] }, () => start({ label: undefined }));
+  assert.deepEqual([value.answer, sessions[0].files], [null, []]);
+});
+
 test('both sides start the same, except for the server', async () => {
   const script = { events: ['init', result] };
   const {

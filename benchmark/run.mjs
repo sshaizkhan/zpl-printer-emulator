@@ -41,7 +41,9 @@ export async function runAll({ claude, model, effort, runs, limitSeconds, save =
   const planned = plan(runs);
   for (const { task, side } of planned) {
     const server = side === 'mcp' ? SERVER : undefined;
-    const run = await runAgent({ claude, model, effort, prompt, file, label: task.label, server, limitSeconds });
+    const asked = task.description ? `${prompt}\n\n${task.description}` : prompt;
+    const { label } = task; // none, if the agent has to write it
+    const run = await runAgent({ claude, model, effort, prompt: asked, file, label, server, limitSeconds });
     recording.runs.push({ task: task.id, side, ...run });
     save(recording);
     log(`${recording.runs.length} of ${planned.length}: ${task.id}, ${side}, ${run.end} after ${run.seconds} s`);

@@ -157,6 +157,8 @@ The first five are easy to see in the ZPL. The last five were added after the fi
 
 The prompt does not tell which label is right, and is the same for both sides. For each task, `label` is what the agent gets, and `solution` is one right answer. `mistake` and `solution` are only for the grader and for people.
 
+A task can have a `description` in place of a label. Then the folder is empty, and the agent gets the description after the prompt and writes the label. `paper` is the size that the grader uses, and `leastFont` the smallest height of a font in dots.
+
 ## Grading
 
 [`grade.mjs`](grade.mjs) grades the file after the run. It does not know the side, and ignores what the agent says. A label is solved if all of this is true:
@@ -166,6 +168,15 @@ The prompt does not tell which label is right, and is the same for both sides. F
 - It has exactly the expected texts.
 - The image is the same as that of the solution. If there is more than one good place for the corrected field, this only counts above the line `freeBelow`, in dots from the top.
 - A label that was right has not been changed, except for its line ends.
+
+**A label from a description** can have any layout. It is solved if all of this is true:
+
+- The check finds no errors, and no warnings about what is printed. It also looks for texts that are printed over each other or over lines.
+- One label is printed, and exactly the expected barcodes are read from its image.
+- It has exactly the expected texts. One text can be in several fields, one after the other, and the data of a barcode can be a text too.
+- No font is smaller than `leastFont`.
+
+It does not notice a place or size that differs from the description, or a missing line.
 
 **Limits:** the grader uses the emulator, and so does the server. A mistake that the emulator does not know is missed by both, and the agent with the server can see the same findings as the grader. So a solved task is no proof about a real printer. Below `freeBelow`, an added line or another font size is not noticed.
 

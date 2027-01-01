@@ -59,8 +59,8 @@ function createPrinter(paper, { time, beforeRender, fault, waiting }) {
 const check = async (zpl, paper, { isAlone } = {}) => new VirtualPrinter(settingsFor(paper)).check(zpl, { isAlone });
 
 /** The same with stable IDs, totals and what was not checked, see inspect() of VirtualPrinter. */
-const inspect = async (zpl, paper, { isAlone, drawn } = {}) =>
-  new VirtualPrinter(settingsFor(paper)).inspect(zpl, { isAlone, drawn });
+const inspect = async (zpl, paper, { isAlone, drawn, withOverlaps } = {}) =>
+  new VirtualPrinter(settingsFor(paper)).inspect(zpl, { isAlone, drawn, withOverlaps });
 
 /** Correct what has one obvious correction, see fix/index.js. Resolves to { zpl, changes, report }, as inspect() tells it. */
 const fix = async (zpl, paper, { inspect: check = (text, options) => inspect(text, paper, options) } = {}) =>

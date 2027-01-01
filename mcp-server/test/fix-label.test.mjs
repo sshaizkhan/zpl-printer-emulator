@@ -75,6 +75,41 @@ toolTest('the agent corrects the rest with edits, which are checked and saved', 
   assert.equal(sent.zpl, now);
 });
 
+toolTest('a new label is written, corrected and saved in one call', async (fix) => {
+  const { result, text } = await fix({ file: 'new.zpl', zpl: BROKEN });
+  // The agent has just written the rest, so it only gets what has changed
+  assert.deepEqual([result.verdict, result.saved, result.changes.length, result.zpl], ['clean', true, 1, undefined]);
+  assert.match(text, /corrected and saved/);
+  const [{ before, after: now }] = result.changes;
+  assert.equal(load('new.zpl'), BROKEN.replace(before, now));
+
+  const { result: right, text: saved } = await fix({ file: 'new.zpl', zpl: RIGHT }); // in place of the other one
+  assert.deepEqual([right.verdict, right.saved, right.changes, load('new.zpl')], ['clean', true, [], RIGHT]);
+  assert.match(saved, /new\.zpl is saved/);
+  const { result: tried } = await fix({ file: 'tried.zpl', zpl: BROKEN, save: false });
+  assert.deepEqual([tried.saved, tried.zpl.includes(now)], [false, true]);
+  assert.ok(!readdirSync(folder).includes('tried.zpl'));
+
+  const OVER = '^XA\n^FO40,40^A0N,60^FDTitle^FS\n^FO40,70^A0N,40^FDUnder it^FS\n^XZ\n';
+  const { result: moved } = await fix({ file: 'new.zpl', zpl: OVER });
+  assert.deepEqual([moved.verdict, moved.changes.map(({ id }) => id)], ['clean', ['text_overlaps']]);
+});
+
+toolTest('a new label is checked on paper of its own size', async (fix) => {
+  const small = (length) => `^XA^PW406^LL${length}^FO20,150^A0N,40^FDText^FS^XZ`;
+  const { result } = await fix({ zpl: small(160) });
+  assert.deepEqual(
+    result.changes.concat(result.left).map(({ id }) => id),
+    ['cut_off']
+  );
+  assert.equal((await fix({ zpl: small(203) })).result.verdict, 'clean');
+  const { result: told } = await fix({ zpl: small(160), paper: '2x1in' });
+  assert.deepEqual(
+    told.left.map(({ id }) => id),
+    ['label_length_unused']
+  );
+});
+
 toolTest('a large file is not in the answer', async (fix) => {
   write('image.zpl', `^XA^FO40,40^GFA,8000,8000,20,${'F0'.repeat(8000)}^FS^XZ`);
   assert.equal((await fix({ file: 'image.zpl' })).result.zpl, undefined);
@@ -97,8 +132,7 @@ toolTest('what it cannot correct is told, and the size of the paper counts', asy
   const { result: small } = await fix({ zpl: RIGHT, paper: '2 x 1in, 203 dpi' });
   assert.notEqual(small.verdict, 'clean');
   await assert.rejects(fix({ zpl: RIGHT, paper: 'A4' }), /paper: must be like/);
-  await assert.rejects(fix({ zpl: RIGHT, file: 'kept.zpl' }), /either file or zpl/);
-  await assert.rejects(fix({}), /either file or zpl/);
+  await assert.rejects(fix({}), /file, zpl or both/);
 });
 
 toolTest('only label files of the folder can be reached', async (fix) => {
@@ -111,8 +145,15 @@ toolTest('only label files of the folder can be reached', async (fix) => {
   await assert.rejects(fix({ file: '.' }), /must be in the folder/);
   await assert.rejects(fix({ file: 'missing.zpl' }), /no such file/);
   await assert.rejects(fix({ file: 'latin.zpl' }), /not UTF-8/);
+  await assert.rejects(fix({ file: '../new.zpl', zpl: RIGHT }), /must be in the folder/);
+  await assert.rejects(fix({ file: 'notes.json', zpl: RIGHT }), /must be a label/);
+  await assert.rejects(fix({ file: 'none/new.zpl', zpl: RIGHT }), /no such folder/);
   if (process.platform !== 'win32') {
     symlinkSync(path.join(parent, 'outside.zpl'), path.join(folder, 'link.zpl'));
+    symlinkSync(path.join(parent, 'nothing.zpl'), path.join(folder, 'empty-link.zpl'));
+    await assert.rejects(fix({ file: 'link.zpl', zpl: RIGHT }), /must be in the folder/);
+    await assert.rejects(fix({ file: 'empty-link.zpl', zpl: RIGHT }), /no such folder/);
+    assert.ok(!readdirSync(parent).includes('nothing.zpl'));
     await assert.rejects(fix({ file: 'link.zpl' }), /must be in the folder/);
   }
   assert.equal(readFileSync(path.join(parent, 'outside.zpl'), 'utf8'), BROKEN);

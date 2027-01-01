@@ -7,6 +7,7 @@ const { SKIPPED } = require('../check');
 
 const inspect = (zpl, settings, options) =>
   new VirtualPrinter({ ...defaults, width: '4', height: '3', ...settings }).inspect(zpl, options);
+const ONLY_INSPECT = 'text_overlaps'; // /api/check does not look for it
 const at = (field) => `^FO50,50${field}^FS`;
 const inLabel = (...fields) => `^XA${fields.join('')}^XZ`;
 const skippedOf = ({ skipped }) => skipped.map(({ check, reason }) => `${check} ${reason}`);
@@ -68,6 +69,7 @@ const EXAMPLES = {
   datamatrix_fnc1: inLabel(at('^BXN,6,200^FD_101')),
   pdf417_too_much_data: inLabel(at(`^B7N,5,0,1,3^FD${'Text '.repeat(40)}`), LINE),
   text_hidden: inLabel('^FO40,40^GB300,60,60^FS', at('^A0N,30^FDText')),
+  text_overlaps: inLabel(at('^A0N,60^FDTitle'), '^FO60,70^A0N,40^FDUnder it^FS'),
   outside_label: inLabel('^FO900,50^GB20,20,2^FS'),
   cut_off: inLabel('^FO800,50^GB40,20,2^FS'),
   not_printable: inLabel(at('^BEN,50^FDabc')),
@@ -80,7 +82,7 @@ const EXAMPLES = {
 test('every mistake has its documented ID, and /api/check finds the same without it', async () => {
   assert.deepEqual(Object.keys(EXAMPLES).sort(), documented('IDs'));
   for (const [id, zpl] of Object.entries(EXAMPLES)) {
-    const { findings } = await inspect(zpl);
+    const { findings } = await inspect(zpl, {}, { withOverlaps: true });
     const ids = findings.map((finding) => finding.id);
     assert.ok(ids.includes(id), `${id}: ${ids}`);
     assert.ok(
@@ -90,9 +92,32 @@ test('every mistake has its documented ID, and /api/check finds the same without
     const problems = await new VirtualPrinter({ ...defaults, width: '4', height: '3' }).check(zpl);
     assert.deepEqual(
       problems,
-      findings.map(({ id: _, ...problem }) => problem)
+      findings.filter(({ id: each }) => each !== ONLY_INSPECT).map(({ id: _, ...problem }) => problem)
     );
   }
+});
+
+test('only texts that are printed over something else overlap', async () => {
+  const overlaps = async (...fields) => {
+    const { findings } = await inspect(inLabel(...fields), {}, { withOverlaps: true });
+    return findings.map(({ id, message }) => `${id} ${message}`);
+  };
+  const text = (x, y, data, font = '^A0N,40') => `^FO${x},${y}${font}^FD${data}^FS`;
+  const BOX = '^FO50,50^GB300,80,3^FS';
+  assert.deepEqual(await overlaps(text(40, 40, 'One'), text(45, 50, 'Two'), text(40, 200, 'Three')), [
+    'text_overlaps It is printed over the text "One"',
+  ]);
+  assert.match(
+    (await overlaps(BOX, text(70, 70, 'Much too wide for this small box'))).join(),
+    /^text_overlaps .* a line/
+  );
+  for (const fields of [
+    [BOX, text(70, 70, 'In the box')],
+    [text(40, 40, 'Bold'), text(41, 40, 'Bold')],
+    ['^FO40,40^GB400,80,80^FS', text(60, 60, 'White on black', '^A0N,40^FR')],
+    [text(40, 40, 'One'), text(40, 90, 'Two'), text(300, 40, 'Three'), text(300, 90, 'Four'), text(40, 140, 'Five')],
+  ])
+    assert.deepEqual(await overlaps(...fields), []);
 });
 
 test('codes and texts that are meant are no mistakes', async () => {

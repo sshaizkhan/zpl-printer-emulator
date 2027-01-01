@@ -7,7 +7,8 @@ import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 
 const require = createRequire(new URL('../core/index.js', import.meta.url));
-const { VirtualPrinter, defaults, readLabel } = require('./index.js');
+const { VirtualPrinter, defaults, offline, readLabel } = require('./index.js');
+const { groupFields, tokenize } = require('./tokens.js');
 const { PNG } = require('pngjs');
 
 export const { version: emulator } = require('./package.json');
@@ -16,8 +17,8 @@ export const taskFile = process.env.BENCHMARK_TASKS || 'tasks.json';
 export const { file, prompt, tasks } = JSON.parse(readFileSync(new URL(taskFile, import.meta.url), 'utf8'));
 
 /** Checks and prints ZPL with a new printer. Resolves to { findings, errors, labels } */
-async function print(zpl) {
-  const printer = new VirtualPrinter({ ...defaults });
+async function print(zpl, paper) {
+  const printer = new VirtualPrinter({ ...defaults, ...paper });
   const labels = [];
   const errors = [];
   printer.on('label', (label) => labels.push(label));
@@ -51,6 +52,93 @@ async function printSolution(solution) {
   return solutions.get(solution);
 }
 
+const compact = (text) => text.replace(/\\&|\s/g, '');
+
+/**
+ * Takes the expected texts from those that are printed. An agent can write one text with several fields, one after the
+ * other. Returns { missing, rest }.
+ */
+function matchTexts(printed, expected) {
+  const rest = printed.map(compact);
+  const isTaken = rest.map((text) => !text);
+  const take = (text) => {
+    for (let start = 0; start < rest.length; start++) {
+      let joined = '';
+      for (let end = start; end < rest.length && !isTaken[end] && text.startsWith(joined + rest[end]); end++) {
+        joined += rest[end];
+        if (joined !== text) continue;
+        isTaken.fill(true, start, end + 1);
+        return true;
+      }
+    }
+    return false;
+  };
+  // The longest first, so that a short text is not taken from a part of it
+  const missing = [...expected].sort((a, b) => b.length - a.length).filter((text) => !take(compact(text)));
+  return { missing, rest: printed.filter((_, i) => !isTaken[i]) };
+}
+
+/** The texts in a font that is less high than this, in dots */
+function findSmall(zpl, least) {
+  let standard = 9; // dots
+  const small = [];
+  for (const field of groupFields(tokenize(zpl))) {
+    const heightOf = ({ parameters }) =>
+      parameters
+        .split(',')
+        .slice(1, 3)
+        .map(parseFloat)
+        .find((value) => value > 0) ?? 9;
+    const find = (test) => field.findLast(({ code }) => test.test(code ?? ''));
+    standard = find(/^CF$/) ? heightOf(find(/^CF$/)) : standard;
+    const data = find(/^F[DV]$/);
+    if (!data || find(/^(?:B[^Y]|GS)$/)) continue;
+    const font = find(/^A@?$/);
+    if ((font ? heightOf(font) : standard) < least) small.push(data.parameters.trim());
+  }
+  return small;
+}
+
+// What the printer ignores without a difference on the label
+const FORMAL = /^(?:extra_parameters|invalid_parameter|label_length_(?:unused|late))$/;
+
+/** The same as grade() for a label that the agent has written from a description. There are many right ones. */
+async function gradeNew({ description, paper, texts, barcodes, leastFont }, answer) {
+  const problems = [];
+  const { findings } = await offline.inspect(answer, paper, { withOverlaps: true });
+  for (const { severity, id, command, message } of findings) {
+    if (severity === 'error' || (severity === 'warning' && !FORMAL.test(id))) {
+      problems.push([severity, command, message].filter(Boolean).join(' '));
+    }
+  }
+  const { errors, labels } = await print(answer, paper);
+  problems.push(...errors);
+  if (labels.length !== 1) problems.push(`It prints ${labels.length} labels, not 1`);
+  else {
+    const [{ fields, image }] = labels;
+    const found = (await readLabel(image, fields)).barcodes;
+    const read = found.map(({ type, data }) => `${type} ${data}`);
+    const isGs1 = (text) => /^code128 \(/.test(text); // the reader writes its identifiers in brackets
+    const simplify = (list) =>
+      list.map((text) => text.replace(/^itf /, 'interleaved2of5 ').replace(/[()\x1d]/g, '')).sort();
+    const wantsGs1 = /GS1-128/i.test(description);
+    const isRightKind = read.every((text) => !text.startsWith('code128 ') || isGs1(text) === wantsGs1);
+    if (!isRightKind || !isDeepStrictEqual(simplify(read), simplify(barcodes))) {
+      problems.push(`The barcodes read from the image are: ${JSON.stringify(read)}, not ${JSON.stringify(barcodes)}`);
+    }
+    const printed = fields.filter(({ type }) => type === 'text').map(({ data }) => data);
+    const { missing, rest } = matchTexts(printed, texts);
+    // The data of a barcode can also be written below it as a text
+    const plain = (text) => text.replace(/[^\p{L}\p{N}]/gu, '');
+    const more = rest.filter((text) => !found.some(({ data }) => plain(data) === plain(text)));
+    if (missing.length) problems.push(`These texts are missing: ${JSON.stringify(missing)}`);
+    if (more.length) problems.push(`These texts are not in the description: ${JSON.stringify(more)}`);
+  }
+  const small = leastFont ? findSmall(answer, leastFont) : [];
+  if (small.length) problems.push(`These texts are less than ${leastFont} dots high: ${JSON.stringify(small)}`);
+  return { solved: !problems.length, problems: [...new Set(problems)] };
+}
+
 const withoutLineEnds = (zpl) => zpl.replace(/\r\n/g, '\n').trimEnd();
 
 /**
@@ -60,8 +148,10 @@ const withoutLineEnds = (zpl) => zpl.replace(/\r\n/g, '\n').trimEnd();
  * The rest of a label is unchanged if its image is that of the solution. Below the line freeBelow of a task, there is
  * more than one good place, so only the texts and barcodes count there.
  */
-export async function grade({ label, solution, mistake, texts, barcodes, freeBelow }, answer) {
+export async function grade(task, answer) {
   if (answer === null) return { solved: false, problems: ['There is no label'] };
+  if (task.description) return gradeNew(task, answer);
+  const { label, solution, mistake, texts, barcodes, freeBelow } = task;
   const problems = [];
   if (mistake === null && withoutLineEnds(answer) !== withoutLineEnds(label)) {
     problems.push('The label was right, and has been changed');

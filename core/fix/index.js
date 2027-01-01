@@ -15,11 +15,13 @@ const MAX_TRIES = 40; // checks for one text
 const MAX_FAILED = 6; // places or sizes for one finding. If the nearest do not help, the others rarely do
 const MAX_LINES = 20; // that a ^FB gets in addition
 const GAP = 20; // dots between a field that is moved and the others
+const NEAR = 80; // dots. A text that overlaps another one is not moved further, because it would lose its context
 const SMALLEST = 0.6; // of its size, for a text that is too wide
 const MIN_MARGIN = 10;
 const ENDS_FIELD = /^(?:missing_fs|duplicate_data)$/; // what the fields have changes then
 const CHANGES_DATA = /^(?:qr_header_missing|hex_replaces_text)$/; // on purpose, so that it is printed as it was written
-const PLACES = /^(?:cut_off|outside_label|text_too_long|text_hidden|barcode_(?:covered|too_close|inverted))$/;
+const PLACES =
+  /^(?:cut_off|outside_label|text_too_long|text_(?:hidden|overlaps)|barcode_(?:covered|too_close|inverted))$/;
 const DATA = /^F[DV]$/;
 const BARCODE = /^B[^Y]$/;
 const LOOKALIKES = { 0: 'O', O: '0', 1: 'I', I: '1', 5: 'S', S: '5', 8: 'B', B: '8', 2: 'Z', Z: '2' };
@@ -175,10 +177,10 @@ const moveTo = (field, { x, y }) => {
 };
 
 /** The places for a field that are free of all others, the nearest one first. */
-function findPlaces(field, fields, { right, bottom, margin }, xs) {
+function findPlaces(field, fields, { right, bottom, margin }, xs, gap = GAP) {
   const [width, height] = [field.box.right - field.box.left, field.box.bottom - field.box.top];
   const others = fields.filter((other) => other !== field);
-  const ys = [field.box.top, ...others.map(({ box }) => box.bottom + GAP)];
+  const ys = [field.box.top, ...others.map(({ box }) => box.bottom + gap)];
   const places = xs.flatMap((x) => ys.map((y) => ({ x, y })));
   const isFree = ({ x, y }) => {
     const box = { left: x, top: y, right: x + width, bottom: y + height };
@@ -224,6 +226,33 @@ async function* fixLayout(context) {
     yield* (isBarcode ? shrinkBarcode : shrinkText)({ zpl, fields, field, fits });
     return;
   }
+  if (finding.id === 'text_overlaps') {
+    const under = fields.filter((other) => other !== field && other.index < field.index && hasInkIn(other, box));
+    const texts = under.filter((other) => other.find(DATA) && !other.find(BARCODE));
+    const isBelow = texts.length > 0 && texts.every((other) => box.top - other.box.top > (box.bottom - box.top) / 2);
+    const moves = findPlaces(field, fields, area, [box.left], GAP / 2 + 1)
+      .filter(({ y }) => Math.abs(y - box.top) <= NEAR)
+      .map((place) => moveTo(field, place))
+      .filter(Boolean);
+    if (isBelow) yield* moves;
+    // In the same line, or in a box, its place is right and one of them is too wide
+    for (const each of [field, ...texts]) {
+      if (each.find(/^(?:FB|TB)$/)) continue;
+      const { left, top, right, bottom } = each.box;
+      const shrink = (scale) => ({
+        left,
+        top,
+        right: left + (right - left) * scale + GAP / 2,
+        bottom: top + (bottom - top) * scale,
+      });
+      const fits = (scale) => !fields.some((other) => other !== each && hasInkIn(other, shrink(scale)));
+      for (const edits of shrinkText({ zpl, field: each, fits })) {
+        yield edits;
+        break;
+      }
+    }
+    return;
+  }
   // Something is in the way of a barcode
   const around = grow(box, GAP * 2, 0);
   const inTheWay = fields.filter((other) => other !== field && hasInkIn(other, around));
@@ -251,6 +280,7 @@ const FIXES = {
   hex_replaces_text: fixData,
   text_hidden: fixData,
   text_too_long: fixBlock,
+  text_overlaps: fixLayout,
   cut_off: fixLayout,
   outside_label: fixLayout,
   barcode_covered: fixLayout,
@@ -292,7 +322,8 @@ async function covers(zpl, before, { paper, drawn }) {
  */
 async function fix(sent, size, inspectWith) {
   const checked = new Map();
-  const inspect = (zpl) => inspectWith(zpl, { drawn: checked }); // it draws most fields only once
+  let withOverlaps = false; // they take long to find, so only when all else is corrected
+  const inspect = (zpl) => inspectWith(zpl, { drawn: checked, withOverlaps }); // it draws most fields only once
   const inches = labelSize(size);
   const paper = {
     density: size.density,
@@ -300,8 +331,7 @@ async function fix(sent, size, inspectWith) {
     height: inchesToDots(inches.height, size.density),
   };
   let zpl = sent;
-  const first = await inspect(zpl);
-  let report = first;
+  let report = await inspect(zpl);
   const changes = [];
   const given = new Set(); // findings without a correction
   const drawn = new Map(); // what measure() has drawn
@@ -312,7 +342,12 @@ async function fix(sent, size, inspectWith) {
     const finding = report.findings.find(
       (each) => each.severity !== 'info' && FIXES[each.id] && !given.has(`${keyOf(each)} ${each.start}`)
     );
-    if (!finding) break;
+    if (!finding) {
+      if (withOverlaps) break;
+      withOverlaps = true;
+      report = await inspect(zpl);
+      continue;
+    }
     let found = null;
     let failed = 0;
     for await (const edits of FIXES[finding.id]({ zpl, finding, paper, drawn })) {
@@ -334,8 +369,14 @@ async function fix(sent, size, inspectWith) {
     zpl = found.changed;
     report = found.now;
   }
-  const isPlaced = ({ id, severity }) => severity === 'info' || !PLACES.test(id);
-  if (!report.findings.every(isPlaced)) return { zpl: sent, changes: [], report: first };
+  if (!withOverlaps) {
+    withOverlaps = true;
+    report = await inspect(zpl);
+  }
+  // A text over another one can be meant, and says nothing about the other corrections
+  const isPlaced = ({ id, severity }) => severity === 'info' || id === 'text_overlaps' || !PLACES.test(id);
+  if (!report.findings.every(isPlaced))
+    return { zpl: sent, changes: [], report: changes.length ? await inspect(sent) : report };
   return { zpl, changes, report };
 }
 
