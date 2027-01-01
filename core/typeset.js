@@ -4,6 +4,7 @@
  * because Labelize draws them in another way.
  */
 const { drawBarcode } = require('./barcode-parts');
+const { widthInFont0 } = require('./font-widths');
 const { toGraphicField, turnRows } = require('./raster');
 const { groupFields, originOfParts, tokenize } = require('./tokens');
 const { Font, drawLines, fontOf, layOutBlock, layOutText, textOf, writeText } = require('./text-block');
@@ -153,6 +154,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
   let turn = 'N'; // of ^FW
   let justification = '0'; // of ^FW
   let fontHeight = 9; // of ^CF, and at first of font A
+  let usual = ['A']; // the parameters of ^CF: its font, and its height and width in dots
   let ratio = 3; // of the bars, of ^BY
   let setup = ''; // commands that change the size of the fields after them
   let restore = ''; // the ^LH to go back to after a field
@@ -177,6 +179,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
     if (name === 'MU') unit = followUnit(parameters, dpmm, unit);
     if (name === 'LH') home = [toDots(values[0]), toDots(values[1])];
     if (name === 'FW') [turn, justification] = [values[0] ?? turn, values[1] ?? justification];
+    if (name === 'CF') usual = [values[0]?.[0] ?? usual[0], ...[values[1], values[2]].map(toDots)];
     if (name === 'CF') fontHeight = toDots(values[1]) || fontHeight || toDots(values[2]);
     if (name === 'BY') ratio = parseFloat(values[1]) || ratio;
     if (name !== 'LH' && name !== 'FW') setup += `^${name}${parameters}`;
@@ -249,12 +252,37 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
     return null;
   }
 
+  /**
+   * Returns what tells the width of a character in the font of a field, without drawing all of them, or undefined where
+   * that is not known. All characters of a bitmap font are as wide.
+   */
+  function readWidths(field) {
+    const [, letter, parameters] = [...field.matchAll(/\^A([A-Z\d@])([^^~]*)/gi)].at(-1) ?? [];
+    const [name, height, wide] = letter ? [letter.toUpperCase(), ...split(parameters).slice(1).map(toDots)] : usual;
+    const isRenamed = new RegExp(`\\^CW\\s*${name}`, 'i').test(zpl);
+    if (name === '@' || isRenamed || /\^FP/i.test(field)) return () => undefined;
+    if (name === '0') {
+      const size = wide || height;
+      return (character) => (size ? widthInFont0(character, size) : undefined);
+    }
+    if (!/[A-H]/.test(name)) return () => undefined;
+    const [one, two, three] = ['H', 'HH', 'HHH'].map(
+      (text) => inkOfField(`^FO0,0${fontOf(field)}^FD${text}`, 400).width
+    );
+    const width = three - two;
+    if (!width || Math.abs(two - one - width) > 1) return () => undefined; // they are larger than the paper
+    return (character) => (/[ -~]/.test(character) ? width : undefined);
+  }
+
   const fonts = new Map();
   function createFont(field) {
     const commands = setUnit(unit) + fontOf(field) + setUnit(DOTS); // only its size is in the unit of the field
     const key = setup + commands;
     if (!fonts.has(key))
-      fonts.set(key, new Font(commands, (text, ...size) => drawField(setUnit(DOTS) + text, ...size)));
+      fonts.set(
+        key,
+        new Font(commands, (text, ...size) => drawField(setUnit(DOTS) + text, ...size), readWidths(field))
+      );
     return fonts.get(key);
   }
 
@@ -307,7 +335,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
     if (/[VR]/.test(direction)) return null;
     const layout = readBlock(field, isRight);
     const lines = layout
-      ? layOutBlock(field, layout, () => createFont(field))
+      ? layOutBlock(field, layout, () => createFont(field), readWidths(field))
       : layOutText(field, () => createFont(field));
     if (lines) return { ...sizeOfText(field, isRight), lines, isText: true };
     const block = find(field, 'FB');

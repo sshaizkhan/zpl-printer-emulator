@@ -1,6 +1,7 @@
 /**
  * Lays out text blocks (^FB, ^TB) where Labelize does not do so like a printer: hanging indents, several spaces that
- * follow each other, the codes \\ and \-, and in ^TB also < and accents above the first line.
+ * follow each other, the codes \\ and \-, lines that are about as wide as their block, and in ^TB also < and accents above
+ * the first line.
  */
 const { decodeHex, indicatorOf } = require('./hex');
 const { readInk, runsOf } = require('./raster');
@@ -13,6 +14,7 @@ const MAX_DIFFERENT = 300; // characters of a text, because each takes some time
 const NO_INK = { rows: [[false]], left: 0, top: 0 };
 const REPEATED = 20; // a character is measured so many times, because its width is no whole number of dots
 const WIDE = 'W';
+const [INEXACT, INEXACT_DOTS] = [0.005, 1]; // how far off the width of a line in Labelize can be: a part of it, and dots
 const END = 'H'; // after a measured text: a thin character such as | is only grey in small sizes
 
 /** The text of a field, as Labelize prints it. */
@@ -42,21 +44,24 @@ const rightOf = (image, top, bottom) => {
 
 /**
  * Measures texts of a font, see fontOf(). draw(field, height, width) returns the image of a field, on a paper of this
- * size in dots. pitch is how far lines are apart in ^FB, and null if that is too much for a label.
+ * size in dots. knownWidth(character) is its width, or undefined if it has to be measured. pitch is how far lines are
+ * apart in ^FB, and null if that is too much for a label.
  */
 class Font {
-  constructor(commands, draw) {
-    Object.assign(this, { commands, draw, widths: new Map() });
+  constructor(commands, draw, knownWidth = () => undefined) {
+    Object.assign(this, { commands, draw, knownWidth, widths: new Map() });
     const { image, pitch, widest } = this.measureLines('^FB9999,11');
     Object.assign(this, { side: image.width, pitch, widest }); // side: of the paper
   }
 
-  measureLines(block) {
-    const lines = Array(11).fill(WIDE).join(NEW_LINE);
+  // step: only each so many lines have a text. Those of font B have nothing between them.
+  measureLines(block, step = 1) {
+    const lines = Array.from({ length: 11 }, (_, i) => (i % step ? '' : WIDE)).join(NEW_LINE);
     const image = this.draw(`^FO0,0${this.commands}${block}^FD${lines}`);
     const ink = readInk(image);
     const tops = ink ? runsOf(ink.rows.map((row) => row.includes(true))).map(({ start }) => start) : [];
-    const pitch = tops.length > 1 ? tops.at(-1) / (tops.length - 1) : null;
+    if (tops.length === 1 && step === 1) return this.measureLines(block, 2);
+    const pitch = tops.length > 1 ? tops.at(-1) / (tops.length - 1) / step : null;
     return { image, pitch, widest: ink ? ink.rows[0].length : 0 };
   }
 
@@ -97,7 +102,11 @@ class Font {
 
   /** The widths of all characters up to now, by character. */
   widthsOf(characters) {
-    const { commands, pitch, side, widths } = this;
+    const { commands, pitch, side, widths, knownWidth } = this;
+    for (const character of characters) {
+      const width = knownWidth(character);
+      if (width !== undefined) widths.set(character, width);
+    }
     const cell = Math.max(1.3 * this.widest, pitch);
     const count = Math.min(REPEATED, Math.ceil(side / cell) + 1);
     const step = Math.ceil(1.6 * pitch);
@@ -134,7 +143,7 @@ const readBlockText = (text, isFixed) =>
     .map((character) => ({ [NEW_LINE]: '\n', [SOFT_HYPHEN]: '' })[character] ?? character)
     .join('');
 
-/** Splits characters into lines: [{ characters, end }]. end is the reason: 'wrap', NEW_LINE or 'text'. */
+/** Splits characters into lines: [{ characters, end }]. end is the reason: ' ', 'wrap', NEW_LINE or 'text'. */
 function breakLines(characters, widths, roomOf, keepsSpaces) {
   const lines = [];
   let from = 0; // of a line
@@ -162,7 +171,7 @@ function breakLines(characters, widths, roomOf, keepsSpaces) {
     } else if (character === SOFT_HYPHEN) {
       if (width + widths.get('-') <= room) place = [i, i + 1, 'wrap', ['-']];
     } else {
-      if (isSpace(i) && !isSpace(i - 1) && i > from) place = [i, i, 'wrap'];
+      if (isSpace(i) && !isSpace(i - 1) && i > from) place = [i, i, ' '];
       width += widths.get(character);
       if (isSpace(i) || width <= room || i === from) continue;
       finish(...(place ?? [i, i, 'wrap']));
@@ -194,9 +203,12 @@ function alignLine({ characters, end }, widths, { align, room, indent, isLast })
   const text = characters.join('');
   const width = widthOfAll(text, widths);
   const space = widths.get(' ');
-  // Printers count the space or the end after a line, but not a \&
-  if (align === 'C') return [{ x: Math.max((indent + room - width - (end === NEW_LINE ? 0 : space)) / 2, 0), text }];
-  if (align === 'R') return [{ x: Math.max(indent + room - width - (end === 'wrap' ? space : 0), 0), text }];
+  const free = room - width;
+  // Printers count the space where a line is divided, as far as it fits. In centred lines, they count one after the text.
+  let after = end === ' ' ? Math.min(space, Math.max(free, 0)) : 0;
+  if (align === 'C' && end === 'text' && space <= free) after = space;
+  if (align === 'C') return [{ x: Math.max(indent + (free - after) / 2, 0), text }];
+  if (align === 'R') return [{ x: Math.max(indent + free - after, 0), text }];
   const spaces = characters.filter((character) => character === ' ').length;
   if (align !== 'J' || isLast || !spaces) return [{ x: indent, text }];
   const more = (room - width) / spaces;
@@ -209,11 +221,27 @@ function alignLine({ characters, end }, widths, { align, room, indent, isLast })
 }
 
 /**
+ * Whether Labelize may divide or align a line in another way than a printer, because the line is about as wide as the
+ * block, or ends with a space or inside a word.
+ */
+function isLineDifferent(characters, widths, { width: room, align }) {
+  const split = (limit) => breakLines(characters, widths, () => limit);
+  const lines = split(room);
+  const describe = (all) => JSON.stringify(all.map((line) => line.characters));
+  const margin = room * INEXACT + INEXACT_DOTS;
+  if ([room - margin, room + margin].some((limit) => describe(split(limit)) !== describe(lines))) return true;
+  if (align === 'R') return lines.some(({ end }) => end === ' ');
+  // Labelize counts a space after each centred line
+  const hasSpace = (line) => widthOfAll(line.characters, widths) + widths.get(' ') <= room - margin;
+  return align === 'C' && lines.some((line) => line.end === 'wrap' || (line.end !== NEW_LINE && !hasSpace(line)));
+}
+
+/**
  * The lines of a block when it is not turned, as [{ x, y, text }] from its corner to theirs, or null if Labelize lays it
  * out like a printer. block is { isFixed, width, height, lines, spacing, align, indent }: ^TB has a fixed height, and ^FB
- * a number of lines.
+ * a number of lines. knownWidth: see Font.
  */
-function layOutBlock(field, block, createFont) {
+function layOutBlock(field, block, createFont, knownWidth) {
   const { isFixed, width, spacing, align, indent } = block;
   const text = textOf(field);
   if (text.length > MAX_CHARACTERS) return null;
@@ -224,19 +252,27 @@ function layOutBlock(field, block, createFont) {
   const hasSpaces = readBlockText(text, isFixed).split('\n').some(isRepeated);
   const isAccented = isFixed && /[^\0-\x7f]/.test(text);
   const hasCodes = isFixed ? text.includes('<') : /\\(?!&)/.test(text);
-  if (!(isIndented || hasSpaces || isAccented || hasCodes)) return null;
-
-  const font = createFont();
-  if (!font.pitch) return null;
   const isPrinted = (character) => character !== NEW_LINE && character !== SOFT_HYPHEN;
   const used = new Set([' ', '-', ...characters.filter(isPrinted)]);
   if (used.size > MAX_DIFFERENT) return null;
+  const isOther = isIndented || hasSpaces || isAccented || hasCodes;
+  if (!isOther) {
+    if (isFixed || !text.trim()) return null;
+    const known = new Map([...used].map((character) => [character, knownWidth(character)]));
+    const isKnown = [...known.values()].every((value) => value !== undefined);
+    // To measure a font takes long, and lines to the left are seldom different
+    if (isKnown ? !isLineDifferent(characters, known, block) : !/[CR]/.test(align)) return null;
+  }
+
+  const font = createFont();
+  if (!font.pitch) return null;
   const widths = font.widthsOf(used);
   const pitch = isFixed ? font.fixedPitch : font.pitch + spacing;
   const maxLines = isFixed ? Math.ceil(block.height / pitch) : block.lines;
   const indentOf = (line) => (line ? indent : 0);
   const lines = breakLines(characters, widths, (line) => Math.max(width - indentOf(line), 0), isFixed);
-  if (isIndented && !hasSpaces && !hasCodes && lines.length === 1) return null;
+  if (isIndented && !hasSpaces && !hasCodes && lines.length === 1 && !isLineDifferent(characters, widths, block))
+    return null;
   const count = Math.min(lines.length, maxLines);
   if (Math.abs((count - 1) * pitch) > 3 * font.side) return null; // most of it is not on the label
   // ^FB prints the lines that are too many over the last one

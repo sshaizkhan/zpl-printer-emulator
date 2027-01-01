@@ -318,6 +318,8 @@ test('texts that need more lines than their block has are found', async () => {
   await assertFound(block('200', words), /the one line of/);
   await assertFound(block('400,2', 'one\\&two\\&three'), /the 2 lines of/);
   await assertFound(block('200,2,0,J', words, '^FO200,20^A0B,30,30'), /the 2 lines of/);
+  await assertFound(block('406,1,0,C', 'A-14-03', '^FO20,20^A0N,95'), /the one line of/); // it is 406.3 dots wide
+  await assertFound(block('407,1,0,C', 'A-14-03', '^FO20,20^A0N,95'));
   // Only the one that is too long
   const [found, ...others] = await find(
     inLabel(`^FO9,9^FB700^FDx^FS\n^FO9,99^FB90^FD${words}^FS\n^FO9,199^FB700^FDy^FS`)
