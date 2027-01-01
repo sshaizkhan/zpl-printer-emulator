@@ -80,6 +80,7 @@ export async function runAgent({ claude = ['claude'], model, effort, prompt, fil
       child.on('close', resolve);
     });
     closed.catch(() => {}); // it is awaited below
+    const exited = new Promise((resolve) => child.on('exit', resolve).on('error', resolve));
     child.stderr.on('data', (chunk) => (errors += chunk));
     const timer = setTimeout(() => {
       isLate = true;
@@ -102,6 +103,7 @@ export async function runAgent({ claude = ['claude'], model, effort, prompt, fil
     } finally {
       clearTimeout(timer);
       child.kill();
+      await exited; // Windows does not remove the folder of a running program
     }
     // A refused sign-in, a limit of the plan or a failed connection. None says something about the agent
     if (result?.terminal_reason === 'api_error') throw new SetupError(`Claude Code has stopped: ${result.result}`);
