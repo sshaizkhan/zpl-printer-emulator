@@ -2,7 +2,7 @@
 
 Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**In a first trial, the server did not help.** Both sides solved all five labels, and the server used more tokens for each. The comparison uses up a part of a Claude subscription, so a person starts it.
+**In a first trial with the first five tasks, the server did not help.** Both sides solved all of them, and the server used more tokens for each. The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trial
 
@@ -69,6 +69,13 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 | `missing-format` | The label recalls a format under another name than it is stored |
 | `unreadable-barcode` | A large text is printed over the barcode |
 | `correct-label` | Nothing. It must stay as it is |
+| `wide-barcode` | One of two barcodes is 26 dots wider than the label |
+| `qr-over-text` | The QR code is larger than its room, and a text is printed over it |
+| `text-block` | A text needs one line more than its `^FB` allows |
+| `wide-text` | A text is wider than the label |
+| `correct-full` | Nothing, but there is little room around its fields |
+
+The first five are easy to see in the ZPL. The last five were added after the first trial, in which both sides solved all of the others, and before any model had seen them. Their mistakes depend on the size of what is printed. The report always has all ten.
 
 The prompt does not tell which label is right, and is the same for both sides. For each task, `label` is what the agent gets, and `solution` is one right answer. `mistake` and `solution` are only for the grader and for people.
 
