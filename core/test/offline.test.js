@@ -4,7 +4,7 @@ const net = require('node:net');
 const path = require('node:path');
 const { test } = require('node:test');
 const { PNG } = require('pngjs');
-const { VirtualPrinter, defaults, offline, readLabel } = require('..');
+const { VirtualPrinter, defaults, fields, offline, readLabel } = require('..');
 
 const { cases } = JSON.parse(fs.readFileSync(path.join(__dirname, '../../fixtures/tools.json'), 'utf8'));
 const { zpl: BROKEN } = cases.find(({ id }) => id === 'shipping-broken');
@@ -206,4 +206,22 @@ test('the size of each image is told before it is drawn, and can refuse it', asy
   };
   const { label, errors } = await offline.printLabel(labels[0], {}, { beforeRender: refuse });
   assert.deepEqual([label, errors], [null, ['Too large']]);
+});
+
+test('a label is completed without drawing it', async () => {
+  const sizes = [];
+  const beforeRender = (size) => sizes.push(size);
+  const zpl = '^XA^LH10,20^XZ^XA^FT50,90^A0N,30^FDone^FS^FT^A0N,30^FDtwo^FS^XZ';
+  const { labels } = await offline.listLabels(zpl);
+  const { zpl: complete, placed } = await offline.completeLabel(labels[0], undefined, { beforeRender });
+  assert.match(complete, /^\^XA\^LH10,20\^FT50,90.*\^FT\^A0N,30\^FDtwo/);
+  assert.deepEqual(sizes, [{ width: 812, height: 1218 }]);
+  // It goes on where the printed label does
+  const { label } = await offline.printLabel(labels[0]);
+  assert.deepEqual(fields(placed), label.fields);
+  assert.ok(label.fields[1].x > 50);
+  const refuse = () => {
+    throw new Error('too large');
+  };
+  await assert.rejects(offline.completeLabel(labels[0], undefined, { beforeRender: refuse }), /too large/);
 });

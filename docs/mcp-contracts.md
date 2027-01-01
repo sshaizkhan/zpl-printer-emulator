@@ -1,6 +1,6 @@
 # Contracts of the MCP tools
 
-The MCP server lets an agent check, draw and scan ZPL. This page tells what its tools accept and return, and how they use `core/`. [The server](../mcp-server/README.md) has the limits and how to start it.
+The MCP server lets an agent check, draw, scan and compare ZPL. This page tells what its tools accept and return, and how they use `core/`. [The server](../mcp-server/README.md) has the limits and how to start it.
 
 This is version 1. Each result has it as `contract: 1`. New optional parameters, keys and error codes do not change it. Everything else does, such as another meaning or default.
 
@@ -12,8 +12,9 @@ This is version 1. Each result has it as `contract: 1`. New optional parameters,
 |---|---|---|
 | `inspect(zpl, paper)` | `VirtualPrinter.inspect` on a new printer: the findings with their IDs, and what was skipped | `validate_label` |
 | `check(zpl, paper)` | `VirtualPrinter.check` on a new printer: the list of `/api/check` | the fixtures |
-| `listLabels(zpl, paper, { time })` | Finds the labels, with stored formats and graphics filled in. Prints none | `render_label`, `scan_barcodes` |
-| `printLabel(label, paper, { copy, time })` | Prints one copy of one of them on another new printer | `render_label`, `scan_barcodes` |
+| `listLabels(zpl, paper, { time })` | Finds the labels, with stored formats and graphics filled in. Prints none | all but `validate_label` and `get_command_reference` |
+| `printLabel(label, paper, { copy, time })` | Prints one copy of one of them on another new printer | `render_label`, `scan_barcodes`, `compare_labels` |
+| `completeLabel(label, paper)` | The ZPL of one of them with what earlier labels have set for it, and with all coordinates of `^FT`. Draws nothing | `inspect_label` |
 
 ```mermaid
 flowchart TD
@@ -31,7 +32,9 @@ flowchart TD
 - **What calls share:** only the two WebAssembly modules, the renderer and the barcode reader. They keep nothing about a label.
 - **What is not reachable:** `offline` refuses each setting but the paper. So there is no host, port, folder, fault or Labelary server to set, and `LABELARY_URL` does not count.
 
-## What all three tools accept
+## What the tools accept
+
+`get_command_reference` is not about a label, so it has [parameters of its own](#get_command_reference). All others accept:
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
@@ -44,7 +47,7 @@ flowchart TD
 
 Unknown parameters are refused. [The limits](../mcp-server/README.md#limits) bound the size of a request and its image.
 
-`render_label` and `scan_barcodes` also accept:
+`render_label`, `scan_barcodes` and `compare_labels` also accept these. `inspect_label` only has `label`:
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
@@ -191,6 +194,137 @@ It draws the label in the same way, and reads the image. The image is not in the
 
 A barcode that was read is proof about this image and this reader. It says nothing about a print.
 
+### `inspect_label`
+
+It lists the texts, barcodes and graphics of one label in the order in which they are printed, without drawing them. At most 100 are listed. `first` (default `1`) is the field to start with, for the others.
+
+```json
+{
+  "contract": 1,
+  "status": "listed",
+  "labels": 1,
+  "label": 1,
+  "density": 8,
+  "fields": [
+    {
+      "ref": "1.2",
+      "type": "text",
+      "data": "Same",
+      "position": { "x": 50, "y": 190, "basis": "given", "command": "^FT" },
+      "offset": { "x": 0, "y": 0 },
+      "orientation": "R",
+      "transforms": [],
+      "source": { "start": 30, "end": 56, "line": 3, "column": 1 }
+    }
+  ],
+  "fieldCount": 3,
+  "unlocated": null
+}
+```
+
+- `status` is `listed`, `nothing_to_print` or `label_not_found`, as for `render_label`. `fieldCount` is the number of all fields of the label.
+- `ref` has the number of the label and of the field in it, from 1. It stays the same for the same `zpl`. After a change, other fields can have it.
+- `type` is `text`, one of [the barcodes of `fields`](api.md#labels), `box`, `circle`, `ellipse`, `diagonal`, `image`, `symbol` or `other`.
+- `data` is what the ZPL asks for, as in [`fields`](api.md#labels). It is `null` for graphics, and empty for a field without data. It does not tell whether the field is visible, or whether a barcode can be read.
+
+**Coordinates are where the ZPL places a field, and not the edges of what is drawn.** With `^FO`, this is the upper left corner of the field, and with `^FT` the lower left one. They are dots, also after `^MU`. The edges are not known without drawing the label: `render_label` shows them, and `scan_barcodes` has the place of each barcode that was read. `basis` tells how the position is known:
+
+| `basis` | Meaning |
+|---|---|
+| `given` | `command` has it. A coordinate that `^FO` leaves out is 0 |
+| `computed` | `^FT` leaves out a coordinate, so the field goes on after the one before it. The emulator has measured where, and a printer with other fonts can differ |
+| `default` | There is no such command, so it is 0,0. `command` is `null` |
+| `unknown` | As `computed`, but it cannot be told, for example because the label has a clock (`^FC`). `x` and `y` are `null` |
+
+- `offset` is what `^LH`, `^LS` and `^LT` add to the position, also those of earlier labels.
+- `orientation` is `N`, `R`, `I` or `B`, from the field or `^FW`. It is `null` for what cannot be turned.
+- `transforms` has what else changes the place: `label_inverted` (`^POI`), `label_mirrored` (`^PMY`) and `label_doubled` (`^JMB`) for the whole label, and `right_justified` or `auto_justified` if the position is not the left side.
+
+`source` is the part of `zpl` with the field, with offsets as those of a [finding](#validate_label). Settings before a field, such as `^CF`, are not in it. **It is `null` if it is not certain**, and `unlocated` tells why:
+
+| `unlocated` | Meaning |
+|---|---|
+| `stored_format` | The label recalls a format (`^XF`), so its fields come from two places |
+| `numbered_field` | The data of a field comes from another one, with `^FN` or `^FE` |
+| `not_matched` | The fields that are printed are not those of the ZPL for another reason |
+
+### `get_command_reference`
+
+It accepts `names`, at most 10, or `search`, or both. `^FO`, `fo` and `^FO50,50` are the same name. Without a prefix, both `^PS` and `~PS` are looked up.
+
+```json
+{
+  "contract": 1,
+  "commands": [
+    {
+      "name": "^FO",
+      "label": "Position of the top left corner",
+      "format": "^FOx,y",
+      "summary": "Sets where a field starts: its upper left corner.",
+      "parameters": [{ "name": "x position", "expected": "a number from 0 to 32000" }],
+      "example": "^XA\n^FO50,50\n^A0N,60^FDHere^FS\n^XZ",
+      "emulated": true,
+      "limit": null
+    }
+  ],
+  "unknown": [],
+  "matches": [],
+  "matchCount": 0
+}
+```
+
+- `parameters` are in their order, here without the others. It is empty for a command whose parameters the check does not know, which does not mean that it has none.
+- `emulated` is `false` for a command that the emulator knows but ignores, so its effect cannot be seen or tested here. `limit` tells where it differs from a printer.
+- `unknown` has the names that are no command of ZPL II.
+- `matches` has the name and label of each command with all words of `search` in its name, label or summary. At most 20 are listed, and `matchCount` has the number of all.
+
+Nothing is written for this tool: names and parameters are those of `/api/commands`, `format`, `summary` and `example` are from [the examples](examples.md), and `core/check/emulation.js` has the rest.
+
+### `compare_labels`
+
+It draws a label as `render_label` does, and compares it with a reference, as [`/compare`](api.md#compare-with-a-reference-image) of the HTTP API does. It also accepts:
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `referenceZpl` | text | | Other ZPL, drawn with the same `paper`, `label`, `copy` and `time` |
+| `referencePng` | text | | A PNG file as Base64, which can start with `data:image/png;base64,` |
+| `tolerance` | 0 to 100 | `0` | The percentage of pixels that may differ |
+| `includeDiff` | `true`, `false` | `false` | Whether the result has an image with the differences in red |
+
+It needs exactly one reference. Nothing is read from a file or saved, so it cannot change an approved reference.
+
+```json
+{
+  "contract": 1,
+  "verdict": "different",
+  "tolerance": 0,
+  "differentPixels": 40,
+  "differentPercent": 0.09706617486471401,
+  "status": "rendered",
+  "labels": 1,
+  "label": 1,
+  "copies": 1,
+  "copy": 1,
+  "width": 203,
+  "height": 203,
+  "density": 8,
+  "blank": false,
+  "problems": [],
+  "reference": { "source": "zpl", "status": "rendered", "width": 203, "height": 203, "problems": [] }
+}
+```
+
+| `verdict` | Meaning |
+|---|---|
+| `match` | At most `tolerance` percent of the pixels differ, also if it is exactly as much |
+| `different` | More differ |
+| `size_mismatch` | The images have different sizes, so their pixels are not compared. No tolerance allows this |
+| `not_compared` | One of the two has no image, see `status` of the label and of `reference` |
+
+- **A pixel differs** if its brightness does by more than 32 of 255. Transparent pixels are seen on white paper.
+- **Look at `problems` of both.** If a graphic is missing on both labels, they still match.
+- **A PNG is checked before it is unpacked:** it has to be as small as [the limits](../mcp-server/README.md#limits) allow for an image, and must not be interlaced. Otherwise, or if it is damaged, the call is an error.
+
 ## Errors
 
 A label with mistakes is a successful call with findings. An error means that there is no answer. It has `isError: true`, so that the agent sees it and can correct the call:
@@ -212,7 +346,9 @@ An unknown tool, or a message that is no valid request, is an error of the proto
 
 [`fixtures/tools.json`](../fixtures/tools.json) has labels with what the core finds, prints and reads for them. `core/test/offline.test.js` runs them, and the tests of the server use the same ones. `shipping-broken` and `shipping-fixed` are for the demo: the barcode is cut off, and the corrected label differs only in its position.
 
-`source` of a finding is the part of the ZPL that its offsets select. The image of a label is not compared there, because [other fixtures](../fixtures/README.md) do that.
+`source` of a finding is the part of the ZPL that its offsets select. [`fixtures/compare.json`](../fixtures/compare.json) has reference images for `compare_labels`, and the test of the HTTP API uses them too.
+
+The image of a label is not compared in `tools.json`, because [other fixtures](../fixtures/README.md) do that.
 
 ## The package
 

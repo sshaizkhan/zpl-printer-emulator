@@ -1,6 +1,6 @@
 # ZPL Printer MCP server
 
-An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw and scan ZPL labels. It uses the printer of this emulator on your machine, and needs no web app, printer, account or internet.
+An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw, scan and compare ZPL labels. It uses the printer of this emulator on your machine, and needs no web app, printer, account or internet.
 
 **It is not published yet**, so build it from the source code. See [the plan](https://github.com/sshaizkhan/zpl-printer-emulator/issues/377).
 
@@ -9,6 +9,9 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw 
 | `validate_label` | Finds mistakes, with the place in the ZPL and an ID that does not change |
 | `render_label` | Draws a label as a PNG image |
 | `scan_barcodes` | Reads the barcodes from the pixels of the label, and compares them with what you expect |
+| `inspect_label` | Lists the fields of a label, with their data, position and place in the ZPL |
+| `get_command_reference` | Tells what a ZPL command does, its parameters, and whether the emulator carries it out |
+| `compare_labels` | Compares the pixels of a label with other ZPL or a PNG, to show that nothing else has changed |
 
 The agent changes the ZPL itself, and then checks it again. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
 

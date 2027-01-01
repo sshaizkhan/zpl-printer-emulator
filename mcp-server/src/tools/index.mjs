@@ -1,3 +1,6 @@
+import { commandReference } from './command-reference.mjs';
+import { compareLabels } from './compare-labels.mjs';
+import { inspectLabel } from './inspect-label.mjs';
 import { renderLabel } from './render-label.mjs';
 import { scanBarcodes } from './scan-barcodes.mjs';
 import { validateLabel } from './validate-label.mjs';
@@ -20,4 +23,4 @@ import { validateLabel } from './validate-label.mjs';
  * run() can throw a ToolError, whose message the agent reads. Any other error is an internal_error without details.
  * All tools only read: one that does not needs annotations of its own.
  */
-export const tools = [validateLabel, renderLabel, scanBarcodes];
+export const tools = [validateLabel, renderLabel, scanBarcodes, inspectLabel, commandReference, compareLabels];

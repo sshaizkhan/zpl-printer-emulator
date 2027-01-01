@@ -43,12 +43,15 @@ export function createPrinter(limits) {
     );
   };
 
+  const checkPixels = (width, height) =>
+    checkLimit(limits, 'pixels', width * height, `The image of ${width} x ${height} dots has`, 'dots');
+
   // The printer reports an error as a message. One about a limit has to end the call
   async function withinPixels(draw) {
     let refusal = null;
     const beforeRender = ({ width, height }) => {
       try {
-        checkLimit(limits, 'pixels', width * height, `The image of ${width} x ${height} dots has`, 'dots');
+        checkPixels(width, height);
       } catch (err) {
         refusal ??= err;
         throw err;
@@ -94,6 +97,12 @@ export function createPrinter(limits) {
       return printed;
     },
 
+    /** The label with what earlier ones have set for it, see completeLabel() of core/offline.js. */
+    completeLabel: (label, paper) =>
+      withinPixels((beforeRender) => offline.completeLabel(label, toPaper(paper), { beforeRender })),
+
+    /** Throws if an image of this size is not allowed. */
+    checkPixels,
     readLabel,
     isBlank: offline.isBlank,
   };
