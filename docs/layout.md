@@ -18,15 +18,17 @@ Keep this side up. Store it in a dry place.
 | Layout | Meaning |
 |---|---|
 | `# Text` | The largest text of the label. `##` and `###` are smaller, but larger than a text without a mark |
-| `> Text`, `^ Text` | At the right, or centred. With `##`, in any order: `> ## Text` |
+| `~ Text` | A small text, such as a note at the bottom |
+| `> Text`, `^ Text` | At the right, or centred. `< Text` is at the left, where the others are not. With `##`, in any order: `> ## Text` |
 | `Lot \| 604182` | Cells beside each other, with a space on both sides of the `\|`. Rows below each other with the same number of cells share their columns |
 | `Lot<br>## 604182` | Several lines in one cell |
 | `Lot > 604182` | The same as `Lot \| > 604182`, and the answer of the tool tells it. To print a `>`, write `&gt;` |
-| `! Text` | White on a black bar from side to side. Such rows below each other share the bar |
+| `! Text` | White on a black bar from side to side, large and centred if nothing else is said. Such rows below each other share the bar |
+| `Name ____` | A text with a line to write on, up to the right side. At least three `_`. `Date ____ Name ____` has two lines beside each other |
 | `---`, `***` | A line from side to side, and a thick one |
-| `_` | Free space, for writing by hand |
+| `_` | Free space, for writing by hand. It becomes smaller if there is no room for it, or if three or more of them only separate the rows |
 
-A text that is too wide is divided into several lines. A title becomes smaller before that.
+A text that is too wide is divided into several lines. A title becomes smaller before that. A short text stands close to a larger one or a barcode below it, as a name to its value.
 
 ## Tables
 
@@ -53,7 +55,7 @@ _
 
 These labels have bars, boxes, a frame, tables and columns. All data is invented:
 
-![Seven labels: a type plate, a notice in a frame, a rescue guide with a black bar, care rules in a table, a return label with two boxes, a list with a box for a signature, and a note with a QR code at the right](images/layout-boxes.png)
+![Seven labels: a type plate, a notice in a frame, a rescue guide with a black bar, care rules in a table, a return label with two boxes, a form with a line for a name, and a note with a QR code at the right](images/layout-boxes.png)
 
 ## Barcodes
 
@@ -83,14 +85,12 @@ To
 
 ## Several labels
 
-`===` on a line of its own starts the next label. For labels that only differ in their data, write one layout with the names of columns, and give the table as `data`:
+`===` on a line of its own starts the next label. For labels that only differ in their data, write one layout with the names of columns, and put the table below it, after `@data`:
 
 ```
 # {name}
 [ean13 {ean}] | > ## {price}
-```
-
-```csv
+@data
 name,ean,price
 Apple juice,4006381333931,$3.20
 Pear juice,5901234123457,$3.40

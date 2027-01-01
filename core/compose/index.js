@@ -78,16 +78,16 @@ function* writeLabel({ blocks, fixed, sizes }) {
 }
 
 /**
- * paper as in offline.js. least: the smallest height of a font in dots. rows and most: see bindLayout(). inspect(zpl) is
+ * paper as in offline.js. least: the smallest height of a font in dots. rows, readRows and most: see bindLayout(). inspect(zpl) is
  * used to check each label, see verify.js, and seconds is how long it goes on with that. Resolves to:
  * - zpl, and labels, which is how many it has
  * - findings: what is still wrong, with the number of the label
  * - skipped: [{ label, check, reason, message }], the parts of the check that did not run for a label
  * - unchecked: how many labels at the end there was no time for
  */
-async function compose(layout, paper, { least, rows, most, inspect, seconds = Infinity } = {}) {
+async function compose(layout, paper, { least, rows, readRows, most, inspect, seconds = Infinity } = {}) {
   const verifier = new Verifier(inspect, seconds);
-  const labels = bindLayout(layout, rows, { most });
+  const labels = bindLayout(layout, rows, { most, readRows });
   const sized = await sizeLabels(labels, readPaper(paper, least));
 
   const written = [];

@@ -3,19 +3,25 @@
  * What a part is only depends on the layout. A {column} in it stays as it is written, and bind.js puts a value there.
  * Each line is a row, from top to bottom:
  *
- *   # Title | > ## right        cells next to each other. # is the largest text, then ##, ### and none. > is right, ^ centred
+ *   # Title | > ## right        cells next to each other. # is the largest text, then ##, ###, none and ~. > is right, ^ centred
  *   Lot<br>## 604182            several lines in one cell
  *   | Width | 150 cm |          a table with lines around its cells. A row such as |--|-----:| sets widths and sides
- *   ! Title                     white on a black bar. Such rows below each other share the bar
+ *   Name ____                   a text with a line to write on
+ *   ! Title                     white on a black bar, centred. Such rows below each other share the bar
  *   ---  and  ***               a line over the full width, and a thick one
  *   [code128 ABC-1]             a barcode
  *   _                           free space, for writing by hand
  *   {  left rows  |  right rows  }   each on a line of its own: columns with rows. || draws a line between them
  *   [  rows  ]                  each on a line of its own: a box around rows. [[ and ]] draw a thick one
+ *   @data                       the lines after it are CSV, with a label for each row. {name} is the value of a column
  */
 const { KINDS } = require('./barcodes');
 
 const MAX_DEPTH = 6; // of columns and boxes in each other
+const SMALL = 4; // the level of a text with ~
+// The marks before a text can be in any order. The space after ^ can be missing, and after > before a mark or barcode
+const MARKS = /^\s*((?:(?:[><~]|#{1,3})\s+|>(?=[[^#])|\^\s*)*)(.*?)\s*$/s;
+const BAR = /^((?:(?:[>^<~]|#{1,3})\s+)*)!\s+(?=\S)/; // the ! can stand after the other marks
 const CLOSING = { '{': '}', '[': ']', '[[': ']]' };
 
 /** What is wrong with a layout, for the person or agent that wrote it */
@@ -25,10 +31,11 @@ class LayoutError extends Error {
 
 /** One line of a cell: { align, level, at }, and text or barcode, which is { kind, isBare, data } */
 function readLine(text, at) {
-  // The marks can be in any order
-  const [, marks, written] = /^\s*((?:(?:[>^]|#{1,3})\s+)*)(.*?)\s*$/s.exec(text);
-  const align = marks.includes('>') ? 'R' : marks.includes('^') ? 'C' : null;
-  const line = { align, level: /#+/.exec(marks)?.[0].length ?? 0, at };
+  const [, marks, written] = MARKS.exec(text);
+  const align = marks.includes('>') ? 'R' : marks.includes('^') ? 'C' : marks.includes('<') ? 'L' : null;
+  const line = { align, level: marks.includes('~') ? SMALL : (/#+/.exec(marks)?.[0].length ?? 0), at };
+  const [, before, isForm] = /^(.*?)(\s*_{3,})?$/s.exec(written);
+  if (isForm) return { ...line, text: before.replaceAll('&gt;', '>'), isForm: true };
   const content = written.replaceAll('&gt;', '>');
   const [, kind, bare, data] = /^\[([a-z][a-z\d-]*)( bare)? (.+)\]$/i.exec(content) ?? [];
   if (!kind || !KINDS[kind.toLowerCase()]) {
@@ -44,7 +51,7 @@ const readCell = (text, at) => text.split(/<br ?\/?>/i).map((line) => readLine(l
 
 /** The cells of a row without lines around them. A > after a text starts a cell of its own, also without a | before it. */
 const splitCells = (line) =>
-  line.split(/\s\|\s/).flatMap((cell) => {
+  line.split(/\s\|\s|(?<=_{3})\s+(?=[^\s_|])/).flatMap((cell) => {
     const [, before, after] = /^([^[]*?[^\s>^#][^[]*?)\s+(>\s.*)$/s.exec(cell) ?? [];
     return before ? [before, after] : [cell];
   });
@@ -53,6 +60,13 @@ const splitCells = (line) =>
 const splitRow = (line) => line.replace(/^\||\|$/g, '').split('|');
 
 const isRuler = (cells) => cells.every((cell) => /^\s*:?-+:?\s*$/.test(cell));
+
+/** A bar is mostly a heading, so its texts are large and centred if nothing else is said */
+function styleBar({ blocks }) {
+  const cells = blocks.flatMap(({ rows = [] }) => rows.flatMap((row) => (row.length === 1 ? row : [])));
+  for (const line of cells.flat()) line.align ??= 'C';
+  if (blocks.length === 1 && cells.length === 1 && cells[0].length === 1) cells[0][0].level ||= 2;
+}
 
 /** lines: [{ text, at }]. Returns the blocks of a label or a column. */
 function readBlocks(lines, depth = 0) {
@@ -63,12 +77,12 @@ function readBlocks(lines, depth = 0) {
     if (!text) continue;
     if (text === '---' || text === '***') blocks.push({ type: 'rule', isThick: text === '***' });
     else if (text === '_') blocks.push({ type: 'space' });
-    else if (/^! +\S/.test(text)) {
+    else if (BAR.test(text)) {
       const isNext = last?.type === 'bar' && last.end === i - 1;
       const bar = isNext ? last : { type: 'bar', blocks: [] };
       if (!isNext) blocks.push(bar);
       bar.end = i;
-      bar.blocks.push(...readBlocks([{ text: text.slice(1).trim(), at }], depth + 1));
+      bar.blocks.push(...readBlocks([{ text: text.replace(BAR, '$1'), at }], depth + 1));
     } else if (CLOSING[text]) {
       if (depth === MAX_DEPTH) throw new LayoutError(`Line ${at}: there are too many columns or boxes in each other`);
       const parts = [[]];
@@ -111,29 +125,41 @@ function readBlocks(lines, depth = 0) {
     }
   }
   for (const block of blocks) {
+    if (block.type === 'bar') styleBar(block);
     if (block.type !== 'table') continue;
     if (!block.rows.length) throw new LayoutError('A table needs a row with texts');
   }
   return blocks;
 }
 
-/** The labels of a layout, which have === between them. Each is a list of its blocks. */
+/**
+ * The labels of a layout, which have === between them, as [{ blocks, data, at }]. data is the CSV after @data, which is in
+ * the line at, if there is one.
+ */
 function parseLayout(layout) {
   const labels = [[]];
   layout.split(/\r?\n/).forEach((line, i) => {
     if (/^={3,}$/.test(line.trim())) labels.push([]);
-    else labels.at(-1).push({ text: line.trim(), at: i + 1 });
+    else labels.at(-1).push({ text: line.trim(), at: i + 1, line });
   });
   const written = labels.filter((lines) => lines.some(({ text }) => text));
   if (!written.length) throw new LayoutError('The layout is empty');
-  return written.map((lines) => readBlocks(lines));
+  return written.map((lines) => {
+    const start = lines.findIndex(({ text }) => text === '@data');
+    if (start < 0) return { blocks: readBlocks(lines) };
+    const data = lines.slice(start + 1).map(({ line }) => line);
+    return { blocks: readBlocks(lines.slice(0, start)), data: data.join('\n'), at: lines[start].at };
+  });
 }
 
 /** The texts of a layout that are at the right because of a > after another text. It could also be meant to be printed. */
 const findSplit = (layout) =>
-  layout.split(/\r?\n/).flatMap((line) => {
-    if (/^\s*\|.*\|\s*$/.test(line)) return [];
-    return line.split(/\s\|\s/).flatMap((cell) => splitCells(cell).slice(1));
-  });
+  layout
+    .replace(/^@data$[^]*?(?=^===|$(?![^]))/gm, '')
+    .split(/\r?\n/)
+    .flatMap((line) => {
+      if (/^\s*\|.*\|\s*$/.test(line)) return [];
+      return line.split(/\s\|\s/).flatMap((cell) => splitCells(cell).slice(1));
+    });
 
-module.exports = { LayoutError, findSplit, parseLayout };
+module.exports = { LayoutError, SMALL, findSplit, parseLayout };

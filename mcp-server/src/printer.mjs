@@ -114,7 +114,7 @@ export function createPrinter(limits) {
     fix: (zpl, paper) =>
       offline.fix(zpl, toPaper(paper), { inspect: (text, options) => inspect(text, paper, options) }),
 
-    /** As in core/compose, with { least, rows, most }. What is wrong with the layout or its data is told to the agent. */
+    /** As in core/compose, with { least, readRows, most }. What is wrong with the layout or its data is told to the agent. */
     async compose(layout, paper, options) {
       const converted = toPaper(paper);
       const { width, height } = labelSize(converted);

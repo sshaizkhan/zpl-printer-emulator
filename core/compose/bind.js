@@ -5,6 +5,7 @@
 const { readBarcode } = require('./barcodes');
 const { LayoutError, parseLayout } = require('./parse');
 
+const NOT_USED = 'There is data, but the layout has no {column} of it';
 const PLACEHOLDER = /\{([^{}\n]+)\}/g;
 
 /** What is wrong with the values of a layout, and not with the layout */
@@ -70,7 +71,7 @@ const isBlank = (blocks) =>
   blocks.every(({ type, rows, parts, divided }) => {
     if (type === 'space') return true;
     if (type === 'columns') return !divided.includes(true) && parts.every(isBlank);
-    return type === 'row' && rows.flat(2).every(({ barcode, text }) => !barcode && !text.trim());
+    return type === 'row' && rows.flat(2).every(({ barcode, text, isForm }) => !barcode && !isForm && !text.trim());
   });
 
 /** Throws what is wrong with a label. Its row tells more than its number, if it has one. */
@@ -87,34 +88,51 @@ const refuseBlank = (label, number) =>
     label.row ? 'its label would be empty, because it has no value for it' : 'there is nothing on it'
   );
 
-/**
- * The labels of a layout, filled in with the rows of a table, which are [{ column: value }]. Labels without a {column}
- * are there once. most is how many there may be. Returns [{ blocks, group, row }]. Those of a group only differ in their
- * data, and row is the number of theirs.
- */
-function bindLayout(layout, rows, { most = Infinity } = {}) {
-  const parts = parseLayout(layout).map((blocks) => ({
-    blocks,
-    names: linesOf(blocks).map(templateOf).flatMap(namesIn),
-  }));
-  const hasData = rows?.length > 0;
-  const columns = new Map();
-  if (hasData) {
-    const names = Object.keys(rows[0]);
-    checkColumns(names);
-    for (const name of names) columns.set(plain(name), name);
-    const unknown = parts.flatMap(({ names: inside }) => inside).find((name) => !columns.has(plain(name)));
-    if (unknown) throw new LayoutError(`There is no column for {${unknown}} in the data`);
-    if (parts.every(({ names: inside }) => !inside.length))
-      throw new LayoutError('There is data, but the layout has no {column} of it');
+/** The rows after the @data of a part, or the shared ones. Tells which table is wrong if there are several. */
+function rowsOf({ data, at }, shared, readRows, isOne) {
+  if (data === undefined) return shared ?? [];
+  try {
+    const rows = readRows(data);
+    checkColumns(Object.keys(rows[0]));
+    return rows;
+  } catch (err) {
+    if (!isOne && err instanceof Error) err.message += ` (@data in line ${at} of the layout)`;
+    throw err;
   }
-  const isRepeated = ({ names }) => hasData && names.length > 0;
-  const count = parts.reduce((total, part) => total + (isRepeated(part) ? rows.length : 1), 0);
+}
+
+/** The names of the columns as they are in the rows, by their plain name. Throws if the part has one that is not there. */
+function findColumns(names, rows) {
+  const columns = new Map(Object.keys(rows[0]).map((name) => [plain(name), name]));
+  const unknown = names.find((name) => !columns.has(plain(name)));
+  if (unknown) throw new LayoutError(`There is no column for {${unknown}} in the data`);
+  return columns;
+}
+
+/**
+ * The labels of a layout, filled in with the rows of a table, which are [{ column: value }]. They are those after the
+ * @data of a label, which readRows(csv) reads, or rows for the labels without it. Labels without a {column} are there
+ * once. most is how many there may be. Returns [{ blocks, group, row }]. Those of a group only differ in their data, and
+ * row is the number of theirs.
+ */
+function bindLayout(layout, rows, { most = Infinity, readRows } = {}) {
+  if (rows?.length) checkColumns(Object.keys(rows[0]));
+  const parsed = parseLayout(layout);
+  const isOne = parsed.filter(({ data }) => data !== undefined).length === 1;
+  const parts = parsed.map((part) => {
+    const names = linesOf(part.blocks).map(templateOf).flatMap(namesIn);
+    const own = rowsOf(part, rows, readRows, isOne);
+    if (part.data !== undefined && !names.length) throw new LayoutError(NOT_USED);
+    return { blocks: part.blocks, names, rows: names.length ? own : [] };
+  });
+  if (rows?.length && parts.every((part) => !part.rows.length)) throw new LayoutError(NOT_USED);
+  const count = parts.reduce((total, part) => total + (part.rows.length || 1), 0);
   if (count > most) throw new TooManyLabels(`There are ${count} labels, and at most ${most} are allowed in one call`);
 
   const labels = parts.flatMap((part, group) => {
-    if (!isRepeated(part)) return [{ blocks: fill(part.blocks), group }];
-    return rows.map((values, i) => {
+    if (!part.rows.length) return [{ blocks: fill(part.blocks), group }];
+    const columns = findColumns(part.names, part.rows);
+    return part.rows.map((values, i) => {
       const value = (name) => String(values[columns.get(plain(name))] ?? '');
       return { blocks: fill(part.blocks, value, i + 1), group, row: i + 1 };
     });
