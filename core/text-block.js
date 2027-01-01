@@ -267,6 +267,7 @@ function layOutBlock(field, block, createFont, knownWidth) {
   const font = createFont();
   if (!font.pitch) return null;
   const widths = font.widthsOf(used);
+  if (!isOther && !isLineDifferent(characters, widths, block)) return null;
   const pitch = isFixed ? font.fixedPitch : font.pitch + spacing;
   const maxLines = isFixed ? Math.ceil(block.height / pitch) : block.lines;
   const indentOf = (line) => (line ? indent : 0);
