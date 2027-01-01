@@ -1,0 +1,1099 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "target": 0.5,
+  "prompt": "Write the ZPL of the labels that are described below into the file label.zpl, one after the other, in the order of the description. Print each text in quotes exactly as it is written, as often as the description says, and no other text, except for the readable line of a barcode. Texts from a table are printed exactly too. Everything must fit on its label, nothing may be printed over something else, and a scanner must be able to read each barcode. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "guitar-strings",
+      "description": "A small maker of guitar strings needs five labels for the backs of its string packets, one for each row of the table. The paper is 3 inches wide and 2 inches high, the printer has 300 dpi. All five have the same design, only the data changes.\n\nAt the top there is a narrow header: the brand \"Corvane Strings\" at the left and \"Six strings, ball end\" in slightly smaller letters at the right end of the same line, with a thin line under both over the whole width. Under this line is the name of the set (column Set) in the largest letters of the label, and under the name, much smaller, the material (column Material).\n\nThen follows a table with lines, over the whole width, with six equal columns and two rows. The top row has the names of the strings, from left to right \"E1\", \"B2\", \"G3\", \"D4\", \"A5\" and \"E6\". The bottom row has the gauge of each string below its name, in larger letters and centred in the cell: the six columns E1 to E6 of the data table.\n\nBelow the table, at the left, are the small word \"Tension\" with the tension below it in larger letters (column Tension), and under that the small word \"Item\" with the item number below it in larger letters (column Item). At the right, beside these, is a UPC-A barcode with the 12 digits of the column UPC and its readable digits. At the very bottom, at the left, is the small line \"Gauges in thousandths of an inch\".\n\nCells are printed as they are in the table, with nothing added.\n\n| Set | Material | Item | E1 | B2 | G3 | D4 | A5 | E6 | Tension | UPC |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Glassline 9 | Nickel-plated steel | CV-0942 | 9 | 11 | 16 | 24 | 32 | 42 | 38.2 kg | 415200009423 |\n| Glassline 10 | Nickel-plated steel | CV-1046 | 10 | 13 | 17 | 26 | 36 | 46 | 46.5 kg | 415200010467 |\n| Old Harbour 11 | Pure nickel, round core | CV-1149 | 11 | 14 | 18 | 28 | 38 | 49 | 52.8 kg | 415200011495 |\n| Parlour 12 | Phosphor bronze | CV-1253 | 12 | 16 | 24 | 32 | 42 | 53 | 73.1 kg | 415200012539 |\n| Low Tide Baritone | Stainless steel, flat wound | CV-1368 | 13 | 18 | 30 | 44 | 56 | 68 | 80.4 kg | 415200013680 |\n\nNo font may be less than 24 dots high.",
+      "paper": {
+        "width": "3",
+        "height": "2",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "Corvane Strings",
+            "Six strings, ball end",
+            "Glassline 9",
+            "Nickel-plated steel",
+            "E1",
+            "B2",
+            "G3",
+            "D4",
+            "A5",
+            "E6",
+            "9",
+            "11",
+            "16",
+            "24",
+            "32",
+            "42",
+            "Tension",
+            "38.2 kg",
+            "Item",
+            "CV-0942",
+            "Gauges in thousandths of an inch"
+          ],
+          "barcodes": ["upca 415200009423"]
+        },
+        {
+          "texts": [
+            "Corvane Strings",
+            "Six strings, ball end",
+            "Glassline 10",
+            "Nickel-plated steel",
+            "E1",
+            "B2",
+            "G3",
+            "D4",
+            "A5",
+            "E6",
+            "10",
+            "13",
+            "17",
+            "26",
+            "36",
+            "46",
+            "Tension",
+            "46.5 kg",
+            "Item",
+            "CV-1046",
+            "Gauges in thousandths of an inch"
+          ],
+          "barcodes": ["upca 415200010467"]
+        },
+        {
+          "texts": [
+            "Corvane Strings",
+            "Six strings, ball end",
+            "Old Harbour 11",
+            "Pure nickel, round core",
+            "E1",
+            "B2",
+            "G3",
+            "D4",
+            "A5",
+            "E6",
+            "11",
+            "14",
+            "18",
+            "28",
+            "38",
+            "49",
+            "Tension",
+            "52.8 kg",
+            "Item",
+            "CV-1149",
+            "Gauges in thousandths of an inch"
+          ],
+          "barcodes": ["upca 415200011495"]
+        },
+        {
+          "texts": [
+            "Corvane Strings",
+            "Six strings, ball end",
+            "Parlour 12",
+            "Phosphor bronze",
+            "E1",
+            "B2",
+            "G3",
+            "D4",
+            "A5",
+            "E6",
+            "12",
+            "16",
+            "24",
+            "32",
+            "42",
+            "53",
+            "Tension",
+            "73.1 kg",
+            "Item",
+            "CV-1253",
+            "Gauges in thousandths of an inch"
+          ],
+          "barcodes": ["upca 415200012539"]
+        },
+        {
+          "texts": [
+            "Corvane Strings",
+            "Six strings, ball end",
+            "Low Tide Baritone",
+            "Stainless steel, flat wound",
+            "E1",
+            "B2",
+            "G3",
+            "D4",
+            "A5",
+            "E6",
+            "13",
+            "18",
+            "30",
+            "44",
+            "56",
+            "68",
+            "Tension",
+            "80.4 kg",
+            "Item",
+            "CV-1368",
+            "Gauges in thousandths of an inch"
+          ],
+          "barcodes": ["upca 415200013680"]
+        }
+      ],
+      "solution": "^XA^CI28^PW900^LL600^LH0,0\n^FO30,26^A0N,36,36^FDCorvane Strings^FS\n^FO470,32^A0N,28,28^FB400,1,0,R,0^FDSix strings, ball end^FS\n^FO30,72^GB840,3,3^FS\n^FO30,90^A0N,76,76^FDGlassline 9^FS\n^FO30,174^A0N,36,36^FDNickel-plated steel^FS\n^FO30,226^GB843,113,3^FS\n^FO170,226^GB3,113,3^FS\n^FO310,226^GB3,113,3^FS\n^FO450,226^GB3,113,3^FS\n^FO590,226^GB3,113,3^FS\n^FO730,226^GB3,113,3^FS\n^FO30,272^GB843,3,3^FS\n^FO80,236^A0N,32,32^FDE1^FS\n^FO220,236^A0N,32,32^FDB2^FS\n^FO360,236^A0N,32,32^FDG3^FS\n^FO500,236^A0N,32,32^FDD4^FS\n^FO640,236^A0N,32,32^FDA5^FS\n^FO780,236^A0N,32,32^FDE6^FS\n^FO33,284^A0N,46,46^FB137,1,0,C,0^FD9^FS\n^FO173,284^A0N,46,46^FB137,1,0,C,0^FD11^FS\n^FO313,284^A0N,46,46^FB137,1,0,C,0^FD16^FS\n^FO453,284^A0N,46,46^FB137,1,0,C,0^FD24^FS\n^FO593,284^A0N,46,46^FB137,1,0,C,0^FD32^FS\n^FO733,284^A0N,46,46^FB137,1,0,C,0^FD42^FS\n^FO30,366^A0N,28,28^FDTension^FS\n^FO30,398^A0N,44,44^FD38.2 kg^FS\n^FO30,462^A0N,28,28^FDItem^FS\n^FO30,494^A0N,44,44^FDCV-0942^FS\n^FO500,366^BY3^BUN,150,Y,N,Y^FD415200009423^FS\n^FO30,560^A0N,24,24^FDGauges in thousandths of an inch^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO30,26^A0N,36,36^FDCorvane Strings^FS\n^FO470,32^A0N,28,28^FB400,1,0,R,0^FDSix strings, ball end^FS\n^FO30,72^GB840,3,3^FS\n^FO30,90^A0N,76,76^FDGlassline 10^FS\n^FO30,174^A0N,36,36^FDNickel-plated steel^FS\n^FO30,226^GB843,113,3^FS\n^FO170,226^GB3,113,3^FS\n^FO310,226^GB3,113,3^FS\n^FO450,226^GB3,113,3^FS\n^FO590,226^GB3,113,3^FS\n^FO730,226^GB3,113,3^FS\n^FO30,272^GB843,3,3^FS\n^FO80,236^A0N,32,32^FDE1^FS\n^FO220,236^A0N,32,32^FDB2^FS\n^FO360,236^A0N,32,32^FDG3^FS\n^FO500,236^A0N,32,32^FDD4^FS\n^FO640,236^A0N,32,32^FDA5^FS\n^FO780,236^A0N,32,32^FDE6^FS\n^FO33,284^A0N,46,46^FB137,1,0,C,0^FD10^FS\n^FO173,284^A0N,46,46^FB137,1,0,C,0^FD13^FS\n^FO313,284^A0N,46,46^FB137,1,0,C,0^FD17^FS\n^FO453,284^A0N,46,46^FB137,1,0,C,0^FD26^FS\n^FO593,284^A0N,46,46^FB137,1,0,C,0^FD36^FS\n^FO733,284^A0N,46,46^FB137,1,0,C,0^FD46^FS\n^FO30,366^A0N,28,28^FDTension^FS\n^FO30,398^A0N,44,44^FD46.5 kg^FS\n^FO30,462^A0N,28,28^FDItem^FS\n^FO30,494^A0N,44,44^FDCV-1046^FS\n^FO500,366^BY3^BUN,150,Y,N,Y^FD415200010467^FS\n^FO30,560^A0N,24,24^FDGauges in thousandths of an inch^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO30,26^A0N,36,36^FDCorvane Strings^FS\n^FO470,32^A0N,28,28^FB400,1,0,R,0^FDSix strings, ball end^FS\n^FO30,72^GB840,3,3^FS\n^FO30,90^A0N,76,76^FDOld Harbour 11^FS\n^FO30,174^A0N,36,36^FDPure nickel, round core^FS\n^FO30,226^GB843,113,3^FS\n^FO170,226^GB3,113,3^FS\n^FO310,226^GB3,113,3^FS\n^FO450,226^GB3,113,3^FS\n^FO590,226^GB3,113,3^FS\n^FO730,226^GB3,113,3^FS\n^FO30,272^GB843,3,3^FS\n^FO80,236^A0N,32,32^FDE1^FS\n^FO220,236^A0N,32,32^FDB2^FS\n^FO360,236^A0N,32,32^FDG3^FS\n^FO500,236^A0N,32,32^FDD4^FS\n^FO640,236^A0N,32,32^FDA5^FS\n^FO780,236^A0N,32,32^FDE6^FS\n^FO33,284^A0N,46,46^FB137,1,0,C,0^FD11^FS\n^FO173,284^A0N,46,46^FB137,1,0,C,0^FD14^FS\n^FO313,284^A0N,46,46^FB137,1,0,C,0^FD18^FS\n^FO453,284^A0N,46,46^FB137,1,0,C,0^FD28^FS\n^FO593,284^A0N,46,46^FB137,1,0,C,0^FD38^FS\n^FO733,284^A0N,46,46^FB137,1,0,C,0^FD49^FS\n^FO30,366^A0N,28,28^FDTension^FS\n^FO30,398^A0N,44,44^FD52.8 kg^FS\n^FO30,462^A0N,28,28^FDItem^FS\n^FO30,494^A0N,44,44^FDCV-1149^FS\n^FO500,366^BY3^BUN,150,Y,N,Y^FD415200011495^FS\n^FO30,560^A0N,24,24^FDGauges in thousandths of an inch^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO30,26^A0N,36,36^FDCorvane Strings^FS\n^FO470,32^A0N,28,28^FB400,1,0,R,0^FDSix strings, ball end^FS\n^FO30,72^GB840,3,3^FS\n^FO30,90^A0N,76,76^FDParlour 12^FS\n^FO30,174^A0N,36,36^FDPhosphor bronze^FS\n^FO30,226^GB843,113,3^FS\n^FO170,226^GB3,113,3^FS\n^FO310,226^GB3,113,3^FS\n^FO450,226^GB3,113,3^FS\n^FO590,226^GB3,113,3^FS\n^FO730,226^GB3,113,3^FS\n^FO30,272^GB843,3,3^FS\n^FO80,236^A0N,32,32^FDE1^FS\n^FO220,236^A0N,32,32^FDB2^FS\n^FO360,236^A0N,32,32^FDG3^FS\n^FO500,236^A0N,32,32^FDD4^FS\n^FO640,236^A0N,32,32^FDA5^FS\n^FO780,236^A0N,32,32^FDE6^FS\n^FO33,284^A0N,46,46^FB137,1,0,C,0^FD12^FS\n^FO173,284^A0N,46,46^FB137,1,0,C,0^FD16^FS\n^FO313,284^A0N,46,46^FB137,1,0,C,0^FD24^FS\n^FO453,284^A0N,46,46^FB137,1,0,C,0^FD32^FS\n^FO593,284^A0N,46,46^FB137,1,0,C,0^FD42^FS\n^FO733,284^A0N,46,46^FB137,1,0,C,0^FD53^FS\n^FO30,366^A0N,28,28^FDTension^FS\n^FO30,398^A0N,44,44^FD73.1 kg^FS\n^FO30,462^A0N,28,28^FDItem^FS\n^FO30,494^A0N,44,44^FDCV-1253^FS\n^FO500,366^BY3^BUN,150,Y,N,Y^FD415200012539^FS\n^FO30,560^A0N,24,24^FDGauges in thousandths of an inch^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO30,26^A0N,36,36^FDCorvane Strings^FS\n^FO470,32^A0N,28,28^FB400,1,0,R,0^FDSix strings, ball end^FS\n^FO30,72^GB840,3,3^FS\n^FO30,90^A0N,76,76^FDLow Tide Baritone^FS\n^FO30,174^A0N,36,36^FDStainless steel, flat wound^FS\n^FO30,226^GB843,113,3^FS\n^FO170,226^GB3,113,3^FS\n^FO310,226^GB3,113,3^FS\n^FO450,226^GB3,113,3^FS\n^FO590,226^GB3,113,3^FS\n^FO730,226^GB3,113,3^FS\n^FO30,272^GB843,3,3^FS\n^FO80,236^A0N,32,32^FDE1^FS\n^FO220,236^A0N,32,32^FDB2^FS\n^FO360,236^A0N,32,32^FDG3^FS\n^FO500,236^A0N,32,32^FDD4^FS\n^FO640,236^A0N,32,32^FDA5^FS\n^FO780,236^A0N,32,32^FDE6^FS\n^FO33,284^A0N,46,46^FB137,1,0,C,0^FD13^FS\n^FO173,284^A0N,46,46^FB137,1,0,C,0^FD18^FS\n^FO313,284^A0N,46,46^FB137,1,0,C,0^FD30^FS\n^FO453,284^A0N,46,46^FB137,1,0,C,0^FD44^FS\n^FO593,284^A0N,46,46^FB137,1,0,C,0^FD56^FS\n^FO733,284^A0N,46,46^FB137,1,0,C,0^FD68^FS\n^FO30,366^A0N,28,28^FDTension^FS\n^FO30,398^A0N,44,44^FD80.4 kg^FS\n^FO30,462^A0N,28,28^FDItem^FS\n^FO30,494^A0N,44,44^FDCV-1368^FS\n^FO500,366^BY3^BUN,150,Y,N,Y^FD415200013680^FS\n^FO30,560^A0N,24,24^FDGauges in thousandths of an inch^FS\n^XZ"
+    },
+    {
+      "id": "pool-service",
+      "description": "A company that looks after swimming pools needs five labels for one of its sites. All are on the same paper, 4 inches wide and 3 inches high, for a printer with 203 dpi, but each label has its own content and design. Print them in this order. No font may be less than 20 dots high.\n\nLabel 1, for a tub of pool chemicals. At the top left, in large letters, \"Chlorine granules\", and below it, smaller, \"For outdoor and indoor pools, 5 kg tub\". At the top right is a box with a thick line around the word \"DANGER\". Below, over the whole width, in small letters, this text: \"May intensify fire. Harmful if swallowed. Causes serious eye damage. Releases toxic gas in contact with acids. Keep in the original tub, dry and locked away. Never mix with other pool products. Add granules to water, never water to granules.\" Under the text, at the left, is a table with lines, two columns and five rows. The heading row is \"Pool volume\" and \"Daily dose\". The other rows are \"20 m³\" and \"40 g\", \"50 m³\" and \"100 g\", \"120 m³\" and \"240 g\", \"300 m³\" and \"600 g\". To the right of the table is this text in a narrow column: \"Dose in the evening, with the pump running. Wait until the chlorine is below 3 mg/l before anyone swims.\" At the bottom left is a Code 128 barcode with the data PC-CHL56-5KG and its readable line.\n\nLabel 2, for a key board. A thick frame goes around the whole label. Everything in it is centred: in large letters \"PLANT ROOM\", under it in medium letters \"Linden Court Pool\", then, by far the largest text, \"HOOK 14\". Below is a Code 39 barcode with the data KEY-14 and its readable line, and at the bottom, small, \"Return to the duty desk before you leave.\"\n\nLabel 3, a form to be filled in by hand. The heading is \"Water test, main pool\" and under it, small, is \"Write the results down at 7:00, 13:00 and 19:00.\" Then comes a table with lines, over the whole width, with five columns and six rows. The heading row is \"Test\", \"Target\", \"7:00\", \"13:00\" and \"19:00\". The five rows below have the test in the first column and the target in the second, and the last three cells are empty, for writing: \"Free chlorine\" with \"1.0 to 3.0 mg/l\", \"Bound chlorine\" with \"under 0.5 mg/l\", \"pH value\" with \"7.0 to 7.4\", \"Alkalinity\" with \"80 to 120 mg/l\", and \"Temperature\" with \"27 to 29 °C\". Below the table, at the left, is the text \"Result outside the target? Close the pool, tell the duty manager and scan the code for the list of corrections.\" and under that the word \"Name\" with a line to write on to the right of it. At the bottom right is a QR code with the data https://example.com/pool/water-test?site=LC1\n\nLabel 4, a notice. At the top is a black bar over the full width with \"POOL CLOSED\" in very large white letters. Under it, centred and fairly large, is \"Shock chlorination in progress\". Then this text, over the whole width and easy to read from a step away: \"The water now contains far more chlorine than is safe for skin and eyes. Do not swim, do not put your hands or feet in the water, and keep children and pets away from the edge. The pool opens again when the duty manager has measured less than 3 mg/l and has taken down this notice.\" At the bottom is a box over the whole width with two parts side by side: at the left the small words \"Closed from\" with \"18 May 2027, 20:00\" below in larger letters, at the right the small words \"Not open before\" with \"20 May 2027, 7:00\" below in larger letters. This label has no barcode.\n\nLabel 5, for a filter tank. In large letters \"Sand filter 2\", below it in small letters \"Backwash every Monday, or at a pressure over 1.3 bar\", and then a line over the whole width. Below are five steps, each one starting on a new line: \"1. Switch the pump off.\", \"2. Turn the valve to BACKWASH.\", \"3. Run the pump for 3 minutes, until the sight glass is clear.\", \"4. Switch the pump off and turn the valve to RINSE for 30 seconds.\", \"5. Switch the pump off, turn the valve to FILTER and start again.\" Then there is a second line over the whole width. Under it, at the left, are four rows without lines, with names in a left column and values in a right column: \"Filter medium\" and \"Quartz sand, 0.4 to 0.8 mm\", \"Filling\" and \"150 kg\", \"Sand changed\" and \"March 2025\", \"Next change\" and \"March 2030\". To the right of these rows is a Data Matrix code with the data FLT-2/LC1/2019-0448",
+      "paper": {
+        "width": "4",
+        "height": "3",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 20,
+      "labels": [
+        {
+          "texts": [
+            "Chlorine granules",
+            "For outdoor and indoor pools, 5 kg tub",
+            "DANGER",
+            "May intensify fire. Harmful if swallowed. Causes serious eye damage. Releases toxic gas in contact with acids. Keep in the original tub, dry and locked away. Never mix with other pool products. Add granules to water, never water to granules.",
+            "Pool volume",
+            "Daily dose",
+            "20 m³",
+            "40 g",
+            "50 m³",
+            "100 g",
+            "120 m³",
+            "240 g",
+            "300 m³",
+            "600 g",
+            "Dose in the evening, with the pump running. Wait until the chlorine is below 3 mg/l before anyone swims."
+          ],
+          "barcodes": ["code128 PC-CHL56-5KG"]
+        },
+        {
+          "texts": ["PLANT ROOM", "Linden Court Pool", "HOOK 14", "Return to the duty desk before you leave."],
+          "barcodes": ["code39 KEY-14"]
+        },
+        {
+          "texts": [
+            "Water test, main pool",
+            "Write the results down at 7:00, 13:00 and 19:00.",
+            "Test",
+            "Target",
+            "7:00",
+            "13:00",
+            "19:00",
+            "Free chlorine",
+            "1.0 to 3.0 mg/l",
+            "Bound chlorine",
+            "under 0.5 mg/l",
+            "pH value",
+            "7.0 to 7.4",
+            "Alkalinity",
+            "80 to 120 mg/l",
+            "Temperature",
+            "27 to 29 °C",
+            "Result outside the target? Close the pool, tell the duty manager and scan the code for the list of corrections.",
+            "Name"
+          ],
+          "barcodes": ["qrcode https://example.com/pool/water-test?site=LC1"]
+        },
+        {
+          "texts": [
+            "POOL CLOSED",
+            "Shock chlorination in progress",
+            "The water now contains far more chlorine than is safe for skin and eyes. Do not swim, do not put your hands or feet in the water, and keep children and pets away from the edge. The pool opens again when the duty manager has measured less than 3 mg/l and has taken down this notice.",
+            "Closed from",
+            "18 May 2027, 20:00",
+            "Not open before",
+            "20 May 2027, 7:00"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Sand filter 2",
+            "Backwash every Monday, or at a pressure over 1.3 bar",
+            "1. Switch the pump off.",
+            "2. Turn the valve to BACKWASH.",
+            "3. Run the pump for 3 minutes, until the sight glass is clear.",
+            "4. Switch the pump off and turn the valve to RINSE for 30 seconds.",
+            "5. Switch the pump off, turn the valve to FILTER and start again.",
+            "Filter medium",
+            "Quartz sand, 0.4 to 0.8 mm",
+            "Filling",
+            "150 kg",
+            "Sand changed",
+            "March 2025",
+            "Next change",
+            "March 2030"
+          ],
+          "barcodes": ["datamatrix FLT-2/LC1/2019-0448"]
+        }
+      ],
+      "solution": "^XA^CI28^PW812^LL609^LH0,0\n^FO24,20^A0N,54,54^FDChlorine granules^FS\n^FO24,78^A0N,28,28^FDFor outdoor and indoor pools, 5 kg tub^FS\n^FO588,24^A0N,44,44^FB200,1,0,C,0^FDDANGER^FS\n^FO588,14^GB200,56,4^FS\n^FO24,122^A0N,24,24^FB764,4,4,L,0^FDMay intensify fire. Harmful if swallowed. Causes serious eye damage. Releases toxic gas in contact with acids. Keep in the original tub, dry and locked away. Never mix with other pool products. Add granules to water, never water to granules.^FS\n^FO24,246^GB443,223,3^FS\n^FO274,246^GB3,223,3^FS\n^FO24,290^GB443,3,3^FS\n^FO24,334^GB443,3,3^FS\n^FO24,378^GB443,3,3^FS\n^FO24,422^GB443,3,3^FS\n^FO36,257^A0N,28,28^FDPool volume^FS\n^FO286,257^A0N,28,28^FDDaily dose^FS\n^FO36,301^A0N,28,28^FD20 m³^FS\n^FO286,301^A0N,28,28^FD40 g^FS\n^FO36,345^A0N,28,28^FD50 m³^FS\n^FO286,345^A0N,28,28^FD100 g^FS\n^FO36,389^A0N,28,28^FD120 m³^FS\n^FO286,389^A0N,28,28^FD240 g^FS\n^FO36,433^A0N,28,28^FD300 m³^FS\n^FO286,433^A0N,28,28^FD600 g^FS\n^FO496,250^A0N,26,26^FB292,7,4,L,0^FDDose in the evening, with the pump running. Wait until the chlorine is below 3 mg/l before anyone swims.^FS\n^FO24,486^BY2^BCN,70,Y,N,N^FDPC-CHL56-5KG^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO20,20^GB772,569,6^FS\n^FO40,50^A0N,76,76^FB732,1,0,C,0^FDPLANT ROOM^FS\n^FO40,136^A0N,40,40^FB732,1,0,C,0^FDLinden Court Pool^FS\n^FO40,196^A0N,150,150^FB732,1,0,C,0^FDHOOK 14^FS\n^FO190,352^BY3^B3N,N,110,Y,N^FDKEY-14^FS\n^FO40,530^A0N,30,30^FB732,1,0,C,0^FDReturn to the duty desk before you leave.^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO24,20^A0N,46,46^FDWater test, main pool^FS\n^FO24,74^A0N,26,26^FDWrite the results down at 7:00, 13:00 and 19:00.^FS\n^FO24,116^GB767,279,3^FS\n^FO254,116^GB3,279,3^FS\n^FO464,116^GB3,279,3^FS\n^FO572,116^GB3,279,3^FS\n^FO680,116^GB3,279,3^FS\n^FO24,162^GB767,3,3^FS\n^FO24,208^GB767,3,3^FS\n^FO24,254^GB767,3,3^FS\n^FO24,300^GB767,3,3^FS\n^FO24,346^GB767,3,3^FS\n^FO36,129^A0N,26,26^FDTest^FS\n^FO266,129^A0N,26,26^FDTarget^FS\n^FO476,129^A0N,26,26^FD7:00^FS\n^FO584,129^A0N,26,26^FD13:00^FS\n^FO692,129^A0N,26,26^FD19:00^FS\n^FO36,175^A0N,26,26^FDFree chlorine^FS\n^FO266,175^A0N,26,26^FD1.0 to 3.0 mg/l^FS\n^FO36,221^A0N,26,26^FDBound chlorine^FS\n^FO266,221^A0N,26,26^FDunder 0.5 mg/l^FS\n^FO36,267^A0N,26,26^FDpH value^FS\n^FO266,267^A0N,26,26^FD7.0 to 7.4^FS\n^FO36,313^A0N,26,26^FDAlkalinity^FS\n^FO266,313^A0N,26,26^FD80 to 120 mg/l^FS\n^FO36,359^A0N,26,26^FDTemperature^FS\n^FO266,359^A0N,26,26^FD27 to 29 °C^FS\n^FO24,416^A0N,26,26^FB540,3,4,L,0^FDResult outside the target? Close the pool, tell the duty manager and scan the code for the list of corrections.^FS\n^FO24,545^A0N,26,26^FDName^FS\n^FO100,568^GB440,3,3^FS\n^FO630,410^BY5^BQN,2,5^FDMA,https://example.com/pool/water-test?site=LC1^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO0,28^A0N,110,110^FB812,1,0,C,0^FR^FDPOOL CLOSED^FS\n^FO24,172^A0N,44,44^FB764,1,0,C,0^FDShock chlorination in progress^FS\n^FO40,240^A0N,30,30^FB732,7,6,L,0^FDThe water now contains far more chlorine than is safe for skin and eyes. Do not swim, do not put your hands or feet in the water, and keep children and pets away from the edge. The pool opens again when the duty manager has measured less than 3 mg/l and has taken down this notice.^FS\n^FO24,470^GB764,110,4^FS\n^FO44,488^A0N,28,28^FDClosed from^FS\n^FO44,522^A0N,44,44^FD18 May 2027, 20:00^FS\n^FO430,488^A0N,28,28^FDNot open before^FS\n^FO430,522^A0N,44,44^FD20 May 2027, 7:00^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO24,20^A0N,56,56^FDSand filter 2^FS\n^FO24,84^A0N,28,28^FDBackwash every Monday, or at a pressure over 1.3 bar^FS\n^FO24,122^GB764,3,3^FS\n^FO24,140^A0N,26,26^FD1. Switch the pump off.^FS\n^FO24,186^A0N,26,26^FD2. Turn the valve to BACKWASH.^FS\n^FO24,232^A0N,26,26^FD3. Run the pump for 3 minutes, until the sight glass is clear.^FS\n^FO24,278^A0N,26,26^FD4. Switch the pump off and turn the valve to RINSE for 30 seconds.^FS\n^FO24,324^A0N,26,26^FD5. Switch the pump off, turn the valve to FILTER and start again.^FS\n^FO24,384^GB764,3,3^FS\n^FO640,420^BY7^BXN,7,200^FDFLT-2/LC1/2019-0448^FS\n^FO24,404^A0N,26,26^FDFilter medium^FS\n^FO250,404^A0N,26,26^FDQuartz sand, 0.4 to 0.8 mm^FS\n^FO24,444^A0N,26,26^FDFilling^FS\n^FO250,444^A0N,26,26^FD150 kg^FS\n^FO24,484^A0N,26,26^FDSand changed^FS\n^FO250,484^A0N,26,26^FDMarch 2025^FS\n^FO24,524^A0N,26,26^FDNext change^FS\n^FO250,524^A0N,26,26^FDMarch 2030^FS\n^XZ"
+    },
+    {
+      "id": "exam-office",
+      "description": "The exam office of a college needs four large labels for an exam day. They are all on the same paper, 6 inches wide and 4 inches high, 203 dpi, but each has a different purpose and design. Print them in the order below. The smallest permitted font height is 22 dots.\n\nLabel 1 goes on an envelope with finished exam papers. At the top left is the heading \"Candidate scripts\" in large letters, and at the top right, smaller, \"Envelope 3 of 7\". Below is a table with lines over the whole width, with four rows and four columns; columns one and three have the names, and columns two and four the values beside them. Row one: \"Subject\", \"Organic Chemistry\", \"Date\", \"9 June 2027\". Row two: \"Paper\", \"CH-204 Paper B\", \"Room\", \"Hall C, rows 1 to 6\". Row three: \"Scripts inside\", \"42\", \"Absent\", \"3\". Row four: \"Invigilator\", \"R. Oduya-Lind\", \"Examiner\", \"Prof. T. Marwick\". Under the table is this text over the whole width: \"Count the scripts twice, put them in the order of the candidate numbers and seal the envelope in the room. Write the time across the flap. An envelope with a broken seal goes back to the exam office and must not be marked.\" Below it, at the left, is a PDF417 barcode with the data EXAM|CH-204|B|2027-06-09|HALL-C|ENV3/7|42 and without a readable line. Then there is one row for writing by hand: \"Sealed by\" followed by a line to write on, and to the right of this \"Time\" followed by another line to write on. The last line at the bottom is small: \"Keep locked up until marking. Destroy after 30 September 2028.\"\n\nLabel 2 is a card for a desk. It has a frame around the whole label, and a vertical line divides it into a narrower left part, about a third of the width, and a wider right part. In the left part everything is centred: \"Seat\" at the top, then \"C17\" in huge letters, which must be seen from the door, then \"Row 3\" and under it \"Hall C\" in medium letters. In the right part are four pieces of information one below the other, aligned at the left, each with a small name and the value below it in larger letters: \"Candidate\" with \"Mirela Aavik-Stone\", \"Candidate number\" with \"2704 1183\", \"Paper\" with \"CH-204 Organic Chemistry\", and \"Extra time\" with \"25 minutes\". The first two values are a little larger than the other two. At the bottom of the right part is a Code 128 barcode with the data 27041183-CH204 and its readable line.\n\nLabel 3 is a sheet of rules and has no barcode. At the top is a black bar over the full width with \"Read this before you start\" in large white letters, centred. Under it is a table with lines, with two equal columns. The heading cells are \"On your desk\" at the left and \"Not on your desk\" at the right. Below each heading is one tall cell with four lines of text. Left: \"Black or blue pens\", \"Your student card, face up\", \"A clear bottle without a label\", \"A calculator of the type FX-C\". Right: \"Phones and watches of any kind\", \"Notes, books and blank paper\", \"Pencil cases and glasses cases\", \"Food, except medical snacks\". Under the table, over the whole width, is this text: \"Write your candidate number on every sheet. Start each question on a new page and cross out what should not be marked. If you need paper or the toilet, or feel ill, raise your hand and wait. Nobody may leave in the first 45 minutes or in the last 15. When you hear the bell, put your pen down at once and stay seated until all scripts have been collected.\" The last line at the bottom is small: \"Exam rules, edition 12, in force from 1 February 2027\"\n\nLabel 4 is for the door of the hall. At the top, centred, is \"SILENCE\" in very large letters and below it, centred and clearly smaller, \"Exams in progress in Hall C\". Then comes a table with lines over the whole width, with four columns and four rows. The heading row is \"Start\", \"Finish\", \"Exam\", \"Candidates\". The rows are \"9:00\", \"12:00\", \"CH-204 Organic Chemistry\", \"45\"; then \"13:30\", \"15:30\", \"MA-110 Linear Algebra\", \"118\"; then \"16:15\", \"17:45\", \"LI-031 Phonetics\", \"27\". Below the table, at the left, is the text \"Please use the stairs at the north end. Late candidates report to the exam office in room 1.08 and do not knock here.\" and at the bottom left, small, \"Scan for the seating plan of today\". At the bottom right is a QR code with the data https://example.com/exams/hall-c/2027-06-09",
+      "paper": {
+        "width": "6",
+        "height": "4",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 22,
+      "labels": [
+        {
+          "texts": [
+            "Candidate scripts",
+            "Envelope 3 of 7",
+            "Subject",
+            "Organic Chemistry",
+            "Date",
+            "9 June 2027",
+            "Paper",
+            "CH-204 Paper B",
+            "Room",
+            "Hall C, rows 1 to 6",
+            "Scripts inside",
+            "42",
+            "Absent",
+            "3",
+            "Invigilator",
+            "R. Oduya-Lind",
+            "Examiner",
+            "Prof. T. Marwick",
+            "Count the scripts twice, put them in the order of the candidate numbers and seal the envelope in the room. Write the time across the flap. An envelope with a broken seal goes back to the exam office and must not be marked.",
+            "Sealed by",
+            "Time",
+            "Keep locked up until marking. Destroy after 30 September 2028."
+          ],
+          "barcodes": ["pdf417 EXAM|CH-204|B|2027-06-09|HALL-C|ENV3/7|42"]
+        },
+        {
+          "texts": [
+            "Seat",
+            "C17",
+            "Row 3",
+            "Hall C",
+            "Candidate",
+            "Mirela Aavik-Stone",
+            "Candidate number",
+            "2704 1183",
+            "Paper",
+            "CH-204 Organic Chemistry",
+            "Extra time",
+            "25 minutes"
+          ],
+          "barcodes": ["code128 27041183-CH204"]
+        },
+        {
+          "texts": [
+            "Read this before you start",
+            "On your desk",
+            "Not on your desk",
+            "Black or blue pens",
+            "Your student card, face up",
+            "A clear bottle without a label",
+            "A calculator of the type FX-C",
+            "Phones and watches of any kind",
+            "Notes, books and blank paper",
+            "Pencil cases and glasses cases",
+            "Food, except medical snacks",
+            "Write your candidate number on every sheet. Start each question on a new page and cross out what should not be marked. If you need paper or the toilet, or feel ill, raise your hand and wait. Nobody may leave in the first 45 minutes or in the last 15. When you hear the bell, put your pen down at once and stay seated until all scripts have been collected.",
+            "Exam rules, edition 12, in force from 1 February 2027"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "SILENCE",
+            "Exams in progress in Hall C",
+            "Start",
+            "Finish",
+            "Exam",
+            "Candidates",
+            "9:00",
+            "12:00",
+            "CH-204 Organic Chemistry",
+            "45",
+            "13:30",
+            "15:30",
+            "MA-110 Linear Algebra",
+            "118",
+            "16:15",
+            "17:45",
+            "LI-031 Phonetics",
+            "27",
+            "Please use the stairs at the north end. Late candidates report to the exam office in room 1.08 and do not knock here.",
+            "Scan for the seating plan of today"
+          ],
+          "barcodes": ["qrcode https://example.com/exams/hall-c/2027-06-09"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1218^LL812^LH0,0\n^FO30,26^A0N,70,70^FDCandidate scripts^FS\n^FO760,40^A0N,40,40^FB428,1,0,R,0^FDEnvelope 3 of 7^FS\n^FO30,112^GB1161,267,3^FS\n^FO260,112^GB3,267,3^FS\n^FO620,112^GB3,267,3^FS\n^FO830,112^GB3,267,3^FS\n^FO30,178^GB1161,3,3^FS\n^FO30,244^GB1161,3,3^FS\n^FO30,310^GB1161,3,3^FS\n^FO42,130^A0N,36,36^FDSubject^FS\n^FO272,130^A0N,36,36^FDOrganic Chemistry^FS\n^FO632,130^A0N,36,36^FDDate^FS\n^FO842,130^A0N,36,36^FD9 June 2027^FS\n^FO42,196^A0N,36,36^FDPaper^FS\n^FO272,196^A0N,36,36^FDCH-204 Paper B^FS\n^FO632,196^A0N,36,36^FDRoom^FS\n^FO842,196^A0N,36,36^FDHall C, rows 1 to 6^FS\n^FO42,262^A0N,36,36^FDScripts inside^FS\n^FO272,262^A0N,36,36^FD42^FS\n^FO632,262^A0N,36,36^FDAbsent^FS\n^FO842,262^A0N,36,36^FD3^FS\n^FO42,328^A0N,36,36^FDInvigilator^FS\n^FO272,328^A0N,36,36^FDR. Oduya-Lind^FS\n^FO632,328^A0N,36,36^FDExaminer^FS\n^FO842,328^A0N,36,36^FDProf. T. Marwick^FS\n^FO30,400^A0N,30,30^FB1158,3,6,L,0^FDCount the scripts twice, put them in the order of the candidate numbers and seal the envelope in the room. Write the time across the flap. An envelope with a broken seal goes back to the exam office and must not be marked.^FS\n^FO30,540^BY3^B7N,8,4,6,,N^FDEXAM|CH-204|B|2027-06-09|HALL-C|ENV3/7|42^FS\n^FO30,690^A0N,30,30^FDSealed by^FS\n^FO180,722^GB420,3,3^FS\n^FO660,690^A0N,30,30^FDTime^FS\n^FO750,722^GB438,3,3^FS\n^FO30,758^A0N,26,26^FDKeep locked up until marking. Destroy after 30 September 2028.^FS\n^XZ\n^XA^CI28^PW1218^LL812^LH0,0\n^FO20,20^GB1178,772,5^FS\n^FO440,20^GB5,772,5^FS\n^FO25,70^A0N,50,50^FB415,1,0,C,0^FDSeat^FS\n^FO25,160^A0N,250,250^FB415,1,0,C,0^FDC17^FS\n^FO25,460^A0N,44,44^FB415,1,0,C,0^FDRow 3^FS\n^FO25,530^A0N,44,44^FB415,1,0,C,0^FDHall C^FS\n^FO480,60^A0N,32,32^FDCandidate^FS\n^FO480,100^A0N,64,64^FDMirela Aavik-Stone^FS\n^FO480,200^A0N,32,32^FDCandidate number^FS\n^FO480,240^A0N,64,64^FD2704 1183^FS\n^FO480,340^A0N,32,32^FDPaper^FS\n^FO480,380^A0N,48,48^FDCH-204 Organic Chemistry^FS\n^FO480,460^A0N,32,32^FDExtra time^FS\n^FO480,500^A0N,48,48^FD25 minutes^FS\n^FO480,600^BY3^BCN,110,Y,N,N^FD27041183-CH204^FS\n^XZ\n^XA^CI28^PW1218^LL812^LH0,0\n^FO0,0^GB1218,120,120^FS\n^FO0,26^A0N,76,76^FB1218,1,0,C,0^FR^FDRead this before you start^FS\n^FO30,144^GB1159,363,3^FS\n^FO608,144^GB3,363,3^FS\n^FO30,214^GB1159,3,3^FS\n^FO50,160^A0N,44,44^FDOn your desk^FS\n^FO628,160^A0N,44,44^FDNot on your desk^FS\n^FO54,234^A0N,38,38^FDBlack or blue pens^FS\n^FO54,298^A0N,38,38^FDYour student card, face up^FS\n^FO54,362^A0N,38,38^FDA clear bottle without a label^FS\n^FO54,426^A0N,38,38^FDA calculator of the type FX-C^FS\n^FO632,234^A0N,38,38^FDPhones and watches of any kind^FS\n^FO632,298^A0N,38,38^FDNotes, books and blank paper^FS\n^FO632,362^A0N,38,38^FDPencil cases and glasses cases^FS\n^FO632,426^A0N,38,38^FDFood, except medical snacks^FS\n^FO30,530^A0N,34,34^FB1158,5,6,L,0^FDWrite your candidate number on every sheet. Start each question on a new page and cross out what should not be marked. If you need paper or the toilet, or feel ill, raise your hand and wait. Nobody may leave in the first 45 minutes or in the last 15. When you hear the bell, put your pen down at once and stay seated until all scripts have been collected.^FS\n^FO30,764^A0N,28,28^FDExam rules, edition 12, in force from 1 February 2027^FS\n^XZ\n^XA^CI28^PW1218^LL812^LH0,0\n^FO30,30^A0N,150,150^FB1158,1,0,C,0^FDSILENCE^FS\n^FO30,190^A0N,56,56^FB1158,1,0,C,0^FDExams in progress in Hall C^FS\n^FO30,276^GB1161,251,3^FS\n^FO210,276^GB3,251,3^FS\n^FO440,276^GB3,251,3^FS\n^FO880,276^GB3,251,3^FS\n^FO30,338^GB1161,3,3^FS\n^FO30,400^GB1161,3,3^FS\n^FO30,462^GB1161,3,3^FS\n^FO42,292^A0N,36,36^FDStart^FS\n^FO222,292^A0N,36,36^FDFinish^FS\n^FO452,292^A0N,36,36^FDExam^FS\n^FO892,292^A0N,36,36^FDCandidates^FS\n^FO42,354^A0N,36,36^FD9:00^FS\n^FO222,354^A0N,36,36^FD12:00^FS\n^FO452,354^A0N,36,36^FDCH-204 Organic Chemistry^FS\n^FO892,354^A0N,36,36^FD45^FS\n^FO42,416^A0N,36,36^FD13:30^FS\n^FO222,416^A0N,36,36^FD15:30^FS\n^FO452,416^A0N,36,36^FDMA-110 Linear Algebra^FS\n^FO892,416^A0N,36,36^FD118^FS\n^FO42,478^A0N,36,36^FD16:15^FS\n^FO222,478^A0N,36,36^FD17:45^FS\n^FO452,478^A0N,36,36^FDLI-031 Phonetics^FS\n^FO892,478^A0N,36,36^FD27^FS\n^FO30,560^A0N,36,36^FB800,4,6,L,0^FDPlease use the stairs at the north end. Late candidates report to the exam office in room 1.08 and do not knock here.^FS\n^FO30,764^A0N,28,28^FDScan for the seating plan of today^FS\n^FO960,545^BY7^BQN,2,7^FDMA,https://example.com/exams/hall-c/2027-06-09^FS\n^XZ"
+    },
+    {
+      "id": "fishing-lures",
+      "description": "A maker of fishing lures needs 12 small labels for its blister packs, one for each row of the table, in the order of the table. The labels are 2 inches wide and 1.25 inches high and the printer has 600 dpi. The design is the same for all of them.\n\nIn the first line is the brand \"Pikeholm Tackle\" at the left and the code of the item (column Code) at the right edge, both small. Below is the name of the lure (column Lure), by far the largest text on the label, and under it the colour (column Colour), about half as large as the name. Then there is a thin line over the whole width.\n\nUnder the line are four columns side by side, each with a small name at the top and the value from the table below it, a little larger: \"Weight\", \"Length\", \"Depth\" and \"Hooks\", with the cells of the columns with the same names. Under the values is a second thin line over the whole width.\n\nThe lowest part of the label has an EAN-13 barcode at the left with the digits of the column EAN, all 13 of them including the check digit, and with the readable digits. At the right is a small Data Matrix code with the code of the item (column Code) as its data, so the code is printed as text once, at the top, and is not repeated as text beside the Data Matrix.\n\nAll cells are printed exactly as they are, with nothing before or after them. Because the labels are so small, no font may be less than 48 dots high.\n\n| Lure | Colour | Weight | Length | Depth | Hooks | Code | EAN |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Skerry Minnow 7 | Silver herring | 7 g | 70 mm | 0.5 to 1.2 m | 2 x no. 8 | SM07-SH | 9521870304155 |\n| Skerry Minnow 7 | Burnt orange | 7 g | 70 mm | 0.5 to 1.2 m | 2 x no. 8 | SM07-BO | 9521870304322 |\n| Skerry Minnow 11 | Silver herring | 15 g | 110 mm | 1.0 to 2.5 m | 2 x no. 4 | SM11-SH | 9521870304490 |\n| Skerry Minnow 11 | Night perch | 15 g | 110 mm | 1.0 to 2.5 m | 2 x no. 4 | SM11-NP | 9521870304667 |\n| Bog Spinner 2 | Copper, red dots | 4.5 g | 48 mm | 0.3 to 2.0 m | 1 x no. 8 | BS02-CR | 9521870304834 |\n| Bog Spinner 3 | Copper, red dots | 6.5 g | 56 mm | 0.3 to 2.5 m | 1 x no. 6 | BS03-CR | 9521870305008 |\n| Bog Spinner 4 | Black and yellow | 9 g | 64 mm | 0.5 to 3.0 m | 1 x no. 4 | BS04-BY | 9521870305176 |\n| Deep Thud Crank | Crayfish brown | 22 g | 65 mm | 3.5 to 5.0 m | 2 x no. 2 | DT65-CB | 9521870305343 |\n| Deep Thud Crank | Chartreuse flash | 22 g | 65 mm | 3.5 to 5.0 m | 2 x no. 2 | DT65-CF | 9521870305510 |\n| Reed Frog | Moss green | 12.5 g | 55 mm | Surface | 1 x double 3/0 | RF55-MG | 9521870305688 |\n| Fjord Jig 60 | Blue mackerel | 60 g | 95 mm | 10 to 40 m | 1 x no. 1/0 | FJ60-BM | 9521870305855 |\n| Fjord Jig 100 | Pink glow | 100 g | 120 mm | 20 to 80 m | 1 x no. 3/0 | FJ100-PG | 9521870306029 |",
+      "paper": {
+        "width": "2",
+        "height": "1.25",
+        "unit": "1",
+        "density": "24"
+      },
+      "leastFont": 48,
+      "labels": [
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "SM07-SH",
+            "Skerry Minnow 7",
+            "Silver herring",
+            "Weight",
+            "7 g",
+            "Length",
+            "70 mm",
+            "Depth",
+            "0.5 to 1.2 m",
+            "Hooks",
+            "2 x no. 8"
+          ],
+          "barcodes": ["ean13 9521870304155", "datamatrix SM07-SH"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "SM07-BO",
+            "Skerry Minnow 7",
+            "Burnt orange",
+            "Weight",
+            "7 g",
+            "Length",
+            "70 mm",
+            "Depth",
+            "0.5 to 1.2 m",
+            "Hooks",
+            "2 x no. 8"
+          ],
+          "barcodes": ["ean13 9521870304322", "datamatrix SM07-BO"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "SM11-SH",
+            "Skerry Minnow 11",
+            "Silver herring",
+            "Weight",
+            "15 g",
+            "Length",
+            "110 mm",
+            "Depth",
+            "1.0 to 2.5 m",
+            "Hooks",
+            "2 x no. 4"
+          ],
+          "barcodes": ["ean13 9521870304490", "datamatrix SM11-SH"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "SM11-NP",
+            "Skerry Minnow 11",
+            "Night perch",
+            "Weight",
+            "15 g",
+            "Length",
+            "110 mm",
+            "Depth",
+            "1.0 to 2.5 m",
+            "Hooks",
+            "2 x no. 4"
+          ],
+          "barcodes": ["ean13 9521870304667", "datamatrix SM11-NP"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "BS02-CR",
+            "Bog Spinner 2",
+            "Copper, red dots",
+            "Weight",
+            "4.5 g",
+            "Length",
+            "48 mm",
+            "Depth",
+            "0.3 to 2.0 m",
+            "Hooks",
+            "1 x no. 8"
+          ],
+          "barcodes": ["ean13 9521870304834", "datamatrix BS02-CR"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "BS03-CR",
+            "Bog Spinner 3",
+            "Copper, red dots",
+            "Weight",
+            "6.5 g",
+            "Length",
+            "56 mm",
+            "Depth",
+            "0.3 to 2.5 m",
+            "Hooks",
+            "1 x no. 6"
+          ],
+          "barcodes": ["ean13 9521870305008", "datamatrix BS03-CR"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "BS04-BY",
+            "Bog Spinner 4",
+            "Black and yellow",
+            "Weight",
+            "9 g",
+            "Length",
+            "64 mm",
+            "Depth",
+            "0.5 to 3.0 m",
+            "Hooks",
+            "1 x no. 4"
+          ],
+          "barcodes": ["ean13 9521870305176", "datamatrix BS04-BY"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "DT65-CB",
+            "Deep Thud Crank",
+            "Crayfish brown",
+            "Weight",
+            "22 g",
+            "Length",
+            "65 mm",
+            "Depth",
+            "3.5 to 5.0 m",
+            "Hooks",
+            "2 x no. 2"
+          ],
+          "barcodes": ["ean13 9521870305343", "datamatrix DT65-CB"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "DT65-CF",
+            "Deep Thud Crank",
+            "Chartreuse flash",
+            "Weight",
+            "22 g",
+            "Length",
+            "65 mm",
+            "Depth",
+            "3.5 to 5.0 m",
+            "Hooks",
+            "2 x no. 2"
+          ],
+          "barcodes": ["ean13 9521870305510", "datamatrix DT65-CF"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "RF55-MG",
+            "Reed Frog",
+            "Moss green",
+            "Weight",
+            "12.5 g",
+            "Length",
+            "55 mm",
+            "Depth",
+            "Surface",
+            "Hooks",
+            "1 x double 3/0"
+          ],
+          "barcodes": ["ean13 9521870305688", "datamatrix RF55-MG"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "FJ60-BM",
+            "Fjord Jig 60",
+            "Blue mackerel",
+            "Weight",
+            "60 g",
+            "Length",
+            "95 mm",
+            "Depth",
+            "10 to 40 m",
+            "Hooks",
+            "1 x no. 1/0"
+          ],
+          "barcodes": ["ean13 9521870305855", "datamatrix FJ60-BM"]
+        },
+        {
+          "texts": [
+            "Pikeholm Tackle",
+            "FJ100-PG",
+            "Fjord Jig 100",
+            "Pink glow",
+            "Weight",
+            "100 g",
+            "Length",
+            "120 mm",
+            "Depth",
+            "20 to 80 m",
+            "Hooks",
+            "1 x no. 3/0"
+          ],
+          "barcodes": ["ean13 9521870306029", "datamatrix FJ100-PG"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDSM07-SH^FS\n^FO40,104^A0N,116,116^FDSkerry Minnow 7^FS\n^FO40,226^A0N,64,64^FDSilver herring^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD7 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD70 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD0.5 to 1.2 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD2 x no. 8^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870304155^FS\n^FO950,490^BY11^BXN,11,200^FDSM07-SH^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDSM07-BO^FS\n^FO40,104^A0N,116,116^FDSkerry Minnow 7^FS\n^FO40,226^A0N,64,64^FDBurnt orange^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD7 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD70 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD0.5 to 1.2 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD2 x no. 8^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870304322^FS\n^FO950,490^BY11^BXN,11,200^FDSM07-BO^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDSM11-SH^FS\n^FO40,104^A0N,116,116^FDSkerry Minnow 11^FS\n^FO40,226^A0N,64,64^FDSilver herring^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD15 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD110 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD1.0 to 2.5 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD2 x no. 4^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870304490^FS\n^FO950,490^BY11^BXN,11,200^FDSM11-SH^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDSM11-NP^FS\n^FO40,104^A0N,116,116^FDSkerry Minnow 11^FS\n^FO40,226^A0N,64,64^FDNight perch^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD15 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD110 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD1.0 to 2.5 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD2 x no. 4^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870304667^FS\n^FO950,490^BY11^BXN,11,200^FDSM11-NP^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDBS02-CR^FS\n^FO40,104^A0N,116,116^FDBog Spinner 2^FS\n^FO40,226^A0N,64,64^FDCopper, red dots^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD4.5 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD48 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD0.3 to 2.0 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD1 x no. 8^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870304834^FS\n^FO950,490^BY11^BXN,11,200^FDBS02-CR^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDBS03-CR^FS\n^FO40,104^A0N,116,116^FDBog Spinner 3^FS\n^FO40,226^A0N,64,64^FDCopper, red dots^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD6.5 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD56 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD0.3 to 2.5 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD1 x no. 6^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870305008^FS\n^FO950,490^BY11^BXN,11,200^FDBS03-CR^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDBS04-BY^FS\n^FO40,104^A0N,116,116^FDBog Spinner 4^FS\n^FO40,226^A0N,64,64^FDBlack and yellow^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD9 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD64 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD0.5 to 3.0 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD1 x no. 4^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870305176^FS\n^FO950,490^BY11^BXN,11,200^FDBS04-BY^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDDT65-CB^FS\n^FO40,104^A0N,116,116^FDDeep Thud Crank^FS\n^FO40,226^A0N,64,64^FDCrayfish brown^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD22 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD65 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD3.5 to 5.0 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD2 x no. 2^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870305343^FS\n^FO950,490^BY11^BXN,11,200^FDDT65-CB^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDDT65-CF^FS\n^FO40,104^A0N,116,116^FDDeep Thud Crank^FS\n^FO40,226^A0N,64,64^FDChartreuse flash^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD22 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD65 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD3.5 to 5.0 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD2 x no. 2^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870305510^FS\n^FO950,490^BY11^BXN,11,200^FDDT65-CF^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDRF55-MG^FS\n^FO40,104^A0N,116,116^FDReed Frog^FS\n^FO40,226^A0N,64,64^FDMoss green^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD12.5 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD55 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FDSurface^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD1 x double 3/0^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870305688^FS\n^FO950,490^BY11^BXN,11,200^FDRF55-MG^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDFJ60-BM^FS\n^FO40,104^A0N,116,116^FDFjord Jig 60^FS\n^FO40,226^A0N,64,64^FDBlue mackerel^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD60 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD95 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD10 to 40 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD1 x no. 1/0^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870305855^FS\n^FO950,490^BY11^BXN,11,200^FDFJ60-BM^FS\n^XZ\n^XA^CI28^PW1200^LL750^LH0,0\n^FO40,36^A0N,52,52^FDPikeholm Tackle^FS\n^FO700,36^A0N,52,52^FB460,1,0,R,0^FDFJ100-PG^FS\n^FO40,104^A0N,116,116^FDFjord Jig 100^FS\n^FO40,226^A0N,64,64^FDPink glow^FS\n^FO40,304^GB1120,6,3^FS\n^FO40,326^A0N,48,48^FDWeight^FS\n^FO40,378^A0N,54,54^FD100 g^FS\n^FO270,326^A0N,48,48^FDLength^FS\n^FO270,378^A0N,54,54^FD120 mm^FS\n^FO510,326^A0N,48,48^FDDepth^FS\n^FO510,378^A0N,54,54^FD20 to 80 m^FS\n^FO840,326^A0N,48,48^FDHooks^FS\n^FO840,378^A0N,54,54^FD1 x no. 3/0^FS\n^FO40,446^GB1120,6,3^FS\n^FO110,474^BY7^BEN,190,Y,N^FD9521870306029^FS\n^FO950,490^BY11^BXN,11,200^FDFJ100-PG^FS\n^XZ"
+    },
+    {
+      "id": "solar-park",
+      "description": "A company that builds and runs a solar park needs a set of 11 labels for the site. All of them are on the same paper, 4 inches wide and 4 inches high, and are printed with 300 dpi. Apart from that they have nothing in common: each has its own text and design. Print them in this order. The smallest font on any of them must be at least 30 dots high.\n\nLabel 1, warning on a cabinet, without a barcode. At the top is a black bar over the full width with \"DANGER\" in very large white letters. Below, centred and large, is \"Live in daylight\". Then this text over the whole width: \"The DC cables behind this cover carry up to 1500 volts whenever light falls on the panels, even when the inverter is switched off and the grid is down. Do not open the cover, do not pull plugs apart and do not cut any cable. Only electricians with a permit for this site may work here.\" At the bottom is a box over the whole width with three texts below each other: \"In case of fire or flood\", then \"Stay 10 metres away and call the control room. Say the number of this cabinet.\", and then, larger, \"Cabinet DC-07\".\n\nLabel 2, rating plate. The heading is \"String inverter\" in large letters, with \"Veldspar VX-125K\" in smaller letters below it. Then follows a table with lines over the whole width, with two equal columns and nine rows, name at the left and value at the right: \"Max. DC voltage\" and \"1500 V\"; \"MPPT voltage range\" and \"860 to 1300 V\"; \"Max. DC current\" and \"12 x 26 A\"; \"Rated AC power\" and \"125 kW\"; \"AC voltage\" and \"800 V, 3 phases\"; \"Frequency\" and \"50 Hz\"; \"Protection\" and \"IP66, class I\"; \"Ambient temperature\" and \"-25 to +60 °C\"; \"Year of manufacture\" and \"2026\". Under the table is the small text \"Serial number\" and below that a Code 128 barcode with the data VX125K-2608-00417 and its readable line. At the very bottom is the small line \"Disconnect AC and DC and wait 10 minutes before opening.\"\n\nLabel 3, for the inside of a junction cabinet. At the top left, large, is \"Combiner box B3\" and at the top right, smaller, \"Table 2, row 11\". Below is a table with lines over the whole width, with four columns and eight rows. The heading row is \"String\", \"Modules\", \"Fuse\", \"Cable\". Then the rows: \"S1\", \"27\", \"20 A\", \"6 mm², red\"; \"S2\", \"27\", \"20 A\", \"6 mm², blue\"; \"S3\", \"27\", \"20 A\", \"6 mm², white\"; \"S4\", \"26\", \"20 A\", \"6 mm², green\"; \"S5\", \"26\", \"20 A\", \"6 mm², yellow\"; \"S6\", \"24\", \"15 A\", \"4 mm², brown\"; \"S7\", \"spare\", \"none\", \"not connected\". Below the table, at the left, is a QR code with the data https://example.com/solar/harrow-fen/box/B3 and to the right of it is the text \"Scan for the wiring plan. Measure the open voltage of each string before you put in the fuses. It should be 1180 V, give or take 30 V.\" Under this text, at the bottom right, is \"Checked by\" followed by a line to write on.\n\nLabel 4, for a pallet. At the top is the small text \"Ship to\" and under it the address in three lines, the first one larger than the others: \"Harrow Fen Solar Park\", \"Gate 2, Drainage Road 40\", \"Harrow Fen\". A line over the whole width follows. Then three columns, each with a small name and a large value below it: \"Modules\" with \"36\", \"Gross weight\" with \"1188 kg\", and \"Pallet\" with \"14 / 62\". A second line over the whole width follows, then \"Glass-glass module 440 W, black frame\" and, in smaller letters below, \"Keep upright. Do not stack. Do not lift by the junction box.\" After a third line over the whole width come the small text \"SSCC\" and a tall GS1-128 barcode that fills most of the width, with the application identifier 00 and the serial shipping container code 395218700000044182, which already has its check digit, so (00)395218700000044182. Its readable line is printed below.\n\nLabel 5, for the end of a cable. At the top, centred, is \"Cable end\". Below is a large box with thick lines over the whole width, divided by a horizontal line into an upper and a lower half. In the upper half is the small word \"From\" and below it, very large, \"INV-22 / L1\". In the lower half is the small word \"To\" and below it, just as large, \"TRAFO 3 / 2U\". Under the box are three columns, each with a small name and a slightly larger value below: \"Type\" with \"NA2XY 1 x 240\", \"Length\" with \"186 m\", and \"Installed\" with \"4 March 2027\". Then follows a Code 39 barcode with the data C-0322-L1 and its readable line, and at the bottom, centred and small, \"Do not remove this label, also not after the cable is connected.\"\n\nLabel 6, procedure, without a barcode. At the top is a black bar over the full width with \"EMERGENCY SHUTDOWN\" in large white letters, centred. Below are six steps, each of them beginning on a new line and with a little space between them: \"1. Push the red button beside the door of the control cabin.\", \"2. Check that the lamp GRID on the panel is off.\", \"3. Turn the switch Q1 in the transformer station to 0 and hang your padlock on it.\", \"4. Turn off the DC switches of all 24 inverters, starting with INV-01.\", \"5. Put the sign DO NOT SWITCH ON on the switch Q1.\", \"6. Report the shutdown to the control room, with your name and the time.\". At the bottom is a box over the whole width with \"The panels cannot be switched off. All cables between the panels and the inverters stay live as long as it is light.\" and, smaller, under it in the same box, \"Procedure HF-E-03, version 5\".\n\nLabel 7, sign for the gate. Centred at the top is \"Visitors, please register\" in large letters, and below it, centred and smaller, \"Scan the code and fill in the form before you pass this gate.\" In the middle of the label is a large QR code, more than 1 inch wide, with the data https://example.com/visit/harrow-fen and under it is a line over the whole width. Below that are four sentences, each on a line of its own, aligned at the left: \"Helmet, boots and a high-visibility vest are required.\", \"Walk on the gravel paths only, at most 10 km/h for vehicles.\", \"Sheep graze between the rows. Close every gate behind you.\", \"Photos only with permission. Drones are not allowed.\" The last line, centred and a bit larger, is \"Open Monday to Friday, 7:30 to 16:00\".\n\nLabel 8, for the tool box. The heading is \"Tightening torques\" in large letters, with \"Mounting frame type K2, dry threads, stainless steel A2-70\" small below it. Then follows a table with lines over the whole width, with three columns, the middle one the widest, and seven rows. The heading row is \"Screw\", \"Where\", \"Torque\". The other rows: \"M6 x 20\", \"Earth clamp\", \"8 Nm\"; \"M8 x 25\", \"Module middle clamp\", \"14 Nm\"; \"M8 x 35\", \"Module end clamp\", \"16 Nm\"; \"M10 x 30\", \"Rail on purlin\", \"35 Nm\"; \"M12 x 110\", \"Purlin on post\", \"70 Nm\"; \"M16 x 40\", \"Post extension\", \"150 Nm\". Below the table, in the left two thirds, is the text \"Tighten in two steps, first to half of the value. Mark each finished screw with a line of yellow paint. Check one screw in twenty the next day and write the result in the site book.\" To the right of the text is a Data Matrix code with the data HF-TORQUE-K2-REV4;M6=8;M8=14/16;M10=35;M12=70;M16=150\n\nLabel 9, for a battery. The heading is \"Lithium ion battery module\" in large letters. Below at the left is a box with a thick line around the very large text \"UN 3480\", and to the right of the box are three lines below each other: \"Class 9\", \"Net weight 318 kg\", \"Energy 51.2 kWh\". Then this text over the whole width: \"If the case is damaged, hot, swollen or leaking, do not move it. Keep everybody 15 metres away, open the doors of the store and call the fire service. Put out fires with plenty of water. Never charge below 0 °C. Store dry, between 5 and 30 °C, at a charge of 30 to 50 percent, and not longer than 6 months without recharging.\" Below is a table with lines over the whole width, with three equal columns and two rows. The heading row is \"Batch\", \"Made on\", \"Charge by\" and the row under it is \"LB-7731\", \"2026-11-19\", \"2027-05-19\". At the bottom is a PDF417 barcode with the data UN3480|BM51-318|LB-7731|SN 0091822|2026-11-19|2027-05-19 and without a readable line.\n\nLabel 10, test tag that is filled in by hand. At the top, centred, is \"INSPECTED\" in very large letters and below it, centred and small, \"Electrical test of mobile equipment\". Then two lines with a name at the left and a slightly larger value beside it: \"Device\" with \"Cable reel 50 m, 400 V\", and \"Inventory no.\" with \"HF-E-1190\". Below is a table with lines over the whole width, with four columns and six rows. The heading row is \"Test\", \"Passed\", \"Failed\", \"Value\". The first column of the five rows below has \"Visual check\", \"Earth resistance\", \"Insulation\", \"Leakage current\" and \"Function\", and all their other cells are empty. Under the table, in one row, are \"Date\" with a line to write on and \"Signature\" with a line to write on. At the bottom left is a Code 128 barcode with the data HF-E-1190 and its readable line. At the bottom right is the small text \"Next test\" and below it, large, \"04 / 2028\".\n\nLabel 11, for a meter. At the top left is \"Export meter\", fairly large, and at the top right, smaller, \"Point of delivery 1\", with a line over the whole width below. Then the small text \"Meter number\" and below it, as large as the width allows, \"7150 0032 8846\". Under it is an Interleaved 2 of 5 barcode with the 12 digits 715000328846 and its readable line; this is no ITF-14, so there is no check digit to add. Then follows a table with lines over the whole width, with two columns and four rows, name at the left and value at the right: \"Current transformer\" and \"600 / 5 A\"; \"Voltage transformer\" and \"20000 / 100 V\"; \"Factor for the reading\" and \"24000\"; \"Calibration valid until\" and \"31 December 2034\". At the bottom is the text \"Sealed by the grid operator. Anyone who breaks the seal has to pay for the new calibration. Report a broken seal on the same day.\"",
+      "paper": {
+        "width": "4",
+        "height": "4",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 30,
+      "labels": [
+        {
+          "texts": [
+            "DANGER",
+            "Live in daylight",
+            "The DC cables behind this cover carry up to 1500 volts whenever light falls on the panels, even when the inverter is switched off and the grid is down. Do not open the cover, do not pull plugs apart and do not cut any cable. Only electricians with a permit for this site may work here.",
+            "In case of fire or flood",
+            "Stay 10 metres away and call the control room. Say the number of this cabinet.",
+            "Cabinet DC-07"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "String inverter",
+            "Veldspar VX-125K",
+            "Max. DC voltage",
+            "1500 V",
+            "MPPT voltage range",
+            "860 to 1300 V",
+            "Max. DC current",
+            "12 x 26 A",
+            "Rated AC power",
+            "125 kW",
+            "AC voltage",
+            "800 V, 3 phases",
+            "Frequency",
+            "50 Hz",
+            "Protection",
+            "IP66, class I",
+            "Ambient temperature",
+            "-25 to +60 °C",
+            "Year of manufacture",
+            "2026",
+            "Serial number",
+            "Disconnect AC and DC and wait 10 minutes before opening."
+          ],
+          "barcodes": ["code128 VX125K-2608-00417"]
+        },
+        {
+          "texts": [
+            "Combiner box B3",
+            "Table 2, row 11",
+            "String",
+            "Modules",
+            "Fuse",
+            "Cable",
+            "S1",
+            "27",
+            "20 A",
+            "6 mm², red",
+            "S2",
+            "27",
+            "20 A",
+            "6 mm², blue",
+            "S3",
+            "27",
+            "20 A",
+            "6 mm², white",
+            "S4",
+            "26",
+            "20 A",
+            "6 mm², green",
+            "S5",
+            "26",
+            "20 A",
+            "6 mm², yellow",
+            "S6",
+            "24",
+            "15 A",
+            "4 mm², brown",
+            "S7",
+            "spare",
+            "none",
+            "not connected",
+            "Scan for the wiring plan. Measure the open voltage of each string before you put in the fuses. It should be 1180 V, give or take 30 V.",
+            "Checked by"
+          ],
+          "barcodes": ["qrcode https://example.com/solar/harrow-fen/box/B3"]
+        },
+        {
+          "texts": [
+            "Ship to",
+            "Harrow Fen Solar Park",
+            "Gate 2, Drainage Road 40",
+            "Harrow Fen",
+            "Modules",
+            "36",
+            "Gross weight",
+            "1188 kg",
+            "Pallet",
+            "14 / 62",
+            "Glass-glass module 440 W, black frame",
+            "Keep upright. Do not stack. Do not lift by the junction box.",
+            "SSCC"
+          ],
+          "barcodes": ["code128 (00)395218700000044182"]
+        },
+        {
+          "texts": [
+            "Cable end",
+            "From",
+            "INV-22 / L1",
+            "To",
+            "TRAFO 3 / 2U",
+            "Type",
+            "NA2XY 1 x 240",
+            "Length",
+            "186 m",
+            "Installed",
+            "4 March 2027",
+            "Do not remove this label, also not after the cable is connected."
+          ],
+          "barcodes": ["code39 C-0322-L1"]
+        },
+        {
+          "texts": [
+            "EMERGENCY SHUTDOWN",
+            "1. Push the red button beside the door of the control cabin.",
+            "2. Check that the lamp GRID on the panel is off.",
+            "3. Turn the switch Q1 in the transformer station to 0 and hang your padlock on it.",
+            "4. Turn off the DC switches of all 24 inverters, starting with INV-01.",
+            "5. Put the sign DO NOT SWITCH ON on the switch Q1.",
+            "6. Report the shutdown to the control room, with your name and the time.",
+            "The panels cannot be switched off. All cables between the panels and the inverters stay live as long as it is light.",
+            "Procedure HF-E-03, version 5"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Visitors, please register",
+            "Scan the code and fill in the form before you pass this gate.",
+            "Helmet, boots and a high-visibility vest are required.",
+            "Walk on the gravel paths only, at most 10 km/h for vehicles.",
+            "Sheep graze between the rows. Close every gate behind you.",
+            "Photos only with permission. Drones are not allowed.",
+            "Open Monday to Friday, 7:30 to 16:00"
+          ],
+          "barcodes": ["qrcode https://example.com/visit/harrow-fen"]
+        },
+        {
+          "texts": [
+            "Tightening torques",
+            "Mounting frame type K2, dry threads, stainless steel A2-70",
+            "Screw",
+            "Where",
+            "Torque",
+            "M6 x 20",
+            "Earth clamp",
+            "8 Nm",
+            "M8 x 25",
+            "Module middle clamp",
+            "14 Nm",
+            "M8 x 35",
+            "Module end clamp",
+            "16 Nm",
+            "M10 x 30",
+            "Rail on purlin",
+            "35 Nm",
+            "M12 x 110",
+            "Purlin on post",
+            "70 Nm",
+            "M16 x 40",
+            "Post extension",
+            "150 Nm",
+            "Tighten in two steps, first to half of the value. Mark each finished screw with a line of yellow paint. Check one screw in twenty the next day and write the result in the site book."
+          ],
+          "barcodes": ["datamatrix HF-TORQUE-K2-REV4;M6=8;M8=14/16;M10=35;M12=70;M16=150"]
+        },
+        {
+          "texts": [
+            "Lithium ion battery module",
+            "UN 3480",
+            "Class 9",
+            "Net weight 318 kg",
+            "Energy 51.2 kWh",
+            "If the case is damaged, hot, swollen or leaking, do not move it. Keep everybody 15 metres away, open the doors of the store and call the fire service. Put out fires with plenty of water. Never charge below 0 °C. Store dry, between 5 and 30 °C, at a charge of 30 to 50 percent, and not longer than 6 months without recharging.",
+            "Batch",
+            "Made on",
+            "Charge by",
+            "LB-7731",
+            "2026-11-19",
+            "2027-05-19"
+          ],
+          "barcodes": ["pdf417 UN3480|BM51-318|LB-7731|SN 0091822|2026-11-19|2027-05-19"]
+        },
+        {
+          "texts": [
+            "INSPECTED",
+            "Electrical test of mobile equipment",
+            "Device",
+            "Cable reel 50 m, 400 V",
+            "Inventory no.",
+            "HF-E-1190",
+            "Test",
+            "Passed",
+            "Failed",
+            "Value",
+            "Visual check",
+            "Earth resistance",
+            "Insulation",
+            "Leakage current",
+            "Function",
+            "Date",
+            "Signature",
+            "Next test",
+            "04 / 2028"
+          ],
+          "barcodes": ["code128 HF-E-1190"]
+        },
+        {
+          "texts": [
+            "Export meter",
+            "Point of delivery 1",
+            "Meter number",
+            "7150 0032 8846",
+            "Current transformer",
+            "600 / 5 A",
+            "Voltage transformer",
+            "20000 / 100 V",
+            "Factor for the reading",
+            "24000",
+            "Calibration valid until",
+            "31 December 2034",
+            "Sealed by the grid operator. Anyone who breaks the seal has to pay for the new calibration. Report a broken seal on the same day."
+          ],
+          "barcodes": ["itf 715000328846"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1200^LL1200^LH0,0\n^FO0,0^GB1200,220,220^FS\n^FO0,37^A0N,170,170^FB1200,1,0,C,0^FR^FDDANGER^FS\n^FO40,256^A0N,84,84^FB1120,1,0,C,0^FDLive in daylight^FS\n^FO40,370^A0N,46,46^FB1120,8,10,L,0^FDThe DC cables behind this cover carry up to 1500 volts whenever light falls on the panels, even when the inverter is switched off and the grid is down. Do not open the cover, do not pull plugs apart and do not cut any cable. Only electricians with a permit for this site may work here.^FS\n^FO40,850^GB1120,300,6^FS\n^FO70,880^A0N,44,44^FDIn case of fire or flood^FS\n^FO70,944^A0N,44,44^FB1060,2,8,L,0^FDStay 10 metres away and call the control room. Say the number of this cabinet.^FS\n^FO70,1066^A0N,64,64^FDCabinet DC-07^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO40,36^A0N,76,76^FDString inverter^FS\n^FO40,122^A0N,44,44^FDVeldspar VX-125K^FS\n^FO40,190^GB1123,669,3^FS\n^FO600,190^GB3,669,3^FS\n^FO40,264^GB1123,3,3^FS\n^FO40,338^GB1123,3,3^FS\n^FO40,412^GB1123,3,3^FS\n^FO40,486^GB1123,3,3^FS\n^FO40,560^GB1123,3,3^FS\n^FO40,634^GB1123,3,3^FS\n^FO40,708^GB1123,3,3^FS\n^FO40,782^GB1123,3,3^FS\n^FO60,209^A0N,42,42^FDMax. DC voltage^FS\n^FO620,209^A0N,42,42^FD1500 V^FS\n^FO60,283^A0N,42,42^FDMPPT voltage range^FS\n^FO620,283^A0N,42,42^FD860 to 1300 V^FS\n^FO60,357^A0N,42,42^FDMax. DC current^FS\n^FO620,357^A0N,42,42^FD12 x 26 A^FS\n^FO60,431^A0N,42,42^FDRated AC power^FS\n^FO620,431^A0N,42,42^FD125 kW^FS\n^FO60,505^A0N,42,42^FDAC voltage^FS\n^FO620,505^A0N,42,42^FD800 V, 3 phases^FS\n^FO60,579^A0N,42,42^FDFrequency^FS\n^FO620,579^A0N,42,42^FD50 Hz^FS\n^FO60,653^A0N,42,42^FDProtection^FS\n^FO620,653^A0N,42,42^FDIP66, class I^FS\n^FO60,727^A0N,42,42^FDAmbient temperature^FS\n^FO620,727^A0N,42,42^FD-25 to +60 °C^FS\n^FO60,801^A0N,42,42^FDYear of manufacture^FS\n^FO620,801^A0N,42,42^FD2026^FS\n^FO40,890^A0N,36,36^FDSerial number^FS\n^FO40,940^BY4^BCN,150,Y,N,N^FDVX125K-2608-00417^FS\n^FO40,1140^A0N,32,32^FDDisconnect AC and DC and wait 10 minutes before opening.^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO40,36^A0N,70,70^FDCombiner box B3^FS\n^FO700,50^A0N,50,50^FB460,1,0,R,0^FDTable 2, row 11^FS\n^FO40,130^GB1123,595,3^FS\n^FO260,130^GB3,595,3^FS\n^FO520,130^GB3,595,3^FS\n^FO760,130^GB3,595,3^FS\n^FO40,204^GB1123,3,3^FS\n^FO40,278^GB1123,3,3^FS\n^FO40,352^GB1123,3,3^FS\n^FO40,426^GB1123,3,3^FS\n^FO40,500^GB1123,3,3^FS\n^FO40,574^GB1123,3,3^FS\n^FO40,648^GB1123,3,3^FS\n^FO60,148^A0N,44,44^FDString^FS\n^FO280,148^A0N,44,44^FDModules^FS\n^FO540,148^A0N,44,44^FDFuse^FS\n^FO780,148^A0N,44,44^FDCable^FS\n^FO60,222^A0N,44,44^FDS1^FS\n^FO280,222^A0N,44,44^FD27^FS\n^FO540,222^A0N,44,44^FD20 A^FS\n^FO780,222^A0N,44,44^FD6 mm², red^FS\n^FO60,296^A0N,44,44^FDS2^FS\n^FO280,296^A0N,44,44^FD27^FS\n^FO540,296^A0N,44,44^FD20 A^FS\n^FO780,296^A0N,44,44^FD6 mm², blue^FS\n^FO60,370^A0N,44,44^FDS3^FS\n^FO280,370^A0N,44,44^FD27^FS\n^FO540,370^A0N,44,44^FD20 A^FS\n^FO780,370^A0N,44,44^FD6 mm², white^FS\n^FO60,444^A0N,44,44^FDS4^FS\n^FO280,444^A0N,44,44^FD26^FS\n^FO540,444^A0N,44,44^FD20 A^FS\n^FO780,444^A0N,44,44^FD6 mm², green^FS\n^FO60,518^A0N,44,44^FDS5^FS\n^FO280,518^A0N,44,44^FD26^FS\n^FO540,518^A0N,44,44^FD20 A^FS\n^FO780,518^A0N,44,44^FD6 mm², yellow^FS\n^FO60,592^A0N,44,44^FDS6^FS\n^FO280,592^A0N,44,44^FD24^FS\n^FO540,592^A0N,44,44^FD15 A^FS\n^FO780,592^A0N,44,44^FD4 mm², brown^FS\n^FO60,666^A0N,44,44^FDS7^FS\n^FO280,666^A0N,44,44^FDspare^FS\n^FO540,666^A0N,44,44^FDnone^FS\n^FO780,666^A0N,44,44^FDnot connected^FS\n^FO50,770^BY10^BQN,2,10^FDMA,https://example.com/solar/harrow-fen/box/B3^FS\n^FO520,790^A0N,40,40^FB640,5,10,L,0^FDScan for the wiring plan. Measure the open voltage of each string before you put in the fuses. It should be 1180 V, give or take 30 V.^FS\n^FO520,1100^A0N,36,36^FDChecked by^FS\n^FO710,1136^GB450,4,3^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO40,40^A0N,44,44^FDShip to^FS\n^FO40,96^A0N,60,60^FDHarrow Fen Solar Park^FS\n^FO40,166^A0N,48,48^FDGate 2, Drainage Road 40^FS\n^FO40,224^A0N,48,48^FDHarrow Fen^FS\n^FO40,296^GB1120,6,3^FS\n^FO40,320^A0N,40,40^FDModules^FS\n^FO40,366^A0N,100,100^FD36^FS\n^FO360,320^A0N,40,40^FDGross weight^FS\n^FO360,366^A0N,100,100^FD1188 kg^FS\n^FO860,320^A0N,40,40^FDPallet^FS\n^FO860,366^A0N,100,100^FD14 / 62^FS\n^FO40,486^GB1120,6,3^FS\n^FO40,510^A0N,48,48^FDGlass-glass module 440 W, black frame^FS\n^FO40,574^A0N,36,36^FDKeep upright. Do not stack. Do not lift by the junction box.^FS\n^FO40,634^GB1120,6,3^FS\n^FO40,662^A0N,36,36^FDSSCC^FS\n^FO130,720^BY6^BCN,340,Y,N,N,D^FD(00)395218700000044182^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO40,40^A0N,60,60^FB1120,1,0,C,0^FDCable end^FS\n^FO40,116^GB1120,420,8^FS\n^FO40,322^GB1120,8,8^FS\n^FO70,140^A0N,44,44^FDFrom^FS\n^FO70,190^A0N,120,120^FDINV-22 / L1^FS\n^FO70,346^A0N,44,44^FDTo^FS\n^FO70,396^A0N,120,120^FDTRAFO 3 / 2U^FS\n^FO40,580^A0N,40,40^FDType^FS\n^FO40,630^A0N,52,52^FDNA2XY 1 x 240^FS\n^FO420,580^A0N,40,40^FDLength^FS\n^FO420,630^A0N,52,52^FD186 m^FS\n^FO800,580^A0N,40,40^FDInstalled^FS\n^FO800,630^A0N,52,52^FD4 March 2027^FS\n^FO160,760^BY5^B3N,N,220,Y,N^FDC-0322-L1^FS\n^FO40,1090^A0N,40,40^FB1120,1,0,C,0^FDDo not remove this label, also not after the cable is connected.^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO0,0^GB1200,150,150^FS\n^FO0,42^A0N,90,90^FB1200,1,0,C,0^FR^FDEMERGENCY SHUTDOWN^FS\n^FO40,185^A0N,46,46^FB1120,2,6,L,0^FD1. Push the red button beside the door of the control cabin.^FS\n^FO40,305^A0N,46,46^FB1120,2,6,L,0^FD2. Check that the lamp GRID on the panel is off.^FS\n^FO40,425^A0N,46,46^FB1120,2,6,L,0^FD3. Turn the switch Q1 in the transformer station to 0 and hang your padlock on it.^FS\n^FO40,545^A0N,46,46^FB1120,2,6,L,0^FD4. Turn off the DC switches of all 24 inverters, starting with INV-01.^FS\n^FO40,665^A0N,46,46^FB1120,2,6,L,0^FD5. Put the sign DO NOT SWITCH ON on the switch Q1.^FS\n^FO40,785^A0N,46,46^FB1120,2,6,L,0^FD6. Report the shutdown to the control room, with your name and the time.^FS\n^FO40,920^GB1120,230,6^FS\n^FO70,945^A0N,42,42^FB1060,3,8,L,0^FDThe panels cannot be switched off. All cables between the panels and the inverters stay live as long as it is light.^FS\n^FO70,1096^A0N,36,36^FDProcedure HF-E-03, version 5^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO40,40^A0N,84,84^FB1120,1,0,C,0^FDVisitors, please register^FS\n^FO40,140^A0N,46,46^FB1120,2,8,C,0^FDScan the code and fill in the form before you pass this gate.^FS\n^FO405,250^BY13^BQN,2,13^FDMA,https://example.com/visit/harrow-fen^FS\n^FO40,700^GB1120,4,4^FS\n^FO40,736^A0N,42,42^FDHelmet, boots and a high-visibility vest are required.^FS\n^FO40,816^A0N,42,42^FDWalk on the gravel paths only, at most 10 km/h for vehicles.^FS\n^FO40,896^A0N,42,42^FDSheep graze between the rows. Close every gate behind you.^FS\n^FO40,976^A0N,42,42^FDPhotos only with permission. Drones are not allowed.^FS\n^FO40,1090^A0N,56,56^FB1120,1,0,C,0^FDOpen Monday to Friday, 7:30 to 16:00^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO40,40^A0N,76,76^FDTightening torques^FS\n^FO40,130^A0N,40,40^FDMounting frame type K2, dry threads, stainless steel A2-70^FS\n^FO40,200^GB1123,563,3^FS\n^FO340,200^GB3,563,3^FS\n^FO880,200^GB3,563,3^FS\n^FO40,280^GB1123,3,3^FS\n^FO40,360^GB1123,3,3^FS\n^FO40,440^GB1123,3,3^FS\n^FO40,520^GB1123,3,3^FS\n^FO40,600^GB1123,3,3^FS\n^FO40,680^GB1123,3,3^FS\n^FO60,220^A0N,46,46^FDScrew^FS\n^FO360,220^A0N,46,46^FDWhere^FS\n^FO900,220^A0N,46,46^FDTorque^FS\n^FO60,300^A0N,46,46^FDM6 x 20^FS\n^FO360,300^A0N,46,46^FDEarth clamp^FS\n^FO900,300^A0N,46,46^FD8 Nm^FS\n^FO60,380^A0N,46,46^FDM8 x 25^FS\n^FO360,380^A0N,46,46^FDModule middle clamp^FS\n^FO900,380^A0N,46,46^FD14 Nm^FS\n^FO60,460^A0N,46,46^FDM8 x 35^FS\n^FO360,460^A0N,46,46^FDModule end clamp^FS\n^FO900,460^A0N,46,46^FD16 Nm^FS\n^FO60,540^A0N,46,46^FDM10 x 30^FS\n^FO360,540^A0N,46,46^FDRail on purlin^FS\n^FO900,540^A0N,46,46^FD35 Nm^FS\n^FO60,620^A0N,46,46^FDM12 x 110^FS\n^FO360,620^A0N,46,46^FDPurlin on post^FS\n^FO900,620^A0N,46,46^FD70 Nm^FS\n^FO60,700^A0N,46,46^FDM16 x 40^FS\n^FO360,700^A0N,46,46^FDPost extension^FS\n^FO900,700^A0N,46,46^FD150 Nm^FS\n^FO860,800^BY9^BXN,9,200^FDHF-TORQUE-K2-REV4;M6=8;M8=14/16;M10=35;M12=70;M16=150^FS\n^FO40,810^A0N,42,42^FB760,7,10,L,0^FDTighten in two steps, first to half of the value. Mark each finished screw with a line of yellow paint. Check one screw in twenty the next day and write the result in the site book.^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO40,36^A0N,70,70^FDLithium ion battery module^FS\n^FO40,120^GB400,180,8^FS\n^FO40,160^A0N,110,110^FB400,1,0,C,0^FDUN 3480^FS\n^FO480,130^A0N,44,44^FDClass 9^FS\n^FO480,190^A0N,44,44^FDNet weight 318 kg^FS\n^FO480,250^A0N,44,44^FDEnergy 51.2 kWh^FS\n^FO40,340^A0N,42,42^FB1120,8,10,L,0^FDIf the case is damaged, hot, swollen or leaking, do not move it. Keep everybody 15 metres away, open the doors of the store and call the fire service. Put out fires with plenty of water. Never charge below 0 °C. Store dry, between 5 and 30 °C, at a charge of 30 to 50 percent, and not longer than 6 months without recharging.^FS\n^FO40,710^GB1123,151,3^FS\n^FO413,710^GB3,151,3^FS\n^FO786,710^GB3,151,3^FS\n^FO40,774^GB1123,3,3^FS\n^FO60,723^A0N,44,44^FDBatch^FS\n^FO433,723^A0N,44,44^FDMade on^FS\n^FO806,723^A0N,44,44^FDCharge by^FS\n^FO60,797^A0N,44,44^FDLB-7731^FS\n^FO433,797^A0N,44,44^FD2026-11-19^FS\n^FO806,797^A0N,44,44^FD2027-05-19^FS\n^FO40,900^BY5^B7N,16,4,5,,N^FDUN3480|BM51-318|LB-7731|SN 0091822|2026-11-19|2027-05-19^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO40,40^A0N,90,90^FB1120,1,0,C,0^FDINSPECTED^FS\n^FO40,140^A0N,42,42^FB1120,1,0,C,0^FDElectrical test of mobile equipment^FS\n^FO40,220^A0N,40,40^FDDevice^FS\n^FO280,214^A0N,50,50^FDCable reel 50 m, 400 V^FS\n^FO40,290^A0N,40,40^FDInventory no.^FS\n^FO300,284^A0N,50,50^FDHF-E-1190^FS\n^FO40,370^GB1123,459,3^FS\n^FO390,370^GB3,459,3^FS\n^FO640,370^GB3,459,3^FS\n^FO890,370^GB3,459,3^FS\n^FO40,446^GB1123,3,3^FS\n^FO40,522^GB1123,3,3^FS\n^FO40,598^GB1123,3,3^FS\n^FO40,674^GB1123,3,3^FS\n^FO40,750^GB1123,3,3^FS\n^FO56,391^A0N,40,40^FDTest^FS\n^FO406,391^A0N,40,40^FDPassed^FS\n^FO656,391^A0N,40,40^FDFailed^FS\n^FO906,391^A0N,40,40^FDValue^FS\n^FO56,467^A0N,40,40^FDVisual check^FS\n^FO56,543^A0N,40,40^FDEarth resistance^FS\n^FO56,619^A0N,40,40^FDInsulation^FS\n^FO56,695^A0N,40,40^FDLeakage current^FS\n^FO56,771^A0N,40,40^FDFunction^FS\n^FO40,860^A0N,40,40^FDDate^FS\n^FO150,900^GB370,4,3^FS\n^FO600,860^A0N,40,40^FDSignature^FS\n^FO790,900^GB370,4,3^FS\n^FO40,945^BY4^BCN,140,Y,N,N^FDHF-E-1190^FS\n^FO700,960^A0N,40,40^FDNext test^FS\n^FO700,1010^A0N,80,80^FD04 / 2028^FS\n^XZ\n^XA^CI28^PW1200^LL1200^LH0,0\n^FO40,40^A0N,64,64^FDExport meter^FS\n^FO700,52^A0N,48,48^FB460,1,0,R,0^FDPoint of delivery 1^FS\n^FO40,120^GB1120,6,3^FS\n^FO40,145^A0N,44,44^FDMeter number^FS\n^FO40,200^A0N,170,170^FB1120,1,0,L,0^FD7150 0032 8846^FS\n^FO110,390^BY6^B2N,220,Y,N,N^FD715000328846^FS\n^FO40,690^GB1123,291,3^FS\n^FO740,690^GB3,291,3^FS\n^FO40,762^GB1123,3,3^FS\n^FO40,834^GB1123,3,3^FS\n^FO40,906^GB1123,3,3^FS\n^FO60,707^A0N,44,44^FDCurrent transformer^FS\n^FO760,707^A0N,44,44^FD600 / 5 A^FS\n^FO60,779^A0N,44,44^FDVoltage transformer^FS\n^FO760,779^A0N,44,44^FD20000 / 100 V^FS\n^FO60,851^A0N,44,44^FDFactor for the reading^FS\n^FO760,851^A0N,44,44^FD24000^FS\n^FO60,923^A0N,44,44^FDCalibration valid until^FS\n^FO760,923^A0N,44,44^FD31 December 2034^FS\n^FO40,1010^A0N,40,40^FB1120,3,8,L,0^FDSealed by the grid operator. Anyone who breaks the seal has to pay for the new calibration. Report a broken seal on the same day.^FS\n^XZ"
+    },
+    {
+      "id": "cheese-dairy",
+      "description": "A cheese dairy needs 13 labels from its printer with 203 dpi. The paper is 4 inches wide and 6 inches high for all of them. There are three designs: first six labels for cheeses that ripen in the cellar (design A), then five labels for cases (design B), then two labels for pallets (design C). In each design there is one label for each row of its table, in the order of the table. Cells are printed exactly as they are in the tables, without anything before or after them, and the words in quotes are on every label of the design. No font may be less than 24 dots high.\n\nDesign A, for a wheel in the cellar. In the first line are \"Brackengill Dairy\" at the left and, a bit smaller, \"Wheel in ripening\" at the right, with a line over the whole width below. Then the name of the cheese (column Cheese) in the largest letters of the label, and under it the milk (column Milk) in medium letters. Below is a table with lines over the whole width, with two columns and four rows. The left column is narrower and has the names \"Made on\", \"Ready on\", \"Weight\" and \"Place\", from top to bottom; the right column has the cells of the columns with these names, in larger letters. Under the table is this text, over the whole width: \"Turn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.\" Then the small text \"Wheel number\", and below it a Code 128 barcode with the cell of the column Wheel as its data, with its readable line. The wheel number is not printed anywhere else. The last line at the bottom, small, is \"Do not put this label on the rind. Pin it to the shelf.\"\n\n| Cheese | Milk | Wheel | Made on | Ready on | Weight | Place |\n| --- | --- | --- | --- | --- | --- | --- |\n| Old Tarn | Raw cow's milk | W-27-0311 | 12 January 2027 | 12 January 2028 | 34.6 kg | Cellar 1, shelf 08 |\n| Old Tarn | Raw cow's milk | W-27-0312 | 12 January 2027 | 12 January 2028 | 35.1 kg | Cellar 1, shelf 08 |\n| Scree Blue | Pasteurised ewe's milk | W-27-0340 | 19 January 2027 | 20 April 2027 | 6.2 kg | Cellar 3, shelf 21 |\n| Scree Blue | Pasteurised ewe's milk | W-27-0341 | 19 January 2027 | 20 April 2027 | 6.4 kg | Cellar 3, shelf 21 |\n| Ash Goat | Pasteurised goat's milk | W-27-0355 | 21 January 2027 | 4 March 2027 | 2.8 kg | Cellar 2, shelf 02 |\n| Fellside Smoked | Pasteurised cow's milk | W-27-0362 | 25 January 2027 | 25 May 2027 | 11.9 kg | Cellar 2, shelf 17 |\n\nDesign B, for a case. At the top is a black bar over the full width with \"KEEP COLD, 2 TO 8 °C\" in white letters, centred. Below is the name of the cheese (column Cheese) in the largest letters, and under it, much smaller, \"Brackengill Dairy, cut and packed by hand\". Then there is a box over the whole width that is divided by lines into four equal fields, two above and two below. Each field has a small name at the top and the cell of the column with this name below it in large letters: \"Pieces\" at the top left, \"Net weight\" at the top right, \"Lot\" at the bottom left and \"Best before\" at the bottom right. Under the box is the text of the column Ingredients, over the whole width, in small letters. Then there are two barcodes, one below the other. The upper one is an ITF-14 barcode (Interleaved 2 of 5) with the 14 digits of the column GTIN, which already include the check digit, and its readable line. The lower one is a GS1-128 barcode with three pieces of data in this order: the GTIN with the application identifier 01, the best before date with 17, as six digits for year, month and day (2027-08-31 becomes 270831), and the lot with 10; its readable line has the identifiers in brackets. For the first row it is (01)19521870012019(17)270831(10)OT2603A. The last line at the bottom, small, is \"Stack at most 6 cases. Open with the blade turned away.\"\n\n| Cheese | Pieces | Net weight | Lot | Best before | Ingredients | GTIN |\n| --- | --- | --- | --- | --- | --- | --- |\n| Old Tarn | 12 x 250 g | 3.00 kg | OT2603A | 2027-08-31 | Ingredients: raw cow's milk, salt, animal rennet, cultures. Fat in dry matter 50%. Contains milk. | 19521870012019 |\n| Old Tarn | 6 x 500 g | 3.00 kg | OT2603B | 2027-08-31 | Ingredients: raw cow's milk, salt, animal rennet, cultures. Fat in dry matter 50%. Contains milk. | 19521870012187 |\n| Scree Blue | 10 x 150 g | 1.50 kg | SB2641 | 2027-05-14 | Ingredients: pasteurised ewe's milk, salt, vegetable rennet, cultures, Penicillium roqueforti. Fat in dry matter 52%. Contains milk. | 19521870023077 |\n| Ash Goat | 8 x 180 g | 1.44 kg | AG2702 | 2027-04-09 | Ingredients: pasteurised goat's milk, salt, vegetable rennet, cultures, vegetable ash. Fat in dry matter 45%. Contains milk. | 19521870034103 |\n| Fellside Smoked | 12 x 200 g | 2.40 kg | FS2650C | 2027-07-02 | Ingredients: pasteurised cow's milk, salt, vegetable rennet, cultures, beech smoke. Fat in dry matter 48%. Contains milk. | 19521870045239 |\n\nDesign C, for a pallet. In the first line are the small word \"From\" and beside it, just as small, \"Brackengill Dairy, Mill Brow 1, Brackengill\", with a line over the whole width below. Then the small word \"To\", under it the customer (column To) in large letters, and under that the address (column Address) in slightly smaller letters, and again a line over the whole width. Below are three columns with a small name and the value below it in larger letters: \"Order\", \"Delivery\" and \"Pallet\", from the columns with these names. Then follows a table with lines over the whole width, with three columns and four rows. Its heading row is \"Cheese\", \"Pieces\", \"Cases\", and the three rows below are the contents of the pallet, which are in the second table below. Under it are two columns with a small name and the value below it in very large letters: \"Cases in total\" at the left and \"Gross weight\" at the right. After another line over the whole width come the small text \"SSCC\" and a tall GS1-128 barcode with the application identifier 00 and the 18 digits of the column SSCC, which already include the check digit, with its readable line. For the first pallet this is (00)395218700000771200. At the bottom, centred and small, is \"Chilled goods. Do not leave outside the cold store.\"\n\n| To | Address | Order | Delivery | Pallet | Cases in total | Gross weight | SSCC |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Fenwright Foods, Depot North | Lock Street 9, Ebberton | PO-88213 | 2 March 2027 | 1 | 96 | 341.3 kg | 395218700000771200 |\n| Marl & Sorrel Delicatessen | Cooper's Yard 3, Winsley | PO-88240 | 3 March 2027 | 2 | 70 | 263.8 kg | 395218700000771378 |\n\nContents of the pallets:\n\n| Pallet | Cheese | Pieces | Cases |\n| --- | --- | --- | --- |\n| 1 | Old Tarn | 12 x 250 g | 48 |\n| 1 | Scree Blue | 10 x 150 g | 32 |\n| 1 | Ash Goat | 8 x 180 g | 16 |\n| 2 | Old Tarn | 6 x 500 g | 40 |\n| 2 | Fellside Smoked | 12 x 200 g | 18 |\n| 2 | Ash Goat | 8 x 180 g | 12 |",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "Brackengill Dairy",
+            "Wheel in ripening",
+            "Old Tarn",
+            "Raw cow's milk",
+            "Made on",
+            "Ready on",
+            "Weight",
+            "Place",
+            "12 January 2027",
+            "12 January 2028",
+            "34.6 kg",
+            "Cellar 1, shelf 08",
+            "Turn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.",
+            "Wheel number",
+            "Do not put this label on the rind. Pin it to the shelf."
+          ],
+          "barcodes": ["code128 W-27-0311"]
+        },
+        {
+          "texts": [
+            "Brackengill Dairy",
+            "Wheel in ripening",
+            "Old Tarn",
+            "Raw cow's milk",
+            "Made on",
+            "Ready on",
+            "Weight",
+            "Place",
+            "12 January 2027",
+            "12 January 2028",
+            "35.1 kg",
+            "Cellar 1, shelf 08",
+            "Turn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.",
+            "Wheel number",
+            "Do not put this label on the rind. Pin it to the shelf."
+          ],
+          "barcodes": ["code128 W-27-0312"]
+        },
+        {
+          "texts": [
+            "Brackengill Dairy",
+            "Wheel in ripening",
+            "Scree Blue",
+            "Pasteurised ewe's milk",
+            "Made on",
+            "Ready on",
+            "Weight",
+            "Place",
+            "19 January 2027",
+            "20 April 2027",
+            "6.2 kg",
+            "Cellar 3, shelf 21",
+            "Turn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.",
+            "Wheel number",
+            "Do not put this label on the rind. Pin it to the shelf."
+          ],
+          "barcodes": ["code128 W-27-0340"]
+        },
+        {
+          "texts": [
+            "Brackengill Dairy",
+            "Wheel in ripening",
+            "Scree Blue",
+            "Pasteurised ewe's milk",
+            "Made on",
+            "Ready on",
+            "Weight",
+            "Place",
+            "19 January 2027",
+            "20 April 2027",
+            "6.4 kg",
+            "Cellar 3, shelf 21",
+            "Turn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.",
+            "Wheel number",
+            "Do not put this label on the rind. Pin it to the shelf."
+          ],
+          "barcodes": ["code128 W-27-0341"]
+        },
+        {
+          "texts": [
+            "Brackengill Dairy",
+            "Wheel in ripening",
+            "Ash Goat",
+            "Pasteurised goat's milk",
+            "Made on",
+            "Ready on",
+            "Weight",
+            "Place",
+            "21 January 2027",
+            "4 March 2027",
+            "2.8 kg",
+            "Cellar 2, shelf 02",
+            "Turn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.",
+            "Wheel number",
+            "Do not put this label on the rind. Pin it to the shelf."
+          ],
+          "barcodes": ["code128 W-27-0355"]
+        },
+        {
+          "texts": [
+            "Brackengill Dairy",
+            "Wheel in ripening",
+            "Fellside Smoked",
+            "Pasteurised cow's milk",
+            "Made on",
+            "Ready on",
+            "Weight",
+            "Place",
+            "25 January 2027",
+            "25 May 2027",
+            "11.9 kg",
+            "Cellar 2, shelf 17",
+            "Turn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.",
+            "Wheel number",
+            "Do not put this label on the rind. Pin it to the shelf."
+          ],
+          "barcodes": ["code128 W-27-0362"]
+        },
+        {
+          "texts": [
+            "KEEP COLD, 2 TO 8 °C",
+            "Old Tarn",
+            "Brackengill Dairy, cut and packed by hand",
+            "Pieces",
+            "12 x 250 g",
+            "Net weight",
+            "3.00 kg",
+            "Lot",
+            "OT2603A",
+            "Best before",
+            "2027-08-31",
+            "Ingredients: raw cow's milk, salt, animal rennet, cultures. Fat in dry matter 50%. Contains milk.",
+            "Stack at most 6 cases. Open with the blade turned away."
+          ],
+          "barcodes": ["itf 19521870012019", "code128 (01)19521870012019(17)270831(10)OT2603A"]
+        },
+        {
+          "texts": [
+            "KEEP COLD, 2 TO 8 °C",
+            "Old Tarn",
+            "Brackengill Dairy, cut and packed by hand",
+            "Pieces",
+            "6 x 500 g",
+            "Net weight",
+            "3.00 kg",
+            "Lot",
+            "OT2603B",
+            "Best before",
+            "2027-08-31",
+            "Ingredients: raw cow's milk, salt, animal rennet, cultures. Fat in dry matter 50%. Contains milk.",
+            "Stack at most 6 cases. Open with the blade turned away."
+          ],
+          "barcodes": ["itf 19521870012187", "code128 (01)19521870012187(17)270831(10)OT2603B"]
+        },
+        {
+          "texts": [
+            "KEEP COLD, 2 TO 8 °C",
+            "Scree Blue",
+            "Brackengill Dairy, cut and packed by hand",
+            "Pieces",
+            "10 x 150 g",
+            "Net weight",
+            "1.50 kg",
+            "Lot",
+            "SB2641",
+            "Best before",
+            "2027-05-14",
+            "Ingredients: pasteurised ewe's milk, salt, vegetable rennet, cultures, Penicillium roqueforti. Fat in dry matter 52%. Contains milk.",
+            "Stack at most 6 cases. Open with the blade turned away."
+          ],
+          "barcodes": ["itf 19521870023077", "code128 (01)19521870023077(17)270514(10)SB2641"]
+        },
+        {
+          "texts": [
+            "KEEP COLD, 2 TO 8 °C",
+            "Ash Goat",
+            "Brackengill Dairy, cut and packed by hand",
+            "Pieces",
+            "8 x 180 g",
+            "Net weight",
+            "1.44 kg",
+            "Lot",
+            "AG2702",
+            "Best before",
+            "2027-04-09",
+            "Ingredients: pasteurised goat's milk, salt, vegetable rennet, cultures, vegetable ash. Fat in dry matter 45%. Contains milk.",
+            "Stack at most 6 cases. Open with the blade turned away."
+          ],
+          "barcodes": ["itf 19521870034103", "code128 (01)19521870034103(17)270409(10)AG2702"]
+        },
+        {
+          "texts": [
+            "KEEP COLD, 2 TO 8 °C",
+            "Fellside Smoked",
+            "Brackengill Dairy, cut and packed by hand",
+            "Pieces",
+            "12 x 200 g",
+            "Net weight",
+            "2.40 kg",
+            "Lot",
+            "FS2650C",
+            "Best before",
+            "2027-07-02",
+            "Ingredients: pasteurised cow's milk, salt, vegetable rennet, cultures, beech smoke. Fat in dry matter 48%. Contains milk.",
+            "Stack at most 6 cases. Open with the blade turned away."
+          ],
+          "barcodes": ["itf 19521870045239", "code128 (01)19521870045239(17)270702(10)FS2650C"]
+        },
+        {
+          "texts": [
+            "From",
+            "Brackengill Dairy, Mill Brow 1, Brackengill",
+            "To",
+            "Fenwright Foods, Depot North",
+            "Lock Street 9, Ebberton",
+            "Order",
+            "PO-88213",
+            "Delivery",
+            "2 March 2027",
+            "Pallet",
+            "1",
+            "Cheese",
+            "Pieces",
+            "Cases",
+            "Old Tarn",
+            "12 x 250 g",
+            "48",
+            "Scree Blue",
+            "10 x 150 g",
+            "32",
+            "Ash Goat",
+            "8 x 180 g",
+            "16",
+            "Cases in total",
+            "96",
+            "Gross weight",
+            "341.3 kg",
+            "SSCC",
+            "Chilled goods. Do not leave outside the cold store."
+          ],
+          "barcodes": ["code128 (00)395218700000771200"]
+        },
+        {
+          "texts": [
+            "From",
+            "Brackengill Dairy, Mill Brow 1, Brackengill",
+            "To",
+            "Marl & Sorrel Delicatessen",
+            "Cooper's Yard 3, Winsley",
+            "Order",
+            "PO-88240",
+            "Delivery",
+            "3 March 2027",
+            "Pallet",
+            "2",
+            "Cheese",
+            "Pieces",
+            "Cases",
+            "Old Tarn",
+            "6 x 500 g",
+            "40",
+            "Fellside Smoked",
+            "12 x 200 g",
+            "18",
+            "Ash Goat",
+            "8 x 180 g",
+            "12",
+            "Cases in total",
+            "70",
+            "Gross weight",
+            "263.8 kg",
+            "SSCC",
+            "Chilled goods. Do not leave outside the cold store."
+          ],
+          "barcodes": ["code128 (00)395218700000771378"]
+        }
+      ],
+      "solution": "^XA^CI28^PW812^LL1218^LH0,0\n^FO30,30^A0N,36,36^FDBrackengill Dairy^FS\n^FO500,34^A0N,30,30^FB282,1,0,R,0^FDWheel in ripening^FS\n^FO30,78^GB752,4,3^FS\n^FO30,104^A0N,96,96^FDOld Tarn^FS\n^FO30,208^A0N,40,40^FDRaw cow's milk^FS\n^FO30,276^GB755,323,3^FS\n^FO300,276^GB3,323,3^FS\n^FO30,356^GB755,3,3^FS\n^FO30,436^GB755,3,3^FS\n^FO30,516^GB755,3,3^FS\n^FO46,302^A0N,34,34^FDMade on^FS\n^FO46,382^A0N,34,34^FDReady on^FS\n^FO46,462^A0N,34,34^FDWeight^FS\n^FO46,542^A0N,34,34^FDPlace^FS\n^FO318,296^A0N,46,46^FD12 January 2027^FS\n^FO318,376^A0N,46,46^FD12 January 2028^FS\n^FO318,456^A0N,46,46^FD34.6 kg^FS\n^FO318,536^A0N,46,46^FDCellar 1, shelf 08^FS\n^FO30,630^A0N,32,32^FB752,6,6,L,0^FDTurn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.^FS\n^FO30,870^A0N,34,34^FDWheel number^FS\n^FO90,920^BY3^BCN,190,Y,N,N^FDW-27-0311^FS\n^FO30,1168^A0N,26,26^FDDo not put this label on the rind. Pin it to the shelf.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO30,30^A0N,36,36^FDBrackengill Dairy^FS\n^FO500,34^A0N,30,30^FB282,1,0,R,0^FDWheel in ripening^FS\n^FO30,78^GB752,4,3^FS\n^FO30,104^A0N,96,96^FDOld Tarn^FS\n^FO30,208^A0N,40,40^FDRaw cow's milk^FS\n^FO30,276^GB755,323,3^FS\n^FO300,276^GB3,323,3^FS\n^FO30,356^GB755,3,3^FS\n^FO30,436^GB755,3,3^FS\n^FO30,516^GB755,3,3^FS\n^FO46,302^A0N,34,34^FDMade on^FS\n^FO46,382^A0N,34,34^FDReady on^FS\n^FO46,462^A0N,34,34^FDWeight^FS\n^FO46,542^A0N,34,34^FDPlace^FS\n^FO318,296^A0N,46,46^FD12 January 2027^FS\n^FO318,376^A0N,46,46^FD12 January 2028^FS\n^FO318,456^A0N,46,46^FD35.1 kg^FS\n^FO318,536^A0N,46,46^FDCellar 1, shelf 08^FS\n^FO30,630^A0N,32,32^FB752,6,6,L,0^FDTurn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.^FS\n^FO30,870^A0N,34,34^FDWheel number^FS\n^FO90,920^BY3^BCN,190,Y,N,N^FDW-27-0312^FS\n^FO30,1168^A0N,26,26^FDDo not put this label on the rind. Pin it to the shelf.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO30,30^A0N,36,36^FDBrackengill Dairy^FS\n^FO500,34^A0N,30,30^FB282,1,0,R,0^FDWheel in ripening^FS\n^FO30,78^GB752,4,3^FS\n^FO30,104^A0N,96,96^FDScree Blue^FS\n^FO30,208^A0N,40,40^FDPasteurised ewe's milk^FS\n^FO30,276^GB755,323,3^FS\n^FO300,276^GB3,323,3^FS\n^FO30,356^GB755,3,3^FS\n^FO30,436^GB755,3,3^FS\n^FO30,516^GB755,3,3^FS\n^FO46,302^A0N,34,34^FDMade on^FS\n^FO46,382^A0N,34,34^FDReady on^FS\n^FO46,462^A0N,34,34^FDWeight^FS\n^FO46,542^A0N,34,34^FDPlace^FS\n^FO318,296^A0N,46,46^FD19 January 2027^FS\n^FO318,376^A0N,46,46^FD20 April 2027^FS\n^FO318,456^A0N,46,46^FD6.2 kg^FS\n^FO318,536^A0N,46,46^FDCellar 3, shelf 21^FS\n^FO30,630^A0N,32,32^FB752,6,6,L,0^FDTurn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.^FS\n^FO30,870^A0N,34,34^FDWheel number^FS\n^FO90,920^BY3^BCN,190,Y,N,N^FDW-27-0340^FS\n^FO30,1168^A0N,26,26^FDDo not put this label on the rind. Pin it to the shelf.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO30,30^A0N,36,36^FDBrackengill Dairy^FS\n^FO500,34^A0N,30,30^FB282,1,0,R,0^FDWheel in ripening^FS\n^FO30,78^GB752,4,3^FS\n^FO30,104^A0N,96,96^FDScree Blue^FS\n^FO30,208^A0N,40,40^FDPasteurised ewe's milk^FS\n^FO30,276^GB755,323,3^FS\n^FO300,276^GB3,323,3^FS\n^FO30,356^GB755,3,3^FS\n^FO30,436^GB755,3,3^FS\n^FO30,516^GB755,3,3^FS\n^FO46,302^A0N,34,34^FDMade on^FS\n^FO46,382^A0N,34,34^FDReady on^FS\n^FO46,462^A0N,34,34^FDWeight^FS\n^FO46,542^A0N,34,34^FDPlace^FS\n^FO318,296^A0N,46,46^FD19 January 2027^FS\n^FO318,376^A0N,46,46^FD20 April 2027^FS\n^FO318,456^A0N,46,46^FD6.4 kg^FS\n^FO318,536^A0N,46,46^FDCellar 3, shelf 21^FS\n^FO30,630^A0N,32,32^FB752,6,6,L,0^FDTurn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.^FS\n^FO30,870^A0N,34,34^FDWheel number^FS\n^FO90,920^BY3^BCN,190,Y,N,N^FDW-27-0341^FS\n^FO30,1168^A0N,26,26^FDDo not put this label on the rind. Pin it to the shelf.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO30,30^A0N,36,36^FDBrackengill Dairy^FS\n^FO500,34^A0N,30,30^FB282,1,0,R,0^FDWheel in ripening^FS\n^FO30,78^GB752,4,3^FS\n^FO30,104^A0N,96,96^FDAsh Goat^FS\n^FO30,208^A0N,40,40^FDPasteurised goat's milk^FS\n^FO30,276^GB755,323,3^FS\n^FO300,276^GB3,323,3^FS\n^FO30,356^GB755,3,3^FS\n^FO30,436^GB755,3,3^FS\n^FO30,516^GB755,3,3^FS\n^FO46,302^A0N,34,34^FDMade on^FS\n^FO46,382^A0N,34,34^FDReady on^FS\n^FO46,462^A0N,34,34^FDWeight^FS\n^FO46,542^A0N,34,34^FDPlace^FS\n^FO318,296^A0N,46,46^FD21 January 2027^FS\n^FO318,376^A0N,46,46^FD4 March 2027^FS\n^FO318,456^A0N,46,46^FD2.8 kg^FS\n^FO318,536^A0N,46,46^FDCellar 2, shelf 02^FS\n^FO30,630^A0N,32,32^FB752,6,6,L,0^FDTurn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.^FS\n^FO30,870^A0N,34,34^FDWheel number^FS\n^FO90,920^BY3^BCN,190,Y,N,N^FDW-27-0355^FS\n^FO30,1168^A0N,26,26^FDDo not put this label on the rind. Pin it to the shelf.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO30,30^A0N,36,36^FDBrackengill Dairy^FS\n^FO500,34^A0N,30,30^FB282,1,0,R,0^FDWheel in ripening^FS\n^FO30,78^GB752,4,3^FS\n^FO30,104^A0N,96,96^FDFellside Smoked^FS\n^FO30,208^A0N,40,40^FDPasteurised cow's milk^FS\n^FO30,276^GB755,323,3^FS\n^FO300,276^GB3,323,3^FS\n^FO30,356^GB755,3,3^FS\n^FO30,436^GB755,3,3^FS\n^FO30,516^GB755,3,3^FS\n^FO46,302^A0N,34,34^FDMade on^FS\n^FO46,382^A0N,34,34^FDReady on^FS\n^FO46,462^A0N,34,34^FDWeight^FS\n^FO46,542^A0N,34,34^FDPlace^FS\n^FO318,296^A0N,46,46^FD25 January 2027^FS\n^FO318,376^A0N,46,46^FD25 May 2027^FS\n^FO318,456^A0N,46,46^FD11.9 kg^FS\n^FO318,536^A0N,46,46^FDCellar 2, shelf 17^FS\n^FO30,630^A0N,32,32^FB752,6,6,L,0^FDTurn the wheel twice a week and brush the rind once a week. Wipe the shelf with brine before you put the wheel back. Mould of a pink or orange colour on the rind must be reported to the cellar master.^FS\n^FO30,870^A0N,34,34^FDWheel number^FS\n^FO90,920^BY3^BCN,190,Y,N,N^FDW-27-0362^FS\n^FO30,1168^A0N,26,26^FDDo not put this label on the rind. Pin it to the shelf.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO0,0^GB812,104,104^FS\n^FO30,30^A0N,54,54^FB752,1,0,C,0^FR^FDKEEP COLD, 2 TO 8 °C^FS\n^FO30,128^A0N,84,84^FDOld Tarn^FS\n^FO30,220^A0N,38,38^FDBrackengill Dairy, cut and packed by hand^FS\n^FO30,284^GB755,235,3^FS\n^FO406,284^GB3,235,3^FS\n^FO30,400^GB755,3,3^FS\n^FO46,296^A0N,30,30^FDPieces^FS\n^FO46,334^A0N,54,54^FD12 x 250 g^FS\n^FO422,296^A0N,30,30^FDNet weight^FS\n^FO422,334^A0N,54,54^FD3.00 kg^FS\n^FO46,412^A0N,30,30^FDLot^FS\n^FO46,450^A0N,54,54^FDOT2603A^FS\n^FO422,412^A0N,30,30^FDBest before^FS\n^FO422,450^A0N,54,54^FD2027-08-31^FS\n^FO30,540^A0N,30,30^FB752,4,6,L,0^FDIngredients: raw cow's milk, salt, animal rennet, cultures. Fat in dry matter 50%. Contains milk.^FS\n^FO106,710^BY4^B2N,150,Y,N,N^FD19521870012019^FS\n^FO90,920^BY2^BCN,170,Y,N,N,D^FD(01)19521870012019(17)270831(10)OT2603A^FS\n^FO30,1150^A0N,26,26^FB752,1,0,L,0^FDStack at most 6 cases. Open with the blade turned away.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO0,0^GB812,104,104^FS\n^FO30,30^A0N,54,54^FB752,1,0,C,0^FR^FDKEEP COLD, 2 TO 8 °C^FS\n^FO30,128^A0N,84,84^FDOld Tarn^FS\n^FO30,220^A0N,38,38^FDBrackengill Dairy, cut and packed by hand^FS\n^FO30,284^GB755,235,3^FS\n^FO406,284^GB3,235,3^FS\n^FO30,400^GB755,3,3^FS\n^FO46,296^A0N,30,30^FDPieces^FS\n^FO46,334^A0N,54,54^FD6 x 500 g^FS\n^FO422,296^A0N,30,30^FDNet weight^FS\n^FO422,334^A0N,54,54^FD3.00 kg^FS\n^FO46,412^A0N,30,30^FDLot^FS\n^FO46,450^A0N,54,54^FDOT2603B^FS\n^FO422,412^A0N,30,30^FDBest before^FS\n^FO422,450^A0N,54,54^FD2027-08-31^FS\n^FO30,540^A0N,30,30^FB752,4,6,L,0^FDIngredients: raw cow's milk, salt, animal rennet, cultures. Fat in dry matter 50%. Contains milk.^FS\n^FO106,710^BY4^B2N,150,Y,N,N^FD19521870012187^FS\n^FO90,920^BY2^BCN,170,Y,N,N,D^FD(01)19521870012187(17)270831(10)OT2603B^FS\n^FO30,1150^A0N,26,26^FB752,1,0,L,0^FDStack at most 6 cases. Open with the blade turned away.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO0,0^GB812,104,104^FS\n^FO30,30^A0N,54,54^FB752,1,0,C,0^FR^FDKEEP COLD, 2 TO 8 °C^FS\n^FO30,128^A0N,84,84^FDScree Blue^FS\n^FO30,220^A0N,38,38^FDBrackengill Dairy, cut and packed by hand^FS\n^FO30,284^GB755,235,3^FS\n^FO406,284^GB3,235,3^FS\n^FO30,400^GB755,3,3^FS\n^FO46,296^A0N,30,30^FDPieces^FS\n^FO46,334^A0N,54,54^FD10 x 150 g^FS\n^FO422,296^A0N,30,30^FDNet weight^FS\n^FO422,334^A0N,54,54^FD1.50 kg^FS\n^FO46,412^A0N,30,30^FDLot^FS\n^FO46,450^A0N,54,54^FDSB2641^FS\n^FO422,412^A0N,30,30^FDBest before^FS\n^FO422,450^A0N,54,54^FD2027-05-14^FS\n^FO30,540^A0N,30,30^FB752,4,6,L,0^FDIngredients: pasteurised ewe's milk, salt, vegetable rennet, cultures, Penicillium roqueforti. Fat in dry matter 52%. Contains milk.^FS\n^FO106,710^BY4^B2N,150,Y,N,N^FD19521870023077^FS\n^FO90,920^BY2^BCN,170,Y,N,N,D^FD(01)19521870023077(17)270514(10)SB2641^FS\n^FO30,1150^A0N,26,26^FB752,1,0,L,0^FDStack at most 6 cases. Open with the blade turned away.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO0,0^GB812,104,104^FS\n^FO30,30^A0N,54,54^FB752,1,0,C,0^FR^FDKEEP COLD, 2 TO 8 °C^FS\n^FO30,128^A0N,84,84^FDAsh Goat^FS\n^FO30,220^A0N,38,38^FDBrackengill Dairy, cut and packed by hand^FS\n^FO30,284^GB755,235,3^FS\n^FO406,284^GB3,235,3^FS\n^FO30,400^GB755,3,3^FS\n^FO46,296^A0N,30,30^FDPieces^FS\n^FO46,334^A0N,54,54^FD8 x 180 g^FS\n^FO422,296^A0N,30,30^FDNet weight^FS\n^FO422,334^A0N,54,54^FD1.44 kg^FS\n^FO46,412^A0N,30,30^FDLot^FS\n^FO46,450^A0N,54,54^FDAG2702^FS\n^FO422,412^A0N,30,30^FDBest before^FS\n^FO422,450^A0N,54,54^FD2027-04-09^FS\n^FO30,540^A0N,30,30^FB752,4,6,L,0^FDIngredients: pasteurised goat's milk, salt, vegetable rennet, cultures, vegetable ash. Fat in dry matter 45%. Contains milk.^FS\n^FO106,710^BY4^B2N,150,Y,N,N^FD19521870034103^FS\n^FO90,920^BY2^BCN,170,Y,N,N,D^FD(01)19521870034103(17)270409(10)AG2702^FS\n^FO30,1150^A0N,26,26^FB752,1,0,L,0^FDStack at most 6 cases. Open with the blade turned away.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO0,0^GB812,104,104^FS\n^FO30,30^A0N,54,54^FB752,1,0,C,0^FR^FDKEEP COLD, 2 TO 8 °C^FS\n^FO30,128^A0N,84,84^FDFellside Smoked^FS\n^FO30,220^A0N,38,38^FDBrackengill Dairy, cut and packed by hand^FS\n^FO30,284^GB755,235,3^FS\n^FO406,284^GB3,235,3^FS\n^FO30,400^GB755,3,3^FS\n^FO46,296^A0N,30,30^FDPieces^FS\n^FO46,334^A0N,54,54^FD12 x 200 g^FS\n^FO422,296^A0N,30,30^FDNet weight^FS\n^FO422,334^A0N,54,54^FD2.40 kg^FS\n^FO46,412^A0N,30,30^FDLot^FS\n^FO46,450^A0N,54,54^FDFS2650C^FS\n^FO422,412^A0N,30,30^FDBest before^FS\n^FO422,450^A0N,54,54^FD2027-07-02^FS\n^FO30,540^A0N,30,30^FB752,4,6,L,0^FDIngredients: pasteurised cow's milk, salt, vegetable rennet, cultures, beech smoke. Fat in dry matter 48%. Contains milk.^FS\n^FO106,710^BY4^B2N,150,Y,N,N^FD19521870045239^FS\n^FO90,920^BY2^BCN,170,Y,N,N,D^FD(01)19521870045239(17)270702(10)FS2650C^FS\n^FO30,1150^A0N,26,26^FB752,1,0,L,0^FDStack at most 6 cases. Open with the blade turned away.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO30,26^A0N,30,30^FDFrom^FS\n^FO130,26^A0N,30,30^FDBrackengill Dairy, Mill Brow 1, Brackengill^FS\n^FO30,70^GB752,4,3^FS\n^FO30,88^A0N,30,30^FDTo^FS\n^FO30,126^A0N,50,50^FDFenwright Foods, Depot North^FS\n^FO30,186^A0N,40,40^FDLock Street 9, Ebberton^FS\n^FO30,244^GB752,4,3^FS\n^FO30,262^A0N,30,30^FDOrder^FS\n^FO30,298^A0N,46,46^FDPO-88213^FS\n^FO320,262^A0N,30,30^FDDelivery^FS\n^FO320,298^A0N,46,46^FD2 March 2027^FS\n^FO662,262^A0N,30,30^FDPallet^FS\n^FO662,298^A0N,46,46^FD1^FS\n^FO30,366^GB755,227,3^FS\n^FO370,366^GB3,227,3^FS\n^FO602,366^GB3,227,3^FS\n^FO30,422^GB755,3,3^FS\n^FO30,478^GB755,3,3^FS\n^FO30,534^GB755,3,3^FS\n^FO44,380^A0N,34,34^FDCheese^FS\n^FO384,380^A0N,34,34^FDPieces^FS\n^FO616,380^A0N,34,34^FDCases^FS\n^FO44,436^A0N,34,34^FDOld Tarn^FS\n^FO384,436^A0N,34,34^FD12 x 250 g^FS\n^FO616,436^A0N,34,34^FD48^FS\n^FO44,492^A0N,34,34^FDScree Blue^FS\n^FO384,492^A0N,34,34^FD10 x 150 g^FS\n^FO616,492^A0N,34,34^FD32^FS\n^FO44,548^A0N,34,34^FDAsh Goat^FS\n^FO384,548^A0N,34,34^FD8 x 180 g^FS\n^FO616,548^A0N,34,34^FD16^FS\n^FO30,614^A0N,30,30^FDCases in total^FS\n^FO30,650^A0N,80,80^FD96^FS\n^FO400,614^A0N,30,30^FDGross weight^FS\n^FO400,650^A0N,80,80^FD341.3 kg^FS\n^FO30,746^GB752,4,3^FS\n^FO30,764^A0N,30,30^FDSSCC^FS\n^FO172,810^BY3^BCN,300,Y,N,N,D^FD(00)395218700000771200^FS\n^FO30,1162^A0N,30,30^FB752,1,0,C,0^FDChilled goods. Do not leave outside the cold store.^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO30,26^A0N,30,30^FDFrom^FS\n^FO130,26^A0N,30,30^FDBrackengill Dairy, Mill Brow 1, Brackengill^FS\n^FO30,70^GB752,4,3^FS\n^FO30,88^A0N,30,30^FDTo^FS\n^FO30,126^A0N,50,50^FDMarl & Sorrel Delicatessen^FS\n^FO30,186^A0N,40,40^FDCooper's Yard 3, Winsley^FS\n^FO30,244^GB752,4,3^FS\n^FO30,262^A0N,30,30^FDOrder^FS\n^FO30,298^A0N,46,46^FDPO-88240^FS\n^FO320,262^A0N,30,30^FDDelivery^FS\n^FO320,298^A0N,46,46^FD3 March 2027^FS\n^FO662,262^A0N,30,30^FDPallet^FS\n^FO662,298^A0N,46,46^FD2^FS\n^FO30,366^GB755,227,3^FS\n^FO370,366^GB3,227,3^FS\n^FO602,366^GB3,227,3^FS\n^FO30,422^GB755,3,3^FS\n^FO30,478^GB755,3,3^FS\n^FO30,534^GB755,3,3^FS\n^FO44,380^A0N,34,34^FDCheese^FS\n^FO384,380^A0N,34,34^FDPieces^FS\n^FO616,380^A0N,34,34^FDCases^FS\n^FO44,436^A0N,34,34^FDOld Tarn^FS\n^FO384,436^A0N,34,34^FD6 x 500 g^FS\n^FO616,436^A0N,34,34^FD40^FS\n^FO44,492^A0N,34,34^FDFellside Smoked^FS\n^FO384,492^A0N,34,34^FD12 x 200 g^FS\n^FO616,492^A0N,34,34^FD18^FS\n^FO44,548^A0N,34,34^FDAsh Goat^FS\n^FO384,548^A0N,34,34^FD8 x 180 g^FS\n^FO616,548^A0N,34,34^FD12^FS\n^FO30,614^A0N,30,30^FDCases in total^FS\n^FO30,650^A0N,80,80^FD70^FS\n^FO400,614^A0N,30,30^FDGross weight^FS\n^FO400,650^A0N,80,80^FD263.8 kg^FS\n^FO30,746^GB752,4,3^FS\n^FO30,764^A0N,30,30^FDSSCC^FS\n^FO172,810^BY3^BCN,300,Y,N,N,D^FD(00)395218700000771378^FS\n^FO30,1162^A0N,30,30^FB752,1,0,C,0^FDChilled goods. Do not leave outside the cold store.^FS\n^XZ"
+    }
+  ]
+}
