@@ -56,7 +56,7 @@ function sumUsage(answers) {
 }
 
 /**
- * Resolves to { end, seconds, tokens, answer, requests, calls, apiPrice, modelUsage, claudeCode }, see README.md. A run that fails
+ * Resolves to { end, seconds, tokens, answer, requests, calls, inputs, apiPrice, modelUsage, claudeCode }, see README.md. A run that fails
  * because of the agent is recorded. Everything else is a SetupError.
  *
  * claude is the command of Claude Code as a list. The label is in a new folder, which is removed at the end.
@@ -67,6 +67,7 @@ export async function runAgent({ claude = ['claude'], model, effort, prompt, fil
   writeFileSync(target, label);
   const answers = new Map(); // the usage of each answer by its ID, because one answer can come in several events
   const calls = [];
+  const inputs = []; // what the agent passed to each of the calls, to see what has cost its tokens
   let session;
   let result;
   let errors = '';
@@ -94,7 +95,11 @@ export async function runAgent({ claude = ['claude'], model, effort, prompt, fil
           checkSession(event, server);
         } else if (event.type === 'assistant') {
           answers.set(event.message.id, event.message.usage ?? {});
-          for (const { type, name } of event.message.content) if (type === 'tool_use') calls.push(name);
+          for (const { type, name, input } of event.message.content) {
+            if (type !== 'tool_use') continue;
+            calls.push(name);
+            inputs.push(input);
+          }
         } else if (event.type === 'rate_limit_event' && event.rate_limit_info?.isUsingOverage) {
           throw new SetupError('The limit of the plan is reached, and more would cost extra');
         } else if (event.type === 'result') result = event;
@@ -121,6 +126,7 @@ export async function runAgent({ claude = ['claude'], model, effort, prompt, fil
       answer: existsSync(target) ? readFileSync(target, 'utf8') : null,
       requests: answers.size,
       calls,
+      inputs,
       apiPrice: result?.total_cost_usd ?? null,
       modelUsage: result?.modelUsage ?? null,
       claudeCode: session.claude_code_version,

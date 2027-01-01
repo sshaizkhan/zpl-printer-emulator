@@ -10,3 +10,4 @@ target/
 **/bin/Release/
 obj/
 benchmark/new-tasks.json
+benchmark/trial-5-tasks.json

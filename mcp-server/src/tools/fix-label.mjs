@@ -50,7 +50,7 @@ export const fixLabel = {
   name: 'fix_label',
   title: 'Check and correct a label',
   description:
-    'Checks a ZPL label file, corrects what it can, and returns the label as it is now, so do not read the file. It finds wrong commands, anything cut off, hidden or printed over, and unreadable barcodes, but not what was meant. So look for other mistakes in the label, and correct those and what is left with edits, which are checked too.',
+    'Use this instead of Read for a ZPL label: it returns the whole file as zpl, after checking it and correcting wrong commands, unreadable barcodes, and anything cut off, hidden or printed over. It does not know what was meant, so look for other mistakes too. Correct them, and what is left, with edits, which are checked and saved.',
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
   input: z
@@ -66,7 +66,7 @@ export const fixLabel = {
         .refine((text) => PAPER.test(text.trim()), 'must be like 4x6in 203dpi')
         .default('4x6in 203dpi'),
       save: z.boolean().default(true),
-      image: z.boolean().default(false),
+      image: z.boolean().default(false).describe('Many tokens'),
     })
     .refine(({ file, zpl }) => (file === undefined) !== (zpl === undefined), 'Give either file or zpl'),
   output: z.strictObject({

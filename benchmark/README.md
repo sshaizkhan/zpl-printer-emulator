@@ -2,11 +2,36 @@
 
 Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**On labels that were new to it, the server met the target for only 5 of 10 tasks**, and two labels were solved only without it. On the labels for which it was made, it met the target for 9 of 10. It was changed after that, and this is not measured yet. The comparison uses up a part of a Claude subscription, so a person starts it.
+**The server makes the agent faster on new labels, but does not save tokens there.** In the last trial, with ten labels that were new to it, both sides solved everything. The agent with the server needed 17% less time and 32% more tokens, so it missed the target for all 10 tasks. It saves both only where the tool corrects the mistake by itself, as on the labels for which it was made. The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trials
 
 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+
+**Fifth trial**, with the ten tasks of [`trial-5-tasks.json`](trial-5-tasks.json), again new labels by an agent that knew nothing about the server, and three runs for each task and side. All 60 runs were solved:
+
+| Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|
+| `cell-bank-vial-box` | 8.3 / 7.2 | 15,560 / 21,981 | missed |
+| `paint-roller-outer-carton` | 11.0 / 9.7 | 15,723 / 19,020 | missed |
+| `mill-pallet-logistics` | 9.9 / 8.3 | 15,596 / 21,659 | missed |
+| `ceramics-handling-tag` | 11.0 / 10.7 | 19,070 / 25,591 | missed |
+| `deli-noodle-tray` | 7.9 / 7.2 | 15,606 / 20,950 | missed |
+| `server-room-asset` | 11.4 / 6.5 | 15,635 / 19,866 | missed |
+| `spare-parts-parcel` | 9.6 / 13.0 | 15,599 / 22,863 | missed, also slower |
+| `bulk-bin-sign` | 9.1 / 6.3 | 9,563 / 11,328 | missed |
+| `garden-centre-rack` | 11.3 / 6.6 | 10,073 / 12,190 | missed |
+| `pharmacy-tote-slip` | 10.5 / 7.6 | 9,992 / 12,433 | missed |
+| Total | 100.1 / 83.2 | 142,417 / 187,881 | 0 of 10 |
+
+Seconds and tokens are medians, and the total is their sum.
+
+- **The tool corrected one of the seven mistakes by itself**, the missing `^CI28`. The agent corrected the others, and for that it needed as many requests as without the server, 81 on both sides. Each was larger.
+- **Three mistakes are unknown to the check**: a second check digit, a GS1 barcode without its mode, and an image with the wrong row length. The agent found them because the tool now returns the label.
+- **In 18 of 30 runs, the agent also read the file**, which the tool had returned already.
+- **For a right label, more than 1,000 tokens are not explained** by the definition of the tool, the label and the thinking. The agent may have asked for the image, which the benchmark did not record then.
+
+After this trial, the description tells the agent to use the tool instead of reading the file, and that the image costs many tokens. The benchmark now records what the agent passes to each tool. **No trial has measured this yet.**
 
 **Fourth trial**, with the ten tasks of [`new-tasks.json`](new-tasks.json), and three runs for each task and side. The labels were written by an agent that knew nothing about the server, and were not changed after that:
 
@@ -26,8 +51,8 @@ Does an agent correct a label faster and with fewer tokens when it has the MCP s
 
 Seconds and tokens are medians, and the total is their sum. It flatters the server, because its wrong answers were fast.
 
-- **It made the agent miss two mistakes.** The tool said that the label passes all checks, so the agent did not look at it. It now returns the label, and finds both mistakes.
-- **Where it could not correct the label, it cost more than it saved**, because the agent then read and changed the file itself. Now it takes the edits of the agent, and corrects two of these three.
+- **It made the agent miss two mistakes.** The tool said that the label passes all checks, so the agent did not look at it. After this trial, it returned the label, and found both mistakes.
+- **Where it could not correct the label, it cost more than it saved**, because the agent then read and changed the file itself. After this trial, it took the edits of the agent, and corrected two of these three.
 
 **Third trial**, the ten tasks of `tasks.json` with one run for each side, so a difference in time can be chance, and with `fix_label` as the only tool. Each label was solved by both sides:
 
@@ -113,7 +138,7 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 
 ## Tasks
 
-`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, which has the same prompt. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
+`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
 
 | Task | What is wrong |
 |---|---|
@@ -160,7 +185,7 @@ A file with runs has these:
 | `limitSeconds` | The time limit of each run |
 | `runs` | All runs in the order in which they ran, which should mix tasks and sides |
 
-Other keys, such as the settings of the model, are copied to the JSON report. Each run has these, and `run.mjs` adds the number of `requests`, the `calls` of tools, the `modelUsage` and version of Claude Code, and `apiPrice`, which is what Claude Code estimates that the API would cost in dollars:
+Other keys, such as the settings of the model, are copied to the JSON report. Each run has these, and `run.mjs` adds the number of `requests`, the `calls` of tools and their `inputs`, the `modelUsage` and version of Claude Code, and `apiPrice`, which is what Claude Code estimates that the API would cost in dollars:
 
 | Key | Meaning |
 |---|---|

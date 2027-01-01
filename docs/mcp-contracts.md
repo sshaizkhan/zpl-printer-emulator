@@ -87,7 +87,7 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 | `edits` | list of `{ old, new }` | | What the agent itself wants to change, before the check. Each `old` must be in the label once. They are saved also if mistakes are left |
 | `paper` | text | `4x6in 203dpi` | Width x height in `in`, `cm` or `mm`, and 152, 203, 300 or 600 dpi |
 | `save` | `true`, `false` | `true` | Whether to save the corrected file. With `false`, the new ZPL is in the result |
-| `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections |
+| `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections. It costs the agent many tokens |
 
 ```json
 {

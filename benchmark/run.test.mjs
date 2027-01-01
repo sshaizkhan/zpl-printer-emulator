@@ -28,7 +28,7 @@ const usage = {
   output_tokens: 50,
 };
 const answer = (id, ...content) => ({ type: 'assistant', message: { id, content, usage } });
-const use = (name) => ({ type: 'tool_use', name });
+const use = (name, input) => ({ type: 'tool_use', name, input });
 const result = {
   type: 'result',
   is_error: false,
@@ -50,7 +50,13 @@ const options = { claude: CLAUDE, model: MODEL, effort: 'medium', limitSeconds: 
 const start = (changes) => runAgent({ ...options, prompt, file, label: broken.label, ...changes });
 
 test('a run has the tokens and time of Claude Code, and the file at the end', async () => {
-  const events = ['init', answer('1', use('Read')), answer('1', use('Edit')), answer('2'), result];
+  const events = [
+    'init',
+    answer('1', use('Read', { file_path: 'a' })),
+    answer('1', use('Edit', { old_string: 'b' })),
+    answer('2'),
+    result,
+  ];
   const { value, sessions } = await withScript({ events, file: '^XA^XZ' }, start);
   assert.deepEqual(value, {
     end: 'answered',
@@ -59,6 +65,7 @@ test('a run has the tokens and time of Claude Code, and the file at the end', as
     answer: '^XA^XZ',
     requests: 2,
     calls: ['Read', 'Edit'],
+    inputs: [{ file_path: 'a' }, { old_string: 'b' }],
     apiPrice: 0.25,
     modelUsage: { a: {} },
     claudeCode: '0.0.0',
