@@ -60,6 +60,10 @@ For each label, three things are compared separately, because each can be right 
 
 `format` at the top is the version of this layout. It increases when other programs that read the file must change. The cases themselves have the version of the emulator, so use the tag of a release to get the same ones again.
 
+## Labels for the MCP tools
+
+[`tools.json`](tools.json) has labels with what the check finds, where it finds it, and what is read from the image. `core/test/offline.test.js` runs them. See [the contracts of the tools](../docs/mcp-contracts.md).
+
 ## Add or change a case
 
 - **Only invented data.** No names, addresses, order numbers or tracking numbers from production, also not shortened or slightly changed, and no logos or layouts of others. Use `example.com`, and the GS1 prefixes of the cases that are there. You must be allowed to publish what you add under the [licence](../LICENSE) of this project.
