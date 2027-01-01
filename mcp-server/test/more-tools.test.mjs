@@ -234,3 +234,15 @@ toolTest('a reference that could need too much memory is refused before it is un
   const { result } = await compare(forge([10, 10]));
   assert.equal(result.verdict, 'size_mismatch'); // without unpacking it
 });
+
+toolTest('texts that are printed over each other are only looked for when it is asked', async (call) => {
+  const zpl = '^XA^FO20,20^A0N,32,32^FDLOT-A^FS^FO24,24^A0N,32,32^FDLOT-B^FS^XZ';
+  const check = (args) => call('validate_label', { zpl, paper: { width: 2, height: 1 }, ...args });
+  const { result: fast, text } = await check();
+  assert.deepEqual([fast.verdict, fast.findings, fast.skipped, fast.notAsked], ['clean', [], [], ['overlaps']]);
+  assert.match(text, /overlaps: true/);
+  const { result: whole, text: told } = await check({ overlaps: true });
+  assert.deepEqual([whole.verdict, whole.findings.map(({ id }) => id)], ['warnings', ['text_overlaps']]);
+  assert.deepEqual(whole.notAsked, []);
+  assert.doesNotMatch(told, /overlaps: true/);
+});

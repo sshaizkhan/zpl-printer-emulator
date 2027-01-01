@@ -272,6 +272,21 @@ describe('limits', { ...DEADLINE, concurrency: 2 }, () => {
     /has 20001 bytes, and at most 20000/
   );
 
+  test('static text comes while a label is drawn, and has the same limits', () =>
+    withServer(
+      async (client) => {
+        let isDrawn = false;
+        const drawing = call(client, 'test_work', { ms: 1500 }).then(() => (isDrawn = true));
+        const answer = await call(client, 'test_static', {});
+        assert.deepEqual([answer.isError, answer.structuredContent, isDrawn], [undefined, { contract: 1 }, false]);
+        await assertRefused(call(client, 'test_static', { characters: 20001 - overhead }), 'limit_exceeded', /20001/);
+        await assertRefused(call(client, 'test_static', { characters: 'x' }), 'invalid_arguments', /^characters: /);
+        assert.equal(isDrawn, false);
+        await drawing;
+      },
+      { env: { ZPL_MCP_MAX_RESPONSE_BYTES: '20000' } }
+    ));
+
   test('calls at the same time', () =>
     withServer(
       async (client) => {

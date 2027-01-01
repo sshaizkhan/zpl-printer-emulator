@@ -2,9 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import core from '../index.js';
+import units from '../units.js';
 import { describeLabelSize, labelSizeDots } from '../label-size.mjs';
 
 const { VirtualPrinter, defaults } = core;
+const { MAX_INCHES, dotsToInches, inchesToDots, labelSize } = units;
 
 async function print(settings) {
   const printer = new VirtualPrinter({ ...defaults, ...settings });
@@ -33,6 +35,18 @@ test('the web app has the dots of the printer, in every unit and density', async
       ]) {
         const settings = { width, height, unit, density };
         assert.deepEqual(labelSizeDots(settings), (await print(settings)).dots, JSON.stringify(settings));
+      }
+    }
+  }
+});
+
+test('a size in dots stays the same in inches', () => {
+  for (const density of [6, 8, 12, 24]) {
+    for (const [side, inches] of Object.entries(MAX_INCHES)) {
+      for (let dots = 1; dots <= inchesToDots(inches, density); dots++) {
+        const size = { width: 1, height: 1, unit: '1', [side]: dotsToInches(dots, density) };
+        assert.ok(size[side] <= inches);
+        assert.equal(inchesToDots(labelSize(size)[side], density), dots, `${dots} dots at ${density} dots per mm`);
       }
     }
   }

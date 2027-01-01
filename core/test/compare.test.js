@@ -95,3 +95,20 @@ test('the fixtures that the HTTP API and the MCP server share have these results
     assert.equal(diff === null, !result.differentPixels, id);
   }
 });
+
+test('without a diff, the counts are the same and no image is made', (t) => {
+  const write = t.mock.method(PNG.sync, 'write');
+  for (const [other, tolerance] of [
+    [image([BLACK, BLACK]), 0],
+    [image([BLACK, BLACK]), 2],
+    [WHITE, 0],
+    [image([], 9), 0],
+  ]) {
+    const { diff, ...counts } = comparePng(other, WHITE, tolerance);
+    write.mock.resetCalls();
+    assert.deepEqual(comparePng(other, WHITE, tolerance, { withDiff: false }), { ...counts, diff: null });
+    assert.equal(write.mock.callCount(), 0);
+  }
+  assert.throws(() => comparePng(WHITE, Buffer.from('x'), 0, { withDiff: false }), /not a PNG/);
+  assert.throws(() => comparePng(WHITE, WHITE.subarray(0, 50), 0, { withDiff: false }));
+});

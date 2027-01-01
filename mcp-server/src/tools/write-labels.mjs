@@ -76,7 +76,6 @@ a | > b: cells, > is right, ^ centered, <br> a new line in a cell
     const rows = readRows(data);
     const label = file === undefined ? null : createLabel(file); // so that a wrong name is told before the work
     const { zpl, labels, findings, unchecked } = await printer.compose(layout, readPaper(paper), { least: font, rows });
-    label?.save(zpl);
     const result = {
       saved: !!label,
       labels,
@@ -85,6 +84,6 @@ a | > b: cells, > is right, ^ centered, <br> a new line in a cell
       leftCount: findings.length,
       ...(label ? {} : { zpl }),
     };
-    return { result, text: describe(result, file) };
+    return { result, text: describe(result, file), save: label && (() => label.save(zpl)) };
   },
 };

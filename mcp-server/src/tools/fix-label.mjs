@@ -8,6 +8,7 @@ import { drawLabel } from '../draw.mjs';
 import { ToolError } from '../errors.mjs';
 import { createLabel, openLabel } from '../files.mjs';
 import { shrink } from '../../../core/preview.js';
+import { dotsToInches } from '../../../core/units.js';
 import { judge } from './validate-label.mjs';
 
 const MAX_LEFT = 10; // findings in the answer. The counts have all
@@ -20,19 +21,23 @@ function guessPaper(zpl) {
   );
   const standard = readPaper('4x6in 203dpi');
   const isPlausible = [width, height].every((dots) => dots >= 100 && dots <= 8000);
-  return isPlausible ? { ...standard, width: width / 203, height: height / 203 } : standard;
+  const [inches, length] = [width, height].map((dots) => dotsToInches(dots, standard.density));
+  return isPlausible ? { ...standard, width: inches, height: length } : standard;
 }
 
-/** Changes what the agent asks for. Each text must be in the label once, so that it is clear which one is meant. */
+/** Changes what the agent asks for. Each text must fit at one place only, so that it is clear which one is meant. */
 function applyEdits(zpl, edits) {
   const ends = (text) => (zpl.includes('\r\n') ? text.replace(/\r?\n/g, '\r\n') : text);
   return edits.reduce((text, edit, i) => {
-    const count = text.split(ends(edit.old)).length - 1;
-    if (count !== 1) {
-      const message = `edits.${i}.old: it must be in the label once, and is there ${count} times. Nothing has changed`;
+    const old = ends(edit.old);
+    const at = text.indexOf(old);
+    const isTwice = at >= 0 && text.includes(old, at + 1); // the places can overlap, as those of AA in AAA
+    if (at < 0 || isTwice) {
+      const found = isTwice ? 'there more than once' : 'not there';
+      const message = `edits.${i}.old: it must be in the label once, and is ${found}. Nothing has changed`;
       throw new ToolError('invalid_arguments', message);
     }
-    return text.replace(ends(edit.old), () => ends(edit.new));
+    return text.slice(0, at) + ends(edit.new) + text.slice(at + old.length);
   }, zpl);
 }
 
@@ -57,7 +62,7 @@ export const fixLabel = {
   title: 'Check and correct a label',
   description:
     'Use this instead of Read and Write for ZPL. With file, it returns the label. With zpl too, it saves that. It corrects wrong commands, unreadable barcodes, and what is cut off or covered, so do not calculate sizes. It does not know what was meant, so look for other mistakes. Correct those and what is left with edits.',
-  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
   input: z
     .strictObject({
@@ -85,16 +90,16 @@ export const fixLabel = {
     zpl: z.string().optional(),
   }),
   async run({ file, zpl: sent, edits = [], paper: text, save, image }, { printer }) {
-    const paper = text === undefined ? guessPaper(sent ?? '') : readPaper(text);
     const isWritten = file !== undefined && sent !== undefined;
     const label = isWritten
       ? createLabel(file, sent)
       : file === undefined
         ? { zpl: sent }
         : openLabel(file, printer.limits);
-    const { zpl, changes, report } = await printer.fix(applyEdits(label.zpl, edits), paper);
+    const edited = applyEdits(label.zpl, edits);
+    const paper = text === undefined ? guessPaper(sent === undefined ? '' : edited) : readPaper(text);
+    const { zpl, changes, report } = await printer.fix(edited, paper);
     const isSaved = !!label.save && save && (isWritten || zpl !== label.zpl);
-    if (isSaved) label.save(zpl);
 
     // The agent does not know it yet, or has to save it
     const isNew = file !== undefined && !isWritten && !edits.length && zpl.length <= MAX_SHOWN;
@@ -118,6 +123,7 @@ export const fixLabel = {
       result,
       text: describe(result, { name: file ?? 'The label', isSaved }),
       png: drawn.png && shrink(drawn.png),
+      save: isSaved ? () => label.save(zpl) : undefined,
     };
   },
 };
