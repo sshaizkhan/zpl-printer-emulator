@@ -8,7 +8,7 @@ const { halve, isDoubled } = require('../low-density');
 const { PRINTS_NOTHING, completePositions, render } = require('../render');
 const { DOTS, dpi, followUnit } = require('../units');
 const { SETUP, originOfParts } = require('../tokens');
-const { scanBarcodes } = require('./scan');
+const { barcodeOf, isSupported, scanBarcodes } = require('./scan');
 const { groupFields, tokenize } = require('./tokens');
 
 const MARGIN = 200; // dots of extra paper on every side
@@ -136,8 +136,11 @@ function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
 
 /**
  * Check a label. zpl is what is left after the stored formats and graphics are filled in, and size
- * is that of the paper in dots. Resolves to [{ index, message, severity }], where index tells which field
- * of the label it is about.
+ * is that of the paper in dots. Resolves to:
+ * - problems: [{ index, id, severity, message }], where index tells which field of the label it is about
+ * - skipped: [{ index, check, reason }] for what was not checked, see SKIPPED in index.js. index is undefined for all
+ *   of the label
+ * - fieldCount: the number of its fields
  */
 async function checkLayout(given, { density, ...paperSize }) {
   // Doubled dots are checked as they are in the label, on paper that has half as many
@@ -155,10 +158,13 @@ async function checkLayout(given, { density, ...paperSize }) {
   const paper = { density, width: inches(width), height: inches(height), unit: '1' };
   const problems = [];
   const severities = new Map(); // of the last problem of each field
-  const report = (field, severity, message) => {
-    problems.push({ index: field.index, severity, message });
+  const report = (field, id, severity, message) => {
+    problems.push({ index: field.index, id, severity, message });
     severities.set(field, severity);
   };
+  const skipped = [];
+  const skip = (field, check, reason) => skipped.push({ index: field?.index, check, reason });
+  const unchecked = new Set(); // the fields for which there were too many images to draw
 
   let unit = DOTS;
   let home = [0, 0];
@@ -176,7 +182,7 @@ async function checkLayout(given, { density, ...paperSize }) {
   let visible = [];
   for (const field of fields) {
     const outside = startsOutside(field, { width, height }, shift);
-    if (outside) report(field, 'warning', outside);
+    if (outside) report(field, 'outside_label', 'warning', outside);
     else if (field.hasContent && !field.tokens.some(({ code }) => code === 'IL')) visible.push(field); // ^IL fills the label
   }
 
@@ -202,13 +208,13 @@ async function checkLayout(given, { density, ...paperSize }) {
     try {
       const png = await draw(chosen);
       const over = isTooLarge ? {} : overhang(png, { width, height });
-      return SIDES.some((side) => over[side]) && ['warning', describeOverhang(over)];
+      return SIDES.some((side) => over[side]) && ['cut_off', 'warning', describeOverhang(over)];
     } catch (err) {
       if (err.message === PRINTS_NOTHING) return null;
       const reason = err.message
         .replace(/^Render error: (?:invalid data: )?/, '')
         .replace('unreachable', 'the renderer crashed');
-      return ['error', `It cannot be printed: ${reason}`];
+      return ['not_printable', 'error', `It cannot be printed: ${reason}`];
     }
   };
   // One more line only makes a difference if there is text left for it
@@ -223,7 +229,8 @@ async function checkLayout(given, { density, ...paperSize }) {
     if (as === longer) return null;
     const lines = linesOf(chosen[0].tokens.find(({ code }) => code === 'FB'));
     const room = lines === 1 ? 'the one line' : `the ${lines} lines`;
-    return ['warning', `The text does not fit in ${room} of ^FB, so printers print the rest over the last line`];
+    const message = `The text does not fit in ${room} of ^FB, so printers print the rest over the last line`;
+    return ['text_too_long', 'warning', message];
   };
 
   // Most barcodes cannot have the characters of a placeholder. Then a digit stands for its data
@@ -231,7 +238,12 @@ async function checkLayout(given, { density, ...paperSize }) {
   const templates = visible.filter(isBarcodeTemplate);
   if (templates.length && !(await canPrint(visible))) {
     for (const field of templates) {
-      if (renders >= MAX_RENDERS || (await canPrint([field]))) continue;
+      if (renders >= MAX_RENDERS) {
+        unchecked.add(field);
+        continue;
+      }
+      if (await canPrint([field])) continue;
+      skip(field, 'layout', 'placeholder');
       for (const token of field.tokens) {
         if (hasData(token)) token.text = token.text.replace(new RegExp(PLACEHOLDER, 'g'), '0');
       }
@@ -243,6 +255,7 @@ async function checkLayout(given, { density, ...paperSize }) {
 
   // Most labels have no problem, so all fields are tried at once, and then ever smaller parts of them
   const search = async (chosen, find) => {
+    if (renders >= MAX_RENDERS) for (const field of chosen) unchecked.add(field);
     if (!chosen.length || renders >= MAX_RENDERS) return;
     const found = await find(chosen);
     if (!found) return;
@@ -259,30 +272,60 @@ async function checkLayout(given, { density, ...paperSize }) {
   // Printers leave out a PDF417 that is too small for its data, and print the rest of the label
   for (const field of visible) {
     const barcode = field.tokens.find(({ code }) => code === 'B7');
-    if (!barcode || !field.tokens.some(hasData) || renders >= MAX_RENDERS) continue;
+    if (!barcode || !field.tokens.some(hasData)) continue;
+    if (renders >= MAX_RENDERS) {
+      unchecked.add(field);
+      continue;
+    }
     try {
       await draw([field]);
     } catch (err) {
-      if (err.message === PRINTS_NOTHING) report(field, 'error', describeOmission(barcode.parameters));
+      if (err.message === PRINTS_NOTHING)
+        report(field, 'pdf417_too_much_data', 'error', describeOmission(barcode.parameters));
     }
   }
 
   const isBlock = ({ tokens }) =>
     tokens.some(({ code, parameters }) => code === 'FB' && parseFloat(parameters) > 0) &&
-    !tokens.some(({ code, text }) => /^(?:B[^Y]|TB)$/.test(code) || (code === 'FD' && PLACEHOLDER.test(text)));
+    !tokens.some(({ code }) => /^(?:B[^Y]|TB)$/.test(code));
+  const hasPlaceholder = ({ tokens }) => tokens.some(({ code, text }) => code === 'FD' && PLACEHOLDER.test(text));
   const isBroken = (field) => severities.get(field) === 'error';
-  if (!isTooLarge) {
+  const whyNotScanned = (field) => {
+    if (isTemplate(field)) return 'placeholder';
+    if (!isSupported(barcodeOf(field))) return 'unsupported';
+    if (isTooLarge) return 'too_large';
+    return severities.has(field) ? 'has_problem' : null;
+  };
+  if (isTooLarge) skip(null, 'layout', 'too_large');
+  else {
+    const blocks = visible.filter((field) => isBlock(field) && !isBroken(field));
+    for (const field of blocks.filter(hasPlaceholder)) skip(field, 'layout', 'placeholder');
     await search(
-      visible.filter((field) => isBlock(field) && !isBroken(field)),
+      blocks.filter((field) => !hasPlaceholder(field)),
       findLongText
     );
-    const canScan = (field) => field.tokens.some(hasData) && !severities.has(field) && !isTemplate(field);
+  }
+  for (const field of unchecked) skip(field, 'layout', 'too_many_images');
+  for (const field of fields) {
+    const reason = barcodeOf(field) && field.tokens.some(hasData) && whyNotScanned(field);
+    if (reason) skip(field, 'scan', reason);
+  }
+  if (!isTooLarge) {
+    const canScan = (field) => field.tokens.some(hasData) && !whyNotScanned(field);
     const drawable = visible.filter((field) => !isBroken(field));
     // What cannot be printed cannot be scanned either
     const tryDraw = (chosen) => draw(chosen).catch(() => null);
-    await scanBarcodes({ fields, visible: drawable, canScan, draw: tryDraw, dpmm: isLarge ? dpmm / 2 : dpmm, report });
+    await scanBarcodes({
+      fields,
+      visible: drawable,
+      canScan,
+      draw: tryDraw,
+      dpmm: isLarge ? dpmm / 2 : dpmm,
+      report,
+      skip: (field, reason) => skip(field, 'scan', reason),
+    });
   }
-  return { problems, fieldCount: fields.length };
+  return { problems, skipped, fieldCount: fields.length };
 }
 
 module.exports = { PLACEHOLDER, checkLayout };

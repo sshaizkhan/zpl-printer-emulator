@@ -88,7 +88,7 @@ class Media {
    * Take over what a format sets. Returns:
    * - media: what applies to this format, for settingsFor()
    * - changes: what to tell about a format that only changes settings
-   * - warnings: what to tell about a label
+   * - warnings: what to tell about a label, as [{ id, command, message }], see docs/check-findings.md
    */
   read(zpl) {
     this._checkPaper();
@@ -180,10 +180,10 @@ class Media {
       const message = unused ?? `The label length is now ${sent.dots} dots`;
       changes.push({ command: sent.command, message });
       if (unused) {
-        if (this.warned !== sent.dots) warnings.push({ command: sent.command, message });
+        if (this.warned !== sent.dots) warnings.push({ id: 'label_length_unused', command: sent.command, message });
       } else if (late && late !== media.length) {
-        const command = sent.command;
-        warnings.push({ command, message: 'It counts from the next label, because it comes after the first ^FS' });
+        const message = 'It counts from the next label, because it comes after the first ^FS';
+        warnings.push({ id: 'label_length_late', command: sent.command, message });
       }
       this.warned = unused ? sent.dots : null; // tell it once, not for every label
     }

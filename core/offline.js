@@ -47,6 +47,10 @@ function createPrinter(paper, { time, fault, waiting }) {
 /** Find mistakes, see check() of VirtualPrinter. */
 const check = async (zpl, paper, { isAlone } = {}) => new VirtualPrinter(settingsFor(paper)).check(zpl, { isAlone });
 
+/** The same with stable IDs, totals and what was not checked, see inspect() of VirtualPrinter. */
+const inspect = async (zpl, paper, { isAlone } = {}) =>
+  new VirtualPrinter(settingsFor(paper)).inspect(zpl, { isAlone });
+
 /**
  * Find the labels that ZPL prints, without printing them. Stored formats and graphics are filled in, if the same ZPL
  * stores them before. Resolves to { labels, errors }. Each label has its copies, at most 1000, and what
@@ -85,4 +89,4 @@ async function printLabel(job, paper, { copy = 1, time } = {}) {
   }
 }
 
-module.exports = { check, listLabels, printLabel };
+module.exports = { check, inspect, listLabels, printLabel };
