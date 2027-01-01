@@ -40,9 +40,12 @@ export const fixLabel = {
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
   input: z
     .strictObject({
-      file: z.string().min(1).max(4096).optional(),
+      file: z.string().optional(),
       zpl: z.string().optional().describe('Without a file'),
-      paper: z.string().regex(PAPER, 'must be like 4x6in 203dpi').default('4x6in 203dpi'),
+      paper: z
+        .string()
+        .refine((text) => PAPER.test(text.trim()), 'must be like 4x6in 203dpi')
+        .default('4x6in 203dpi'),
       save: z.boolean().default(true),
       image: z.boolean().default(false),
     })

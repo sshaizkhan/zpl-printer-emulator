@@ -15,11 +15,6 @@ import { SERVER, plan, runAll } from './run.mjs';
 const CLAUDE = [process.execPath, fileURLToPath(new URL('test/claude.mjs', import.meta.url))];
 const MODEL = 'claude-opus-5-6';
 const LIMITS = { definitions: 900, text: 1000, ms: 5000 }; // characters, and the time of one call
-// What a tool gets for a label, if that is more or something else than the ZPL
-const ARGUMENTS = {
-  get_command_reference: () => ({ names: ['^BC', '^FO'] }),
-  compare_labels: (zpl) => ({ zpl, referenceZpl: zpl }),
-};
 const broken = tasks.find(({ id }) => id === 'shipping-broken');
 const { cases } = JSON.parse(readFileSync(new URL('../fixtures/tools.json', import.meta.url), 'utf8'));
 
@@ -165,7 +160,7 @@ test('the server stays within its limits for the size of its tools and the size 
     for (const { id, zpl } of cases) {
       for (const { name } of tools) {
         const started = performance.now();
-        const { content } = await client.callTool({ name, arguments: ARGUMENTS[name]?.(zpl) ?? { zpl } });
+        const { content } = await client.callTool({ name, arguments: { zpl } });
         const ms = performance.now() - started;
         const text = content.map((part) => part.text ?? '').join('');
         assert.ok(text.length <= LIMITS.text, `${name} answers ${id} with ${text.length} characters`);

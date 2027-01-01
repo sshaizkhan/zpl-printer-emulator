@@ -2,13 +2,36 @@
 
 Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**The server has lost both trials.** Without it, `claude-opus-5-6` solved every label as well, faster and with fewer tokens. The comparison uses up a part of a Claude subscription, so a person starts it.
+**In the last trial, the server met the target for 9 of 10 tasks.** It needed 54% less time and 30% fewer tokens than `claude-opus-5-6` without it, and both solved every label. Before that, it had lost two trials on every task. The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trials
 
 One run for each task and side, so a difference in time can be chance. 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
 
-**Second trial**, all ten tasks. Each label was solved by both sides:
+**Third trial**, all ten tasks, with `fix_label` as the only tool. Each label was solved by both sides:
+
+| Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|
+| `shipping-broken` | 7.7 / 3.9 | 14,319 / 9,609 | met |
+| `wrong-command` | 6.3 / 3.6 | 13,910 / 9,609 | met |
+| `missing-format` | 6.5 / 4.0 | 14,082 / 9,667 | met |
+| `unreadable-barcode` | 7.8 / 4.2 | 14,230 / 9,646 | met |
+| `correct-label` | 7.4 / 3.8 | 9,403 / 9,555 | missed, not fewer tokens |
+| `wide-barcode` | 8.8 / 4.4 | 15,306 / 9,640 | met |
+| `qr-over-text` | 10.5 / 4.0 | 15,319 / 9,602 | met |
+| `text-block` | 10.6 / 4.6 | 15,398 / 9,691 | met |
+| `wide-text` | 10.9 / 4.7 | 15,476 / 9,670 | met |
+| `correct-full` | 13.0 / 3.9 | 10,327 / 9,559 | met |
+| Total | 89.4 / 41.1 | 137,770 / 96,248 | 9 of 10 |
+
+With the server, each run was one call and 2 requests to the model. Without it, the agent needed 3 for a label with a mistake.
+
+- **The tasks were known** when `fix_label` was written, and it corrects all of them by itself. So this tells what an agent saves if the tool can correct the mistake, and not how often it can.
+- **The tool and the grader use the same emulator**, so both miss what it does not know.
+- **A right label saves little**, because the baseline only reads it and answers.
+- After this trial, the definition of the tool became a little shorter. This is not measured.
+
+**Second trial**, all ten tasks, with six tools and without `fix_label`. Each label was solved by both sides:
 
 | Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
 |---|---|---|---|
@@ -24,9 +47,9 @@ One run for each task and side, so a difference in time can be chance. 2027-01-0
 | `correct-full` | 10.8 / 15.7 | 10,165 / 30,975 | missed |
 | Total | 83.6 / 137.6 | 137,756 / 370,149 | 0 of 10 |
 
-**First trial**, only the first five tasks. Each label was solved by both sides, in 35.9 / 49.7 seconds with 66,150 / 160,054 tokens. The target was missed for all five.
+**First trial**, only the first five tasks, with the same six tools. Each label was solved by both sides, in 35.9 / 49.7 seconds with 66,150 / 160,054 tokens. The target was missed for all five.
 
-The baseline read each label and made at most one edit, in 2 or 3 requests to the model. With the server, each request also has the definitions of the tools, and the agent used 2 to 5 calls of the server to check its work. The emulator has graded the labels, which is no proof about a real printer.
+In these two trials, each request had the definitions of six tools, and the agent wrote the whole label again for each of its 2 to 5 calls. The emulator has graded the labels, which is no proof about a real printer.
 
 ## Run it
 
@@ -131,4 +154,4 @@ Every task needs the same number of runs on both sides, at least one. Otherwise 
 
 ## Limits without a model
 
-`run.test.mjs` also checks what the server adds to every run, for all labels of [`fixtures/tools.json`](../fixtures/tools.json): the definitions of its six tools have at most 8600 characters, and each result has at most 1000 characters without its image, and takes at most 5 seconds. `compare_labels` compares each label with itself, and `get_command_reference` looks up two commands, because its text grows with each one. CI machines are slow, so the time only finds a call that hangs.
+`run.test.mjs` also checks what the server adds to every run, for all labels of [`fixtures/tools.json`](../fixtures/tools.json): the definition of its tool has at most 900 characters, and each result has at most 1000 characters without its image, and takes at most 5 seconds. CI machines are slow, so the time only finds a call that hangs.
