@@ -6,6 +6,7 @@ const { addDefaults } = require('../label-defaults');
 const { hasBinary } = require('../prefixes');
 const { findForeign } = require('../image-data');
 const { withGraphics } = require('../storage');
+const { inchesToDots, labelSize } = require('../units');
 const { checkBarcodeData } = require('./barcode-data');
 const { findMissing } = require('./characters');
 const { COMMANDS, describeCommands, NUMBER, PARAMETERS, isKnown } = require('./commands');
@@ -300,6 +301,19 @@ function skipLabel(report, range, hasBarcodes, reason) {
 }
 
 /**
+ * Tells of a ^PW that is narrower than the paper and cuts off several fields, as { token, message }, or null. Then it is
+ * more likely wrong than all of them, but it can be meant, so which one to change is for the user to say.
+ */
+function describeNarrow(tokens, problems, width, size) {
+  const token = tokens.findLast(({ code }) => code === 'PW');
+  const whole = inchesToDots(labelSize(size).width, size.density);
+  const cut = new Set(problems.filter(({ isRight }) => isRight).map(({ index }) => index)).size;
+  if (!token || width >= whole || cut < 2) return null;
+  const message = `It prints only ${width} of the ${whole} dots of the paper, which cuts off ${cut} fields at the right. If they are right, write ^PW${whole}`;
+  return { token, message };
+}
+
+/**
  * What the printer does with a complete label: tokens are its commands from ^XA to ^XZ. formats has the labels that are
  * only stored, by their keys, until another one recalls them.
  */
@@ -368,6 +382,8 @@ async function checkLabel(tokens, sent, { storage, media, configs, isAlone, draw
       ...media.dotsFor(paper),
     }
   );
+  const narrow = describeNarrow(tokens, problems, media.dotsFor(paper).width, media.settingsFor(paper));
+  if (narrow) report.add('warning', 'print_width_narrow', narrow.token, narrow.message);
   // Fields that a stored format or ^FN fills in cannot be found in what was sent
   const fields = groupFields(tokens);
   const find = (index) => {

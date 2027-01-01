@@ -134,6 +134,7 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 
 - **Texts and data are printed as they were written.** What has no mistake stays as it is.
 - **Each change is checked.** It only counts if there are fewer mistakes than before and no new kind, and if the field covers no other one that it did not cover before.
+- **A `^PW` stays as it is.** If it is narrower than the paper, fields are only moved within it. If it cuts off several fields, `left` has a `print_width_narrow`, because either the `^PW` or the fields can be wrong.
 - **Places and sizes are a guess**, so nothing is changed if the layout still has a mistake after all corrections.
 - **It leaves alone what is not certain**, such as a wrong check digit, two formats that could be meant, or `_4D` after `^FH` in a barcode. That barcode can be right, so `left` only tells what to write if the `_` was meant. It moves nothing on labels that are turned or mirrored, or that use `^FT`, `^FR`, `^MU`, stored formats, serial numbers or the clock.
 
@@ -151,7 +152,7 @@ Writes one or many new labels from a layout, which tells what is where, but no s
 | `paper` | text | | As in `fix_label`. It is the same for all labels of a call |
 | `file` | text | | Where the ZPL is saved, in place of what the file had. Without it, the ZPL is in the result |
 | `font` | number | 2 mm | The smallest height of a text, in dots |
-| `data` | text | | CSV with the names of the columns in the first row. There is one label for each other row, at most 500, with its values in place of `{column}` |
+| `data` | text | | CSV with the names of the columns in the first row. There is one label for each other row, with its values in place of `{column}`. See [what is refused](layout.md#several-labels) |
 
 ```json
 {
@@ -159,6 +160,8 @@ Writes one or many new labels from a layout, which tells what is where, but no s
   "saved": true,
   "labels": 3,
   "unchecked": 0,
+  "skipped": [],
+  "skippedCount": 0,
   "left": [],
   "leftCount": 0
 }
@@ -166,7 +169,9 @@ Writes one or many new labels from a layout, which tells what is where, but no s
 
 - **`left`** has at most 10 mistakes that the check found, each with the number of its `label`, an `id` and a `message`. `leftCount` has all.
 - **`unchecked`** is how many labels at the end were not checked, because the check stops after 10 seconds. They are saved too.
-- **A layout that cannot be printed** is an `invalid_arguments` that tells why, for example a wrong check digit or too little room. Nothing is saved then.
+- **`skipped`** has at most 10 parts of the check that did not run for another reason than the time, each with its `label`, its `check` (`layout` or `scan`), a [`reason`](check-findings.md#what-can-be-skipped) such as `too_large`, and a `message`. `skippedCount` has all. These labels are saved too. Only if `unchecked`, `skippedCount` and `leftCount` are all 0, everything fits and each barcode can be read.
+- **At most 500 labels** are written in one call. This counts the labels, not the rows: two layouts with a `{column}` and 251 rows are 502, which is a `limit_exceeded`.
+- **A layout that cannot be printed** is an `invalid_arguments` that tells why, for example a wrong check digit or too little room. So is data that is ambiguous or damaged, or a label with nothing on it. Nothing is saved then, and a file stays as it was.
 
 ### `validate_label`
 

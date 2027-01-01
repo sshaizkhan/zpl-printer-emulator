@@ -1,4 +1,5 @@
 /** The barcodes of a layout: the command of each kind, and how large it is. */
+const { FORMATS, enlarge, grow, read } = require('../check/reader');
 const { readGray } = require('../gray');
 const { checkDigit } = require('../retail-digits');
 const { render } = require('../render');
@@ -92,6 +93,7 @@ const KINDS = {
   pdf417: {
     command: (h, line, m) => `^B7N,${3 * m},2,5`,
     read: (data) => data,
+    encode: (data) => escapeData(data.replaceAll('\\', '\\\\')), // ^B7 takes one alone for the start of a code
     isSquare: true,
     quiet: 2,
     usesModule: true,
@@ -99,7 +101,8 @@ const KINDS = {
 };
 
 function readBarcode(kind, data, { isBare = false } = {}) {
-  return { kind, data: KINDS[kind].read(data.trim()), isBare };
+  if (!data.trim()) throw new Error(`the ${kind} has no data`);
+  return { kind, data: KINDS[kind].read(data), isBare };
 }
 
 /** The field of a barcode with its ink at x and y. bars: the height of the bars, module: the width of the thinnest */
@@ -112,18 +115,45 @@ function writeBarcode({ kind, data, isBare }, { x, y, module, bars = 10 }, size 
   return `${at}^BY${width},3,${isSquare ? QR_SHIFT : bars}${command(bars, yes(isBare), module)}${hex}^FD${prefix}${text}^FS`;
 }
 
+const READ_AS = { 'gs1-128': 'code128', itf: 'interleaved2of5', itf14: 'interleaved2of5', qr: 'qrcode' }; // in FORMATS
+
+/** What a scanner has to read. Of numbers with a check digit, it reads that too. */
+const payloadOf = ({ kind, data }) => (kind === 'gs1-128' ? data.map((part) => part.join('')).join('') : data);
+
+/**
+ * Throws if the drawn barcode has other data than it was given, because whoever scans it cannot notice that. box is where
+ * its ink is. Whether it can be read on the label is checked later.
+ */
+async function checkPayload(barcode, { width, dots }, box) {
+  const size = { width: box.right - box.left + 1, height: box.bottom - box.top + 1 };
+  const data = new Uint8ClampedArray(size.width * size.height * 4);
+  for (let y = 0; y < size.height; y++)
+    for (let x = 0; x < size.width; x++) data[(y * size.width + x) * 4] = dots[(box.top + y) * width + box.left + x];
+  const whole = { left: 0, top: 0, right: size.width - 1, bottom: size.height - 1 };
+  const image = enlarge({ ...size, data }, grow(whole, 10 * PROBE.module));
+  const [found] = await read(image, FORMATS[READ_AS[barcode.kind] ?? barcode.kind]);
+  if (!found) return;
+  const scanned = Buffer.from(found.bytes)
+    .toString()
+    .replaceAll('\x1d', barcode.kind === 'gs1-128' ? '' : '\x1d');
+  const payload = payloadOf(barcode);
+  if (/^(?:ean|upc)/.test(barcode.kind) ? scanned.includes(payload) : scanned === payload) return;
+  throw new Error(`a ${barcode.kind} with the data ${payload} would be read as ${scanned}`);
+}
+
 const sizes = new Map();
 
 /**
- * How large the ink of a barcode is, in modules: { width, below, left, top }. below is the readable line, for squares all
- * of its height. left is how far it starts before its position.
+ * Draws a barcode alone, to check its data and to find out how large its ink is, in modules: { width, below, left, top }.
+ * below is the readable line, for squares all of its height. left is how far it starts before its position.
  */
 async function measureBarcode(barcode) {
   const key = JSON.stringify(barcode);
   if (sizes.has(key)) return sizes.get(key);
   const { size, module, x, y, bars } = PROBE;
   const field = writeBarcode(barcode, { x, y, module, bars });
-  const { width, height, dots } = readGray(await render(`^XA^CI28${field}^XZ`, size));
+  const image = readGray(await render(`^XA^CI28${field}^XZ`, size));
+  const { width, height, dots } = image;
   let [left, top, right, bottom] = [width, height, -1, -1];
   for (let i = 0; i < dots.length; i++) {
     if (dots[i] >= 128) continue;
@@ -135,7 +165,8 @@ async function measureBarcode(barcode) {
       Math.max(bottom, row),
     ];
   }
-  if (right < 0 || right === width - 1) throw new Error(`a ${barcode.kind} cannot have the data ${barcode.data}`);
+  if (right < 0 || right === width - 1) throw new Error(`a ${barcode.kind} cannot have the data ${payloadOf(barcode)}`);
+  await checkPayload(barcode, image, { left, top, right, bottom });
   const { isSquare } = KINDS[barcode.kind];
   const measured = {
     width: (right - left + 1) / module,
