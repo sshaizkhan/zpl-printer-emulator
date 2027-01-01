@@ -39,6 +39,7 @@ flowchart TD
 | `copy-printer.js` | Renders one copy, lets it come out at the print speed, and saves it |
 | `settings.js` | Checks all settings that come from outside: the HTTP API and environment variables |
 | `units.js` | The size of a label in inches and dots, also for the web app |
+| `compare.js` | Compares two PNG files, for the HTTP API |
 | `offline.js` | Checks and prints ZPL with a new printer for each call, for the [MCP server](../mcp-server/README.md). See [the contracts of its tools](mcp-contracts.md) |
 | `trace.js` | Lists the trace events, which diagnostics and recordings consist of |
 

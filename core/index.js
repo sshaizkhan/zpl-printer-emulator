@@ -1,6 +1,7 @@
 const { VirtualPrinter } = require('./printer');
 const { describeCommands } = require('./check');
 const { readLabel } = require('./check/reader');
+const { comparePng } = require('./compare');
 const { UNITS, readEnvironment } = require('./environment');
 const { describeRefused } = require('./capacity');
 const { describeFaults, errorStatus, isTruthy } = require('./faults');
@@ -31,6 +32,7 @@ module.exports = {
   UNITS,
   VirtualPrinter,
   WaitingLabels,
+  comparePng,
   defaults,
   describeCommands,
   findProblem,
