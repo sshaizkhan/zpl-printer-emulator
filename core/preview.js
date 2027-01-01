@@ -1,11 +1,11 @@
 /** Makes the image of a label smaller. A model pays for each dot, and only has to see where things are. */
-import { PNG } from 'pngjs';
-import { readGray } from '../../core/gray.js';
+const { PNG } = require('pngjs');
+const { readGray } = require('./gray');
 
 const MAX_DOTS = 250_000; // about 330 tokens of Claude. A label of 4 x 6 inches has 990,000 at 203 dpi
 
 /** Returns the PNG with a half, a third or less of its width and height, so that it has at most MAX_DOTS. */
-export function shrink(png) {
+function shrink(png) {
   const { width, height, dots } = readGray(png);
   let factor = 1;
   while ((width / factor) * (height / factor) > MAX_DOTS) factor++;
@@ -21,3 +21,5 @@ export function shrink(png) {
   );
   return PNG.sync.write(small, { colorType: 0 });
 }
+
+module.exports = { shrink };

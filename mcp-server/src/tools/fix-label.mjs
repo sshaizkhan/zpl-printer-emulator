@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { drawLabel } from '../draw.mjs';
 import { ToolError } from '../errors.mjs';
 import { createLabel, openLabel } from '../files.mjs';
-import { shrink } from '../preview.mjs';
+import { shrink } from '../../../core/preview.js';
 import { judge } from './validate-label.mjs';
 
 const PAPER = /^(\d+(?:\.\d+)?) ?x ?(\d+(?:\.\d+)?) ?(in|cm|mm)?(?:[ ,@]+(152|203|300|600) ?dpi)?$/i;
