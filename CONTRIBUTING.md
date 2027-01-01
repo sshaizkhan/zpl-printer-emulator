@@ -98,6 +98,12 @@ cd core && UPDATE_LABELS=1 node --test test/labels.test.js
 node fixtures/run.mjs && node --test fixtures/run.test.mjs
 ```
 
+[`benchmark/`](benchmark/README.md) compares an agent that has the MCP server with one that does not. This tests its grader and its report, without a model:
+
+```bash
+node --test benchmark/benchmark.test.mjs
+```
+
 ### Coverage
 
 This runs all tests above except the Python and .NET ones, in about a minute, and shows how much of the code they run. `coverage/index.html` marks the lines and branches that no test runs. CI fails below the minimum in `browser-tests/coverage.mjs`.
@@ -271,6 +277,7 @@ yarn package && node scripts/smoke-desktop.js
 | `templates/` | The templates for GitLab CI |
 | `site/` | The guides and the accuracy page |
 | `fixtures/` | Labels with known results, and the program that checks them |
+| `benchmark/` | Tasks, grader and report for the comparison of agents with and without the MCP server |
 | `examples/` | Example projects. CI runs their tests with the action |
 
 The web UI takes the faults and the designer from `core/`. Add a fault or a designer property there.
