@@ -190,3 +190,20 @@ test('nothing listens or connects, also with LABELARY_URL', async (t) => {
   assert.deepEqual(await offline.check(FIXED), []);
   assert.equal((await printAll(FIXED)).printed[0].errors.length, 0);
 });
+
+test('the size of each image is told before it is drawn, and can refuse it', async () => {
+  const sizes = [];
+  const beforeRender = (size) => sizes.push(size);
+  const { labels } = await offline.listLabels(`^XA^FO1,1^FDx^FS^ISR:A.GRF,N^XZ${TEXT}`, {}, { beforeRender });
+  assert.deepEqual(sizes, [{ width: 812, height: 1218 }]); // that of ^IS
+
+  const long = await offline.listLabels('^XA^MNN^LL2000^FO1,1^FDx^FS^XZ', { density: 12 });
+  await offline.printLabel(long.labels[0], { density: 12 }, { beforeRender });
+  assert.deepEqual(sizes[1], { width: 1200, height: 2000 });
+
+  const refuse = () => {
+    throw new Error('Too large');
+  };
+  const { label, errors } = await offline.printLabel(labels[0], {}, { beforeRender: refuse });
+  assert.deepEqual([label, errors], [null, ['Too large']]);
+});

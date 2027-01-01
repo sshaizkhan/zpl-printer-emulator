@@ -98,6 +98,12 @@ cd core && UPDATE_LABELS=1 node --test test/labels.test.js
 node fixtures/run.mjs && node --test fixtures/run.test.mjs
 ```
 
+[`benchmark/`](benchmark/README.md) compares an agent that has the MCP server with one that does not. This tests its grader and its report, without a model:
+
+```bash
+node --test benchmark/benchmark.test.mjs
+```
+
 ### Coverage
 
 This runs all tests above except the Python and .NET ones, in about a minute, and shows how much of the code they run. `coverage/index.html` marks the lines and branches that no test runs. CI fails below the minimum in `browser-tests/coverage.mjs`.
@@ -181,6 +187,22 @@ code --extensionDevelopmentPath="$PWD/vscode" examples/node/labels
 
 Every release has the `.vsix` file. It is also published on the Visual Studio Marketplace and on Open VSX. Both are used while they trust the workflow `release.yaml` of this repository, and the repository variables `PUBLISH_VSCODE` and `PUBLISH_OPEN_VSX` are `true`. No token is needed. The trust is set there under "Trusted publishing" of the publisher, and under "Trusted publishers" of the user settings. Open VSX accepts that only after the first version, which is uploaded by hand on its website, and only from a verified owner of the namespace, see [its documentation](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing).
 
+## MCP server (`mcp-server/`)
+
+It has its own packages, and bundles the printer of `core/` into `mcp-server/dist`:
+
+```bash
+(cd core && npm ci) && (cd mcp-server && npm ci && npm run build && npm test)
+```
+
+The tests start the bundle as a client does. They also build one with the tools of `test/tools.mjs`, to reach each limit. `test/install.test.mjs` packs the npm package, installs it outside of the repository without a registry, and corrects a broken label with it while the network is refused. This runs only that test:
+
+```bash
+cd mcp-server && node --test test/install.test.mjs
+```
+
+What a tool accepts and returns is in [its contract](docs/mcp-contracts.md), and `src/tools/index.mjs` tells how to add one.
+
 ## Examples
 
 The examples of the web app are in `web/client/src/examples`. This writes `docs/examples.md` and `docs/examples/` from them:
@@ -257,7 +279,7 @@ yarn package && node scripts/smoke-desktop.js
 |---|---|
 | `core/` | The printer itself: receives data, answers commands, renders and saves labels. See [how it works inside](docs/architecture.md) |
 | `core/tokens.js` | Splits ZPL into its commands and fields, for the other files of `core` |
-| `core/check/` | Finds mistakes in ZPL. `commands.js` lists the commands and what their parameters accept, and `command-names.json` says what they do |
+| `core/check/` | Finds mistakes in ZPL. Their IDs are in [check-findings.md](docs/check-findings.md). `commands.js` lists the commands and what their parameters accept, and `command-names.json` says what they do |
 | `core/designer/` | The label designer without its user interface: finds the fields in ZPL (`parse.mjs`), changes them (`edit.mjs`) and lists their properties (`properties.mjs`). `settings.mjs` knows what counts for a field from commands before it, such as `^CF` and `^MU`, and `data.mjs` writes texts with `^FH` where they need it. Also images (`image.mjs`), groups (`groups.mjs`), stored formats (`slots.mjs`), tables (`csv.mjs`), links (`link.mjs`) and tidy ZPL (`format.mjs`) |
 | `core/flags.json` | Every simulated fault of the printer itself, with its label, its bit in `~HQES` and whether it stops printing |
 | `web/server/` | HTTP API and Socket.IO. `api.js` has all routes |
@@ -267,10 +289,12 @@ yarn package && node scripts/smoke-desktop.js
 | `desktop-server.js` | Headless mode |
 | `js-client/`, `python-client/`, `java-client/`, `dotnet-client/` | JavaScript, Python, Java and .NET client for automated tests |
 | `vscode/` | The VS Code extension. `src/language.mjs` knows the commands, `src/print.mjs` prints in a worker, and `media/` is the preview |
+| `mcp-server/` | The MCP server. `src/server.mjs` checks each call, `src/runner.mjs` runs it in a thread that can be stopped, and each tool has a file in `src/tools/` |
 | `action.yml`, `action/` | The GitHub Action. `gitlab.js` is the check for GitLab CI, which the Docker image of the web app has |
 | `templates/` | The templates for GitLab CI |
 | `site/` | The guides and the accuracy page |
 | `fixtures/` | Labels with known results, and the program that checks them |
+| `benchmark/` | Tasks, grader and report for the comparison of agents with and without the MCP server |
 | `examples/` | Example projects. CI runs their tests with the action |
 
 The web UI takes the faults and the designer from `core/`. Add a fault or a designer property there.
@@ -287,7 +311,7 @@ node scripts/renderer-licenses.js <folder of the Labelize source>
 
 ## Licences
 
-Every package that is distributed must have a permissive licence, and its text must be included. After you add, update or remove a package, install the packages of the main folder, `core`, `web/server` and `web/client`, and update `licenses/THIRD_PARTY.txt`:
+Every package that is distributed must have a permissive licence, and its text must be included. After you add, update or remove a package, install the packages of the main folder, `core`, `web/server`, `web/client` and `mcp-server`, and update `licenses/THIRD_PARTY.txt`:
 
 ```bash
 yarn run licenses

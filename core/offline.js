@@ -5,10 +5,12 @@
  *
  * paper is { density, width, height, unit } as in defaults.js. What is left out has the value there.
  */
+const { PNG } = require('pngjs');
 const defaults = require('./defaults');
 const { VirtualPrinter } = require('./printer');
 const { render } = require('./render');
 const { parseSettings } = require('./settings');
+const { inchesToDots, labelSize } = require('./units');
 
 const PAPER = ['density', 'width', 'height', 'unit'];
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/;
@@ -31,13 +33,16 @@ function readTime(time) {
   return parsed.getTime();
 }
 
-/** A new printer that collects its errors. fault: a setting of defaults.js to turn on */
-function createPrinter(paper, { time, fault, waiting }) {
+/** A new printer that collects its errors. fault: a setting of defaults.js to turn on. beforeRender: see listLabels() */
+function createPrinter(paper, { time, beforeRender, fault, waiting }) {
   const fixed = readTime(time);
   const settings = settingsFor(paper);
   if (fault) settings[fault] = true;
-  const renderAt = (zpl, size, { format, time: now, onOmitted }) =>
-    render(zpl, size, { format, time: fixed ?? now, onOmitted });
+  const renderAt = async (zpl, size, { format, time: now, onOmitted }) => {
+    const { width, height } = labelSize(size);
+    beforeRender?.({ width: inchesToDots(width, size.density), height: inchesToDots(height, size.density) });
+    return render(zpl, size, { format, time: fixed ?? now, onOmitted });
+  };
   const printer = new VirtualPrinter(settings, { render: renderAt, waiting });
   const errors = [];
   printer.on('render-error', ({ message }) => errors.push(message));
@@ -47,14 +52,21 @@ function createPrinter(paper, { time, fault, waiting }) {
 /** Find mistakes, see check() of VirtualPrinter. */
 const check = async (zpl, paper, { isAlone } = {}) => new VirtualPrinter(settingsFor(paper)).check(zpl, { isAlone });
 
+/** The same with stable IDs, totals and what was not checked, see inspect() of VirtualPrinter. */
+const inspect = async (zpl, paper, { isAlone } = {}) =>
+  new VirtualPrinter(settingsFor(paper)).inspect(zpl, { isAlone });
+
 /**
  * Find the labels that ZPL prints, without printing them. Stored formats and graphics are filled in, if the same ZPL
  * stores them before. Resolves to { labels, errors }. Each label has its copies, at most 1000, and what
  * printLabel() needs. errors are messages about what is not printed.
+ *
+ * beforeRender is called with the { width, height } in dots of each image before it is drawn, also of one that ^IS
+ * stores. If it throws, the image is not drawn, and errors has the message.
  */
-async function listLabels(zpl, paper, { time } = {}) {
+async function listLabels(zpl, paper, { time, beforeRender } = {}) {
   // Without paper, all labels wait. ZPL can end a pause with ~PS, but it cannot load paper
-  const { printer, errors } = createPrinter(paper, { time, fault: 'zplPaperOut' });
+  const { printer, errors } = createPrinter(paper, { time, beforeRender, fault: 'zplPaperOut' });
   try {
     await printer.receive(zpl);
     return { labels: printer.waitingLabels, errors };
@@ -68,12 +80,12 @@ async function listLabels(zpl, paper, { time } = {}) {
  * Resolves to { label, errors }. label is that of the event of VirtualPrinter, with its image as PNG and its fields, or
  * null if it cannot be printed. With a label, errors are about barcodes that are missing on it.
  */
-async function printLabel(job, paper, { copy = 1, time } = {}) {
+async function printLabel(job, paper, { copy = 1, time, beforeRender } = {}) {
   if (!Number.isInteger(copy) || copy < 1 || copy > job.copies) {
     throw new Error(`copy must be a whole number between 1 and ${job.copies}, not ${JSON.stringify(copy)}`);
   }
   const waiting = [{ ...job, copies: copy, printed: copy - 1 }];
-  const { printer, errors } = createPrinter(paper, { time, waiting });
+  const { printer, errors } = createPrinter(paper, { time, beforeRender, waiting });
   let label = null;
   printer.on('label', (printed) => (label = printed));
   try {
@@ -85,4 +97,11 @@ async function printLabel(job, paper, { copy = 1, time } = {}) {
   }
 }
 
-module.exports = { check, listLabels, printLabel };
+/** Whether the PNG of a label has no dark dot. */
+function isBlank(png) {
+  const { data } = PNG.sync.read(png);
+  for (let i = 0; i < data.length; i += 4) if (data[i] < 128 && data[i + 3] >= 128) return false;
+  return true;
+}
+
+module.exports = { check, inspect, isBlank, listLabels, printLabel };

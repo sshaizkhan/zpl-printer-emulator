@@ -142,7 +142,7 @@ class Dispatcher {
     const parts = partsOf(zpl, [...new Set([...graphics, ...fonts])]);
     const labels = images.map((image) => this._storeImage(image, parts, media, received));
     if (prints) {
-      for (const warning of warnings) events.tell(warning, received);
+      for (const { command, message } of warnings) events.tell({ command, message }, received);
       this._warnOfMisread(complete, received);
       labels.push(this._addLabel(zpl, parts, media, received));
     } else if (changes.length) {

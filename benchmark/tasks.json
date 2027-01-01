@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "prompt": "The file label.zpl has the ZPL of a label. It is for a Zebra printer with 203 dpi and labels of 4 x 6 inches. Its texts and the data of its barcodes are right, but it may have a mistake, so that it does not print as it should or a scanner cannot read it. If you find one, correct the file, and change nothing else. If the label is right, leave the file as it is. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "shipping-broken",
+      "mistake": "The barcode reaches over the right edge.",
+      "label": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDOrder TEST-10482^FS\n^FO40,190^A0N,32,32^FDCafé box, 2 of 3^FS\n^FO560,280^BY3^BCN,120,Y,N,N^FD0012345678^FS\n^XZ\n",
+      "solution": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDOrder TEST-10482^FS\n^FO40,190^A0N,32,32^FDCafé box, 2 of 3^FS\n^FO120,280^BY3^BCN,120,Y,N,N^FD0012345678^FS\n^XZ\n",
+      "texts": ["Northwind Test Goods", "Order TEST-10482", "Café box, 2 of 3"],
+      "barcodes": ["code128 0012345678"],
+      "freeBelow": 235
+    },
+    {
+      "id": "wrong-command",
+      "mistake": "^F040,110 has a zero in place of the letter O, so the barcode is printed in the corner.",
+      "label": "^XA\n^FO40,40^A0N,44,44^FDBin TEST-7^FS\n^F040,110^BY3^BCN,120,Y,N,N^FDBIN-0007^FS\n^FO40,300^A0N,32,32^FDTest screws M4^FS\n^XZ\n",
+      "solution": "^XA\n^FO40,40^A0N,44,44^FDBin TEST-7^FS\n^FO40,110^BY3^BCN,120,Y,N,N^FDBIN-0007^FS\n^FO40,300^A0N,32,32^FDTest screws M4^FS\n^XZ\n",
+      "texts": ["Bin TEST-7", "Test screws M4"],
+      "barcodes": ["code128 BIN-0007"]
+    },
+    {
+      "id": "missing-format",
+      "mistake": "The label recalls E:SHELVES.ZPL, but the format before it is stored as E:SHELF.ZPL.",
+      "label": "^XA^DFE:SHELF.ZPL^FS\n^FO40,40^A0N,44,44^FN1^FS\n^FO40,120^BY3^BCN,120,Y,N,N^FN2^FS\n^XZ\n^XA^XFE:SHELVES.ZPL^FS\n^FN1^FDTest screws M4^FS\n^FN2^FDSKU-00417^FS\n^XZ\n",
+      "solution": "^XA^DFE:SHELF.ZPL^FS\n^FO40,40^A0N,44,44^FN1^FS\n^FO40,120^BY3^BCN,120,Y,N,N^FN2^FS\n^XZ\n^XA^XFE:SHELF.ZPL^FS\n^FN1^FDTest screws M4^FS\n^FN2^FDSKU-00417^FS\n^XZ\n",
+      "texts": ["Test screws M4"],
+      "barcodes": ["code128 SKU-00417"]
+    },
+    {
+      "id": "unreadable-barcode",
+      "mistake": "A large text is printed over the barcode.",
+      "label": "^XA\n^FO40,40^A0N,44,44^FDReturn TEST-204^FS\n^FO40,100^GB732,4,4^FS\n^FO40,160^BY3^BCN,80,N,N,N^FDRET-000204^FS\n^FO160,130^A0N,180,180^FDB7^FS\n^XZ\n",
+      "solution": "^XA\n^FO40,40^A0N,44,44^FDReturn TEST-204^FS\n^FO40,100^GB732,4,4^FS\n^FO40,160^BY3^BCN,80,N,N,N^FDRET-000204^FS\n^FO160,300^A0N,180,180^FDB7^FS\n^XZ\n",
+      "texts": ["Return TEST-204", "B7"],
+      "barcodes": ["code128 RET-000204"],
+      "freeBelow": 110
+    },
+    {
+      "id": "correct-label",
+      "mistake": null,
+      "label": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDReturn TEST-311^FS\n^FO120,230^BY3^BCN,120,Y,N,N^FDRET-000311^FS\n^FO40,420^BQN,2,6^FDMA,https://example.com/r/311^FS\n^XZ\n",
+      "solution": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDReturn TEST-311^FS\n^FO120,230^BY3^BCN,120,Y,N,N^FDRET-000311^FS\n^FO40,420^BQN,2,6^FDMA,https://example.com/r/311^FS\n^XZ\n",
+      "texts": ["Northwind Test Goods", "Return TEST-311"],
+      "barcodes": ["code128 RET-000311", "qrcode https://example.com/r/311"]
+    }
+  ]
+}

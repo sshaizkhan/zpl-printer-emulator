@@ -11,11 +11,13 @@
 out
 docs
 action.yml
+benchmark
 examples
 fixtures
 site
 templates
 vscode
+mcp-server
 browser-tests
 coverage
 *.md

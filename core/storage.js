@@ -105,11 +105,16 @@ class Storage {
    * - prints: whether it is a label to print
    * - images: the paths to store it at as an image, which is up to the caller, see addImage()
    * - messages: what was stored or deleted
-   * - errors: which files are missing
+   * - errors: which files are missing, as messages
+   * - problems: the same as [{ id, message }], see docs/check-findings.md
+   * - defines: the key of the format that it stores, or null
+   * - formats: the keys of the stored formats it recalls, also those that these recall
    */
   process(zpl, charset) {
     const messages = [];
-    const errors = [];
+    const problems = [];
+    const formats = new Set();
+    let defines = null;
     const unchanged = []; // not worth a message for a graphic that comes with every label
     const store = (command, path, extension, size, content) => {
       const file = parsePath(path, extension);
@@ -121,17 +126,18 @@ class Storage {
         return;
       }
       const error = this._add({ ...file, size, zpl: text });
-      if (error) errors.push(error);
+      if (error) problems.push({ id: 'storage_full', message: error });
       else messages.push({ command, message: `Stored as ${key}` });
     };
-    const nothing = () => ({
-      zpl: null,
-      graphics: [],
-      prints: false,
-      images: [],
-      messages: [...messages, ...unchanged],
-      errors,
+    const finish = (result) => ({
+      ...result,
+      errors: problems.map(({ message }) => message),
+      problems,
+      defines,
+      formats: [...formats],
     });
+    const nothing = () =>
+      finish({ zpl: null, graphics: [], prints: false, images: [], messages: [...messages, ...unchanged] });
 
     let rest = zpl.replace(/~D([GUY])([^,^~]*),([^^~]*)/gi, (all, kind, path, sentParameters) => {
       const type = kind.toUpperCase();
@@ -147,7 +153,7 @@ class Storage {
         : 'Its data ends too early';
       if (problem) {
         const { drive = 'R', ...file } = parsePath(path, extension);
-        errors.push(`${keyOf({ drive, ...file })} is not stored. ${problem}`);
+        problems.push({ id: 'file_damaged', message: `${keyOf({ drive, ...file })} is not stored. ${problem}` });
         return '';
       }
       const size = Math.max(told, Math.ceil(data.length / 2));
@@ -167,18 +173,21 @@ class Storage {
         .replace(definition, '')
         .replace(/^\s*\^FS/i, '');
       const body = format.replace(/\^XZ\s*$/i, '').trim();
-      store('^DF', path, 'ZPL', Buffer.byteLength(body), () => body);
+      store('^DF', path, 'ZPL', Buffer.byteLength(body), (key) => {
+        defines = key;
+        return body;
+      });
       return nothing();
     }
     if (!rest.trim()) return nothing();
 
-    rest = fillFields(this._recallFormats(rest, errors), charset);
-    const { label, graphics } = this._recallGraphics(rest, errors);
+    rest = fillFields(this._recallFormats(rest, problems, formats), charset);
+    const { label, graphics } = this._recallGraphics(rest, problems);
     this._delete(rest, messages);
     const hasContent = isLabel(label);
     const images = hasContent ? [...label.matchAll(/\^IS([^,^~]*)/gi)].map(([, path]) => path) : [];
     const prints = hasContent && !/\^IS[^,^~]*,\s*N/i.test(label);
-    return { zpl: label, graphics, prints, images, messages, errors };
+    return finish({ zpl: label, graphics, prints, images, messages });
   }
 
   /**
@@ -245,23 +254,24 @@ class Storage {
     return { key: `${wanted.drive ? `${wanted.drive}:` : ''}${wanted.name}.${wanted.extension}` };
   }
 
-  // A stored format can recall others. inside lists those that are being recalled.
-  _recallFormats(zpl, errors, inside = []) {
+  // A stored format can recall others. inside lists those that are being recalled, and formats collects all.
+  _recallFormats(zpl, problems, formats, inside = []) {
     return zpl.replace(/\^XF([^^~]*)/gi, (_, path) => {
       const { key, file } = this._find(path, 'ZPL');
-      if (!file) errors.push(`The format ${key} is not stored`);
+      if (file) formats.add(key);
+      else problems.push({ id: 'format_missing', message: `The format ${key} is not stored` });
       if (!file || inside.includes(key)) return '';
-      const format = this._recallFormats(file.zpl, errors, [...inside, key]);
+      const format = this._recallFormats(file.zpl, problems, formats, [...inside, key]);
       return /\^FS\s*$/i.test(format) ? format : `${format}^FS`;
     });
   }
 
-  _recallGraphics(zpl, errors) {
+  _recallGraphics(zpl, problems) {
     const graphics = new Set();
     const label = zpl.replace(/(\^(?:XG|IM|IL))([^,^~\s]*)/gi, (recall, command, path) => {
       const { key, file } = this._find(path, 'GRF');
       if (!file) {
-        errors.push(`The graphic ${key} is not stored`);
+        problems.push({ id: 'graphic_missing', message: `The graphic ${key} is not stored` });
         return recall;
       }
       graphics.add(file);

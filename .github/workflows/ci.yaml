@@ -29,7 +29,7 @@ jobs:
         uses: docker://rhysd/actionlint:1.7.9
       - name: Check that all packages have the same version
         run: |
-          versions=$(for f in package.json core/package.json web/package.json web/server/package.json web/client/package.json js-client/package.json vscode/package.json; do
+          versions=$(for f in package.json core/package.json web/package.json web/server/package.json web/client/package.json js-client/package.json vscode/package.json mcp-server/package.json; do
             node -p "require('./$f').version"
           done; sed -n 's/^version = "\(.*\)"/\1/p' python-client/pyproject.toml
           sed -n 's/^  <version>\(.*\)<.*/\1/p' java-client/pom.xml
@@ -57,7 +57,7 @@ jobs:
         run: yarn check-types
       - name: Check that the licences of all packages are allowed and included
         run: |
-          for folder in core web/server web/client; do
+          for folder in core web/server web/client mcp-server; do
             (cd "$folder" && npm ci --ignore-scripts)
           done
           yarn check-licenses
@@ -88,6 +88,8 @@ jobs:
       - run: node --test action/test/action.test.js
       - name: Print the fixtures
         run: node fixtures/run.mjs && node --test fixtures/run.test.mjs
+      - name: Test the grader and the report of the benchmark, without a model
+        run: node --test benchmark/benchmark.test.mjs
 
   action:
     name: GitHub Action and examples (${{ matrix.name }})
@@ -357,6 +359,37 @@ jobs:
         working-directory: vscode
         env:
           VSCODE_VERSION: ${{ matrix.version }}
+
+  mcp:
+    name: MCP server (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux, oldest Node.js
+            os: ubuntu-latest
+            node: 20 # engines.node in mcp-server/package.json
+          - name: Linux
+            os: ubuntu-latest
+            node: 24
+          - name: Windows
+            os: windows-latest
+            node: 22
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: mcp-server
+      - run: npm run build
+        working-directory: mcp-server
+      - run: npm test
+        working-directory: mcp-server
 
   docker:
     name: ${{ matrix.name }}

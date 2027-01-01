@@ -62,7 +62,8 @@ async function evaluate(expression) {
       socket.onopen = () =>
         socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
       socket.onmessage = ({ data }) => {
-        const { result, error } = JSON.parse(data);
+        const { id, result, error } = JSON.parse(data);
+        if (id !== 1) return; // an event, such as when another page is loaded
         if (error)
           reject(new Error(error.message)); // such as while another page is loaded
         else resolve(result.result.value);
