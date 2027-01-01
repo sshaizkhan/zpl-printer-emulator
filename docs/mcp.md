@@ -2,7 +2,7 @@
 
 The [MCP server](../mcp-server/README.md) lets an agent such as Claude Code, Codex, or the one in VS Code or Cursor check and correct ZPL labels with this emulator. It runs on your machine, and needs no web app, printer, account or internet.
 
-**It makes labels right more often, but do not expect it to save tokens.** In the last of some [small trials](../benchmark/README.md#trials), an agent wrote ten new labels from a description. With the server, all 30 runs were right, and 25 without it. It was 20% faster and used 44% more tokens. The server gives an answer that does not come from the model: where a label is cut off, and whether a barcode can be read from its image.
+**It can save time and tokens when an agent writes new labels.** In the last of some [small trials](../benchmark/README.md#trials), `claude-opus-5-6` wrote ten new labels from a description, three times each, on 2027-01-01 with emulator 6.17.3. With the server, it was 37% faster and used 10% fewer tokens, and all labels were right on both sides. In the trial before, all 30 runs were right with the server, and 25 without it, but it used 44% more tokens. To correct a label that exists, it was faster but used more tokens. The emulator graded the labels, which is no proof about a real printer. The server gives an answer that does not come from the model: where a label is cut off, and whether a barcode can be read from its image.
 
 - [Build it](#build-it)
 - [Add it to your client](#add-it-to-your-client)
