@@ -1,0 +1,723 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "target": 0.5,
+  "prompt": "Write the ZPL of the labels that are described below into the file label.zpl, one after the other, in the order of the description. Print each text in quotes exactly as it is written, as often as the description says, and no other text, except for the readable line of a barcode. Texts from a table are printed exactly too. Everything must fit on its label, nothing may be printed over something else, and a scanner must be able to read each barcode. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "honey-jars",
+      "description": "Five labels for the jars of a bee farm, one for each kind of honey. Each label is 3 inches wide and 2 inches high, and the printer has 300 dpi. All five have the same design; only the data from the table below differ.\n\nAt the top, in the middle, is the name of the farm in small letters: \"Tarnwick Bee Farm\". A thin line runs under it over the width of the label. Under the line is the name of the honey (column Honey), in the middle and by far the largest text of the label, on one line. Below the name, small and also in the middle, is the taste (column Taste), on one line.\n\nThe space below that has two halves. In the left half are four short rows, each with a word at the left and its value to the right of it; the four values start at the same position. The rows are \"Net weight\" with the value from the column Weight, \"Harvested\" with the column Harvest, \"Best before\" with the column Until, and \"Lot\" with the column Lot. In the right half is the EAN-13 barcode with its digits under it. The column EAN has the full 13 digits, with the check digit.\n\nAnother thin line closes this part. Under it, over the full width at the bottom of the label, is this text in the smallest letters, the same on all labels and divided into as many lines as it needs: \"Store at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months.\"\n\n| Honey | Taste | Weight | Harvest | Until | Lot | EAN |\n| --- | --- | --- | --- | --- | --- | --- |\n| Wildflower Honey | Light and floral, with a hint of clover. | 340 g | July 2026 | 07/2029 | WF-2607 | 4001234501017 |\n| Chestnut Honey | Dark and malty, with a slightly bitter finish. | 340 g | July 2026 | 07/2029 | CH-2611 | 4001234501024 |\n| Heather Honey | Thick as jelly, with a taste of toffee. | 227 g | September 2026 | 09/2029 | HE-2615 | 4001234501031 |\n| Lime Blossom Honey | Fresh and minty, sets to a fine cream. | 454 g | June 2026 | 06/2029 | LB-2604 | 4001234501048 |\n| Honey with Comb | A piece of cut comb in runny acacia honey. | 400 g | August 2026 | 08/2029 | CO-2613 | 4001234501055 |\n\nEach cell is printed exactly as it is in the table, with nothing before or after it. The headings of the columns are only there to explain the table and are not printed. The smallest font is at least 24 dots high.",
+      "paper": {
+        "width": "3",
+        "height": "2",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "Tarnwick Bee Farm",
+            "Wildflower Honey",
+            "Light and floral, with a hint of clover.",
+            "Net weight",
+            "340 g",
+            "Harvested",
+            "July 2026",
+            "Best before",
+            "07/2029",
+            "Lot",
+            "WF-2607",
+            "Store at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months."
+          ],
+          "barcodes": ["ean13 4001234501017"]
+        },
+        {
+          "texts": [
+            "Tarnwick Bee Farm",
+            "Chestnut Honey",
+            "Dark and malty, with a slightly bitter finish.",
+            "Net weight",
+            "340 g",
+            "Harvested",
+            "July 2026",
+            "Best before",
+            "07/2029",
+            "Lot",
+            "CH-2611",
+            "Store at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months."
+          ],
+          "barcodes": ["ean13 4001234501024"]
+        },
+        {
+          "texts": [
+            "Tarnwick Bee Farm",
+            "Heather Honey",
+            "Thick as jelly, with a taste of toffee.",
+            "Net weight",
+            "227 g",
+            "Harvested",
+            "September 2026",
+            "Best before",
+            "09/2029",
+            "Lot",
+            "HE-2615",
+            "Store at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months."
+          ],
+          "barcodes": ["ean13 4001234501031"]
+        },
+        {
+          "texts": [
+            "Tarnwick Bee Farm",
+            "Lime Blossom Honey",
+            "Fresh and minty, sets to a fine cream.",
+            "Net weight",
+            "454 g",
+            "Harvested",
+            "June 2026",
+            "Best before",
+            "06/2029",
+            "Lot",
+            "LB-2604",
+            "Store at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months."
+          ],
+          "barcodes": ["ean13 4001234501048"]
+        },
+        {
+          "texts": [
+            "Tarnwick Bee Farm",
+            "Honey with Comb",
+            "A piece of cut comb in runny acacia honey.",
+            "Net weight",
+            "400 g",
+            "Harvested",
+            "August 2026",
+            "Best before",
+            "08/2029",
+            "Lot",
+            "CO-2613",
+            "Store at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months."
+          ],
+          "barcodes": ["ean13 4001234501055"]
+        }
+      ],
+      "solution": "^XA^CI28^PW900^LL600^LH0,0^FO30,24^A0N,34,34^FB840,1,4,C,0^FDTarnwick Bee Farm^FS^FO30,66^GB840,0,3^FS^FO30,84^A0N,80,80^FB840,1,4,C,0^FDWildflower Honey^FS^FO30,170^A0N,34,34^FB840,1,4,C,0^FDLight and floral, with a hint of clover.^FS^FO40,234^A0N,34,34^FDNet weight^FS^FO230,234^A0N,34,34^FD340 g^FS^FO40,284^A0N,34,34^FDHarvested^FS^FO230,284^A0N,34,34^FDJuly 2026^FS^FO40,334^A0N,34,34^FDBest before^FS^FO230,334^A0N,34,34^FD07/2029^FS^FO40,384^A0N,34,34^FDLot^FS^FO230,384^A0N,34,34^FDWF-2607^FS^FO540,228^BY3^BEN,150,Y,N^FD400123450101^FS^FO30,446^GB840,0,3^FS^FO30,460^A0N,28,28^FB840,4,4,L,0^FDStore at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months.^FS^XZ\n^XA^CI28^PW900^LL600^LH0,0^FO30,24^A0N,34,34^FB840,1,4,C,0^FDTarnwick Bee Farm^FS^FO30,66^GB840,0,3^FS^FO30,84^A0N,80,80^FB840,1,4,C,0^FDChestnut Honey^FS^FO30,170^A0N,34,34^FB840,1,4,C,0^FDDark and malty, with a slightly bitter finish.^FS^FO40,234^A0N,34,34^FDNet weight^FS^FO230,234^A0N,34,34^FD340 g^FS^FO40,284^A0N,34,34^FDHarvested^FS^FO230,284^A0N,34,34^FDJuly 2026^FS^FO40,334^A0N,34,34^FDBest before^FS^FO230,334^A0N,34,34^FD07/2029^FS^FO40,384^A0N,34,34^FDLot^FS^FO230,384^A0N,34,34^FDCH-2611^FS^FO540,228^BY3^BEN,150,Y,N^FD400123450102^FS^FO30,446^GB840,0,3^FS^FO30,460^A0N,28,28^FB840,4,4,L,0^FDStore at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months.^FS^XZ\n^XA^CI28^PW900^LL600^LH0,0^FO30,24^A0N,34,34^FB840,1,4,C,0^FDTarnwick Bee Farm^FS^FO30,66^GB840,0,3^FS^FO30,84^A0N,80,80^FB840,1,4,C,0^FDHeather Honey^FS^FO30,170^A0N,34,34^FB840,1,4,C,0^FDThick as jelly, with a taste of toffee.^FS^FO40,234^A0N,34,34^FDNet weight^FS^FO230,234^A0N,34,34^FD227 g^FS^FO40,284^A0N,34,34^FDHarvested^FS^FO230,284^A0N,34,34^FDSeptember 2026^FS^FO40,334^A0N,34,34^FDBest before^FS^FO230,334^A0N,34,34^FD09/2029^FS^FO40,384^A0N,34,34^FDLot^FS^FO230,384^A0N,34,34^FDHE-2615^FS^FO540,228^BY3^BEN,150,Y,N^FD400123450103^FS^FO30,446^GB840,0,3^FS^FO30,460^A0N,28,28^FB840,4,4,L,0^FDStore at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months.^FS^XZ\n^XA^CI28^PW900^LL600^LH0,0^FO30,24^A0N,34,34^FB840,1,4,C,0^FDTarnwick Bee Farm^FS^FO30,66^GB840,0,3^FS^FO30,84^A0N,80,80^FB840,1,4,C,0^FDLime Blossom Honey^FS^FO30,170^A0N,34,34^FB840,1,4,C,0^FDFresh and minty, sets to a fine cream.^FS^FO40,234^A0N,34,34^FDNet weight^FS^FO230,234^A0N,34,34^FD454 g^FS^FO40,284^A0N,34,34^FDHarvested^FS^FO230,284^A0N,34,34^FDJune 2026^FS^FO40,334^A0N,34,34^FDBest before^FS^FO230,334^A0N,34,34^FD06/2029^FS^FO40,384^A0N,34,34^FDLot^FS^FO230,384^A0N,34,34^FDLB-2604^FS^FO540,228^BY3^BEN,150,Y,N^FD400123450104^FS^FO30,446^GB840,0,3^FS^FO30,460^A0N,28,28^FB840,4,4,L,0^FDStore at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months.^FS^XZ\n^XA^CI28^PW900^LL600^LH0,0^FO30,24^A0N,34,34^FB840,1,4,C,0^FDTarnwick Bee Farm^FS^FO30,66^GB840,0,3^FS^FO30,84^A0N,80,80^FB840,1,4,C,0^FDHoney with Comb^FS^FO30,170^A0N,34,34^FB840,1,4,C,0^FDA piece of cut comb in runny acacia honey.^FS^FO40,234^A0N,34,34^FDNet weight^FS^FO230,234^A0N,34,34^FD400 g^FS^FO40,284^A0N,34,34^FDHarvested^FS^FO230,284^A0N,34,34^FDAugust 2026^FS^FO40,334^A0N,34,34^FDBest before^FS^FO230,334^A0N,34,34^FD08/2029^FS^FO40,384^A0N,34,34^FDLot^FS^FO230,384^A0N,34,34^FDCO-2613^FS^FO540,228^BY3^BEN,150,Y,N^FD400123450105^FS^FO30,446^GB840,0,3^FS^FO30,460^A0N,28,28^FB840,4,4,L,0^FDStore at room temperature, out of the sun. Honey may set with time; stand the jar in warm water to make it runny again. Not suitable for infants under 12 months.^FS^XZ"
+    },
+    {
+      "id": "dental-implants",
+      "description": "Six very small labels for the boxes of dental implants, one for each size. Each label is 2 inches wide and 1 inch high, for a printer with 600 dpi. All have the same design, with the data from the table.\n\nAt the top left is the brand \"ORVADENT\", and on the next line in small letters \"Dental implant, titanium\". Under these is the size (column Size), much larger than all other text. Under the size is a row with \"Platform\" and, a little to the right of it, the value from the column Platform; in the right half of the same row is \"Sterile. Single use only.\", also small.\n\nAt the top right, beside the brand and the size, is a Data Matrix barcode. Its data is the value of REF, a slash, the value of LOT, a slash and the value of EXP, without spaces. For the first label that is OV-3508/26087/2031-05. This data is not printed as text.\n\nAlong the bottom is a box with a border over nearly the whole width, divided by two vertical lines into three cells. Each cell has a small heading and under it, a bit larger, the value: \"REF\" with the column REF, \"LOT\" with the column LOT, and \"EXP\" with the column EXP.\n\n| Size | Platform | REF | LOT | EXP |\n| --- | --- | --- | --- | --- |\n| 3.5 × 8 mm | Narrow | OV-3508 | 26087 | 2031-05 |\n| 3.5 × 10 mm | Narrow | OV-3510 | 26088 | 2031-05 |\n| 4.1 × 10 mm | Regular | OV-4110 | 26091 | 2031-06 |\n| 4.1 × 12 mm | Regular | OV-4112 | 26092 | 2031-06 |\n| 4.8 × 10 mm | Wide | OV-4810 | 26095 | 2031-07 |\n| 4.8 × 12 mm | Wide | OV-4812 | 26102 | 2031-08 |\n\nThe sign between the two numbers of the size is the multiplication sign ×, not the letter x. The cells are printed exactly as they are in the table, with nothing before or after them. Nothing else of the table is printed. The smallest font is at least 48 dots high.",
+      "paper": {
+        "width": "2",
+        "height": "1",
+        "unit": "1",
+        "density": "24"
+      },
+      "leastFont": 48,
+      "labels": [
+        {
+          "texts": [
+            "ORVADENT",
+            "Dental implant, titanium",
+            "3.5 × 8 mm",
+            "Platform",
+            "Narrow",
+            "Sterile. Single use only.",
+            "REF",
+            "OV-3508",
+            "LOT",
+            "26087",
+            "EXP",
+            "2031-05"
+          ],
+          "barcodes": ["datamatrix OV-3508/26087/2031-05"]
+        },
+        {
+          "texts": [
+            "ORVADENT",
+            "Dental implant, titanium",
+            "3.5 × 10 mm",
+            "Platform",
+            "Narrow",
+            "Sterile. Single use only.",
+            "REF",
+            "OV-3510",
+            "LOT",
+            "26088",
+            "EXP",
+            "2031-05"
+          ],
+          "barcodes": ["datamatrix OV-3510/26088/2031-05"]
+        },
+        {
+          "texts": [
+            "ORVADENT",
+            "Dental implant, titanium",
+            "4.1 × 10 mm",
+            "Platform",
+            "Regular",
+            "Sterile. Single use only.",
+            "REF",
+            "OV-4110",
+            "LOT",
+            "26091",
+            "EXP",
+            "2031-06"
+          ],
+          "barcodes": ["datamatrix OV-4110/26091/2031-06"]
+        },
+        {
+          "texts": [
+            "ORVADENT",
+            "Dental implant, titanium",
+            "4.1 × 12 mm",
+            "Platform",
+            "Regular",
+            "Sterile. Single use only.",
+            "REF",
+            "OV-4112",
+            "LOT",
+            "26092",
+            "EXP",
+            "2031-06"
+          ],
+          "barcodes": ["datamatrix OV-4112/26092/2031-06"]
+        },
+        {
+          "texts": [
+            "ORVADENT",
+            "Dental implant, titanium",
+            "4.8 × 10 mm",
+            "Platform",
+            "Wide",
+            "Sterile. Single use only.",
+            "REF",
+            "OV-4810",
+            "LOT",
+            "26095",
+            "EXP",
+            "2031-07"
+          ],
+          "barcodes": ["datamatrix OV-4810/26095/2031-07"]
+        },
+        {
+          "texts": [
+            "ORVADENT",
+            "Dental implant, titanium",
+            "4.8 × 12 mm",
+            "Platform",
+            "Wide",
+            "Sterile. Single use only.",
+            "REF",
+            "OV-4812",
+            "LOT",
+            "26102",
+            "EXP",
+            "2031-08"
+          ],
+          "barcodes": ["datamatrix OV-4812/26102/2031-08"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1200^LL600^LH0,0^FO50,40^A0N,64,64^FDORVADENT^FS^FO50,118^A0N,56,56^FDDental implant, titanium^FS^FO50,190^A0N,120,120^FD3.5 × 8 mm^FS^FO50,318^A0N,56,56^FDPlatform^FS^FO300,318^A0N,56,56^FDNarrow^FS^FO860,50^BXN,13,200^FDOV-3508/26087/2031-05^FS^FO700,318^A0N,50,42^FDSterile. Single use only.^FS^FO50,396^GB1100,160,4^FS^FO450,396^GB0,160,4^FS^FO780,396^GB0,160,4^FS^FO70,412^A0N,50,50^FDREF^FS^FO70,474^A0N,70,70^FDOV-3508^FS^FO470,412^A0N,50,50^FDLOT^FS^FO470,474^A0N,70,70^FD26087^FS^FO800,412^A0N,50,50^FDEXP^FS^FO800,474^A0N,70,70^FD2031-05^FS^XZ\n^XA^CI28^PW1200^LL600^LH0,0^FO50,40^A0N,64,64^FDORVADENT^FS^FO50,118^A0N,56,56^FDDental implant, titanium^FS^FO50,190^A0N,120,120^FD3.5 × 10 mm^FS^FO50,318^A0N,56,56^FDPlatform^FS^FO300,318^A0N,56,56^FDNarrow^FS^FO860,50^BXN,13,200^FDOV-3510/26088/2031-05^FS^FO700,318^A0N,50,42^FDSterile. Single use only.^FS^FO50,396^GB1100,160,4^FS^FO450,396^GB0,160,4^FS^FO780,396^GB0,160,4^FS^FO70,412^A0N,50,50^FDREF^FS^FO70,474^A0N,70,70^FDOV-3510^FS^FO470,412^A0N,50,50^FDLOT^FS^FO470,474^A0N,70,70^FD26088^FS^FO800,412^A0N,50,50^FDEXP^FS^FO800,474^A0N,70,70^FD2031-05^FS^XZ\n^XA^CI28^PW1200^LL600^LH0,0^FO50,40^A0N,64,64^FDORVADENT^FS^FO50,118^A0N,56,56^FDDental implant, titanium^FS^FO50,190^A0N,120,120^FD4.1 × 10 mm^FS^FO50,318^A0N,56,56^FDPlatform^FS^FO300,318^A0N,56,56^FDRegular^FS^FO860,50^BXN,13,200^FDOV-4110/26091/2031-06^FS^FO700,318^A0N,50,42^FDSterile. Single use only.^FS^FO50,396^GB1100,160,4^FS^FO450,396^GB0,160,4^FS^FO780,396^GB0,160,4^FS^FO70,412^A0N,50,50^FDREF^FS^FO70,474^A0N,70,70^FDOV-4110^FS^FO470,412^A0N,50,50^FDLOT^FS^FO470,474^A0N,70,70^FD26091^FS^FO800,412^A0N,50,50^FDEXP^FS^FO800,474^A0N,70,70^FD2031-06^FS^XZ\n^XA^CI28^PW1200^LL600^LH0,0^FO50,40^A0N,64,64^FDORVADENT^FS^FO50,118^A0N,56,56^FDDental implant, titanium^FS^FO50,190^A0N,120,120^FD4.1 × 12 mm^FS^FO50,318^A0N,56,56^FDPlatform^FS^FO300,318^A0N,56,56^FDRegular^FS^FO860,50^BXN,13,200^FDOV-4112/26092/2031-06^FS^FO700,318^A0N,50,42^FDSterile. Single use only.^FS^FO50,396^GB1100,160,4^FS^FO450,396^GB0,160,4^FS^FO780,396^GB0,160,4^FS^FO70,412^A0N,50,50^FDREF^FS^FO70,474^A0N,70,70^FDOV-4112^FS^FO470,412^A0N,50,50^FDLOT^FS^FO470,474^A0N,70,70^FD26092^FS^FO800,412^A0N,50,50^FDEXP^FS^FO800,474^A0N,70,70^FD2031-06^FS^XZ\n^XA^CI28^PW1200^LL600^LH0,0^FO50,40^A0N,64,64^FDORVADENT^FS^FO50,118^A0N,56,56^FDDental implant, titanium^FS^FO50,190^A0N,120,120^FD4.8 × 10 mm^FS^FO50,318^A0N,56,56^FDPlatform^FS^FO300,318^A0N,56,56^FDWide^FS^FO860,50^BXN,13,200^FDOV-4810/26095/2031-07^FS^FO700,318^A0N,50,42^FDSterile. Single use only.^FS^FO50,396^GB1100,160,4^FS^FO450,396^GB0,160,4^FS^FO780,396^GB0,160,4^FS^FO70,412^A0N,50,50^FDREF^FS^FO70,474^A0N,70,70^FDOV-4810^FS^FO470,412^A0N,50,50^FDLOT^FS^FO470,474^A0N,70,70^FD26095^FS^FO800,412^A0N,50,50^FDEXP^FS^FO800,474^A0N,70,70^FD2031-07^FS^XZ\n^XA^CI28^PW1200^LL600^LH0,0^FO50,40^A0N,64,64^FDORVADENT^FS^FO50,118^A0N,56,56^FDDental implant, titanium^FS^FO50,190^A0N,120,120^FD4.8 × 12 mm^FS^FO50,318^A0N,56,56^FDPlatform^FS^FO300,318^A0N,56,56^FDWide^FS^FO860,50^BXN,13,200^FDOV-4812/26102/2031-08^FS^FO700,318^A0N,50,42^FDSterile. Single use only.^FS^FO50,396^GB1100,160,4^FS^FO450,396^GB0,160,4^FS^FO780,396^GB0,160,4^FS^FO70,412^A0N,50,50^FDREF^FS^FO70,474^A0N,70,70^FDOV-4812^FS^FO470,412^A0N,50,50^FDLOT^FS^FO470,474^A0N,70,70^FD26102^FS^FO800,412^A0N,50,50^FDEXP^FS^FO800,474^A0N,70,70^FD2031-08^FS^XZ"
+    },
+    {
+      "id": "brewery-kegs",
+      "description": "Four labels for the beer kegs of a brewery, each 4 inches wide and 6 inches high, 203 dpi. All have the same design, and the data are in the two tables.\n\nFrom top to bottom:\n\n1. A black bar over the width of the label, with \"SLUICE GATE BREWERY\" in large white letters in the middle of it.\n2. The address of the customer at the left: first \"Deliver to\" in small letters, then on three lines the customer, in rather large letters, and the street and the town, in medium letters.\n3. A thin line over the width, and under it the name of the beer, the largest text of the label, on one line.\n4. A table with a border and with lines between its five rows and two columns. At the left is the name of the property, at the right the value: \"Alcohol\", \"Contents\", \"Filled on\", \"Best before\" and \"Batch\", with the columns of the same names.\n5. The instructions, in small letters over the whole width and divided into lines, the same on each label: \"Keep upright and store at 4 to 8 °C. Let the keg rest for 24 hours before you tap it. Use it within 5 days after tapping. The keg remains our property; please return it empty with its cap.\"\n6. A thin line, and under it two GS1-128 barcodes, one below the other, each with its readable line under it. The first has the GTIN with application identifier (01), the best before date with (15) as year, month and day with two digits each, and the batch with (10), in this order. The second, which is a bit taller, has the serial number of the keg, the SSCC, with (00). The second table has the full data of both, and the GTIN and the SSCC include their check digit. The brackets only mark the application identifiers and are not in the data of the barcode.\n\n| Label | Beer | Alcohol | Contents | Filled on | Best before | Batch | Customer | Street | Town |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 1 | Harbour Pale Ale | 4.2 % vol | 30 litres | 11 Jan 2027 | 12 Apr 2027 | HP0117 | The Copper Lantern | 8 Weir Lane | Ostrel Bridge |\n| 2 | Night Ferry Stout | 5.6 % vol | 50 litres | 13 Jan 2027 | 14 Jun 2027 | NF0122 | The Copper Lantern | 8 Weir Lane | Ostrel Bridge |\n| 3 | Orchard Wheat Beer | 4.9 % vol | 20 litres | 14 Jan 2027 | 31 Mar 2027 | OW0109 | Saltmarsh Sailing Club | Pier Road 3 | Lower Quenby |\n| 4 | Old Sluice Bitter | 3.8 % vol | 50 litres | 15 Jan 2027 | 2 May 2027 | OS0131 | Hotel Marrowfield | 61 Station Parade | Marrowfield |\n\n| Label | First barcode | Second barcode |\n| --- | --- | --- |\n| 1 | (01)04001236003014(15)270412(10)HP0117 | (00)340012360000001172 |\n| 2 | (01)04001236005025(15)270614(10)NF0122 | (00)340012360000001240 |\n| 3 | (01)04001236002031(15)270331(10)OW0109 | (00)340012360000001318 |\n| 4 | (01)04001236005049(15)270502(10)OS0131 | (00)340012360000001486 |\n\nThe number of the label is not printed, and the row with the headings of the columns is not printed as such. The other cells of the first table are printed exactly as they are, with nothing before or after them. The smallest font is at least 16 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 16,
+      "labels": [
+        {
+          "texts": [
+            "SLUICE GATE BREWERY",
+            "Deliver to",
+            "The Copper Lantern",
+            "8 Weir Lane",
+            "Ostrel Bridge",
+            "Harbour Pale Ale",
+            "Alcohol",
+            "4.2 % vol",
+            "Contents",
+            "30 litres",
+            "Filled on",
+            "11 Jan 2027",
+            "Best before",
+            "12 Apr 2027",
+            "Batch",
+            "HP0117",
+            "Keep upright and store at 4 to 8 °C. Let the keg rest for 24 hours before you tap it. Use it within 5 days after tapping. The keg remains our property; please return it empty with its cap."
+          ],
+          "barcodes": ["code128 (01)04001236003014(15)270412(10)HP0117", "code128 (00)340012360000001172"]
+        },
+        {
+          "texts": [
+            "SLUICE GATE BREWERY",
+            "Deliver to",
+            "The Copper Lantern",
+            "8 Weir Lane",
+            "Ostrel Bridge",
+            "Night Ferry Stout",
+            "Alcohol",
+            "5.6 % vol",
+            "Contents",
+            "50 litres",
+            "Filled on",
+            "13 Jan 2027",
+            "Best before",
+            "14 Jun 2027",
+            "Batch",
+            "NF0122",
+            "Keep upright and store at 4 to 8 °C. Let the keg rest for 24 hours before you tap it. Use it within 5 days after tapping. The keg remains our property; please return it empty with its cap."
+          ],
+          "barcodes": ["code128 (01)04001236005025(15)270614(10)NF0122", "code128 (00)340012360000001240"]
+        },
+        {
+          "texts": [
+            "SLUICE GATE BREWERY",
+            "Deliver to",
+            "Saltmarsh Sailing Club",
+            "Pier Road 3",
+            "Lower Quenby",
+            "Orchard Wheat Beer",
+            "Alcohol",
+            "4.9 % vol",
+            "Contents",
+            "20 litres",
+            "Filled on",
+            "14 Jan 2027",
+            "Best before",
+            "31 Mar 2027",
+            "Batch",
+            "OW0109",
+            "Keep upright and store at 4 to 8 °C. Let the keg rest for 24 hours before you tap it. Use it within 5 days after tapping. The keg remains our property; please return it empty with its cap."
+          ],
+          "barcodes": ["code128 (01)04001236002031(15)270331(10)OW0109", "code128 (00)340012360000001318"]
+        },
+        {
+          "texts": [
+            "SLUICE GATE BREWERY",
+            "Deliver to",
+            "Hotel Marrowfield",
+            "61 Station Parade",
+            "Marrowfield",
+            "Old Sluice Bitter",
+            "Alcohol",
+            "3.8 % vol",
+            "Contents",
+            "50 litres",
+            "Filled on",
+            "15 Jan 2027",
+            "Best before",
+            "2 May 2027",
+            "Batch",
+            "OS0131",
+            "Keep upright and store at 4 to 8 °C. Let the keg rest for 24 hours before you tap it. Use it within 5 days after tapping. The keg remains our property; please return it empty with its cap."
+          ],
+          "barcodes": ["code128 (01)04001236005049(15)270502(10)OS0131", "code128 (00)340012360000001486"]
+        }
+      ],
+      "solution": "^XA^CI28^PW812^LL1218^LH0,0^FO20,20^GB772,80,80^FS^FO20,38^A0N,50,50^FB772,1,4,C,0^FR^FDSLUICE GATE BREWERY^FS^FO30,120^A0N,24,24^FDDeliver to^FS^FO30,152^A0N,44,44^FDThe Copper Lantern^FS^FO30,204^A0N,32,32^FD8 Weir Lane^FS^FO30,242^A0N,32,32^FDOstrel Bridge^FS^FO20,286^GB772,0,3^FS^FO30,304^A0N,68,68^FDHarbour Pale Ale^FS^FO20,384^GB772,223,3^FS^FO20,428^GB772,0,3^FS^FO20,472^GB772,0,3^FS^FO20,516^GB772,0,3^FS^FO20,560^GB772,0,3^FS^FO270,384^GB0,223,3^FS^FO33,394^A0N,28,28^FDAlcohol^FS^FO283,394^A0N,28,28^FD4.2 % vol^FS^FO33,438^A0N,28,28^FDContents^FS^FO283,438^A0N,28,28^FD30 litres^FS^FO33,482^A0N,28,28^FDFilled on^FS^FO283,482^A0N,28,28^FD11 Jan 2027^FS^FO33,526^A0N,28,28^FDBest before^FS^FO283,526^A0N,28,28^FD12 Apr 2027^FS^FO33,570^A0N,28,28^FDBatch^FS^FO283,570^A0N,28,28^FDHP0117^FS^FO30,622^A0N,24,24^FB752,4,4,L,0^FDKeep upright and store at 4 to 8 °C. Let the keg rest for 24 hours before you tap it. Use it within 5 days after tapping. The keg remains our property; please return it empty with its cap.^FS^FO20,742^GB772,0,3^FS^FO80,762^BY2^BCN,150,Y,N,N,D^FD(01)04001236003014(15)270412(10)HP0117^FS^FO110,968^BY3^BCN,180,Y,N,N,D^FD(00)340012360000001172^FS^XZ\n^XA^CI28^PW812^LL1218^LH0,0^FO20,20^GB772,80,80^FS^FO20,38^A0N,50,50^FB772,1,4,C,0^FR^FDSLUICE GATE BREWERY^FS^FO30,120^A0N,24,24^FDDeliver to^FS^FO30,152^A0N,44,44^FDThe Copper Lantern^FS^FO30,204^A0N,32,32^FD8 Weir Lane^FS^FO30,242^A0N,32,32^FDOstrel Bridge^FS^FO20,286^GB772,0,3^FS^FO30,304^A0N,68,68^FDNight Ferry Stout^FS^FO20,384^GB772,223,3^FS^FO20,428^GB772,0,3^FS^FO20,472^GB772,0,3^FS^FO20,516^GB772,0,3^FS^FO20,560^GB772,0,3^FS^FO270,384^GB0,223,3^FS^FO33,394^A0N,28,28^FDAlcohol^FS^FO283,394^A0N,28,28^FD5.6 % vol^FS^FO33,438^A0N,28,28^FDContents^FS^FO283,438^A0N,28,28^FD50 litres^FS^FO33,482^A0N,28,28^FDFilled on^FS^FO283,482^A0N,28,28^FD13 Jan 2027^FS^FO33,526^A0N,28,28^FDBest before^FS^FO283,526^A0N,28,28^FD14 Jun 2027^FS^FO33,570^A0N,28,28^FDBatch^FS^FO283,570^A0N,28,28^FDNF0122^FS^FO30,622^A0N,24,24^FB752,4,4,L,0^FDKeep upright and store at 4 to 8 °C. Let the keg rest for 24 hours before you tap it. Use it within 5 days after tapping. The keg remains our property; please return it empty with its cap.^FS^FO20,742^GB772,0,3^FS^FO80,762^BY2^BCN,150,Y,N,N,D^FD(01)04001236005025(15)270614(10)NF0122^FS^FO110,968^BY3^BCN,180,Y,N,N,D^FD(00)340012360000001240^FS^XZ\n^XA^CI28^PW812^LL1218^LH0,0^FO20,20^GB772,80,80^FS^FO20,38^A0N,50,50^FB772,1,4,C,0^FR^FDSLUICE GATE BREWERY^FS^FO30,120^A0N,24,24^FDDeliver to^FS^FO30,152^A0N,44,44^FDSaltmarsh Sailing Club^FS^FO30,204^A0N,32,32^FDPier Road 3^FS^FO30,242^A0N,32,32^FDLower Quenby^FS^FO20,286^GB772,0,3^FS^FO30,304^A0N,68,68^FDOrchard Wheat Beer^FS^FO20,384^GB772,223,3^FS^FO20,428^GB772,0,3^FS^FO20,472^GB772,0,3^FS^FO20,516^GB772,0,3^FS^FO20,560^GB772,0,3^FS^FO270,384^GB0,223,3^FS^FO33,394^A0N,28,28^FDAlcohol^FS^FO283,394^A0N,28,28^FD4.9 % vol^FS^FO33,438^A0N,28,28^FDContents^FS^FO283,438^A0N,28,28^FD20 litres^FS^FO33,482^A0N,28,28^FDFilled on^FS^FO283,482^A0N,28,28^FD14 Jan 2027^FS^FO33,526^A0N,28,28^FDBest before^FS^FO283,526^A0N,28,28^FD31 Mar 2027^FS^FO33,570^A0N,28,28^FDBatch^FS^FO283,570^A0N,28,28^FDOW0109^FS^FO30,622^A0N,24,24^FB752,4,4,L,0^FDKeep upright and store at 4 to 8 °C. Let the keg rest for 24 hours before you tap it. Use it within 5 days after tapping. The keg remains our property; please return it empty with its cap.^FS^FO20,742^GB772,0,3^FS^FO80,762^BY2^BCN,150,Y,N,N,D^FD(01)04001236002031(15)270331(10)OW0109^FS^FO110,968^BY3^BCN,180,Y,N,N,D^FD(00)340012360000001318^FS^XZ\n^XA^CI28^PW812^LL1218^LH0,0^FO20,20^GB772,80,80^FS^FO20,38^A0N,50,50^FB772,1,4,C,0^FR^FDSLUICE GATE BREWERY^FS^FO30,120^A0N,24,24^FDDeliver to^FS^FO30,152^A0N,44,44^FDHotel Marrowfield^FS^FO30,204^A0N,32,32^FD61 Station Parade^FS^FO30,242^A0N,32,32^FDMarrowfield^FS^FO20,286^GB772,0,3^FS^FO30,304^A0N,68,68^FDOld Sluice Bitter^FS^FO20,384^GB772,223,3^FS^FO20,428^GB772,0,3^FS^FO20,472^GB772,0,3^FS^FO20,516^GB772,0,3^FS^FO20,560^GB772,0,3^FS^FO270,384^GB0,223,3^FS^FO33,394^A0N,28,28^FDAlcohol^FS^FO283,394^A0N,28,28^FD3.8 % vol^FS^FO33,438^A0N,28,28^FDContents^FS^FO283,438^A0N,28,28^FD50 litres^FS^FO33,482^A0N,28,28^FDFilled on^FS^FO283,482^A0N,28,28^FD15 Jan 2027^FS^FO33,526^A0N,28,28^FDBest before^FS^FO283,526^A0N,28,28^FD2 May 2027^FS^FO33,570^A0N,28,28^FDBatch^FS^FO283,570^A0N,28,28^FDOS0131^FS^FO30,622^A0N,24,24^FB752,4,4,L,0^FDKeep upright and store at 4 to 8 °C. Let the keg rest for 24 hours before you tap it. Use it within 5 days after tapping. The keg remains our property; please return it empty with its cap.^FS^FO20,742^GB772,0,3^FS^FO80,762^BY2^BCN,150,Y,N,N,D^FD(01)04001236005049(15)270502(10)OS0131^FS^FO110,968^BY3^BCN,180,Y,N,N,D^FD(00)340012360000001486^FS^XZ"
+    },
+    {
+      "id": "vet-patient",
+      "description": "Five labels that an animal clinic prints for one patient, a dog with the name Biscuit. They are on the same paper, 4 inches wide and 3 inches high, 203 dpi, but each label has its own content and design. Print them in this order.\n\nLabel 1, the card for the kennel. In the top row, in small letters, \"Quennelby Animal Clinic\" is at the left and \"Ward 2\" at the right, with a line under the row over the width. Below the line, very large, is \"BISCUIT\" at the left, and at the right the word \"Kennel\" in small letters with \"14\" beside it, as large as the name. Under these is a table with a border and lines between its cells, with two columns and five rows:\n| (first column) | (second column) |\n| --- | --- |\n| Animal | Dog, beagle, male, 6 years |\n| Weight | 13.4 kg |\n| Owner | Ilse Farrowby |\n| Reason | Operation on the left knee |\n| Vet | Dr. T. Okonvale |\nThis table has no heading row on the label. At the bottom, about in the middle, is a Code 128 barcode with the data P-20417 and its readable line.\n\nLabel 2, for the box of medicine. At the top left in large letters \"Cefavelin 250 mg\", and in the same row at the right, smaller, \"14 tablets\". A line under them. Then small \"For Biscuit, dog, 13.4 kg\". Then the instructions, in clearly larger letters over the full width and divided into lines: \"Give ONE tablet in the morning and ONE in the evening, with food, for 7 days. Do not crush the tablets. Give all of them, even if Biscuit seems well before the end.\" Another line, and under it in small letters over the width: \"For animal treatment only. Keep out of the reach of children. Wash your hands after use.\" At the bottom left are three small lines of text, one below the other: \"Dispensed 18 Jan 2027\", \"Use before 30 Nov 2027\" and \"Quennelby Animal Clinic\". To the right of them is a Code 39 barcode with the data RX-88213, without a check digit, with its readable line.\n\nLabel 3, for the blood samples. At the top left is the large heading \"BLOOD TESTS\", and under it on two small lines \"Patient Biscuit, number P-20417\" and \"Taken 18 Jan 2027, 08:40\". At the top right is a Data Matrix barcode with the data P-20417;LAB;20270118;0840 (three semicolons, no spaces). Under these is a table over the width, with a border and lines between all rows and columns. Its first row is the heading row, which is printed too:\n| Test | Tube | Volume |\n| --- | --- | --- |\n| Blood count | Purple | 1.0 ml |\n| Kidney values | Green | 0.5 ml |\n| Liver values | Green | 0.5 ml |\n| Clotting time | Blue | 1.8 ml |\nUnder the table, in small letters: \"Turn each tube gently 8 times. Do not shake.\" At the bottom is an empty box over the width, for a signature by hand, with only the small word \"Signature\" in its top left corner.\n\nLabel 4, for the kitchen. At the top left the large heading \"FEEDING PLAN\", at the right in the same row, smaller, \"Kennel 14\", and a line under both. Then a table with a border and lines between all cells, with its heading row printed:\n| Time | Food | Amount |\n| --- | --- | --- |\n| 07:00 | Recovery diet, tinned | 90 g |\n| 12:00 | Recovery diet, tinned | 60 g |\n| 18:00 | Dry food, soaked | 75 g |\nUnder it, over the width and divided into lines: \"NO FOOD after 20:00 on 18 January. Water is allowed until 06:00. If Biscuit leaves more than half of a meal, write it down and tell the vet.\" At the bottom is a Code 128 barcode with the data FEED-20417-14 and its readable line.\n\nLabel 5, for the owner. At the top in the middle the heading \"Going home with Biscuit\", with a line under it. The part below has two columns. The left one is the wider one and has three paragraphs, each divided into lines, with a little space between them:\n\"1. Keep Biscuit on a lead for 14 days. No stairs, no jumping and no running.\"\n\"2. Look at the wound twice a day. A little swelling is normal. Call us if it is hot, wet or open.\"\n\"3. Leave the collar on, also at night, until the stitches are out.\"\nIn the right column is a QR code with the data https://example.com/care/20417, and under it in small letters, in the middle of the column and on two lines, \"Scan for a film about the exercises\". At the bottom is a line over the width and under it, larger than the paragraphs, \"Stitches out: 29 January 2027, 10:15\".\n\nThe smallest font on all labels is at least 16 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "3",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 16,
+      "labels": [
+        {
+          "texts": [
+            "Quennelby Animal Clinic",
+            "Ward 2",
+            "BISCUIT",
+            "Kennel",
+            "14",
+            "Animal",
+            "Dog, beagle, male, 6 years",
+            "Weight",
+            "13.4 kg",
+            "Owner",
+            "Ilse Farrowby",
+            "Reason",
+            "Operation on the left knee",
+            "Vet",
+            "Dr. T. Okonvale"
+          ],
+          "barcodes": ["code128 P-20417"]
+        },
+        {
+          "texts": [
+            "Cefavelin 250 mg",
+            "14 tablets",
+            "For Biscuit, dog, 13.4 kg",
+            "Give ONE tablet in the morning and ONE in the evening, with food, for 7 days. Do not crush the tablets. Give all of them, even if Biscuit seems well before the end.",
+            "For animal treatment only. Keep out of the reach of children. Wash your hands after use.",
+            "Dispensed 18 Jan 2027",
+            "Use before 30 Nov 2027",
+            "Quennelby Animal Clinic"
+          ],
+          "barcodes": ["code39 RX-88213"]
+        },
+        {
+          "texts": [
+            "BLOOD TESTS",
+            "Patient Biscuit, number P-20417",
+            "Taken 18 Jan 2027, 08:40",
+            "Test",
+            "Tube",
+            "Volume",
+            "Blood count",
+            "Purple",
+            "1.0 ml",
+            "Kidney values",
+            "Green",
+            "0.5 ml",
+            "Liver values",
+            "Green",
+            "0.5 ml",
+            "Clotting time",
+            "Blue",
+            "1.8 ml",
+            "Turn each tube gently 8 times. Do not shake.",
+            "Signature"
+          ],
+          "barcodes": ["datamatrix P-20417;LAB;20270118;0840"]
+        },
+        {
+          "texts": [
+            "FEEDING PLAN",
+            "Kennel 14",
+            "Time",
+            "Food",
+            "Amount",
+            "07:00",
+            "Recovery diet, tinned",
+            "90 g",
+            "12:00",
+            "Recovery diet, tinned",
+            "60 g",
+            "18:00",
+            "Dry food, soaked",
+            "75 g",
+            "NO FOOD after 20:00 on 18 January. Water is allowed until 06:00. If Biscuit leaves more than half of a meal, write it down and tell the vet."
+          ],
+          "barcodes": ["code128 FEED-20417-14"]
+        },
+        {
+          "texts": [
+            "Going home with Biscuit",
+            "1. Keep Biscuit on a lead for 14 days. No stairs, no jumping and no running.",
+            "2. Look at the wound twice a day. A little swelling is normal. Call us if it is hot, wet or open.",
+            "3. Leave the collar on, also at night, until the stitches are out.",
+            "Scan for a film about the exercises",
+            "Stitches out: 29 January 2027, 10:15"
+          ],
+          "barcodes": ["qrcode https://example.com/care/20417"]
+        }
+      ],
+      "solution": "^XA^CI28^PW812^LL609^LH0,0^FO24,24^A0N,28,28^FDQuennelby Animal Clinic^FS^FO620,24^A0N,28,28^FDWard 2^FS^FO24,60^GB764,0,3^FS^FO24,76^A0N,110,110^FDBISCUIT^FS^FO470,90^A0N,32,32^FDKennel^FS^FO590,76^A0N,110,110^FD14^FS^FO24,200^GB763,223,3^FS^FO24,244^GB763,0,3^FS^FO24,288^GB763,0,3^FS^FO24,332^GB763,0,3^FS^FO24,376^GB763,0,3^FS^FO194,200^GB0,223,3^FS^FO37,210^A0N,28,28^FDAnimal^FS^FO207,210^A0N,28,28^FDDog, beagle, male, 6 years^FS^FO37,254^A0N,28,28^FDWeight^FS^FO207,254^A0N,28,28^FD13.4 kg^FS^FO37,298^A0N,28,28^FDOwner^FS^FO207,298^A0N,28,28^FDIlse Farrowby^FS^FO37,342^A0N,28,28^FDReason^FS^FO207,342^A0N,28,28^FDOperation on the left knee^FS^FO37,386^A0N,28,28^FDVet^FS^FO207,386^A0N,28,28^FDDr. T. Okonvale^FS^FO230,450^BY3^BCN,100,Y,N,N^FDP-20417^FS^XZ\n^XA^CI28^PW812^LL609^LH0,0^FO24,24^A0N,50,50^FDCefavelin 250 mg^FS^FO620,34^A0N,32,32^FD14 tablets^FS^FO24,86^GB764,0,3^FS^FO24,104^A0N,28,28^FDFor Biscuit, dog, 13.4 kg^FS^FO24,150^A0N,40,40^FB764,5,4,L,0^FDGive ONE tablet in the morning and ONE in the evening, with food, for 7 days. Do not crush the tablets. Give all of them, even if Biscuit seems well before the end.^FS^FO24,380^GB764,0,3^FS^FO24,396^A0N,24,24^FB764,2,4,L,0^FDFor animal treatment only. Keep out of the reach of children. Wash your hands after use.^FS^FO24,470^A0N,26,26^FDDispensed 18 Jan 2027^FS^FO24,506^A0N,26,26^FDUse before 30 Nov 2027^FS^FO24,542^A0N,26,26^FDQuennelby Animal Clinic^FS^FO360,464^BY2,2.5^B3N,N,90,Y,N^FDRX-88213^FS^XZ\n^XA^CI28^PW812^LL609^LH0,0^FO24,24^A0N,56,56^FDBLOOD TESTS^FS^FO24,90^A0N,28,28^FDPatient Biscuit, number P-20417^FS^FO24,126^A0N,28,28^FDTaken 18 Jan 2027, 08:40^FS^FO660,24^BXN,5,200^FDP-20417;LAB;20270118;0840^FS^FO24,180^GB764,233,3^FS^FO24,226^GB764,0,3^FS^FO24,272^GB764,0,3^FS^FO24,318^GB764,0,3^FS^FO24,364^GB764,0,3^FS^FO354,180^GB0,233,3^FS^FO564,180^GB0,233,3^FS^FO37,191^A0N,28,28^FDTest^FS^FO367,191^A0N,28,28^FDTube^FS^FO577,191^A0N,28,28^FDVolume^FS^FO37,237^A0N,28,28^FDBlood count^FS^FO367,237^A0N,28,28^FDPurple^FS^FO577,237^A0N,28,28^FD1.0 ml^FS^FO37,283^A0N,28,28^FDKidney values^FS^FO367,283^A0N,28,28^FDGreen^FS^FO577,283^A0N,28,28^FD0.5 ml^FS^FO37,329^A0N,28,28^FDLiver values^FS^FO367,329^A0N,28,28^FDGreen^FS^FO577,329^A0N,28,28^FD0.5 ml^FS^FO37,375^A0N,28,28^FDClotting time^FS^FO367,375^A0N,28,28^FDBlue^FS^FO577,375^A0N,28,28^FD1.8 ml^FS^FO24,440^A0N,28,28^FDTurn each tube gently 8 times. Do not shake.^FS^FO24,486^GB764,98,3^FS^FO40,500^A0N,24,24^FDSignature^FS^XZ\n^XA^CI28^PW812^LL609^LH0,0^FO24,24^A0N,56,56^FDFEEDING PLAN^FS^FO560,38^A0N,32,32^FDKennel 14^FS^FO24,90^GB764,0,3^FS^FO24,106^GB764,195,3^FS^FO24,154^GB764,0,3^FS^FO24,202^GB764,0,3^FS^FO24,250^GB764,0,3^FS^FO174,106^GB0,195,3^FS^FO534,106^GB0,195,3^FS^FO37,117^A0N,30,30^FDTime^FS^FO187,117^A0N,30,30^FDFood^FS^FO547,117^A0N,30,30^FDAmount^FS^FO37,165^A0N,30,30^FD07:00^FS^FO187,165^A0N,30,30^FDRecovery diet, tinned^FS^FO547,165^A0N,30,30^FD90 g^FS^FO37,213^A0N,30,30^FD12:00^FS^FO187,213^A0N,30,30^FDRecovery diet, tinned^FS^FO547,213^A0N,30,30^FD60 g^FS^FO37,261^A0N,30,30^FD18:00^FS^FO187,261^A0N,30,30^FDDry food, soaked^FS^FO547,261^A0N,30,30^FD75 g^FS^FO24,318^A0N,32,32^FB764,4,4,L,0^FDNO FOOD after 20:00 on 18 January. Water is allowed until 06:00. If Biscuit leaves more than half of a meal, write it down and tell the vet.^FS^FO150,480^BY2^BCN,80,Y,N,N^FDFEED-20417-14^FS^XZ\n^XA^CI28^PW812^LL609^LH0,0^FO24,24^A0N,48,48^FB764,1,4,C,0^FDGoing home with Biscuit^FS^FO24,82^GB764,0,3^FS^FO24,100^A0N,32,32^FB500,3,4,L,0^FD1. Keep Biscuit on a lead for 14 days. No stairs, no jumping and no running.^FS^FO24,226^A0N,32,32^FB500,4,4,L,0^FD2. Look at the wound twice a day. A little swelling is normal. Call us if it is hot, wet or open.^FS^FO24,384^A0N,32,32^FB500,3,4,L,0^FD3. Leave the collar on, also at night, until the stitches are out.^FS^FO565,100^BQN,2,6^FDQA,https://example.com/care/20417^FS^FO545,310^A0N,24,24^FB240,2,4,C,0^FDScan for a film about the exercises^FS^FO24,512^GB764,0,3^FS^FO24,530^A0N,40,40^FDStitches out: 29 January 2027, 10:15^FS^XZ"
+    },
+    {
+      "id": "lift-plates",
+      "description": "Five labels for a new passenger lift in a building, lift 7. They are all on the same paper, 4 inches wide and 4 inches high, with 300 dpi, but are different from each other. They come in this order.\n\nLabel 1, the type plate. At the top left is the maker in large letters, \"VERTALINE\", and under it in small letters \"Passenger lift, electric drive\". At the top right is a Data Matrix barcode with the data VL-26-00718. Under these is a table with a border and lines between all rows and between its two columns; the left column has the property, the right one the value. It has eight rows and no heading row:\n| (property) | (value) |\n| --- | --- |\n| Type | PX 630 E |\n| Serial number | VL-26-00718 |\n| Year | 2026 |\n| Rated load | 630 kg |\n| Persons | 8 |\n| Speed | 1.0 m/s |\n| Stops | 6 |\n| Supply | 400 V, 50 Hz |\nBelow the table, in small letters and divided into lines: \"Made by Vertaline Lifts, 12 Foundry Court, Easterholm. Service only by trained persons. Order parts with the serial number of this plate.\" At the bottom left is \"Inspected and approved\"; the space to the right of it stays free for a stamp.\n\nLabel 2, the notice in the car. A thick frame runs around the whole label. In it, in the middle, one below the other: \"MAXIMUM LOAD\" in large letters, \"630 kg\" in huge letters, the largest of the whole job, and \"8 PERSONS\", as large as the first line. Then a thick line. Under it, in the middle and in medium letters, on one or two lines: \"In case of fire do not use the lift. Take the stairs.\" Then, a bit smaller, divided into lines: \"If the lift stops between two floors, stay calm, press the yellow button for three seconds and wait for an answer. Do not try to open the doors.\" At the bottom, inside the frame and about in the middle, is a Code 128 barcode with the data LIFT07-CAR and its readable line.\n\nLabel 3, for the door of the control cabinet. At the top left the large heading \"TERMINALS\", and to the right of it, smaller, \"Control cabinet, lift 7\". Then a table over the width, with a border and with lines between all rows and columns. The heading row is printed too:\n| Terminal | Wire | Goes to | Voltage |\n| --- | --- | --- | --- |\n| X1:1 | Brown | Main contactor K1 | 400 V AC |\n| X1:2 | Black | Main contactor K2 | 400 V AC |\n| X1:3 | Grey | Brake coil | 207 V DC |\n| X2:1 | Blue | Door lock, floor 1 | 24 V DC |\n| X2:2 | Blue | Door lock, floor 2 | 24 V DC |\n| X2:3 | White | Pit stop switch | 24 V DC |\n| X2:4 | Orange | Car light | 230 V AC |\nUnder the table, over the width and divided into lines: \"Danger! Parts of this cabinet stay live when the main switch is off. Wait 10 minutes before you touch the drive.\" At the bottom, about in the middle, is a Code 39 barcode with the data CAB-07-X, without a check digit, with its readable line.\n\nLabel 4, the instructions for a rescue. At the top is a black bar over the width, with \"RESCUE OF PERSONS\" in large white letters in the middle. Under it are five steps over the width, each one a paragraph that is divided into lines if it needs it, with a little space between the steps:\n\"1. Turn off the main switch and lock it.\"\n\"2. Call to the persons in the car. Tell them that the car will move and that they must keep away from the doors.\"\n\"3. Hold the lever of the brake and turn the wheel by hand until the green mark on the rope is level with the white mark.\"\n\"4. Put the brake on. Open the landing door with the triangular key and help the persons out.\"\n\"5. Leave the lift switched off and call the service.\"\nThen a line over the width. Below it at the left is a QR code with the data https://example.com/lift/7/rescue. To the right of it are three texts, one below the other: \"Scan for this page in other languages\", \"Service, day and night\", and \"555 0142\", the last in much larger letters.\n\nLabel 5, the record of the inspections. At the top left the heading \"INSPECTION RECORD\", at the right in the same row, smaller, \"Lift 7\", with a line under both. Then a table with a border, with lines between all rows and columns, and with three columns and five rows: the heading row, one filled row, and three empty rows that are filled in by hand later. The heading row is \"Date\", \"Inspector\", \"Result\", and the filled row is \"14 Dec 2026\", \"M. Halvergate\", \"Passed, no defects\". Under the table, divided into lines: \"The lift must be inspected every 12 months. Write the date, the name and the result into the next free row, and keep this record in the machine room for at least 10 years.\" Then a PDF417 barcode, about in the middle, with this data, in which the parts are divided by the vertical bar sign | and there is no space beside a bar sign:\nLIFT 07|VL-26-00718|INSPECTED 2026-12-14|PASSED|NEXT 2027-12\nIt has no readable line. At the bottom in the middle, in large letters, is \"Next inspection: December 2027\".\n\nThe smallest font on all labels is at least 24 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "4",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "VERTALINE",
+            "Passenger lift, electric drive",
+            "Type",
+            "PX 630 E",
+            "Serial number",
+            "VL-26-00718",
+            "Year",
+            "2026",
+            "Rated load",
+            "630 kg",
+            "Persons",
+            "8",
+            "Speed",
+            "1.0 m/s",
+            "Stops",
+            "6",
+            "Supply",
+            "400 V, 50 Hz",
+            "Made by Vertaline Lifts, 12 Foundry Court, Easterholm. Service only by trained persons. Order parts with the serial number of this plate.",
+            "Inspected and approved"
+          ],
+          "barcodes": ["datamatrix VL-26-00718"]
+        },
+        {
+          "texts": [
+            "MAXIMUM LOAD",
+            "630 kg",
+            "8 PERSONS",
+            "In case of fire do not use the lift. Take the stairs.",
+            "If the lift stops between two floors, stay calm, press the yellow button for three seconds and wait for an answer. Do not try to open the doors."
+          ],
+          "barcodes": ["code128 LIFT07-CAR"]
+        },
+        {
+          "texts": [
+            "TERMINALS",
+            "Control cabinet, lift 7",
+            "Terminal",
+            "Wire",
+            "Goes to",
+            "Voltage",
+            "X1:1",
+            "Brown",
+            "Main contactor K1",
+            "400 V AC",
+            "X1:2",
+            "Black",
+            "Main contactor K2",
+            "400 V AC",
+            "X1:3",
+            "Grey",
+            "Brake coil",
+            "207 V DC",
+            "X2:1",
+            "Blue",
+            "Door lock, floor 1",
+            "24 V DC",
+            "X2:2",
+            "Blue",
+            "Door lock, floor 2",
+            "24 V DC",
+            "X2:3",
+            "White",
+            "Pit stop switch",
+            "24 V DC",
+            "X2:4",
+            "Orange",
+            "Car light",
+            "230 V AC",
+            "Danger! Parts of this cabinet stay live when the main switch is off. Wait 10 minutes before you touch the drive."
+          ],
+          "barcodes": ["code39 CAB-07-X"]
+        },
+        {
+          "texts": [
+            "RESCUE OF PERSONS",
+            "1. Turn off the main switch and lock it.",
+            "2. Call to the persons in the car. Tell them that the car will move and that they must keep away from the doors.",
+            "3. Hold the lever of the brake and turn the wheel by hand until the green mark on the rope is level with the white mark.",
+            "4. Put the brake on. Open the landing door with the triangular key and help the persons out.",
+            "5. Leave the lift switched off and call the service.",
+            "Scan for this page in other languages",
+            "Service, day and night",
+            "555 0142"
+          ],
+          "barcodes": ["qrcode https://example.com/lift/7/rescue"]
+        },
+        {
+          "texts": [
+            "INSPECTION RECORD",
+            "Lift 7",
+            "Date",
+            "Inspector",
+            "Result",
+            "14 Dec 2026",
+            "M. Halvergate",
+            "Passed, no defects",
+            "The lift must be inspected every 12 months. Write the date, the name and the result into the next free row, and keep this record in the machine room for at least 10 years.",
+            "Next inspection: December 2027"
+          ],
+          "barcodes": ["pdf417 LIFT 07|VL-26-00718|INSPECTED 2026-12-14|PASSED|NEXT 2027-12"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1200^LL1200^LH0,0^FO50,50^A0N,90,90^FDVERTALINE^FS^FO50,150^A0N,40,40^FDPassenger lift, electric drive^FS^FO980,50^BXN,9,200^FDVL-26-00718^FS^FO50,230^GB1100,675,3^FS^FO50,314^GB1100,0,3^FS^FO50,398^GB1100,0,3^FS^FO50,482^GB1100,0,3^FS^FO50,566^GB1100,0,3^FS^FO50,650^GB1100,0,3^FS^FO50,734^GB1100,0,3^FS^FO50,818^GB1100,0,3^FS^FO470,230^GB0,675,3^FS^FO63,251^A0N,46,46^FDType^FS^FO483,251^A0N,46,46^FDPX 630 E^FS^FO63,335^A0N,46,46^FDSerial number^FS^FO483,335^A0N,46,46^FDVL-26-00718^FS^FO63,419^A0N,46,46^FDYear^FS^FO483,419^A0N,46,46^FD2026^FS^FO63,503^A0N,46,46^FDRated load^FS^FO483,503^A0N,46,46^FD630 kg^FS^FO63,587^A0N,46,46^FDPersons^FS^FO483,587^A0N,46,46^FD8^FS^FO63,671^A0N,46,46^FDSpeed^FS^FO483,671^A0N,46,46^FD1.0 m/s^FS^FO63,755^A0N,46,46^FDStops^FS^FO483,755^A0N,46,46^FD6^FS^FO63,839^A0N,46,46^FDSupply^FS^FO483,839^A0N,46,46^FD400 V, 50 Hz^FS^FO50,930^A0N,36,36^FB1100,4,6,L,0^FDMade by Vertaline Lifts, 12 Foundry Court, Easterholm. Service only by trained persons. Order parts with the serial number of this plate.^FS^FO50,1100^A0N,40,40^FDInspected and approved^FS^XZ\n^XA^CI28^PW1200^LL1200^LH0,0^FO30,30^GB1140,1140,10^FS^FO60,80^A0N,110,110^FB1080,1,4,C,0^FDMAXIMUM LOAD^FS^FO60,210^A0N,260,260^FB1080,1,4,C,0^FD630 kg^FS^FO60,470^A0N,110,110^FB1080,1,4,C,0^FD8 PERSONS^FS^FO60,610^GB1080,0,6^FS^FO80,650^A0N,50,50^FB1040,2,6,C,0^FDIn case of fire do not use the lift. Take the stairs.^FS^FO80,800^A0N,40,40^FB1040,4,6,L,0^FDIf the lift stops between two floors, stay calm, press the yellow button for three seconds and wait for an answer. Do not try to open the doors.^FS^FO300,1000^BY4^BCN,90,Y,N,N^FDLIFT07-CAR^FS^XZ\n^XA^CI28^PW1200^LL1200^LH0,0^FO40,40^A0N,70,70^FDTERMINALS^FS^FO560,60^A0N,46,46^FDControl cabinet, lift 7^FS^FO40,140^GB1120,675,3^FS^FO40,224^GB1120,0,3^FS^FO40,308^GB1120,0,3^FS^FO40,392^GB1120,0,3^FS^FO40,476^GB1120,0,3^FS^FO40,560^GB1120,0,3^FS^FO40,644^GB1120,0,3^FS^FO40,728^GB1120,0,3^FS^FO250,140^GB0,675,3^FS^FO440,140^GB0,675,3^FS^FO870,140^GB0,675,3^FS^FO53,163^A0N,42,42^FDTerminal^FS^FO263,163^A0N,42,42^FDWire^FS^FO453,163^A0N,42,42^FDGoes to^FS^FO883,163^A0N,42,42^FDVoltage^FS^FO53,247^A0N,42,42^FDX1:1^FS^FO263,247^A0N,42,42^FDBrown^FS^FO453,247^A0N,42,42^FDMain contactor K1^FS^FO883,247^A0N,42,42^FD400 V AC^FS^FO53,331^A0N,42,42^FDX1:2^FS^FO263,331^A0N,42,42^FDBlack^FS^FO453,331^A0N,42,42^FDMain contactor K2^FS^FO883,331^A0N,42,42^FD400 V AC^FS^FO53,415^A0N,42,42^FDX1:3^FS^FO263,415^A0N,42,42^FDGrey^FS^FO453,415^A0N,42,42^FDBrake coil^FS^FO883,415^A0N,42,42^FD207 V DC^FS^FO53,499^A0N,42,42^FDX2:1^FS^FO263,499^A0N,42,42^FDBlue^FS^FO453,499^A0N,42,42^FDDoor lock, floor 1^FS^FO883,499^A0N,42,42^FD24 V DC^FS^FO53,583^A0N,42,42^FDX2:2^FS^FO263,583^A0N,42,42^FDBlue^FS^FO453,583^A0N,42,42^FDDoor lock, floor 2^FS^FO883,583^A0N,42,42^FD24 V DC^FS^FO53,667^A0N,42,42^FDX2:3^FS^FO263,667^A0N,42,42^FDWhite^FS^FO453,667^A0N,42,42^FDPit stop switch^FS^FO883,667^A0N,42,42^FD24 V DC^FS^FO53,751^A0N,42,42^FDX2:4^FS^FO263,751^A0N,42,42^FDOrange^FS^FO453,751^A0N,42,42^FDCar light^FS^FO883,751^A0N,42,42^FD230 V AC^FS^FO40,850^A0N,44,44^FB1120,3,6,L,0^FDDanger! Parts of this cabinet stay live when the main switch is off. Wait 10 minutes before you touch the drive.^FS^FO330,1010^BY3,2.5^B3N,N,110,Y,N^FDCAB-07-X^FS^XZ\n^XA^CI28^PW1200^LL1200^LH0,0^FO30,30^GB1140,120,120^FS^FO30,58^A0N,70,70^FB1140,1,4,C,0^FR^FDRESCUE OF PERSONS^FS^FO50,180^A0N,42,42^FB1100,1,6,L,0^FD1. Turn off the main switch and lock it.^FS^FO50,244^A0N,42,42^FB1100,3,6,L,0^FD2. Call to the persons in the car. Tell them that the car will move and that they must keep away from the doors.^FS^FO50,404^A0N,42,42^FB1100,3,6,L,0^FD3. Hold the lever of the brake and turn the wheel by hand until the green mark on the rope is level with the white mark.^FS^FO50,564^A0N,42,42^FB1100,3,6,L,0^FD4. Put the brake on. Open the landing door with the triangular key and help the persons out.^FS^FO50,724^A0N,42,42^FB1100,2,6,L,0^FD5. Leave the lift switched off and call the service.^FS^FO50,880^GB1100,0,4^FS^FO60,905^BQN,2,8^FDQA,https://example.com/lift/7/rescue^FS^FO370,920^A0N,44,44^FB780,1,4,L,0^FDScan for this page in other languages^FS^FO370,1000^A0N,44,44^FDService, day and night^FS^FO370,1060^A0N,80,80^FD555 0142^FS^XZ\n^XA^CI28^PW1200^LL1200^LH0,0^FO40,40^A0N,64,64^FDINSPECTION RECORD^FS^FO900,54^A0N,44,44^FDLift 7^FS^FO40,120^GB1120,0,4^FS^FO40,145^GB1120,453,3^FS^FO40,235^GB1120,0,3^FS^FO40,325^GB1120,0,3^FS^FO40,415^GB1120,0,3^FS^FO40,505^GB1120,0,3^FS^FO300,145^GB0,453,3^FS^FO640,145^GB0,453,3^FS^FO53,171^A0N,42,42^FDDate^FS^FO313,171^A0N,42,42^FDInspector^FS^FO653,171^A0N,42,42^FDResult^FS^FO53,261^A0N,42,42^FD14 Dec 2026^FS^FO313,261^A0N,42,42^FDM. Halvergate^FS^FO653,261^A0N,42,42^FDPassed, no defects^FS^FO40,625^A0N,38,38^FB1120,4,6,L,0^FDThe lift must be inspected every 12 months. Write the date, the name and the result into the next free row, and keep this record in the machine room for at least 10 years.^FS^FO230,840^BY3^B7N,12,3,5,12,N^FDLIFT 07|VL-26-00718|INSPECTED 2026-12-14|PASSED|NEXT 2027-12^FS^FO40,1090^A0N,60,60^FB1120,1,4,C,0^FDNext inspection: December 2027^FS^XZ"
+    },
+    {
+      "id": "film-rental",
+      "description": "Six labels for one order of a company that rents out film equipment. All are on the same paper, 4 inches wide and 6 inches high, for a printer with 300 dpi, but each label has its own content and design. Print them in this order.\n\nLabel 1, the packing list of the first case. At the top left the large heading \"CASE 1 OF 3\" and under it, smaller, \"Camera set\". At the right, in the same two rows and in the small letters of the second row, \"Order 70315\" and under it \"18.5 kg\". A thick line closes this head. Then a table over the width, with a border and lines between all rows and columns. The heading row is printed too:\n| Qty | Item | Serial number |\n| --- | --- | --- |\n| 1 | Camera body, 6K | CB-10442 |\n| 3 | Battery, 98 Wh | no number |\n| 1 | Battery charger, double | CH-2207 |\n| 4 | Memory card, 512 GB | MC-0911 to 0914 |\n| 1 | Viewfinder | VF-3186 |\n| 1 | Shoulder support | SS-0450 |\n| 2 | Power cable, 3 m | no number |\n| 1 | Rain cover | no number |\nBelow it, over the width and divided into lines: \"Count all items with this list when you receive the case and again before you send it back. Tell us about a missing or damaged item on the same day; otherwise we must charge it to your order.\" Then two empty boxes side by side, for signatures by hand; the left one has the small text \"Packed by\" in its top left corner, the right one \"Checked by\". At the bottom is a Code 128 barcode with the data 70315-C1-CB10442 and its readable line.\n\nLabel 2, a warning. At the top is a high black area over the width with two lines of white text, both in the middle: \"CAUTION\", very large, and under it \"Lithium batteries inside\", large. Under the black area are three sections, one below the other. Each has a heading in rather large letters and below it a paragraph over the width, divided into lines:\n- \"Transport\", with the paragraph \"Three lithium ion batteries of 98 Wh each are packed in this case. The contacts are covered with caps. Leave the caps on when the batteries are not in use.\"\n- \"Safety\", with the paragraph \"Do not open, crush or heat the batteries. Do not charge a battery that is swollen, wet or damaged; put it outside, away from anything that can burn, and call us.\"\n- \"Flights\", with the paragraph \"Take the batteries into the cabin when you travel by air. They must not go into the hold as spare parts.\"\nThen a line over the width, and below it two columns: at the left \"Batteries in total\" in small letters with a very large \"3\" under it, at the right \"Energy in total\" in small letters with a very large \"294 Wh\" under it. At the bottom is an ITF-14 barcode (Interleaved 2 of 5) with the full 14 digits 14001234703159, the last of which is the check digit, and its readable line.\n\nLabel 3, for the way back. At the top left \"RETURN\" in very large letters, at the right in the same row, smaller, \"by 29 Jan 2027\", and a thick line under both. Then a box with a thin border over the width, with the small word \"From\" and under it three lines in medium letters: \"Blue Kettle Pictures\", \"Studio 5, 40 Canal Walk\", \"Dunmere 48210\". Below it is a higher box with a thick border, with the small word \"To\" and under it four lines in clearly larger letters than in the first box: \"LENSHARBOUR RENTALS\", \"Returns desk, gate B\", \"217 Tramway Street\", \"Port Avelyn 30775\". Then a small table over the width with a border and lines between all cells, four columns and two rows. The first row is \"Order\", \"Cases\", \"Weight\", \"Carrier\", and the second row \"70315\", \"3\", \"41.0 kg\", \"Own driver\". Under it is a large PDF417 barcode, without a readable line, with this data, in which no space is beside a semicolon:\nRETURN;ORDER 70315;CASES 3;WEIGHT 41.0;DUE 2027-01-29;GATE B;PORT AVELYN 30775\nAt the bottom in the middle, on one or two lines: \"Hand the cases over between 08:00 and 17:30. Ask for a receipt.\"\n\nLabel 4, for the case with the lenses. The head is like that of label 1: the large \"LENS CARE\" at the left, under it smaller \"Case 2 of 3, four prime lenses\", at the right \"Order 70315\", and a thick line. Then a large box with a border, divided by a vertical line into two columns of the same width, and by a horizontal line under the headings of the columns. The heading of the left column is \"DO\", that of the right one \"DO NOT\", both large and in the middle of their column. Each column has four short paragraphs below its heading, divided into lines. The left ones are \"Hold the lens with both hands.\", \"Put both caps on before you change the lens.\", \"Blow dust away first, then wipe with the cloth in the case.\" and \"Let a cold lens warm up in its closed bag for an hour.\" The right ones are \"Do not put the lens down on its front glass.\", \"Do not use paper, shirts or window cleaner.\", \"Do not turn the rings with force at the end stop.\" and \"Do not leave the lens in a car in the sun.\" Below the box is a small table with lines between all cells, four columns and two rows. The first row is \"24 mm\", \"35 mm\", \"50 mm\", \"85 mm\", and the second row \"T 1.5\", \"T 1.5\", \"T 1.4\", \"T 1.5\". At the bottom left is a QR code with the data https://example.com/lens-care?set=PL4 and to the right of it, divided into lines: \"Questions about a lens? Scan the code. It opens the guide with pictures for this set.\"\n\nLabel 5, the plan of the days. The head is again like that of label 1: the large \"SHOOTING DAYS\" at the left, under it smaller \"Production: The Ninth Umbrella\", at the right \"Order 70315\", and a thick line. Then a table over the width, with a border and lines between all cells, and with its heading row printed:\n| Day | Place | Start | Needs |\n| --- | --- | --- | --- |\n| Mon 25 Jan | Old swimming pool | 07:30 | Cases 1, 2 |\n| Tue 26 Jan | Old swimming pool | 07:30 | Cases 1, 2 |\n| Wed 27 Jan | Dunmere market hall | 05:45 | Cases 1, 2, 3 |\n| Thu 28 Jan | Studio 5 | 09:00 | Cases 1, 3 |\nBelow it the heading \"Notes for the crew\" in rather large letters, and three paragraphs over the width, divided into lines, with a little space between them:\n\"Monday and Tuesday: the floor of the pool is wet. Keep every case on the wooden boards, never on the tiles.\"\n\"Wednesday: the market opens at 10:00, and all cases must be out of the hall by 09:30.\"\n\"Thursday: the lift of the studio is out of order. Two persons carry case 3.\"\nThen a line over the width, and below it two columns: at the left \"Equipment contact\" in small letters, with \"Noor Tesselby\" in large letters under it, and at the right \"Telephone\" in small letters, with \"555 0187\" in large letters under it. At the bottom is a Code 39 barcode with the data 70315-DAYS, without a check digit, with its readable line.\n\nLabel 6, for a pack of tape that is sold with the order. From top to bottom, in the middle: \"LENSHARBOUR RENTALS\" in medium letters, \"CAMERA TAPE\" in very large letters, and \"Cloth tape for film sets, leaves no glue\" in medium letters. Then a table over the width with a border and lines between all cells, with two columns of the same width and four rows. The left cells are \"Width\", \"Length\", \"Rolls\", \"Colours\", and the right cells in the same order \"24 mm\", \"50 m\", \"4\", \"black, white, red, blue\". Then, over the width and divided into lines: \"Stick the tape on clean and dry surfaces. Tear it by hand, you need no scissors. Remove it slowly within 14 days. Do not use it on screens or on lens glass.\" Below it, in the middle, is a box with a thick border and the price in it in very large letters: \"18.90 EUR\". Under that is a large UPC-A barcode, in the middle, with the full 12 digits 725123403155, the last of which is the check digit, and with its readable digits. At the very bottom in the middle, in small letters: \"Sold with order 70315, not for return\".\n\nThe smallest font on all labels is at least 24 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "CASE 1 OF 3",
+            "Camera set",
+            "Order 70315",
+            "18.5 kg",
+            "Qty",
+            "Item",
+            "Serial number",
+            "1",
+            "Camera body, 6K",
+            "CB-10442",
+            "3",
+            "Battery, 98 Wh",
+            "no number",
+            "1",
+            "Battery charger, double",
+            "CH-2207",
+            "4",
+            "Memory card, 512 GB",
+            "MC-0911 to 0914",
+            "1",
+            "Viewfinder",
+            "VF-3186",
+            "1",
+            "Shoulder support",
+            "SS-0450",
+            "2",
+            "Power cable, 3 m",
+            "no number",
+            "1",
+            "Rain cover",
+            "no number",
+            "Count all items with this list when you receive the case and again before you send it back. Tell us about a missing or damaged item on the same day; otherwise we must charge it to your order.",
+            "Packed by",
+            "Checked by"
+          ],
+          "barcodes": ["code128 70315-C1-CB10442"]
+        },
+        {
+          "texts": [
+            "CAUTION",
+            "Lithium batteries inside",
+            "Transport",
+            "Three lithium ion batteries of 98 Wh each are packed in this case. The contacts are covered with caps. Leave the caps on when the batteries are not in use.",
+            "Safety",
+            "Do not open, crush or heat the batteries. Do not charge a battery that is swollen, wet or damaged; put it outside, away from anything that can burn, and call us.",
+            "Flights",
+            "Take the batteries into the cabin when you travel by air. They must not go into the hold as spare parts.",
+            "Batteries in total",
+            "3",
+            "Energy in total",
+            "294 Wh"
+          ],
+          "barcodes": ["itf 14001234703159"]
+        },
+        {
+          "texts": [
+            "RETURN",
+            "by 29 Jan 2027",
+            "From",
+            "Blue Kettle Pictures",
+            "Studio 5, 40 Canal Walk",
+            "Dunmere 48210",
+            "To",
+            "LENSHARBOUR RENTALS",
+            "Returns desk, gate B",
+            "217 Tramway Street",
+            "Port Avelyn 30775",
+            "Order",
+            "Cases",
+            "Weight",
+            "Carrier",
+            "70315",
+            "3",
+            "41.0 kg",
+            "Own driver",
+            "Hand the cases over between 08:00 and 17:30. Ask for a receipt."
+          ],
+          "barcodes": ["pdf417 RETURN;ORDER 70315;CASES 3;WEIGHT 41.0;DUE 2027-01-29;GATE B;PORT AVELYN 30775"]
+        },
+        {
+          "texts": [
+            "LENS CARE",
+            "Case 2 of 3, four prime lenses",
+            "Order 70315",
+            "DO",
+            "DO NOT",
+            "Hold the lens with both hands.",
+            "Do not put the lens down on its front glass.",
+            "Put both caps on before you change the lens.",
+            "Do not use paper, shirts or window cleaner.",
+            "Blow dust away first, then wipe with the cloth in the case.",
+            "Do not turn the rings with force at the end stop.",
+            "Let a cold lens warm up in its closed bag for an hour.",
+            "Do not leave the lens in a car in the sun.",
+            "24 mm",
+            "35 mm",
+            "50 mm",
+            "85 mm",
+            "T 1.5",
+            "T 1.5",
+            "T 1.4",
+            "T 1.5",
+            "Questions about a lens? Scan the code. It opens the guide with pictures for this set."
+          ],
+          "barcodes": ["qrcode https://example.com/lens-care?set=PL4"]
+        },
+        {
+          "texts": [
+            "SHOOTING DAYS",
+            "Production: The Ninth Umbrella",
+            "Order 70315",
+            "Day",
+            "Place",
+            "Start",
+            "Needs",
+            "Mon 25 Jan",
+            "Old swimming pool",
+            "07:30",
+            "Cases 1, 2",
+            "Tue 26 Jan",
+            "Old swimming pool",
+            "07:30",
+            "Cases 1, 2",
+            "Wed 27 Jan",
+            "Dunmere market hall",
+            "05:45",
+            "Cases 1, 2, 3",
+            "Thu 28 Jan",
+            "Studio 5",
+            "09:00",
+            "Cases 1, 3",
+            "Notes for the crew",
+            "Monday and Tuesday: the floor of the pool is wet. Keep every case on the wooden boards, never on the tiles.",
+            "Wednesday: the market opens at 10:00, and all cases must be out of the hall by 09:30.",
+            "Thursday: the lift of the studio is out of order. Two persons carry case 3.",
+            "Equipment contact",
+            "Noor Tesselby",
+            "Telephone",
+            "555 0187"
+          ],
+          "barcodes": ["code39 70315-DAYS"]
+        },
+        {
+          "texts": [
+            "LENSHARBOUR RENTALS",
+            "CAMERA TAPE",
+            "Cloth tape for film sets, leaves no glue",
+            "Width",
+            "24 mm",
+            "Length",
+            "50 m",
+            "Rolls",
+            "4",
+            "Colours",
+            "black, white, red, blue",
+            "Stick the tape on clean and dry surfaces. Tear it by hand, you need no scissors. Remove it slowly within 14 days. Do not use it on screens or on lens glass.",
+            "18.90 EUR",
+            "Sold with order 70315, not for return"
+          ],
+          "barcodes": ["upca 725123403155"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1200^LL1800^LH0,0^FO50,50^A0N,80,80^FDCASE 1 OF 3^FS^FO50,150^A0N,42,42^FDCamera set^FS^FO50,212^GB1100,0,5^FS^FO820,60^A0N,42,42^FDOrder 70315^FS^FO820,150^A0N,42,42^FD18.5 kg^FS^FO50,250^GB1100,831,3^FS^FO50,342^GB1100,0,3^FS^FO50,434^GB1100,0,3^FS^FO50,526^GB1100,0,3^FS^FO50,618^GB1100,0,3^FS^FO50,710^GB1100,0,3^FS^FO50,802^GB1100,0,3^FS^FO50,894^GB1100,0,3^FS^FO50,986^GB1100,0,3^FS^FO170,250^GB0,831,3^FS^FO730,250^GB0,831,3^FS^FO63,276^A0N,44,44^FDQty^FS^FO183,276^A0N,44,44^FDItem^FS^FO743,276^A0N,44,44^FDSerial number^FS^FO63,368^A0N,44,44^FD1^FS^FO183,368^A0N,44,44^FDCamera body, 6K^FS^FO743,368^A0N,44,44^FDCB-10442^FS^FO63,460^A0N,44,44^FD3^FS^FO183,460^A0N,44,44^FDBattery, 98 Wh^FS^FO743,460^A0N,44,44^FDno number^FS^FO63,552^A0N,44,44^FD1^FS^FO183,552^A0N,44,44^FDBattery charger, double^FS^FO743,552^A0N,44,44^FDCH-2207^FS^FO63,644^A0N,44,44^FD4^FS^FO183,644^A0N,44,44^FDMemory card, 512 GB^FS^FO743,644^A0N,44,44^FDMC-0911 to 0914^FS^FO63,736^A0N,44,44^FD1^FS^FO183,736^A0N,44,44^FDViewfinder^FS^FO743,736^A0N,44,44^FDVF-3186^FS^FO63,828^A0N,44,44^FD1^FS^FO183,828^A0N,44,44^FDShoulder support^FS^FO743,828^A0N,44,44^FDSS-0450^FS^FO63,920^A0N,44,44^FD2^FS^FO183,920^A0N,44,44^FDPower cable, 3 m^FS^FO743,920^A0N,44,44^FDno number^FS^FO63,1012^A0N,44,44^FD1^FS^FO183,1012^A0N,44,44^FDRain cover^FS^FO743,1012^A0N,44,44^FDno number^FS^FO50,1120^A0N,42,42^FB1100,4,8,L,0^FDCount all items with this list when you receive the case and again before you send it back. Tell us about a missing or damaged item on the same day; otherwise we must charge it to your order.^FS^FO50,1350^GB535,170,4^FS^FO70,1366^A0N,36,36^FDPacked by^FS^FO615,1350^GB535,170,4^FS^FO635,1366^A0N,36,36^FDChecked by^FS^FO150,1560^BY4^BCN,150,Y,N,N^FD70315-C1-CB10442^FS^XZ\n^XA^CI28^PW1200^LL1800^LH0,0^FO40,40^GB1120,260,260^FS^FO40,75^A0N,100,100^FB1120,1,4,C,0^FR^FDCAUTION^FS^FO40,190^A0N,70,70^FB1120,1,4,C,0^FR^FDLithium batteries inside^FS^FO60,350^A0N,64,64^FDTransport^FS^FO60,430^A0N,44,44^FB1080,4,8,L,0^FDThree lithium ion batteries of 98 Wh each are packed in this case. The contacts are covered with caps. Leave the caps on when the batteries are not in use.^FS^FO60,680^A0N,64,64^FDSafety^FS^FO60,760^A0N,44,44^FB1080,4,8,L,0^FDDo not open, crush or heat the batteries. Do not charge a battery that is swollen, wet or damaged; put it outside, away from anything that can burn, and call us.^FS^FO60,1010^A0N,64,64^FDFlights^FS^FO60,1090^A0N,44,44^FB1080,4,8,L,0^FDTake the batteries into the cabin when you travel by air. They must not go into the hold as spare parts.^FS^FO60,1345^GB1080,0,4^FS^FO60,1375^A0N,44,44^FDBatteries in total^FS^FO60,1430^A0N,110,110^FD3^FS^FO640,1375^A0N,44,44^FDEnergy in total^FS^FO640,1430^A0N,110,110^FD294 Wh^FS^FO230,1570^BY5,2.5^B2N,140,Y,N,N^FD14001234703159^FS^XZ\n^XA^CI28^PW1200^LL1800^LH0,0^FO50,50^A0N,110,110^FDRETURN^FS^FO700,80^A0N,60,60^FDby 29 Jan 2027^FS^FO50,190^GB1100,0,5^FS^FO50,220^GB1100,360,4^FS^FO80,240^A0N,40,40^FDFrom^FS^FO80,300^A0N,50,50^FDBlue Kettle Pictures^FS^FO80,380^A0N,50,50^FDStudio 5, 40 Canal Walk^FS^FO80,460^A0N,50,50^FDDunmere 48210^FS^FO50,610^GB1100,480,10^FS^FO80,635^A0N,40,40^FDTo^FS^FO80,700^A0N,70,70^FDLENSHARBOUR RENTALS^FS^FO80,792^A0N,70,70^FDReturns desk, gate B^FS^FO80,884^A0N,70,70^FD217 Tramway Street^FS^FO80,976^A0N,70,70^FDPort Avelyn 30775^FS^FO50,1120^GB1100,163,3^FS^FO50,1200^GB1100,0,3^FS^FO325,1120^GB0,163,3^FS^FO600,1120^GB0,163,3^FS^FO875,1120^GB0,163,3^FS^FO63,1140^A0N,44,44^FDOrder^FS^FO338,1140^A0N,44,44^FDCases^FS^FO613,1140^A0N,44,44^FDWeight^FS^FO888,1140^A0N,44,44^FDCarrier^FS^FO63,1220^A0N,44,44^FD70315^FS^FO338,1220^A0N,44,44^FD3^FS^FO613,1220^A0N,44,44^FD41.0 kg^FS^FO888,1220^A0N,44,44^FDOwn driver^FS^FO200,1330^BY4^B7N,16,4,6,14,N^FDRETURN;ORDER 70315;CASES 3;WEIGHT 41.0;DUE 2027-01-29;GATE B;PORT AVELYN 30775^FS^FO50,1640^A0N,42,42^FB1100,2,8,C,0^FDHand the cases over between 08:00 and 17:30. Ask for a receipt.^FS^XZ\n^XA^CI28^PW1200^LL1800^LH0,0^FO50,50^A0N,80,80^FDLENS CARE^FS^FO50,150^A0N,42,42^FDCase 2 of 3, four prime lenses^FS^FO50,212^GB1100,0,5^FS^FO820,60^A0N,42,42^FDOrder 70315^FS^FO50,250^GB1100,930,4^FS^FO600,250^GB0,930,4^FS^FO50,350^GB1100,0,4^FS^FO54,275^A0N,60,60^FB546,1,4,C,0^FDDO^FS^FO604,275^A0N,60,60^FB546,1,4,C,0^FDDO NOT^FS^FO75,380^A0N,44,44^FB505,3,8,L,0^FDHold the lens with both hands.^FS^FO625,380^A0N,44,44^FB505,3,8,L,0^FDDo not put the lens down on its front glass.^FS^FO75,580^A0N,44,44^FB505,3,8,L,0^FDPut both caps on before you change the lens.^FS^FO625,580^A0N,44,44^FB505,3,8,L,0^FDDo not use paper, shirts or window cleaner.^FS^FO75,780^A0N,44,44^FB505,3,8,L,0^FDBlow dust away first, then wipe with the cloth in the case.^FS^FO625,780^A0N,44,44^FB505,3,8,L,0^FDDo not turn the rings with force at the end stop.^FS^FO75,980^A0N,44,44^FB505,3,8,L,0^FDLet a cold lens warm up in its closed bag for an hour.^FS^FO625,980^A0N,44,44^FB505,3,8,L,0^FDDo not leave the lens in a car in the sun.^FS^FO50,1215^GB1100,155,3^FS^FO50,1291^GB1100,0,3^FS^FO325,1215^GB0,155,3^FS^FO600,1215^GB0,155,3^FS^FO875,1215^GB0,155,3^FS^FO63,1232^A0N,46,46^FD24 mm^FS^FO338,1232^A0N,46,46^FD35 mm^FS^FO613,1232^A0N,46,46^FD50 mm^FS^FO888,1232^A0N,46,46^FD85 mm^FS^FO63,1308^A0N,46,46^FDT 1.5^FS^FO338,1308^A0N,46,46^FDT 1.5^FS^FO613,1308^A0N,46,46^FDT 1.4^FS^FO888,1308^A0N,46,46^FDT 1.5^FS^FO70,1410^BQN,2,9^FDQA,https://example.com/lens-care?set=PL4^FS^FO480,1440^A0N,50,50^FB660,4,8,L,0^FDQuestions about a lens? Scan the code. It opens the guide with pictures for this set.^FS^XZ\n^XA^CI28^PW1200^LL1800^LH0,0^FO50,50^A0N,80,80^FDSHOOTING DAYS^FS^FO50,150^A0N,42,42^FDProduction: The Ninth Umbrella^FS^FO50,212^GB1100,0,5^FS^FO820,60^A0N,42,42^FDOrder 70315^FS^FO50,250^GB1100,503,3^FS^FO50,350^GB1100,0,3^FS^FO50,450^GB1100,0,3^FS^FO50,550^GB1100,0,3^FS^FO50,650^GB1100,0,3^FS^FO290,250^GB0,503,3^FS^FO690,250^GB0,503,3^FS^FO850,250^GB0,503,3^FS^FO63,281^A0N,42,42^FDDay^FS^FO303,281^A0N,42,42^FDPlace^FS^FO703,281^A0N,42,42^FDStart^FS^FO863,281^A0N,42,42^FDNeeds^FS^FO63,381^A0N,42,42^FDMon 25 Jan^FS^FO303,381^A0N,42,42^FDOld swimming pool^FS^FO703,381^A0N,42,42^FD07:30^FS^FO863,381^A0N,42,42^FDCases 1, 2^FS^FO63,481^A0N,42,42^FDTue 26 Jan^FS^FO303,481^A0N,42,42^FDOld swimming pool^FS^FO703,481^A0N,42,42^FD07:30^FS^FO863,481^A0N,42,42^FDCases 1, 2^FS^FO63,581^A0N,42,42^FDWed 27 Jan^FS^FO303,581^A0N,42,42^FDDunmere market hall^FS^FO703,581^A0N,42,42^FD05:45^FS^FO863,581^A0N,42,42^FDCases 1, 2, 3^FS^FO63,681^A0N,42,42^FDThu 28 Jan^FS^FO303,681^A0N,42,42^FDStudio 5^FS^FO703,681^A0N,42,42^FD09:00^FS^FO863,681^A0N,42,42^FDCases 1, 3^FS^FO50,800^A0N,60,60^FDNotes for the crew^FS^FO50,885^A0N,46,46^FB1100,3,8,L,0^FDMonday and Tuesday: the floor of the pool is wet. Keep every case on the wooden boards, never on the tiles.^FS^FO50,1055^A0N,46,46^FB1100,3,8,L,0^FDWednesday: the market opens at 10:00, and all cases must be out of the hall by 09:30.^FS^FO50,1225^A0N,46,46^FB1100,3,8,L,0^FDThursday: the lift of the studio is out of order. Two persons carry case 3.^FS^FO50,1410^GB1100,0,4^FS^FO50,1440^A0N,44,44^FDEquipment contact^FS^FO50,1500^A0N,70,70^FDNoor Tesselby^FS^FO700,1440^A0N,44,44^FDTelephone^FS^FO700,1500^A0N,70,70^FD555 0187^FS^FO170,1610^BY4,2.5^B3N,N,110,Y,N^FD70315-DAYS^FS^XZ\n^XA^CI28^PW1200^LL1800^LH0,0^FO50,60^A0N,60,60^FB1100,1,4,C,0^FDLENSHARBOUR RENTALS^FS^FO50,170^A0N,130,130^FB1100,1,4,C,0^FDCAMERA TAPE^FS^FO50,320^A0N,60,60^FB1100,1,4,C,0^FDCloth tape for film sets, leaves no glue^FS^FO50,430^GB1100,403,3^FS^FO50,530^GB1100,0,3^FS^FO50,630^GB1100,0,3^FS^FO50,730^GB1100,0,3^FS^FO600,430^GB0,403,3^FS^FO63,458^A0N,48,48^FDWidth^FS^FO613,458^A0N,48,48^FD24 mm^FS^FO63,558^A0N,48,48^FDLength^FS^FO613,558^A0N,48,48^FD50 m^FS^FO63,658^A0N,48,48^FDRolls^FS^FO613,658^A0N,48,48^FD4^FS^FO63,758^A0N,48,48^FDColours^FS^FO613,758^A0N,48,48^FDblack, white, red, blue^FS^FO50,890^A0N,48,48^FB1100,5,8,L,0^FDStick the tape on clean and dry surfaces. Tear it by hand, you need no scissors. Remove it slowly within 14 days. Do not use it on screens or on lens glass.^FS^FO300,1170^GB600,150,6^FS^FO300,1205^A0N,90,90^FB600,1,4,C,0^FD18.90 EUR^FS^FO380,1370^BY5^BUN,260,Y,N^FD72512340315^FS^FO50,1720^A0N,40,40^FB1100,1,4,C,0^FDSold with order 70315, not for return^FS^XZ"
+    }
+  ]
+}
