@@ -16,7 +16,7 @@ function countHeaders(png) {
   return count;
 }
 
-/** Returns { png, width, height }. checkPixels(width, height) throws if the image is too large. */
+/** Returns { png, width, height }. checkPixels({ width, height }) throws if the image is too large. */
 export function readReference(text, checkPixels) {
   const data = text
     .trim()
@@ -32,7 +32,7 @@ export function readReference(text, checkPixels) {
   if (countHeaders(png) !== 1) throw refuse('is damaged');
   // pngjs unpacks those without a limit
   if (interlace) throw refuse('is interlaced. Save it without that');
-  checkPixels(width, height);
+  checkPixels({ width, height });
   return { png, width, height };
 }
 

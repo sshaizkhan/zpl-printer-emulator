@@ -101,4 +101,4 @@ Every task needs the same number of runs on both sides, at least one. Otherwise 
 
 ## Limits without a model
 
-`run.test.mjs` also checks what the server adds to every run, for all labels of [`fixtures/tools.json`](../fixtures/tools.json): the definitions of its tools have at most 6000 characters, and each result has at most 1000 characters without its image, and takes at most 5 seconds. CI machines are slow, so the time only finds a call that hangs.
+`run.test.mjs` also checks what the server adds to every run, for all labels of [`fixtures/tools.json`](../fixtures/tools.json): the definitions of its six tools have at most 8600 characters, and each result has at most 1000 characters without its image, and takes at most 5 seconds. `compare_labels` compares each label with itself, and `get_command_reference` looks up two commands, because its text grows with each one. CI machines are slow, so the time only finds a call that hangs.

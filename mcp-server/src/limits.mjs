@@ -10,6 +10,8 @@ const LIMITS = {
   responseBytes: { variable: 'ZPL_MCP_MAX_RESPONSE_BYTES', value: 5 * MIB, max: 64 * MIB },
   memoryBytes: { variable: 'ZPL_MCP_MAX_MEMORY_BYTES', value: 1536 * MIB, max: 16384 * MIB }, // of the whole server
   calls: { variable: 'ZPL_MCP_MAX_CALLS', value: 16, max: 100 },
+  printers: { variable: 'ZPL_MCP_MAX_PRINTERS', value: 4, max: 16 },
+  idleMs: { variable: 'ZPL_MCP_PRINTER_IDLE_MS', value: 900000, max: 86400000 }, // before a printer is removed
   timeoutMs: { variable: 'ZPL_MCP_TIMEOUT_MS', value: 20000, max: 600000 },
 };
 
@@ -22,6 +24,18 @@ export function readLimits(environment) {
     throw new Error(`${variable} must be a whole number between 1 and ${max}, not ${JSON.stringify(given)}`);
   };
   return Object.fromEntries(Object.entries(LIMITS).map(([name, limit]) => [name, read(limit)]));
+}
+
+/** Whether the server offers virtual printers, and whether these may open a port. Throws if a variable is not valid. */
+export function readFeatures(environment) {
+  const read = (variable) => {
+    const given = environment[variable] || 'false';
+    if (given === 'true' || given === 'false') return given === 'true';
+    throw new Error(`${variable} must be true or false, not ${JSON.stringify(given)}`);
+  };
+  const [printers, ports] = [read('ZPL_MCP_PRINTERS'), read('ZPL_MCP_PRINTER_PORTS')];
+  if (ports && !printers) throw new Error('ZPL_MCP_PRINTER_PORTS needs ZPL_MCP_PRINTERS=true');
+  return { printers, ports };
 }
 
 /** Throws if there is more than a limit allows. what starts the message, such as "The image has". */

@@ -207,6 +207,8 @@ The tests start the bundle as a client does. They also build one with the tools 
 cd mcp-server && node --test test/install.test.mjs
 ```
 
+The tools for virtual printers are in `src/printers`, and `test/session.test.mjs` runs them without a server, with a clock that the test moves.
+
 What a tool accepts and returns is in [its contract](docs/mcp-contracts.md), and `src/tools/index.mjs` tells how to add one.
 
 ## Examples

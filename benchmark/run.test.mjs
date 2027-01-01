@@ -9,7 +9,12 @@ import { estimate, plan, runAll, withTools } from './run.mjs';
 
 const MODEL = 'claude-opus-5-6';
 const EDIT = 'str_replace_based_edit_tool';
-const LIMITS = { definitions: 6000, text: 1000, ms: 5000 }; // characters, and the time of one call
+const LIMITS = { definitions: 8600, text: 1000, ms: 5000 }; // characters, and the time of one call
+// What a tool gets for a label, if that is more or something else than the ZPL
+const ARGUMENTS = {
+  get_command_reference: () => ({ names: ['^BC', '^FO'] }),
+  compare_labels: (zpl) => ({ zpl, referenceZpl: zpl }),
+};
 const broken = tasks.find(({ id }) => id === 'shipping-broken');
 const { cases } = JSON.parse(readFileSync(new URL('../fixtures/tools.json', import.meta.url), 'utf8'));
 
@@ -70,7 +75,15 @@ test('both sides get the same request, except for the tools of the server', asyn
   assert.deepEqual(few, many.slice(0, 1));
   assert.deepEqual(
     many.map(({ name }) => name),
-    [EDIT, 'validate_label', 'render_label', 'scan_barcodes']
+    [
+      EDIT,
+      'validate_label',
+      'render_label',
+      'scan_barcodes',
+      'inspect_label',
+      'get_command_reference',
+      'compare_labels',
+    ]
   );
   assert.doesNotMatch(JSON.stringify(baseline.requests), /emulator|mcp/i);
 });
@@ -163,7 +176,7 @@ test('the server stays within its limits for the size of its tools and the size 
     for (const { id, zpl } of cases) {
       for (const tool of tools) {
         const started = performance.now();
-        const content = await tool.run({ zpl });
+        const content = await tool.run(ARGUMENTS[tool.name]?.(zpl) ?? { zpl });
         const ms = performance.now() - started;
         const text = content.map((part) => part.text ?? '').join('');
         assert.ok(text.length <= LIMITS.text, `${tool.name} answers ${id} with ${text.length} characters`);
