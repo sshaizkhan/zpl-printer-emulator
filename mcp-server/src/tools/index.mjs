@@ -25,7 +25,9 @@ import { writeLabels } from './write-labels.mjs';
  *
  * printer has the functions of core within the limits, see ../printer.mjs. ../draw.mjs draws a label with them.
  * run() can throw a ToolError, whose message the agent reads. Any other error is an internal_error without details.
- * All but fix_label and write_labels only read: one that does not needs annotations of its own.
+ * isStatic: true is for one that only has text of the server and takes no time. It runs without a printer, and does not
+ * wait for the calls that draw. A tool that saves something returns save(), which is called once the answer is within
+ * the limit. All but fix_label and write_labels only read: one that does not needs annotations of its own.
  */
 export const usualTools = [fixLabel, writeLabels];
 export const moreTools = [validateLabel, renderLabel, scanBarcodes, inspectLabel, commandReference, compareLabels];

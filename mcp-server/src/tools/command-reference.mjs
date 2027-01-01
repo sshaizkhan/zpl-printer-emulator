@@ -58,6 +58,7 @@ const describe = ({ commands: found, unknown, matches, matchCount }) =>
 
 export const commandReference = {
   name: 'get_command_reference',
+  isStatic: true,
   title: 'Look up ZPL commands',
   description:
     'Tells what ZPL commands do: their parameters, an example, and whether the emulator carries them out. Give names, or words to search for.',

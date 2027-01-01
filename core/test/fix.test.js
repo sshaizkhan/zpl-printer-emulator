@@ -141,3 +141,15 @@ test('the broken example is corrected', async () => {
   const [[before, after]] = await corrects(fs.readFileSync(file, 'utf8'));
   assert.match(`${before} ${after}`, /^\^FO560,280 \^FO\d+,280$/);
 });
+
+test('the data of a barcode stays as it is, because a code in it can be meant', async () => {
+  for (const field of ['^BY2^BCN,70,Y,N,N^FH^FDAB_4D20^FS', '^BQN,2,4^FH^FDQA,LOT_4D20^FS']) {
+    const zpl = label(`^FO40,120${field}`);
+    const { zpl: fixed, changes, report } = await offline.fix(zpl);
+    assert.deepEqual([fixed, changes], [zpl, []]);
+    assert.deepEqual(
+      report.findings.map(({ id }) => id),
+      ['hex_replaces_text']
+    );
+  }
+});

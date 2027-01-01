@@ -1,9 +1,11 @@
 /** Sends ZPL to a printer, and tells what becomes of it. */
 import { z } from 'zod';
+import { fits, toAnswer } from '../../answer.mjs';
 import { zpl } from '../../arguments.mjs';
 import { checkUnpacked } from '../../printer.mjs';
 import { barcode, describeBarcode } from '../../tools/scan-barcodes.mjs';
 import { WRITES, after, codes, heldBy, job, printerId, state, toText, waitMs } from './arguments.mjs';
+import { HOLDS } from '../faults.mjs';
 import { readBarcodes } from '../labels.mjs';
 
 const PRINT_MS = 5000; // how long send_zpl waits for its labels at most
@@ -33,6 +35,50 @@ const describeJob = ({ job: number, state: now, copies, printed, waiting, waited
     ...(waitedFor.length ? [`held by ${waitedFor.join(', ')}`] : []),
   ].join(', ') + ['.', ...problems.map((problem) => `Problem: ${problem}`)].join('\n');
 
+/** The answer of send_zpl for a job as PrinterLog describes it, with so many characters of its reply and problems. */
+function toReceipt(found, { cursor, reply }, { characters, problems }) {
+  const kept = reply && reply.slice(0, characters).replace(/[\uD800-\uDBFF]$/, ''); // no half of an emoji
+  const told = { ...found, problems: found.problems.slice(0, problems) };
+  const isCut = told.problems.length < found.problems.length;
+  const lines = [
+    describeJob(told),
+    ...(isCut ? ['There are more problems, see list_print_jobs.'] : []),
+    ...(reply ? [`Reply: ${JSON.stringify(kept)}`] : []),
+  ];
+  return {
+    result: { ...pick(told, PUBLIC), cursor, reply: kept, replyCut: reply !== null && kept.length < reply.length },
+    text: toText(lines),
+  };
+}
+
+const MOST = 999999999; // of any number in a receipt
+/** The largest receipt without a reply or problems. If it has no room, the job must not be accepted. */
+const LARGEST = toReceipt(
+  {
+    ...Object.fromEntries(PUBLIC.map((key) => [key, MOST])),
+    state: 'nothing_to_print',
+    waitedFor: HOLDS,
+    problems: [''],
+  },
+  { cursor: MOST, reply: ' ' },
+  { characters: 0, problems: 0 }
+);
+
+/** The receipt with as much of the reply, and then of the problems, as the limit has room for. */
+function fitReceipt(limits, found, facts) {
+  const withParts = (characters, problems) => toReceipt(found, facts, { characters, problems });
+  const hasRoom = (...parts) => fits(limits, withParts(...parts));
+  let problems = found.problems.length;
+  while (problems > 0 && !hasRoom(0, problems)) problems--;
+  let [least, most] = [0, MAX_REPLY];
+  while (least < most) {
+    const middle = Math.ceil((least + most) / 2);
+    if (hasRoom(middle, problems)) least = middle;
+    else most = middle - 1;
+  }
+  return withParts(least, problems);
+}
+
 export const sendZpl = {
   name: 'send_zpl',
   title: 'Print on a virtual printer',
@@ -50,6 +96,7 @@ export const sendZpl = {
   async run({ zpl: sent }, { session }) {
     const { clock, limits, log, printer } = session;
     checkUnpacked(limits, sent);
+    toAnswer(limits, LARGEST); // afterwards, an error would hide that the job was accepted
     const { cursor } = log;
     const replies = [];
     const printed = printer.receive(sent, (reply) => replies.push(reply));
@@ -65,14 +112,7 @@ export const sendZpl = {
     }
     const found = log.describe(lastJob);
     const reply = replies.length ? Buffer.concat(replies).toString() : null;
-    const result = {
-      ...pick(found, PUBLIC),
-      cursor,
-      reply: reply && reply.slice(0, MAX_REPLY),
-      replyCut: reply !== null && reply.length > MAX_REPLY,
-    };
-    const lines = [describeJob(found), ...(reply ? [`Reply: ${JSON.stringify(reply)}`] : [])];
-    return { result, text: toText(lines) };
+    return fitReceipt(limits, found, { cursor, reply });
   },
 };
 

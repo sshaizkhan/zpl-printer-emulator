@@ -1,6 +1,7 @@
 import { McpServer, ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { version } from '../package.json';
+import { runTool } from './answer.mjs';
 import { CONTRACT, ToolError, toErrorResult } from './errors.mjs';
 import { checkLimit, countText } from './limits.mjs';
 import { printerTools } from './printers/tools/index.mjs';
@@ -73,6 +74,7 @@ export function createServer(runner, limits, { printers, hasEditing, hasAll }) {
     if (!tool) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `There is no tool ${name.slice(0, 100)}`);
     try {
       const parsed = parseArguments(tool, args, limits);
+      if (tool.isStatic) return await runTool(tool, parsed, {}, limits);
       return await (printerTools.includes(tool) ? printers : runner).run(name, parsed, signal);
     } catch (err) {
       if (err instanceof ToolError) return toErrorResult(err);

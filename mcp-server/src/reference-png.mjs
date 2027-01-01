@@ -36,10 +36,10 @@ export function readReference(text, checkPixels) {
   return { png, width, height };
 }
 
-/** Runs compare(), whose only reason to fail is that the reference is damaged. */
-export function withReference(compare) {
+/** Runs read(), whose only reason to fail is that the reference is damaged. */
+export function withReference(read) {
   try {
-    return compare();
+    return read();
   } catch {
     throw refuse('is damaged');
   }

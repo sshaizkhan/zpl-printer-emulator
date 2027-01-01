@@ -6,6 +6,14 @@ const whole = z.number().int();
 
 export const usualTools = [
   {
+    name: 'test_static',
+    description: 'Only has text that is in the server, so it does not wait for a thread',
+    isStatic: true,
+    input: z.strictObject({ characters: whole.default(1) }),
+    output: z.strictObject({}),
+    run: ({ characters }) => ({ result: {}, text: 'x'.repeat(characters) }),
+  },
+  {
     name: 'test_draw',
     description: 'Draws the first label',
     input: z.strictObject({ zpl, paper }),

@@ -5,7 +5,7 @@
  *
  * paper is { density, width, height, unit } as in defaults.js. What is left out has the value there.
  */
-const { PNG } = require('pngjs');
+const { readPixels } = require('./compare');
 const defaults = require('./defaults');
 const { VirtualPrinter } = require('./printer');
 const { fix: correct } = require('./fix');
@@ -123,9 +123,9 @@ async function completeLabel(job, paper, { beforeRender } = {}) {
   return { zpl, placed };
 }
 
-/** Whether the PNG of a label has no dark dot. */
-function isBlank(png) {
-  const { data } = PNG.sync.read(png);
+/** Whether the PNG of a label has no dark dot. pixels: the same image, if it is decoded already */
+function isBlank(png, pixels = readPixels(png)) {
+  const { data } = pixels;
   for (let i = 0; i < data.length; i += 4) if (data[i] < 128 && data[i + 3] >= 128) return false;
   return true;
 }

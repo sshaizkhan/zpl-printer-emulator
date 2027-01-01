@@ -480,3 +480,40 @@ describe('recordings', { ...DEADLINE, concurrency: 2 }, () => {
       await assert.rejects(call('stop_recording', { printerId }), /is not recorded/);
     }, PORTS));
 });
+
+describe('small answers', DEADLINE, () => {
+  const send = (zpl, bytes, use) =>
+    withServer({ args: [BUILT], env: { ...PRINTERS, ZPL_MCP_MAX_RESPONSE_BYTES: String(bytes) } }, async (client) => {
+      await client.listTools();
+      const { printerId } = (await ask(client, 'create_printer', { paper: { width: 2, height: 1 } })).result;
+      const first = await client.callTool({ name: 'send_zpl', arguments: { printerId, zpl: label('first') } });
+      const answer = await client.callTool({ name: 'send_zpl', arguments: { printerId, zpl } });
+      const { result: status } = await ask(client, 'get_printer_status', { printerId });
+      await use(answer, status, first);
+    });
+
+  test('a job that was accepted always has its receipt', async () => {
+    for (const zpl of [
+      '~HS'.repeat(8) + label('second'),
+      `^XA^SN^HV1,200,${'é\u0001😀'.repeat(20)}^FS^XZ${'~HS'.repeat(9)}${label('second')}`,
+      `^XA^FO1,1^XGR:${'NONE'.repeat(2)}.GRF^FS^XZ`.repeat(12) + label('second'),
+    ]) {
+      await send(zpl, 1024, (answer, status) => {
+        assert.equal(answer.isError, undefined, answer.content[0].text);
+        assert.ok(Buffer.byteLength(JSON.stringify(answer)) <= 1024);
+        const { job, cursor } = answer.structuredContent;
+        assert.deepEqual([job, cursor, status.lastJob], [2, 1, 2]);
+      });
+    }
+    await send('~HS'.repeat(8) + label('second'), 1024, ({ structuredContent: { replyCut, reply } }) => {
+      assert.equal(replyCut, true);
+      assert.ok(reply.length > 0);
+    });
+  });
+
+  test('without room for a receipt, the job is not accepted', () =>
+    send(label('second'), 700, (answer, status, first) => {
+      for (const { structuredContent } of [first, answer]) assert.equal(structuredContent.error.code, 'limit_exceeded');
+      assert.deepEqual([status.lastJob, status.cursor], [0, 0]);
+    }));
+});

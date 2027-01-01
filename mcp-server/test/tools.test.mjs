@@ -21,7 +21,7 @@ const resultsOf = ({ result }) => result.expected.map((barcode) => barcode.resul
 toolTest('the fixtures have the same answers as in core', async (call) => {
   for (const { id, zpl, findings, labels } of cases) {
     const { result: checked } = await call('validate_label', { zpl });
-    const { contract, verdict, labels: count, ...rest } = checked;
+    const { contract, verdict, labels: count, notAsked, ...rest } = checked;
     assert.equal(contract, 1);
     assert.equal(count, labels.length, id);
     assert.deepEqual(rest, await offline.inspect(zpl), id);

@@ -5,8 +5,8 @@
  * wait beside each other.
  */
 import { parentPort, workerData } from 'node:worker_threads';
-import { CONTRACT, ToolError, toErrorResult } from './errors.mjs';
-import { checkLimit } from './limits.mjs';
+import { runTool } from './answer.mjs';
+import { ToolError, toErrorResult } from './errors.mjs';
 import { createPrinter } from './printer.mjs';
 import { openSession } from './printers/session.mjs';
 import { printerTools } from './printers/tools/index.mjs';
@@ -19,17 +19,14 @@ const printer = createPrinter(limits);
 const session = workerData.printer ? openSession({ ...workerData.printer, limits }) : null;
 const controllers = new Map(); // by the number of the call, for those that can be cancelled
 
-function toResult({ result, text, png }) {
-  const content = [{ type: 'text', text }];
-  if (png) content.push({ type: 'image', data: Buffer.from(png).toString('base64'), mimeType: 'image/png' });
-  return { structuredContent: { contract: CONTRACT, ...result }, content };
-}
-
 async function call(name, args, signal) {
   const context = { printer, session: await session, signal };
-  const answer = toResult(await all.find((tool) => tool.name === name).run(args, context));
-  checkLimit(limits, 'responseBytes', Buffer.byteLength(JSON.stringify(answer)), 'The response has', 'bytes');
-  return answer;
+  return runTool(
+    all.find((tool) => tool.name === name),
+    args,
+    context,
+    limits
+  );
 }
 
 /** The kind of an error, and where it was thrown. Its message can have a part of the label. */

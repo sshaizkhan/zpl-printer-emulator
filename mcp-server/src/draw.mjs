@@ -1,5 +1,6 @@
 /** Draws the label that render_label and scan_barcodes are about, so that both have the same image. */
 import { z } from 'zod';
+import { readPixels } from '../../core/compare.js';
 
 const MAX_PROBLEMS = 20;
 const MAX_LENGTH = 300; // characters of one problem
@@ -26,7 +27,7 @@ function listProblems(errors) {
   return [...all.slice(0, MAX_PROBLEMS).map(shorten), ...(left > 0 ? [`There are ${left} more`] : [])];
 }
 
-/** Resolves to { facts, png, fields }: facts are those of drawn. Without an image, png is null. */
+/** Resolves to { facts, png, pixels, fields }: facts are those of drawn, and pixels is the decoded image. Without one, png is null. */
 export async function drawLabel({ zpl, paper, label, copy, time }, printer) {
   const { labels, errors } = await printer.listLabels(zpl, paper, { time });
   const chosen = labels[label - 1];
@@ -53,8 +54,9 @@ export async function drawLabel({ zpl, paper, label, copy, time }, printer) {
   if (!printed.label) return without('not_rendered', reasons);
   const { image: png, fields } = printed.label;
   const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)]; // of the PNG header
-  const found = { ...facts, width, height, blank: printer.isBlank(png) };
-  return { facts: { status: 'rendered', ...found, problems: listProblems(reasons) }, png, fields };
+  const pixels = readPixels(png);
+  const found = { ...facts, width, height, blank: printer.isBlank(png, pixels) };
+  return { facts: { status: 'rendered', ...found, problems: listProblems(reasons) }, png, pixels, fields };
 }
 
 /** The same as a text for the agent. */
