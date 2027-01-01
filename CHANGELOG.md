@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.18.0
 
 ### Added
 - [MCP server](docs/mcp.md): agents such as Claude Code, Codex, or those in VS Code and Cursor can check and correct a label file with the emulator in one call, offline, or write new ones from a [short layout](docs/layout.md), which takes about a fifth of the text of the same ZPL, also for a whole table of labels. It also finds texts that are printed over each other or over lines. Tools that draw, scan and compare labels, virtual printers and tools for templates can be turned on. It is not on npm yet, so build it from the source code.
