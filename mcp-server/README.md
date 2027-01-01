@@ -64,7 +64,7 @@ docker build --build-arg VERSION=6.17.3 -t zpl-printer-mcp mcp-server
 docker run --rm -i --network none zpl-printer-mcp
 ```
 
-It needs `-i`, and no `-t`, port, volume or network. The container is removed when the client closes the input. CI compares its answers and images with those of the package, on Intel and ARM. Once it is published, its name is `ghcr.io/sshaizkhan/zpl-printer-emulator:mcp`.
+It needs `-i`, and no `-t`, port, volume or network. The server in the container cannot see your files, so `fix_label` only takes `zpl` there, and returns the corrected label. The container is removed when the client closes the input. CI compares its answers and images with those of the package, on Intel and ARM. Once it is published, its name is `ghcr.io/sshaizkhan/zpl-printer-emulator:mcp`.
 
 Virtual printers work too, with `-e ZPL_MCP_PRINTERS=true`. Their ports can only be reached inside of the container.
 
