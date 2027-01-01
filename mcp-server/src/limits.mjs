@@ -26,7 +26,7 @@ export function readLimits(environment) {
   return Object.fromEntries(Object.entries(LIMITS).map(([name, limit]) => [name, read(limit)]));
 }
 
-/** Whether the server offers virtual printers, and whether these may open a port. Throws if a variable is not valid. */
+/** Whether the server offers virtual printers, whether these may open a port, and the tools that edit ZPL. Throws if a variable is not valid. */
 export function readFeatures(environment) {
   const read = (variable) => {
     const given = environment[variable] || 'false';
@@ -35,7 +35,7 @@ export function readFeatures(environment) {
   };
   const [printers, ports] = [read('ZPL_MCP_PRINTERS'), read('ZPL_MCP_PRINTER_PORTS')];
   if (ports && !printers) throw new Error('ZPL_MCP_PRINTER_PORTS needs ZPL_MCP_PRINTERS=true');
-  return { printers, ports };
+  return { printers, ports, editing: read('ZPL_MCP_EDITING') };
 }
 
 /** Throws if there is more than a limit allows. what starts the message, such as "The image has". */

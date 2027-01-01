@@ -392,11 +392,128 @@ jobs:
         env:
           KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
 
+  # The MCP server, see CONTRIBUTING.md. This job has no right to write anything, and runs for pull requests too. The ones
+  # after it publish its package, each once its variable PUBLISH_MCP_... of the repository is "true".
+  mcp:
+    name: MCP server, without publishing it
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+        working-directory: core
+      - run: npm ci
+        working-directory: mcp-server
+      - run: npm pack
+        working-directory: mcp-server
+      - name: Install exactly this package, and correct a label with it
+        run: MCP_TARBALL=$(ls mcp-server/zpl-printer-mcp-*.tgz) node --test mcp-server/test/install.test.mjs
+      - name: Tell what would be published
+        run: |
+          bash scripts/install-mcp-publisher.sh "$RUNNER_TEMP"
+          node scripts/mcp-release.mjs --npm mcp-server/zpl-printer-mcp-*.tgz
+          node scripts/mcp-release.mjs --registry "$RUNNER_TEMP/mcp-publisher"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mcp-server
+          path: mcp-server/zpl-printer-mcp-*.tgz
+          if-no-files-found: error
+          retention-days: 7 # time to re-run a failed job
+
+  mcp-npm:
+    name: MCP server for npm
+    needs: mcp
+    if: ${{ !cancelled() && needs.mcp.result == 'success' && github.event_name != 'pull_request' && vars.PUBLISH_MCP_NPM == 'true' }}
+    outputs:
+      published: ${{ steps.publish.outcome }} # for the report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # trusted publishing needs npm 11.5
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: mcp-server
+      - name: Publish it, unless this version is there already
+        id: publish
+        run: node scripts/mcp-release.mjs --npm zpl-printer-mcp-*.tgz --publish
+
+  # It only has a link to the package on npm. If this fails, run it again: npm is not changed
+  mcp-registry:
+    name: MCP server in the MCP Registry
+    needs: mcp-npm
+    if: ${{ !cancelled() && needs.mcp-npm.result == 'success' && github.event_name != 'pull_request' && vars.PUBLISH_MCP_REGISTRY == 'true' }}
+    outputs:
+      published: ${{ steps.publish.outcome }} # for the report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: bash scripts/install-mcp-publisher.sh "$RUNNER_TEMP"
+      - name: Publish it, unless this version is there already
+        id: publish
+        run: node scripts/mcp-release.mjs --registry "$RUNNER_TEMP/mcp-publisher" --publish
+
+  # CI builds and tests this image on Intel and ARM
+  mcp-docker:
+    name: MCP server for Docker
+    needs: [ version, mcp ]
+    if: ${{ !cancelled() && needs.mcp.result == 'success' && github.event_name != 'pull_request' && vars.PUBLISH_MCP_DOCKER == 'true' }}
+    outputs:
+      published: ${{ steps.publish.outcome }} # for the report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mcp-server
+          path: mcp-server
+      - name: Log in to the registry
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - name: Build the image, and publish it
+        id: publish
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY"
+          version=${TAG#v}
+          docker buildx create --use # the default builder makes images for one platform only
+          docker buildx build --platform linux/amd64,linux/arm64 --push \
+            --build-arg "VERSION=$version" --build-arg "REVISION=$GITHUB_SHA" \
+            --tag "$image:$version-mcp" --tag "$image:${version%.*}-mcp" --tag "$image:${version%%.*}-mcp" \
+            --tag "$image:mcp" mcp-server
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+
   # On the page of the run: what each job has published, and whether everybody can get it. To look again later, run the
   # workflow "Check a release". It publishes nothing.
   report:
     name: Report where the version is available
-    needs: [ version, found, release, docker, extension, open-vsx, npm, pypi, maven, nuget ]
+    needs: [ version, found, release, docker, extension, open-vsx, npm, pypi, maven, nuget, mcp-npm, mcp-registry, mcp-docker ]
     if: ${{ !cancelled() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

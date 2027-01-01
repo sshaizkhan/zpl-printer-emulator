@@ -52,7 +52,10 @@ toolTest('the second of two identical texts is found, and the command that place
   assert.deepEqual([line, column, second.ref], [3, 1, '1.2']);
   assert.deepEqual(second.position, { x: 50, y: 190, basis: 'given', command: '^FT' });
   assert.deepEqual([first.orientation, second.orientation], ['N', 'R']);
-  assert.match(text, /^Label 1 of 1: 3 fields\.\n1\.1 text "Same" at 50,50 \(\^FO\), offsets 4-29\n/);
+  assert.match(
+    text,
+    /^Label 1 of 1: 3 fields\. Revision [\da-f]{16}\.\n1\.1 text "Same" at 50,50 \(\^FO\), offsets 4-29\n/
+  );
 
   const { result: help } = await call('get_command_reference', { names: [second.position.command] });
   const [{ name, parameters }] = help.commands;

@@ -7,7 +7,7 @@ import { EXAMPLES } from '../../../web/client/src/examples/index.js';
 const MAX_NAMES = 10;
 const MAX_FOUND = 20;
 
-const commands = describeCommands();
+export const commands = describeCommands();
 const examples = new Map(EXAMPLES.map((example) => [example.command, example]));
 
 /** The names that can be meant: "^FO", "fo" and "^FO50,50" are ^FO, and "PS" is ^PS or ~PS. */
@@ -17,7 +17,8 @@ function namesFor(text) {
   return written.map((each) => tokenize(each)[0]?.name);
 }
 
-function describeCommand({ name, label, parameters }) {
+/** What the tool and the resources tell about one of them. */
+export function describeCommand({ name, label, parameters }) {
   const { format = null, summary = null, zpl = null } = examples.get(name) ?? {};
   return {
     name,

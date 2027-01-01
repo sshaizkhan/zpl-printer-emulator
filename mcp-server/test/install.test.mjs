@@ -1,4 +1,7 @@
-/** Installs the packed server outside of the repository, and lets a client correct a broken label with it. */
+/**
+ * Installs the packed server outside of the repository, and lets a client correct a broken label with it. MCP_TARBALL is
+ * the package to test. Without it, one is packed.
+ */
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,15 +22,16 @@ let command;
 before(() => {
   folder = mkdtempSync(path.join(tmpdir(), 'zpl-mcp-install-'));
   const packed = path.join(folder, 'packed');
+  const given = process.env.MCP_TARBALL;
   const project = path.join(folder, 'project with a space');
   mkdirSync(packed);
   mkdirSync(project);
   const run = (line, cwd) => execSync(line, { cwd, stdio: 'pipe' });
-  run(`npm pack --pack-destination "${packed}"`, fileURLToPath(new URL('..', import.meta.url)));
-  const [tarball] = readdirSync(packed);
+  if (!given) run(`npm pack --pack-destination "${packed}"`, fileURLToPath(new URL('..', import.meta.url)));
+  const tarball = given ? path.resolve(given) : path.join(packed, readdirSync(packed)[0]);
   writeFileSync(path.join(project, 'package.json'), '{ "private": true }');
   // The bundle has everything, so this needs no registry
-  run(`npm install --offline --no-audit --no-fund "${path.join(packed, tarball)}"`, project);
+  run(`npm install --offline --no-audit --no-fund "${tarball}"`, project);
   installed = path.join(project, 'node_modules', 'zpl-printer-mcp');
   command = path.join(project, 'node_modules', '.bin', `zpl-printer-mcp${process.platform === 'win32' ? '.cmd' : ''}`);
   cpSync(fileURLToPath(new URL('no-network.cjs', import.meta.url)), path.join(folder, 'no-network.cjs'));

@@ -20,7 +20,10 @@ function start() {
   process.stdin.once('end', () => (hasEnded = true));
   // Its message can have a part of what was sent, so only the kind is told
   const onerror = ({ name }) => log(`A message could not be handled: ${name}`);
-  serveStdio(() => createServer(runner, limits, printers), { transport, onerror });
+  serveStdio(() => createServer(runner, limits, { printers, hasEditing: features.editing }), {
+    transport,
+    onerror,
+  });
 
   const { onclose } = transport;
   transport.onclose = () => {
@@ -33,6 +36,9 @@ function start() {
     process.stdin.destroy(); // it would keep the process
   };
 }
+
+// In a container it is process 1, which ignores these signals unless it handles them
+if (process.pid === 1) for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit());
 
 try {
   start();

@@ -104,7 +104,7 @@ node fixtures/run.mjs && node --test fixtures/run.test.mjs
 node --test benchmark/benchmark.test.mjs
 ```
 
-This tests its run with a script in place of a model, and the size of the tools of the MCP server. It needs the server:
+This tests its run with a script in place of Claude Code, and the size of the tools of the MCP server. It needs the server:
 
 ```bash
 (cd mcp-server && npm ci && npm run build) && (cd benchmark && npm ci) && node --test benchmark/run.test.mjs
@@ -207,7 +207,40 @@ The tests start the bundle as a client does. They also build one with the tools 
 cd mcp-server && node --test test/install.test.mjs
 ```
 
-The tools for virtual printers are in `src/printers`, and `test/session.test.mjs` runs them without a server, with a clock that the test moves.
+This builds its Docker image from the packed package, and compares the answers of both:
+
+```bash
+(cd mcp-server && npm pack) && docker build --build-arg VERSION="$(node -p "require('./mcp-server/package.json').version")" -t zpl-printer-mcp mcp-server && node scripts/smoke-mcp.mjs zpl-printer-mcp mcp-server/dist/index.js
+```
+
+The tools of `ZPL_MCP_EDITING=true` are in `src/editing`. The tools for virtual printers are in `src/printers`, and `test/session.test.mjs` runs them without a server, with a clock that the test moves.
+
+### Publishing it
+
+Every release packs the server, installs that package, and tells on the page of the run what it would publish. Nothing is published until you turn it on. Each channel has a repository variable of its own, which has to be `true`:
+
+| Variable | Where | What it needs |
+|---|---|---|
+| `PUBLISH_MCP_NPM` | `zpl-printer-mcp` on npm | The first version by hand, and then the trust of npm |
+| `PUBLISH_MCP_REGISTRY` | `io.github.sshaizkhan/zpl-printer-emulator` in the [MCP Registry](https://registry.modelcontextprotocol.io) | The same version on npm |
+| `PUBLISH_MCP_DOCKER` | `ghcr.io/sshaizkhan/zpl-printer-emulator:mcp` | Nothing else |
+
+npm only trusts a workflow for a package that exists, so the first version is published by hand. Nobody has the name until then:
+
+1. Check out the tag of the last release, and build the package: `(cd core && npm ci) && (cd mcp-server && npm ci && npm pack)`.
+2. Run `npm login`, and then `npm publish` with the path of the file, such as `./mcp-server/zpl-printer-mcp-6.18.0.tgz`.
+3. In the settings of the package on npm, add a trusted publisher: GitHub Actions, user `sshaizkhan`, repository `zpl-printer-emulator`, workflow `release.yaml`, no environment. Allow `npm publish`, because npm only allows `npm stage publish` by itself. A new trust is only kept if it is used within two days, so add it shortly before a release.
+4. Set `PUBLISH_MCP_NPM` to `true`. The next release publishes there. After that, set `PUBLISH_MCP_REGISTRY` too. It needs no account, because the registry trusts the workflows of `sshaizkhan` for names that begin with `io.github.sshaizkhan/`.
+5. Tell in `mcp-server/README.md` that it is published, and how to start it.
+
+- **To check a release,** look at the table on the page of its run, or run the workflow **Check a release**.
+- **If a job fails,** run only the failed jobs again. A version that is on npm already is not published twice: it must have the same files as this one, and then the MCP Registry goes on. If the files differ, somebody has published another build. Release the next version then.
+- **A published version cannot be changed.** On npm, `npm deprecate` warns about a bad one. In the MCP Registry, `mcp-publisher status` does.
+- **The manifest** is `mcp-server/server.json`. The release sets its version. This checks it, and shows what would be published:
+
+```bash
+bash scripts/install-mcp-publisher.sh /tmp && node scripts/mcp-release.mjs --registry /tmp/mcp-publisher
+```
 
 What a tool accepts and returns is in [its contract](docs/mcp-contracts.md), and `src/tools/index.mjs` tells how to add one.
 

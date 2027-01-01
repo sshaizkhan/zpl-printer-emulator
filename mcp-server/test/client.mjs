@@ -15,9 +15,16 @@ export async function withServer({ command = process.execPath, args = [], env = 
   let errors = '';
   transport.stderr.on('data', (chunk) => (errors += chunk));
   const client = new Client({ name: 'test', version: '1.0.0' }, options);
-  await client.connect(transport);
+  let ended = 'It still runs';
   try {
+    const connected = client.connect(transport); // starts the process before it returns
+    transport._process?.once('exit', (code, signal) => (ended = `It has ended with ${signal ?? code}`));
+    await connected;
     await use(client);
+  } catch (err) {
+    // The client only tells that the connection was closed, and not why
+    if (err?.code === 'CONNECTION_CLOSED') err.message += `. ${ended}. Its error output: ${errors || 'none'}`;
+    throw err;
   } finally {
     await client.close();
   }

@@ -16,10 +16,13 @@ import { fileURLToPath } from 'node:url';
 const REPOSITORY = 'sshaizkhan/zpl-printer-emulator';
 const EXTENSION = 'sshaizkhan.zpl-printer';
 const CLIENT = 'zpl-printer-client';
+const MCP_PACKAGE = 'zpl-printer-mcp';
+const MCP_SERVER = 'io.github.sshaizkhan/zpl-printer-emulator';
 const INTERVAL_MS = 15000;
 const REQUEST_MS = 10000;
 
-async function getJson(url, options, fetchUrl) {
+/** The answer as JSON, or null if there is none at this address. */
+export async function getJson(url, options, fetchUrl) {
   const response = await fetchUrl(url, { signal: AbortSignal.timeout(REQUEST_MS), ...options });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -32,14 +35,14 @@ async function exists(url, options, fetchUrl) {
   return response.ok;
 }
 
-async function hasImages(version, fetchUrl) {
+async function hasImages(tags, fetchUrl) {
   const scope = `repository:${REPOSITORY}:pull`;
   const { token } = await getJson(`https://ghcr.io/token?scope=${scope}`, {}, fetchUrl);
   const headers = {
     Authorization: `Bearer ${token}`,
     Accept: 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json',
   };
-  const urls = [version, `${version}-headless`].map((tag) => `https://ghcr.io/v2/${REPOSITORY}/manifests/${tag}`);
+  const urls = tags.map((tag) => `https://ghcr.io/v2/${REPOSITORY}/manifests/${tag}`);
   const found = await Promise.all(urls.map((url) => exists(url, { headers }, fetchUrl)));
   return found.every(Boolean);
 }
@@ -58,6 +61,10 @@ async function isOnMarketplace(version, fetchUrl) {
   const versions = result?.results?.[0]?.extensions?.[0]?.versions ?? [];
   return versions.some((found) => found.version === version);
 }
+
+/** Where the MCP Registry tells about a version of the server. */
+export const mcpServerUrl = (version) =>
+  `https://registry.modelcontextprotocol.io/v0.1/servers/${encodeURIComponent(MCP_SERVER)}/versions/${version}`;
 
 const mavenFolder = (version) => `https://repo1.maven.org/maven2/io/github/sshaizkhan/${CLIENT}/${version}`;
 
@@ -81,7 +88,7 @@ export const CHANNELS = [
     name: 'Docker images',
     job: 'docker',
     link: () => `https://github.com/${REPOSITORY}/pkgs/container/zpl-printer-emulator`,
-    find: hasImages,
+    find: (version, fetchUrl) => hasImages([version, `${version}-headless`], fetchUrl),
   },
   {
     name: 'npm',
@@ -132,6 +139,28 @@ export const CHANNELS = [
       const index = await getJson('https://api.nuget.org/v3-flatcontainer/zplprinterclient/index.json', {}, fetchUrl);
       return index?.versions.includes(version) ?? false;
     },
+  },
+  {
+    name: 'MCP server on npm',
+    job: 'mcp-npm',
+    variable: 'PUBLISH_MCP_NPM',
+    link: (version) => `https://www.npmjs.com/package/${MCP_PACKAGE}/v/${version}`,
+    find: async (version, fetchUrl) =>
+      (await getJson(`https://registry.npmjs.org/${MCP_PACKAGE}/${version}`, {}, fetchUrl))?.version === version,
+  },
+  {
+    name: 'MCP Registry',
+    job: 'mcp-registry',
+    variable: 'PUBLISH_MCP_REGISTRY',
+    link: mcpServerUrl,
+    find: async (version, fetchUrl) => (await getJson(mcpServerUrl(version), {}, fetchUrl))?.server.version === version,
+  },
+  {
+    name: 'MCP server for Docker',
+    job: 'mcp-docker',
+    variable: 'PUBLISH_MCP_DOCKER',
+    link: () => `https://github.com/${REPOSITORY}/pkgs/container/zpl-printer-emulator`,
+    find: (version, fetchUrl) => hasImages([`${version}-mcp`], fetchUrl),
   },
 ];
 

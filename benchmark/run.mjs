@@ -1,37 +1,22 @@
 /**
- * Lets a model work on all tasks, with and without the MCP server, and writes the report. This costs money:
+ * Lets Claude Code work on all tasks, with and without the MCP server, and writes the report:
  *
- *   node benchmark/run.mjs                                shows what it would cost, and calls nothing
- *   node benchmark/run.mjs --max-cost 10 --out results    runs it, and stops before it costs much more than 10 dollars
+ *   node benchmark/run.mjs                           tells what it would do, and starts nothing
+ *   node benchmark/run.mjs --start --out results     does it, with the subscription that Claude Code is signed in with
  *
  * --runs (5) for each task and side, --model (claude-opus-5-6), --effort (medium), --limit-seconds (300) for each run.
  * README.md tells how to install it. CI never runs it with a model.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { mcpTools } from '@anthropic-ai/sdk/helpers/beta/mcp';
-import { Client } from '@modelcontextprotocol/client';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { costOf, findPrices, runAgent } from './agent.mjs';
+import { runAgent } from './agent.mjs';
 import { emulator, file, prompt, tasks } from './grade.mjs';
 import { createReport, formatReport } from './report.mjs';
 
-const SERVER = fileURLToPath(new URL('../mcp-server/dist/index.js', import.meta.url));
-
-// A guess of the tokens of one run, until there are measured ones. It is meant to be too high rather than too low
-const GUESS = {
-  baseline: { input: 1000, cacheWrite: 10000, cacheRead: 30000, output: 8000 },
-  mcp: { input: 1000, cacheWrite: 15000, cacheRead: 80000, output: 8000 },
-};
-
-/** The dollars that all runs may cost */
-export function estimate({ model, runs }) {
-  const prices = findPrices(model);
-  return Object.values(GUESS).reduce((sum, tokens) => sum + costOf(prices, tokens) * runs * tasks.length, 0);
-}
+const SERVER_FILE = fileURLToPath(new URL('../mcp-server/dist/index.js', import.meta.url));
+export const SERVER = [process.execPath, SERVER_FILE];
 
 /** All runs, as [{ task, side }]. Each round has every task on both sides once, in a random order. */
 export function plan(runs, random = Math.random) {
@@ -46,50 +31,22 @@ export function plan(runs, random = Math.random) {
   return Array.from({ length: runs }, () => shuffle(round())).flat();
 }
 
-/** Runs use(tools) with a new MCP server */
-export async function withTools(use) {
-  // Not in the repository, and without the key of the API
-  const { ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ...env } = process.env;
-  const transport = new StdioClientTransport({ command: process.execPath, args: [SERVER], cwd: tmpdir(), env });
-  const client = new Client({ name: 'zpl-printer-benchmark', version: '1.0.0' });
-  await client.connect(transport);
-  try {
-    return await use(mcpTools((await client.listTools()).tools, client));
-  } finally {
-    await client.close();
-  }
-}
-
 /**
- * Runs the plan. Resolves to { recording, isComplete }. save(recording) is called after each run, so that nothing that
- * was paid for is lost. It stops when the runs so far have cost maxCost dollars.
+ * Runs the plan, and resolves to the recording. save(recording) is called after each run, so that nothing is lost when
+ * a later one throws, for example because the limit of the plan is reached.
  */
-export async function runAll({
-  messages,
-  model,
-  effort,
-  runs,
-  limitSeconds,
-  maxCost,
-  save = () => {},
-  log = () => {},
-}) {
+export async function runAll({ claude, model, effort, runs, limitSeconds, save = () => {}, log = () => {} }) {
   const date = new Date().toISOString().slice(0, 10);
   const recording = { format: 1, source: 'measured', model, date, emulator, effort, limitSeconds, runs: [] };
   const planned = plan(runs);
-  let cost = 0;
   for (const { task, side } of planned) {
-    if (cost >= maxCost) return { recording, isComplete: false };
-    const options = { messages, model, effort, prompt, file, label: task.label, limitSeconds };
-    const run = (tools) => runAgent({ ...options, tools });
-    const result = side === 'mcp' ? await withTools(run) : await run();
-    cost += result.cost;
-    recording.runs.push({ task: task.id, side, ...result });
+    const server = side === 'mcp' ? SERVER : undefined;
+    const run = await runAgent({ claude, model, effort, prompt, file, label: task.label, server, limitSeconds });
+    recording.runs.push({ task: task.id, side, ...run });
     save(recording);
-    const count = `${recording.runs.length} of ${planned.length}`;
-    log(`${count}: ${task.id}, ${side}, ${result.end} after ${result.seconds} s, $${cost.toFixed(2)} so far`);
+    log(`${recording.runs.length} of ${planned.length}: ${task.id}, ${side}, ${run.end} after ${run.seconds} s`);
   }
-  return { recording, isComplete: true };
+  return recording;
 }
 
 function readNumber(name, text) {
@@ -101,11 +58,11 @@ function readNumber(name, text) {
 async function main() {
   const { values } = parseArgs({
     options: {
+      start: { type: 'boolean', default: false },
       runs: { type: 'string', default: '5' },
       model: { type: 'string', default: 'claude-opus-5-6' },
       effort: { type: 'string', default: 'medium' },
       'limit-seconds': { type: 'string', default: '300' },
-      'max-cost': { type: 'string' },
       out: { type: 'string', default: 'benchmark-results' },
     },
   });
@@ -113,24 +70,18 @@ async function main() {
   const runs = readNumber('runs', values.runs);
   if (!Number.isInteger(runs)) throw new Error('--runs must be a whole number');
   const limitSeconds = readNumber('limit-seconds', values['limit-seconds']);
-  const expected = estimate({ model, runs });
+  const count = runs * tasks.length * 2;
   console.log(
-    `${runs * tasks.length * 2} runs of ${model} with effort ${effort} cost about $${expected.toFixed(2)}. This is a guess.`
+    `${count} runs of ${model} with effort ${effort}, at most ${Math.ceil((count * limitSeconds) / 60)} minutes.`
   );
-  if (values['max-cost'] === undefined) return console.log('Nothing was called. Start it with --max-cost <dollars>');
-  const maxCost = readNumber('max-cost', values['max-cost']);
+  console.log('They count towards the limits of the Claude subscription that Claude Code is signed in with.');
+  if (!values.start) return console.log('Nothing has started. Add --start to do it');
+  if (!existsSync(SERVER_FILE)) throw new Error('Build the MCP server first, see README.md');
 
-  const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const { messages } = new Anthropic(); // finds the key or the sign-in itself
   mkdirSync(out, { recursive: true });
   const write = (name, text) => writeFileSync(path.join(out, name), text);
   const save = (recording) => write('runs.json', `${JSON.stringify(recording, null, 2)}\n`);
-  const settings = { messages, model, effort, runs, limitSeconds, maxCost, save, log: console.log };
-  const { recording, isComplete } = await runAll(settings);
-  if (!isComplete) {
-    throw new Error(`Stopped at --max-cost. The runs so far are in ${path.join(out, 'runs.json')}, without a report`);
-  }
-  const report = await createReport(recording);
+  const report = await createReport(await runAll({ model, effort, runs, limitSeconds, save, log: console.log }));
   write('report.json', `${JSON.stringify(report, null, 2)}\n`);
   write('report.md', `${formatReport(report)}\n`);
   console.log(`\n${formatReport(report)}`);
