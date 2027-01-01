@@ -14,8 +14,9 @@ const isPng = (buffer) =>
   buffer.length > 24 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 
 /**
- * Compare two PNG files. tolerance is the percentage of pixels that may differ.
- * diff is a PNG with the differences in red, or null when nothing differs or the sizes do.
+ * Compare two PNG files. tolerance is the percentage of pixels that may differ, from 0 to 100, which the caller checks.
+ * diff is a PNG with the differences in red, or null when nothing differs or the sizes do. Images of different sizes
+ * never match, and are not decoded. Throws for an expected file that is damaged or no PNG.
  */
 function comparePng(actual, expected, tolerance = 0) {
   if (!isPng(expected)) throw new Error('The reference is not a PNG file');

@@ -1,6 +1,5 @@
 const express = require('express');
-const { describeCommands, findRecordingProblem, profiles, readLabel, replay } = require('../../core');
-const { comparePng } = require('./compare');
+const { comparePng, describeCommands, findRecordingProblem, profiles, readLabel, replay } = require('../../core');
 const { MAX_LABELS } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
 const { dataUrl, renderPreview } = require('./preview');

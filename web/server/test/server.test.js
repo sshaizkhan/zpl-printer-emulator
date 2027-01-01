@@ -602,11 +602,38 @@ test('a label is compared with a reference image', async () => {
   const diff = PNG.sync.read(Buffer.from(other.diff.split(',')[1], 'base64'));
   assert.deepEqual([...diff.data.subarray(4, 8)], [255, 0, 0, 255]);
   assert.equal((await compare(testImage(3), '?tolerance=2')).match, true);
-  const wide = await compare(testImage(1, 20), '?tolerance=100');
-  assert.deepEqual([wide.match, wide.size, wide.expectedSize], [false, '10x10', '20x10']);
-  assert.equal((await compare(Buffer.from('not a png'))).status, 400);
+  assert.equal((await compare(testImage(3), '?tolerance=1.99')).match, false);
+  const { diff: otherDiff, ...rest } = other;
+  assert.match(otherDiff, /^data:image\/png;base64,/);
+  assert.deepEqual(rest, {
+    status: 200,
+    match: false,
+    size: '10x10',
+    expectedSize: '10x10',
+    differentPixels: 2,
+    differentPercent: 2,
+  });
+  assert.deepEqual(await compare(testImage(1, 20), '?tolerance=100'), {
+    status: 200,
+    match: false,
+    size: '10x10',
+    expectedSize: '20x10',
+    differentPixels: null,
+    differentPercent: null,
+    diff: null,
+  });
+
+  const clear = PNG.sync.read(image);
+  clear.data.fill(0, 4); // black, but transparent, so it looks like the white of the label
+  assert.equal((await compare(PNG.sync.write(clear))).differentPixels, 0);
+
+  const notPng = { status: 400, error: 'The reference is not a PNG file' };
+  assert.deepEqual(await compare(Buffer.from('not a png')), notPng);
   assert.equal((await compare(image.subarray(0, 40))).status, 400);
-  assert.equal((await compare(image, '?tolerance=x')).status, 400);
+  const wrongTolerance = { status: 400, error: 'tolerance must be a percentage between 0 and 100' };
+  for (const tolerance of ['x', '-1', '100.1']) {
+    assert.deepEqual(await compare(image, `?tolerance=${tolerance}`), wrongTolerance);
+  }
   assert.equal((await compare(image, '', 'none')).status, 404);
 });
 
