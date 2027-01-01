@@ -17,7 +17,6 @@ const count = (number, name) => `${number} ${name}${number === 1 ? '' : 's'}`;
 
 /** The rows of the CSV, as [{ column: value }]. What could print a wrong value is refused, because nobody looks at them. */
 function readRows(data) {
-  if (data === undefined) return undefined;
   const refuse = (message) => new ToolError('invalid_arguments', `data: ${message}`);
   try {
     const { columns, rows } = parseCsv(data, { isStrict: true });
@@ -54,16 +53,18 @@ function describe({ labels, unchecked, skipped, skippedCount, left, leftCount, z
 export const writeLabels = {
   name: 'write_labels',
   title: 'Write new labels',
-  description: `Use this for every new label, with all labels of a file in one call, and do not write ZPL. It chooses sizes and positions, and reads each barcode from the print. If the answer tells no problem, do not check or change the file. Each line of the layout is a row:
-# largest text, then ##, ### and no mark
-a | > b: cells, > is right, ^ centered, <br> a new line in a cell
-| a | b |: a table with lines. Empty rows are for writing by hand
+  description: `Use this for every new label, with all labels of a file in one call. Do not write ZPL. It chooses sizes and positions, and reads each barcode from the print. If the answer tells no problem, the file is ready: do not read or change it. Each line of the layout is a row:
+# largest text, then ##, ###, no mark, ~ small
+a | > b: cells, > right, ^ centered, <br> new line in a cell
+| a | b |: table with lines. Empty cells are for writing by hand
+Name ____: a line to write on
 ! text: white on a black bar
----: a line, ***: a thick one, _: free space
-[code128 A1]: a barcode, also gs1-128 (with brackets), code39, code93, ean13, ean8, upca, itf14, itf, qr, datamatrix, aztec, pdf417. [code128 bare A1] has no text below
-{, | and } on lines of their own: the rows between them stand side by side
-[ and ] on lines of their own: a box around rows, [[ and ]] a thick one
-===: the next label`,
+---: line, ***: thick line, _: free space
+[code128 A1]: barcode, also gs1-128 (with brackets), code39, code93, ean13, ean8, upca, itf14, itf, qr, datamatrix, aztec, pdf417. [code128 bare A1] has no text below
+{, | and } on lines of their own: the rows between them stand side by side, || with a line
+[ and ] likewise: a box around rows, [[ and ]] a thick one
+===: the next label
+@data: CSV below it gives a label per row, {column} is its value`,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
   input: z.strictObject({
@@ -71,7 +72,6 @@ a | > b: cells, > is right, ^ centered, <br> a new line in a cell
     layout: z.string(),
     paper: PAPER_TEXT,
     font: z.number().positive().optional().describe('Least height in dots'),
-    data: z.string().optional().describe('CSV with a label per row. {column} in the layout is its value'),
   }),
   output: z.strictObject({
     saved: z.boolean(),
@@ -83,10 +83,9 @@ a | > b: cells, > is right, ^ centered, <br> a new line in a cell
     leftCount: z.int(),
     zpl: z.string().optional(),
   }),
-  async run({ file, layout, paper, font, data }, { printer }) {
-    const rows = readRows(data);
+  async run({ file, layout, paper, font }, { printer }) {
     const label = file === undefined ? null : createLabel(file); // so that a wrong name is told before the work
-    const options = { least: font, rows, most: MAX_LABELS };
+    const options = { least: font, readRows, most: MAX_LABELS };
     const { zpl, labels, findings, skipped, unchecked } = await printer.compose(layout, readPaper(paper), options);
     const result = {
       saved: !!label,

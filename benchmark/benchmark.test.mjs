@@ -12,7 +12,13 @@ const RECORDING = new URL('recorded/invented.json', import.meta.url);
 const recording = JSON.parse(readFileSync(RECORDING, 'utf8'));
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const later = ['new-tasks.json', 'trial-5-tasks.json'].map(read);
-const written = ['trial-6-tasks.json', 'trial-7-tasks.json', 'trial-8-tasks.json'].map(read);
+const written = [
+  'trial-6-tasks.json',
+  'trial-7-tasks.json',
+  'trial-8-tasks.json',
+  'trial-9-tasks.json',
+  'trial-10-tasks.json',
+].map(read);
 const find = (id) => tasks.find((task) => task.id === id);
 
 /** Grades the solution of a task after a change, which must change something */

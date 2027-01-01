@@ -60,7 +60,12 @@ toolTest('the labels are saved, and the answer does not repeat them', async (wri
 
 toolTest('a table gives a label for each row', async (write) => {
   const data = 'name;price\n"Tea; green";$3.20\nMilk;$1.10\n';
-  const { result } = await write({ file: 'table.zpl', paper: PAPER, font: 40, layout: '# {name}\n{price}', data });
+  const { result } = await write({
+    file: 'table.zpl',
+    paper: PAPER,
+    font: 40,
+    layout: `# {name}\n{price}\n@data\n${data}`,
+  });
   assert.equal(result.labels, 2);
   for (const text of ['Tea; green', '$3.20', 'Milk']) assert.ok(load('table.zpl').includes(`^FD${text}^FS`));
 });
@@ -68,22 +73,23 @@ toolTest('a table gives a label for each row', async (write) => {
 test('what is wrong is told, and nothing is saved', { timeout: 60000 }, async () => {
   writeFileSync(path.join(folder, 'wrong.zpl'), 'as it was');
   await withServer({ args: [BUILT], cwd: folder, env: { ZPL_MCP_ALL_TOOLS: '' } }, async (client) => {
-    const full = { file: 'wrong.zpl', paper: PAPER, layout: '{name}' };
+    const full = { file: 'wrong.zpl', paper: PAPER };
+    const withData = (data, layout = '{name}') => ({ layout: `${layout}\n@data\n${data}` });
     for (const [changes, problem] of [
       [{ layout: '[ean13 4006381333932]' }, /invalid_arguments: layout: Line 1: the check digit/],
       [{ layout: 'Too large', font: 2000 }, /no room/],
-      [{ data: 'name' }, /data: it needs a line/],
-      [{ data: `name\n${'A\n'.repeat(501)}` }, /limit_exceeded: There are 501 labels/],
-      [{ layout: '{id}\n===\n{id}', data: `id\n${'A\n'.repeat(251)}` }, /limit_exceeded: There are 502 labels/],
-      [{ data: 'name,lot\nApple,12\n,13\nPear,14' }, /data: row 2: its label would be empty/],
-      [{ data: 'name,lot\n,' }, /data: it needs a line/],
-      [{ data: 'id,name\n1,Bob\n2,"May\n3,Jill' }, /data: row 2: a quote is not closed/],
-      [{ data: 'id,name\n1,May,discarded' }, /data: row 1: it has 3 values for 2 columns/],
-      [{ data: 'name,name\nA-1,B-2' }, /data: columns 1 and 2 have the same name/],
-      [{ data: 'Name, name \nA-1,B-2' }, /data: columns 1 and 2 have the same name/],
-      [{ file: '../wrong.zpl' }, /must be in the folder/],
-      [{ paper: '40x40in' }, /paper/],
-      [{ paper: 'large' }, /must be like 4x6in 203dpi/],
+      [withData('name'), /data: it needs a line/],
+      [withData(`name\n${'A\n'.repeat(501)}`), /limit_exceeded: There are 501 labels/],
+      [withData(`id\n${'A\n'.repeat(500)}`, 'One\n===\n{id}'), /limit_exceeded: There are 501 labels/],
+      [withData('name,lot\nApple,12\n,13\nPear,14'), /data: row 2: its label would be empty/],
+      [withData('name,lot\n,'), /data: it needs a line/],
+      [withData('id,name\n1,Bob\n2,"May\n3,Jill'), /data: row 2: a quote is not closed/],
+      [withData('id,name\n1,May,discarded'), /data: row 1: it has 3 values for 2 columns/],
+      [withData('name,name\nA-1,B-2'), /data: columns 1 and 2 have the same name/],
+      [withData('Name, name \nA-1,B-2'), /data: columns 1 and 2 have the same name/],
+      [{ file: '../wrong.zpl', layout: 'A' }, /must be in the folder/],
+      [{ paper: '40x40in', layout: 'A' }, /paper/],
+      [{ paper: 'large', layout: 'A' }, /must be like 4x6in 203dpi/],
     ]) {
       const { isError, content } = await client.callTool({ name: 'write_labels', arguments: { ...full, ...changes } });
       assert.equal(isError, true, JSON.stringify(changes).slice(0, 80));

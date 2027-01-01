@@ -1,0 +1,1207 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "target": 0.5,
+  "prompt": "Write the ZPL of the labels that are described below into the file label.zpl, one after the other, in the order of the description. Print each text in quotes exactly as it is written, as often as the description says, and no other text, except for the readable line of a barcode. Texts from a table are printed exactly too. Everything must fit on its label, nothing may be printed over something else, and a scanner must be able to read each barcode. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "shoe-boxes",
+      "description": "Six labels for the end of shoe boxes, each 4 inches wide and 2 inches high, for a 300 dpi printer. All six have the same design; only the data from the table below changes. Print one label for each row, in the order of the rows.\n\nThe left two thirds of the label, from the top:\n- The brand \"Tarnfoot\" in fairly large letters at the left, and on the same line, small, at the right end of this part, \"Walking shoes made in Portugal\". A horizontal line runs below both.\n- The model, in the largest letters of this part, and below it the colour, clearly smaller than the model.\n- Three small columns next to each other. Each has a small heading and the material below it, a little larger: \"Upper\" with the cell of the column Upper, \"Lining\" with the cell of the column Lining, and \"Sole\" with the cell of the column Sole.\n\nThe right third has a box with a thick frame. Its upper part has the small heading \"EU\" in the middle and below it the EU size, which is by far the largest thing on the label, so that staff can read it from the floor. A line divides the box below that, and the lower part is divided by a vertical line into two cells: the left one has the small heading \"UK\" with the UK size below it, the right one has \"US\" with the US size below it. Both sizes are larger than their headings and much smaller than the EU size.\n\nAlong the bottom edge, from left to right: an EAN-13 barcode with the number from the column EAN, a Code 128 barcode with the article number from the column Article, both with their readable line, and at the right \"1 pair\" in medium letters.\n\nThe cells of the table are printed just as they are, with nothing before or after them. The names of the columns Model, Colour, Article and EAN are not printed.\n\n| Model | Colour | Upper | Lining | Sole | EU | UK | US | Article | EAN |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Skerry Low | Peat brown | Nubuck | Wool felt | Rubber | 39 | 6 | 8 | TF-2210-39 | 9501234401270 |\n| Skerry Low | Peat brown | Nubuck | Wool felt | Rubber | 42 | 8 | 9 | TF-2210-42 | 9501234401409 |\n| Skerry Low | Lichen green | Nubuck | Wool felt | Rubber | 42 | 8 | 9 | TF-2215-42 | 9501234401539 |\n| Cairn Mid Winter | Slate / ochre | Waxed leather | Calfskin | Rubber, lugged | 44.5 | 10 | 11 | TF-3108-445 | 9501234401669 |\n| Cairn Mid Winter | Slate / ochre | Waxed leather | Calfskin | Rubber, lugged | 46 | 11 | 12 | TF-3108-46 | 9501234401799 |\n| Little Burn Strap | Rowan red | Recycled mesh | Cotton | Foam | 31 | 12.5 | 13 | TF-0907-31 | 9501234401928 |\n\nThe smallest font on the label is 30 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "2",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 30,
+      "labels": [
+        {
+          "texts": [
+            "Tarnfoot",
+            "Walking shoes made in Portugal",
+            "Skerry Low",
+            "Peat brown",
+            "Upper",
+            "Nubuck",
+            "Lining",
+            "Wool felt",
+            "Sole",
+            "Rubber",
+            "EU",
+            "39",
+            "UK",
+            "6",
+            "US",
+            "8",
+            "1 pair"
+          ],
+          "barcodes": ["ean13 9501234401270", "code128 TF-2210-39"]
+        },
+        {
+          "texts": [
+            "Tarnfoot",
+            "Walking shoes made in Portugal",
+            "Skerry Low",
+            "Peat brown",
+            "Upper",
+            "Nubuck",
+            "Lining",
+            "Wool felt",
+            "Sole",
+            "Rubber",
+            "EU",
+            "42",
+            "UK",
+            "8",
+            "US",
+            "9",
+            "1 pair"
+          ],
+          "barcodes": ["ean13 9501234401409", "code128 TF-2210-42"]
+        },
+        {
+          "texts": [
+            "Tarnfoot",
+            "Walking shoes made in Portugal",
+            "Skerry Low",
+            "Lichen green",
+            "Upper",
+            "Nubuck",
+            "Lining",
+            "Wool felt",
+            "Sole",
+            "Rubber",
+            "EU",
+            "42",
+            "UK",
+            "8",
+            "US",
+            "9",
+            "1 pair"
+          ],
+          "barcodes": ["ean13 9501234401539", "code128 TF-2215-42"]
+        },
+        {
+          "texts": [
+            "Tarnfoot",
+            "Walking shoes made in Portugal",
+            "Cairn Mid Winter",
+            "Slate / ochre",
+            "Upper",
+            "Waxed leather",
+            "Lining",
+            "Calfskin",
+            "Sole",
+            "Rubber, lugged",
+            "EU",
+            "44.5",
+            "UK",
+            "10",
+            "US",
+            "11",
+            "1 pair"
+          ],
+          "barcodes": ["ean13 9501234401669", "code128 TF-3108-445"]
+        },
+        {
+          "texts": [
+            "Tarnfoot",
+            "Walking shoes made in Portugal",
+            "Cairn Mid Winter",
+            "Slate / ochre",
+            "Upper",
+            "Waxed leather",
+            "Lining",
+            "Calfskin",
+            "Sole",
+            "Rubber, lugged",
+            "EU",
+            "46",
+            "UK",
+            "11",
+            "US",
+            "12",
+            "1 pair"
+          ],
+          "barcodes": ["ean13 9501234401799", "code128 TF-3108-46"]
+        },
+        {
+          "texts": [
+            "Tarnfoot",
+            "Walking shoes made in Portugal",
+            "Little Burn Strap",
+            "Rowan red",
+            "Upper",
+            "Recycled mesh",
+            "Lining",
+            "Cotton",
+            "Sole",
+            "Foam",
+            "EU",
+            "31",
+            "UK",
+            "12.5",
+            "US",
+            "13",
+            "1 pair"
+          ],
+          "barcodes": ["ean13 9501234401928", "code128 TF-0907-31"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1200^LL600^LH0,0\n^FO40,28^A0N,56,56^FB300,1,0,L^FDTarnfoot^FS\n^FO330,48^A0N,30,30^FB470,1,0,R^FDWalking shoes made in Portugal^FS\n^FO40,96^GB760,4,4^FS\n^FO40,114^A0N,84,84^FB760,1,0,L^FDSkerry Low^FS\n^FO40,206^A0N,50,50^FB760,1,0,L^FDPeat brown^FS\n^FO40,272^A0N,30,30^FB240,1,0,L^FDUpper^FS\n^FO40,308^A0N,36,36^FB240,1,0,L^FDNubuck^FS\n^FO300,272^A0N,30,30^FB240,1,0,L^FDLining^FS\n^FO300,308^A0N,36,36^FB240,1,0,L^FDWool felt^FS\n^FO540,272^A0N,30,30^FB240,1,0,L^FDSole^FS\n^FO540,308^A0N,36,36^FB260,1,0,L^FDRubber^FS\n^FO840,28^GB330,350,5^FS\n^FO850,44^A0N,40,40^FB310,1,0,C^FDEU^FS\n^FO850,88^A0N,140,140^FB310,1,0,C^FD39^FS\n^FO840,232^GB330,5,5^FS\n^FO1003,232^GB5,146,5^FS\n^FO850,246^A0N,34,34^FB146,1,0,C^FDUK^FS\n^FO850,288^A0N,76,76^FB146,1,0,C^FD6^FS\n^FO1012,246^A0N,34,34^FB150,1,0,C^FDUS^FS\n^FO1012,288^A0N,76,76^FB150,1,0,C^FD8^FS\n^FO90,400^BY3^BEN,140,Y,N^FD950123440127^FS\n^FO480,400^BY3^BCN,140,Y,N,N,A^FDTF-2210-39^FS\n^FO1010,450^A0N,60,60^FB170,1,0,C^FD1 pair^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,28^A0N,56,56^FB300,1,0,L^FDTarnfoot^FS\n^FO330,48^A0N,30,30^FB470,1,0,R^FDWalking shoes made in Portugal^FS\n^FO40,96^GB760,4,4^FS\n^FO40,114^A0N,84,84^FB760,1,0,L^FDSkerry Low^FS\n^FO40,206^A0N,50,50^FB760,1,0,L^FDPeat brown^FS\n^FO40,272^A0N,30,30^FB240,1,0,L^FDUpper^FS\n^FO40,308^A0N,36,36^FB240,1,0,L^FDNubuck^FS\n^FO300,272^A0N,30,30^FB240,1,0,L^FDLining^FS\n^FO300,308^A0N,36,36^FB240,1,0,L^FDWool felt^FS\n^FO540,272^A0N,30,30^FB240,1,0,L^FDSole^FS\n^FO540,308^A0N,36,36^FB260,1,0,L^FDRubber^FS\n^FO840,28^GB330,350,5^FS\n^FO850,44^A0N,40,40^FB310,1,0,C^FDEU^FS\n^FO850,88^A0N,140,140^FB310,1,0,C^FD42^FS\n^FO840,232^GB330,5,5^FS\n^FO1003,232^GB5,146,5^FS\n^FO850,246^A0N,34,34^FB146,1,0,C^FDUK^FS\n^FO850,288^A0N,76,76^FB146,1,0,C^FD8^FS\n^FO1012,246^A0N,34,34^FB150,1,0,C^FDUS^FS\n^FO1012,288^A0N,76,76^FB150,1,0,C^FD9^FS\n^FO90,400^BY3^BEN,140,Y,N^FD950123440140^FS\n^FO480,400^BY3^BCN,140,Y,N,N,A^FDTF-2210-42^FS\n^FO1010,450^A0N,60,60^FB170,1,0,C^FD1 pair^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,28^A0N,56,56^FB300,1,0,L^FDTarnfoot^FS\n^FO330,48^A0N,30,30^FB470,1,0,R^FDWalking shoes made in Portugal^FS\n^FO40,96^GB760,4,4^FS\n^FO40,114^A0N,84,84^FB760,1,0,L^FDSkerry Low^FS\n^FO40,206^A0N,50,50^FB760,1,0,L^FDLichen green^FS\n^FO40,272^A0N,30,30^FB240,1,0,L^FDUpper^FS\n^FO40,308^A0N,36,36^FB240,1,0,L^FDNubuck^FS\n^FO300,272^A0N,30,30^FB240,1,0,L^FDLining^FS\n^FO300,308^A0N,36,36^FB240,1,0,L^FDWool felt^FS\n^FO540,272^A0N,30,30^FB240,1,0,L^FDSole^FS\n^FO540,308^A0N,36,36^FB260,1,0,L^FDRubber^FS\n^FO840,28^GB330,350,5^FS\n^FO850,44^A0N,40,40^FB310,1,0,C^FDEU^FS\n^FO850,88^A0N,140,140^FB310,1,0,C^FD42^FS\n^FO840,232^GB330,5,5^FS\n^FO1003,232^GB5,146,5^FS\n^FO850,246^A0N,34,34^FB146,1,0,C^FDUK^FS\n^FO850,288^A0N,76,76^FB146,1,0,C^FD8^FS\n^FO1012,246^A0N,34,34^FB150,1,0,C^FDUS^FS\n^FO1012,288^A0N,76,76^FB150,1,0,C^FD9^FS\n^FO90,400^BY3^BEN,140,Y,N^FD950123440153^FS\n^FO480,400^BY3^BCN,140,Y,N,N,A^FDTF-2215-42^FS\n^FO1010,450^A0N,60,60^FB170,1,0,C^FD1 pair^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,28^A0N,56,56^FB300,1,0,L^FDTarnfoot^FS\n^FO330,48^A0N,30,30^FB470,1,0,R^FDWalking shoes made in Portugal^FS\n^FO40,96^GB760,4,4^FS\n^FO40,114^A0N,84,84^FB760,1,0,L^FDCairn Mid Winter^FS\n^FO40,206^A0N,50,50^FB760,1,0,L^FDSlate / ochre^FS\n^FO40,272^A0N,30,30^FB240,1,0,L^FDUpper^FS\n^FO40,308^A0N,36,36^FB240,1,0,L^FDWaxed leather^FS\n^FO300,272^A0N,30,30^FB240,1,0,L^FDLining^FS\n^FO300,308^A0N,36,36^FB240,1,0,L^FDCalfskin^FS\n^FO540,272^A0N,30,30^FB240,1,0,L^FDSole^FS\n^FO540,308^A0N,36,36^FB260,1,0,L^FDRubber, lugged^FS\n^FO840,28^GB330,350,5^FS\n^FO850,44^A0N,40,40^FB310,1,0,C^FDEU^FS\n^FO850,88^A0N,140,140^FB310,1,0,C^FD44.5^FS\n^FO840,232^GB330,5,5^FS\n^FO1003,232^GB5,146,5^FS\n^FO850,246^A0N,34,34^FB146,1,0,C^FDUK^FS\n^FO850,288^A0N,76,76^FB146,1,0,C^FD10^FS\n^FO1012,246^A0N,34,34^FB150,1,0,C^FDUS^FS\n^FO1012,288^A0N,76,76^FB150,1,0,C^FD11^FS\n^FO90,400^BY3^BEN,140,Y,N^FD950123440166^FS\n^FO480,400^BY3^BCN,140,Y,N,N,A^FDTF-3108-445^FS\n^FO1010,450^A0N,60,60^FB170,1,0,C^FD1 pair^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,28^A0N,56,56^FB300,1,0,L^FDTarnfoot^FS\n^FO330,48^A0N,30,30^FB470,1,0,R^FDWalking shoes made in Portugal^FS\n^FO40,96^GB760,4,4^FS\n^FO40,114^A0N,84,84^FB760,1,0,L^FDCairn Mid Winter^FS\n^FO40,206^A0N,50,50^FB760,1,0,L^FDSlate / ochre^FS\n^FO40,272^A0N,30,30^FB240,1,0,L^FDUpper^FS\n^FO40,308^A0N,36,36^FB240,1,0,L^FDWaxed leather^FS\n^FO300,272^A0N,30,30^FB240,1,0,L^FDLining^FS\n^FO300,308^A0N,36,36^FB240,1,0,L^FDCalfskin^FS\n^FO540,272^A0N,30,30^FB240,1,0,L^FDSole^FS\n^FO540,308^A0N,36,36^FB260,1,0,L^FDRubber, lugged^FS\n^FO840,28^GB330,350,5^FS\n^FO850,44^A0N,40,40^FB310,1,0,C^FDEU^FS\n^FO850,88^A0N,140,140^FB310,1,0,C^FD46^FS\n^FO840,232^GB330,5,5^FS\n^FO1003,232^GB5,146,5^FS\n^FO850,246^A0N,34,34^FB146,1,0,C^FDUK^FS\n^FO850,288^A0N,76,76^FB146,1,0,C^FD11^FS\n^FO1012,246^A0N,34,34^FB150,1,0,C^FDUS^FS\n^FO1012,288^A0N,76,76^FB150,1,0,C^FD12^FS\n^FO90,400^BY3^BEN,140,Y,N^FD950123440179^FS\n^FO480,400^BY3^BCN,140,Y,N,N,A^FDTF-3108-46^FS\n^FO1010,450^A0N,60,60^FB170,1,0,C^FD1 pair^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,28^A0N,56,56^FB300,1,0,L^FDTarnfoot^FS\n^FO330,48^A0N,30,30^FB470,1,0,R^FDWalking shoes made in Portugal^FS\n^FO40,96^GB760,4,4^FS\n^FO40,114^A0N,84,84^FB760,1,0,L^FDLittle Burn Strap^FS\n^FO40,206^A0N,50,50^FB760,1,0,L^FDRowan red^FS\n^FO40,272^A0N,30,30^FB240,1,0,L^FDUpper^FS\n^FO40,308^A0N,36,36^FB240,1,0,L^FDRecycled mesh^FS\n^FO300,272^A0N,30,30^FB240,1,0,L^FDLining^FS\n^FO300,308^A0N,36,36^FB240,1,0,L^FDCotton^FS\n^FO540,272^A0N,30,30^FB240,1,0,L^FDSole^FS\n^FO540,308^A0N,36,36^FB260,1,0,L^FDFoam^FS\n^FO840,28^GB330,350,5^FS\n^FO850,44^A0N,40,40^FB310,1,0,C^FDEU^FS\n^FO850,88^A0N,140,140^FB310,1,0,C^FD31^FS\n^FO840,232^GB330,5,5^FS\n^FO1003,232^GB5,146,5^FS\n^FO850,246^A0N,34,34^FB146,1,0,C^FDUK^FS\n^FO850,288^A0N,76,76^FB146,1,0,C^FD12.5^FS\n^FO1012,246^A0N,34,34^FB150,1,0,C^FDUS^FS\n^FO1012,288^A0N,76,76^FB150,1,0,C^FD13^FS\n^FO90,400^BY3^BEN,140,Y,N^FD950123440192^FS\n^FO480,400^BY3^BCN,140,Y,N,N,A^FDTF-0907-31^FS\n^FO1010,450^A0N,60,60^FB170,1,0,C^FD1 pair^FS\n^XZ"
+    },
+    {
+      "id": "house-move",
+      "description": "Five labels for one house move, each 4 inches wide and 6 inches high, on a 203 dpi printer. They are all different, so please make them one after the other in this order.\n\nLabel 1, for a carton. In the first line stands the company, \"Quillfeather Removals\", at the left, and smaller at the right \"Move 27-0316\", with a line across the label below. Then a black bar over the whole width with \"KITCHEN\" in very large white letters. Below it at the left the small heading \"Carton\" and under it, very large, \"7 of 46\". Next to that at the right a box with the small heading \"Floor\" and under it, large, \"Ground\". Then, between two horizontal lines and with a vertical line between them, two addresses side by side. The left one has the small heading \"From\" and the three lines \"Amrita Solberg-Pine\", \"14 Larkspur Terrace\" and \"Netherwick NW9 0QX\". The right one has the small heading \"To\" and the three lines \"Amrita Solberg-Pine\", \"The Old Forge, Mere Lane\" and \"Upper Saltby US2 0ZZ\". Under the addresses the small heading \"Contents\" and the running text \"Everyday plates and bowls, two saucepans with lids, the blue mixing bowl, cutlery tray, tea towels used as padding. The bread knife is in the cutlery tray, wrapped in card.\" over the whole width. At the bottom, below another line, a large Code 128 barcode with the data `QR270316-007` and its readable line, and in the middle under it, small, \"Unpack first\".\n\nLabel 2, for a piece of furniture that was taken apart. The first line is the same as on label 1: \"Quillfeather Removals\" at the left, \"Move 27-0316\" smaller at the right, and a line below. Then large \"Oak wardrobe, 3 doors\" and under it, much smaller, \"Taken apart on 15 March 2027 by Tobias\". Then a table over the whole width with lines around all cells. Its first row has the headings; print the headings and all cells, the numbers in the middle of their cells:\n\n| Part | Pieces | Wrapped in |\n| --- | --- | --- |\n| Doors with hinges | 3 | Blankets |\n| Side panels | 2 | Blankets |\n| Top and plinth | 2 | Cardboard |\n| Back panel, folded | 1 | Foil |\n| Rails and shelves | 6 | Foil |\n| Bag of screws | 1 | Taped to door 1 |\n\nBelow the table the heading \"How to put it together\" and three steps. Each step has its number at the left, \"1.\", \"2.\" and \"3.\", and its text to the right of the number, so that the second line of a text starts below the first one and not below the number. The texts are \"Lay the back panel flat and stand the two side panels on the plinth.\", \"Screw in the top before you hang the doors. The long screws are for the top only.\" and \"Hang door 2 last and level the feet with the key from the bag.\" At the bottom left a Code 39 barcode with the data `QF-0316-W1` and its readable line, and to the right of it the small heading \"Goes to\" with \"Bed 2\" in large letters under it.\n\nLabel 3, for a crate with glass. The top quarter of the label is completely black, with \"FRAGILE\" in white letters as large as the width allows. Under it in the middle, large, \"Glass and mirrors\". Then, between two thick lines, the text \"Carry this crate upright, with two people, one at each end. Do not lay it flat, do not lean other things against it and do not put anything on top, not even for a moment.\" over the whole width in letters that are easy to read. Below the second line there are two columns. The left and wider one has the text \"If you hear broken glass, leave the crate closed, take a photo and call the office before you go on. Our insurer pays only for crates that were not opened.\" in letters of the same size. The right one has a QR code with the data `https://quillfeather.example.com/damage` and under it \"Report damage here\".\n\nLabel 4, for a storage vault. At the top left \"Storage vault\" and under it in huge letters \"C-118\". At the top right a Data Matrix code with the data `VAULT C-118 SINCE 2027-03-17`. A line below. Then three columns, each with a small heading and a slightly larger text under it: \"Customer\" with \"Solberg-Pine\", \"Stored since\" with \"17 March 2027\", and \"Paid until\" with \"30 June 2027\". Then a table with lines around all cells, with the headings in the first row; print the headings and all cells:\n\n| No. | Item | Condition |\n| --- | --- | --- |\n| 1 | Piano stool | Good |\n| 2 | Garden bench, teak | Weathered |\n| 3 | Carpet, rolled, 3 m | Good |\n| 4 | Chest of drawers | Scratch on top |\n| 5 | Cartons of books, 11 pieces | Good |\n| 6 | Standard lamp without shade | Good |\n| 7 | Child's bicycle | Flat tyre |\n| 8 | Box of picture frames | Not checked |\n\nUnder the table the text \"The vault stays sealed. Anyone who wants to take something out needs a letter from the customer and an appointment two working days before. Write each item that leaves the vault on the list inside the door.\" over the whole width, and at the bottom a Code 128 barcode with the data `C118-0316` and its readable line.\n\nLabel 5, for a thing that the crew must leave where it is. It has no barcode. A very thick frame runs around the whole label near the edge, and everything else is inside it. At the top in the middle \"DO NOT LOAD\" in very large letters and under it, about half as large, \"This stays in the house\". After a thick line come two paragraphs with some space between them: \"The new owners have bought this piece with the house. It must still be in its place, clean and undamaged, when the keys are handed over on 18 March 2027 at noon.\" and \"Crew: if you are not sure, ask Amrita and not the neighbours. If it is already on the van, bring it back in before you load anything else, and write down the time.\" After another thick line the small heading \"Piece\" with \"Kitchen dresser\" in large letters under it, and below that the small heading \"Place\" with \"North wall, left of the stove\" in large letters under it. At the bottom there are two lines to sign on, side by side, with \"Signed by the customer\" small under the left one and \"Signed by the crew\" small under the right one. Leave some space above the lines for the signatures.\n\nThe smallest font on all five labels is 28 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 28,
+      "labels": [
+        {
+          "texts": [
+            "Quillfeather Removals",
+            "Move 27-0316",
+            "KITCHEN",
+            "Carton",
+            "7 of 46",
+            "Floor",
+            "Ground",
+            "From",
+            "Amrita Solberg-Pine",
+            "14 Larkspur Terrace",
+            "Netherwick NW9 0QX",
+            "To",
+            "Amrita Solberg-Pine",
+            "The Old Forge, Mere Lane",
+            "Upper Saltby US2 0ZZ",
+            "Contents",
+            "Everyday plates and bowls, two saucepans with lids, the blue mixing bowl, cutlery tray, tea towels used as padding. The bread knife is in the cutlery tray, wrapped in card.",
+            "Unpack first"
+          ],
+          "barcodes": ["code128 QR270316-007"]
+        },
+        {
+          "texts": [
+            "Quillfeather Removals",
+            "Move 27-0316",
+            "Oak wardrobe, 3 doors",
+            "Taken apart on 15 March 2027 by Tobias",
+            "Part",
+            "Pieces",
+            "Wrapped in",
+            "Doors with hinges",
+            "3",
+            "Blankets",
+            "Side panels",
+            "2",
+            "Blankets",
+            "Top and plinth",
+            "2",
+            "Cardboard",
+            "Back panel, folded",
+            "1",
+            "Foil",
+            "Rails and shelves",
+            "6",
+            "Foil",
+            "Bag of screws",
+            "1",
+            "Taped to door 1",
+            "How to put it together",
+            "1.",
+            "Lay the back panel flat and stand the two side panels on the plinth.",
+            "2.",
+            "Screw in the top before you hang the doors. The long screws are for the top only.",
+            "3.",
+            "Hang door 2 last and level the feet with the key from the bag.",
+            "Goes to",
+            "Bed 2"
+          ],
+          "barcodes": ["code39 QF-0316-W1"]
+        },
+        {
+          "texts": [
+            "FRAGILE",
+            "Glass and mirrors",
+            "Carry this crate upright, with two people, one at each end. Do not lay it flat, do not lean other things against it and do not put anything on top, not even for a moment.",
+            "If you hear broken glass, leave the crate closed, take a photo and call the office before you go on. Our insurer pays only for crates that were not opened.",
+            "Report damage here"
+          ],
+          "barcodes": ["qrcode https://quillfeather.example.com/damage"]
+        },
+        {
+          "texts": [
+            "Storage vault",
+            "C-118",
+            "Customer",
+            "Solberg-Pine",
+            "Stored since",
+            "17 March 2027",
+            "Paid until",
+            "30 June 2027",
+            "No.",
+            "Item",
+            "Condition",
+            "1",
+            "Piano stool",
+            "Good",
+            "2",
+            "Garden bench, teak",
+            "Weathered",
+            "3",
+            "Carpet, rolled, 3 m",
+            "Good",
+            "4",
+            "Chest of drawers",
+            "Scratch on top",
+            "5",
+            "Cartons of books, 11 pieces",
+            "Good",
+            "6",
+            "Standard lamp without shade",
+            "Good",
+            "7",
+            "Child's bicycle",
+            "Flat tyre",
+            "8",
+            "Box of picture frames",
+            "Not checked",
+            "The vault stays sealed. Anyone who wants to take something out needs a letter from the customer and an appointment two working days before. Write each item that leaves the vault on the list inside the door."
+          ],
+          "barcodes": ["datamatrix VAULT C-118 SINCE 2027-03-17", "code128 C118-0316"]
+        },
+        {
+          "texts": [
+            "DO NOT LOAD",
+            "This stays in the house",
+            "The new owners have bought this piece with the house. It must still be in its place, clean and undamaged, when the keys are handed over on 18 March 2027 at noon.",
+            "Crew: if you are not sure, ask Amrita and not the neighbours. If it is already on the van, bring it back in before you load anything else, and write down the time.",
+            "Piece",
+            "Kitchen dresser",
+            "Place",
+            "North wall, left of the stove",
+            "Signed by the customer",
+            "Signed by the crew"
+          ],
+          "barcodes": []
+        }
+      ],
+      "solution": "^XA^CI28^PW812^LL1218^LH0,0\n^FO30,30^A0N,44,44^FB480,1,0,L^FDQuillfeather Removals^FS\n^FO520,40^A0N,30,30^FB262,1,0,R^FDMove 27-0316^FS\n^FO30,90^GB752,3,3^FS\n^FO30,110^GB752,150,150^FS\n^FO42,135^A0N,120,120^FB728,1,0,C^FR^FDKITCHEN^FS\n^FO30,290^A0N,28,28^FB300,1,0,L^FDCarton^FS\n^FO30,322^A0N,110,110^FB440,1,0,L^FD7 of 46^FS\n^FO500,290^GB282,140,5^FS\n^FO510,308^A0N,28,28^FB262,1,0,C^FDFloor^FS\n^FO510,342^A0N,76,76^FB262,1,0,C^FDGround^FS\n^FO30,455^GB752,3,3^FS\n^FO405,455^GB3,215,3^FS\n^FO30,472^A0N,28,28^FB350,1,0,L^FDFrom^FS\n^FO30,508^A0N,34,34^FB360,1,0,L^FDAmrita Solberg-Pine^FS\n^FO30,548^A0N,34,34^FB360,1,0,L^FD14 Larkspur Terrace^FS\n^FO30,588^A0N,34,34^FB360,1,0,L^FDNetherwick NW9 0QX^FS\n^FO425,472^A0N,28,28^FB350,1,0,L^FDTo^FS\n^FO425,508^A0N,34,34^FB360,1,0,L^FDAmrita Solberg-Pine^FS\n^FO425,548^A0N,30,30^FB367,1,0,L^FDThe Old Forge, Mere Lane^FS\n^FO425,588^A0N,34,34^FB360,1,0,L^FDUpper Saltby US2 0ZZ^FS\n^FO30,670^GB752,3,3^FS\n^FO30,690^A0N,28,28^FB300,1,0,L^FDContents^FS\n^FO30,726^A0N,34,34^FB752,4,6,L^FDEveryday plates and bowls, two saucepans with lids, the blue mixing bowl, cutlery tray, tea towels used as padding. The bread knife is in the cutlery tray, wrapped in card.^FS\n^FO30,905^GB752,3,3^FS\n^FO130,935^BY3^BCN,170,Y,N,N,A^FDQR270316-007^FS\n^FO30,1155^A0N,28,28^FB752,1,0,C^FDUnpack first^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO30,30^A0N,44,44^FB480,1,0,L^FDQuillfeather Removals^FS\n^FO520,40^A0N,30,30^FB262,1,0,R^FDMove 27-0316^FS\n^FO30,90^GB752,3,3^FS\n^FO30,112^A0N,70,70^FB752,1,0,L^FDOak wardrobe, 3 doors^FS\n^FO30,192^A0N,38,38^FB752,1,0,L^FDTaken apart on 15 March 2027 by Tobias^FS\n^FO30,255^GB752,437,3^FS\n^FO30,317^GB749,3,3^FS\n^FO30,379^GB749,3,3^FS\n^FO30,441^GB749,3,3^FS\n^FO30,503^GB749,3,3^FS\n^FO30,565^GB749,3,3^FS\n^FO30,627^GB749,3,3^FS\n^FO382,255^GB3,434,3^FS\n^FO532,255^GB3,434,3^FS\n^FO43,273^A0N,32,32^FB329,1,0,L^FDPart^FS\n^FO395,273^A0N,32,32^FB127,1,0,C^FDPieces^FS\n^FO545,273^A0N,32,32^FB224,1,0,L^FDWrapped in^FS\n^FO43,335^A0N,32,32^FB329,1,0,L^FDDoors with hinges^FS\n^FO395,335^A0N,32,32^FB127,1,0,C^FD3^FS\n^FO545,335^A0N,32,32^FB224,1,0,L^FDBlankets^FS\n^FO43,397^A0N,32,32^FB329,1,0,L^FDSide panels^FS\n^FO395,397^A0N,32,32^FB127,1,0,C^FD2^FS\n^FO545,397^A0N,32,32^FB224,1,0,L^FDBlankets^FS\n^FO43,459^A0N,32,32^FB329,1,0,L^FDTop and plinth^FS\n^FO395,459^A0N,32,32^FB127,1,0,C^FD2^FS\n^FO545,459^A0N,32,32^FB224,1,0,L^FDCardboard^FS\n^FO43,521^A0N,32,32^FB329,1,0,L^FDBack panel, folded^FS\n^FO395,521^A0N,32,32^FB127,1,0,C^FD1^FS\n^FO545,521^A0N,32,32^FB224,1,0,L^FDFoil^FS\n^FO43,583^A0N,32,32^FB329,1,0,L^FDRails and shelves^FS\n^FO395,583^A0N,32,32^FB127,1,0,C^FD6^FS\n^FO545,583^A0N,32,32^FB224,1,0,L^FDFoil^FS\n^FO43,645^A0N,32,32^FB329,1,0,L^FDBag of screws^FS\n^FO395,645^A0N,32,32^FB127,1,0,C^FD1^FS\n^FO545,645^A0N,32,32^FB224,1,0,L^FDTaped to door 1^FS\n^FO30,715^A0N,40,40^FB752,1,0,L^FDHow to put it together^FS\n^FO30,768^A0N,32,32^FB50,1,0,L^FD1.^FS\n^FO80,768^A0N,32,32^FB700,2,0,L^FDLay the back panel flat and stand the two side panels on the plinth.^FS\n^FO30,846^A0N,32,32^FB50,1,0,L^FD2.^FS\n^FO80,846^A0N,32,32^FB700,2,0,L^FDScrew in the top before you hang the doors. The long screws are for the top only.^FS\n^FO30,924^A0N,32,32^FB50,1,0,L^FD3.^FS\n^FO80,924^A0N,32,32^FB700,2,0,L^FDHang door 2 last and level the feet with the key from the bag.^FS\n^FO70,1030^BY2,3^B3N,N,120,Y,N^FDQF-0316-W1^FS\n^FO560,1040^A0N,28,28^FB222,1,0,C^FDGoes to^FS\n^FO560,1075^A0N,60,60^FB222,1,0,C^FDBed 2^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO0,0^GB812,300,300^FS\n^FO20,64^A0N,176,176^FB772,1,0,C^FR^FDFRAGILE^FS\n^FO30,330^A0N,90,90^FB752,1,0,C^FDGlass and mirrors^FS\n^FO30,435^GB752,6,6^FS\n^FO30,460^A0N,40,40^FB752,5,6,L^FDCarry this crate upright, with two people, one at each end. Do not lay it flat, do not lean other things against it and do not put anything on top, not even for a moment.^FS\n^FO30,715^GB752,6,6^FS\n^FO30,740^A0N,40,40^FB430,9,4,L^FDIf you hear broken glass, leave the crate closed, take a photo and call the office before you go on. Our insurer pays only for crates that were not opened.^FS\n^FO510,760^BQN,2,8^FDMA,https://quillfeather.example.com/damage^FS\n^FO500,1060^A0N,32,32^FB282,2,0,C^FDReport damage here^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO30,30^A0N,40,40^FB400,1,0,L^FDStorage vault^FS\n^FO30,88^A0N,176,176^FB575,1,0,L^FDC-118^FS\n^FO620,40^BXN,9,200^FDVAULT C-118 SINCE 2027-03-17^FS\n^FO30,285^GB752,3,3^FS\n^FO30,300^A0N,28,28^FB222,1,0,L^FDCustomer^FS\n^FO30,334^A0N,34,34^FB240,1,0,L^FDSolberg-Pine^FS\n^FO290,300^A0N,28,28^FB222,1,0,L^FDStored since^FS\n^FO290,334^A0N,34,34^FB240,1,0,L^FD17 March 2027^FS\n^FO560,300^A0N,28,28^FB222,1,0,L^FDPaid until^FS\n^FO560,334^A0N,34,34^FB222,1,0,L^FD30 June 2027^FS\n^FO30,395^GB752,453,3^FS\n^FO30,445^GB749,3,3^FS\n^FO30,495^GB749,3,3^FS\n^FO30,545^GB749,3,3^FS\n^FO30,595^GB749,3,3^FS\n^FO30,645^GB749,3,3^FS\n^FO30,695^GB749,3,3^FS\n^FO30,745^GB749,3,3^FS\n^FO30,795^GB749,3,3^FS\n^FO120,395^GB3,450,3^FS\n^FO560,395^GB3,450,3^FS\n^FO42,408^A0N,28,28^FB69,1,0,L^FDNo.^FS\n^FO132,408^A0N,28,28^FB419,1,0,L^FDItem^FS\n^FO572,408^A0N,28,28^FB198,1,0,L^FDCondition^FS\n^FO42,458^A0N,28,28^FB69,1,0,L^FD1^FS\n^FO132,458^A0N,28,28^FB419,1,0,L^FDPiano stool^FS\n^FO572,458^A0N,28,28^FB198,1,0,L^FDGood^FS\n^FO42,508^A0N,28,28^FB69,1,0,L^FD2^FS\n^FO132,508^A0N,28,28^FB419,1,0,L^FDGarden bench, teak^FS\n^FO572,508^A0N,28,28^FB198,1,0,L^FDWeathered^FS\n^FO42,558^A0N,28,28^FB69,1,0,L^FD3^FS\n^FO132,558^A0N,28,28^FB419,1,0,L^FDCarpet, rolled, 3 m^FS\n^FO572,558^A0N,28,28^FB198,1,0,L^FDGood^FS\n^FO42,608^A0N,28,28^FB69,1,0,L^FD4^FS\n^FO132,608^A0N,28,28^FB419,1,0,L^FDChest of drawers^FS\n^FO572,608^A0N,28,28^FB198,1,0,L^FDScratch on top^FS\n^FO42,658^A0N,28,28^FB69,1,0,L^FD5^FS\n^FO132,658^A0N,28,28^FB419,1,0,L^FDCartons of books, 11 pieces^FS\n^FO572,658^A0N,28,28^FB198,1,0,L^FDGood^FS\n^FO42,708^A0N,28,28^FB69,1,0,L^FD6^FS\n^FO132,708^A0N,28,28^FB419,1,0,L^FDStandard lamp without shade^FS\n^FO572,708^A0N,28,28^FB198,1,0,L^FDGood^FS\n^FO42,758^A0N,28,28^FB69,1,0,L^FD7^FS\n^FO132,758^A0N,28,28^FB419,1,0,L^FDChild's bicycle^FS\n^FO572,758^A0N,28,28^FB198,1,0,L^FDFlat tyre^FS\n^FO42,808^A0N,28,28^FB69,1,0,L^FD8^FS\n^FO132,808^A0N,28,28^FB419,1,0,L^FDBox of picture frames^FS\n^FO572,808^A0N,28,28^FB198,1,0,L^FDNot checked^FS\n^FO30,865^A0N,28,28^FB752,4,4,L^FDThe vault stays sealed. Anyone who wants to take something out needs a letter from the customer and an appointment two working days before. Write each item that leaves the vault on the list inside the door.^FS\n^FO180,1025^BY3^BCN,120,Y,N,N,A^FDC118-0316^FS\n^XZ\n^XA^CI28^PW812^LL1218^LH0,0\n^FO15,15^GB782,1188,10^FS\n^FO45,67^A0N,106,106^FB722,1,0,C^FDDO NOT LOAD^FS\n^FO45,200^A0N,60,60^FB722,1,0,C^FDThis stays in the house^FS\n^FO45,285^GB722,6,6^FS\n^FO45,310^A0N,38,38^FB722,5,6,L^FDThe new owners have bought this piece with the house. It must still be in its place, clean and undamaged, when the keys are handed over on 18 March 2027 at noon.^FS\n^FO45,545^A0N,38,38^FB722,5,6,L^FDCrew: if you are not sure, ask Amrita and not the neighbours. If it is already on the van, bring it back in before you load anything else, and write down the time.^FS\n^FO45,785^GB722,6,6^FS\n^FO45,805^A0N,32,32^FB300,1,0,L^FDPiece^FS\n^FO45,845^A0N,56,56^FB722,1,0,L^FDKitchen dresser^FS\n^FO45,940^A0N,32,32^FB300,1,0,L^FDPlace^FS\n^FO45,980^A0N,56,56^FB722,1,0,L^FDNorth wall, left of the stove^FS\n^FO45,1135^GB330,3,3^FS\n^FO45,1147^A0N,28,28^FB330,1,0,L^FDSigned by the customer^FS\n^FO437,1135^GB330,3,3^FS\n^FO437,1147^A0N,28,28^FB330,1,0,L^FDSigned by the crew^FS\n^XZ"
+    },
+    {
+      "id": "hearing-aids",
+      "description": "We repair and sell hearing aids and need six small labels, each 2 inches wide and 1 inch high, for a 600 dpi printer. All six are different. Here they are in the order in which they must be printed.\n\n1. For the repair bag. At the top left, large, \"Repair 50418\", and on the same line at the right, about half as large, \"Left ear\". A line across the label below. Then the text \"No sound after a walk in the rain. Customer has a spare until 21 May.\" on two lines, and under it, in the middle, a Code 128 barcode with the data `RP50418L` and its readable line.\n\n2. For a pack of batteries. The left half has five texts under each other, all starting at the left: \"Hearing aid cells\", then in huge letters \"312\", which is what people look for, then small \"Zinc-air, 1.45 V\", \"6 pieces\" and \"Use by 04/2030\". The right half has a UPC-A barcode with the number 850012340171 and its readable line.\n\n3. For the box of one hearing aid. At the left, \"Murmur M3\" in large letters and under it, small, \"Receiver in the canal\". Then the small heading \"Serial number\" and under it, larger, \"M3-7740-2218\". At the bottom left two small columns: the heading \"Colour\" with \"Sand\" under it, and to the right of it the heading \"Made\" with \"2027-04\" under it. To the right of all these a Data Matrix code with the data `M3-7740-2218`. At the right edge a tall box with a thick frame, nearly as high as the label, with one huge letter \"R\" and under it, still in the box, \"Right\" in small letters.\n\n4. For the bag of an ear mould. The heading \"Ear mould 9162\" at the top left and smaller at the right end of the same line \"1 of 2\". Then a table over the whole width with lines around all cells, where the first row has the headings. Headings and cells are printed in the same size:\n\n| Ear | Material | Vent | Bore |\n| --- | --- | --- | --- |\n| Left | Silicone | 1.2 mm | Horn, 3 mm |\n| Right | Acrylic | None | 3 mm |\n\nBelow the table, in the middle, a Code 128 barcode with the data `EM9162-1` and its readable line.\n\n5. For the lid of the drying box; it has only text and no barcode. The heading \"Keep them dry\", a line across the label below it, and then the text \"Open the battery door at night and put both hearing aids in the drying box. Wipe them with the soft cloth only. Never use water, alcohol or a hair dryer. Change the wax filter every four weeks, or sooner if the sound becomes quiet. Keep batteries away from children.\" as one paragraph that fills the rest of the label.\n\n6. The seal after the final test. The left part, a bit more than half of the label, starts with a black bar with \"PASSED\" in large white letters in the middle of it. Below are two columns with a small heading and a slightly larger text under each: \"Final test\" with \"12 May 2027\", and \"Tested by\" with \"Bench 4\". Then a line as wide as the black bar, and under it the text \"Gain and noise are within the limits for this model. Seal broken: test again.\" in small letters. The right part has a QR code with the data `https://test.example.com/50418`, as large as is sensible.\n\nThe smallest font on these labels is 48 dots high.",
+      "paper": {
+        "width": "2",
+        "height": "1",
+        "unit": "1",
+        "density": "24"
+      },
+      "leastFont": 48,
+      "labels": [
+        {
+          "texts": [
+            "Repair 50418",
+            "Left ear",
+            "No sound after a walk in the rain. Customer has a spare until 21 May."
+          ],
+          "barcodes": ["code128 RP50418L"]
+        },
+        {
+          "texts": ["Hearing aid cells", "312", "Zinc-air, 1.45 V", "6 pieces", "Use by 04/2030"],
+          "barcodes": ["upca 850012340171"]
+        },
+        {
+          "texts": [
+            "Murmur M3",
+            "Receiver in the canal",
+            "Serial number",
+            "M3-7740-2218",
+            "Colour",
+            "Sand",
+            "Made",
+            "2027-04",
+            "R",
+            "Right"
+          ],
+          "barcodes": ["datamatrix M3-7740-2218"]
+        },
+        {
+          "texts": [
+            "Ear mould 9162",
+            "1 of 2",
+            "Ear",
+            "Material",
+            "Vent",
+            "Bore",
+            "Left",
+            "Silicone",
+            "1.2 mm",
+            "Horn, 3 mm",
+            "Right",
+            "Acrylic",
+            "None",
+            "3 mm"
+          ],
+          "barcodes": ["code128 EM9162-1"]
+        },
+        {
+          "texts": [
+            "Keep them dry",
+            "Open the battery door at night and put both hearing aids in the drying box. Wipe them with the soft cloth only. Never use water, alcohol or a hair dryer. Change the wax filter every four weeks, or sooner if the sound becomes quiet. Keep batteries away from children."
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "PASSED",
+            "Final test",
+            "12 May 2027",
+            "Tested by",
+            "Bench 4",
+            "Gain and noise are within the limits for this model. Seal broken: test again."
+          ],
+          "barcodes": ["qrcode https://test.example.com/50418"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1200^LL600^LH0,0\n^FO40,30^A0N,110,110^FB700,1,0,L^FDRepair 50418^FS\n^FO800,45^A0N,56,56^FB360,1,0,R^FDLeft ear^FS\n^FO40,145^GB1120,6,6^FS\n^FO40,165^A0N,60,60^FB1120,2,4,L^FDNo sound after a walk in the rain. Customer has a spare until 21 May.^FS\n^FO200,320^BY6^BCN,170,Y,N,N,A^FDRP50418L^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,30^A0N,56,56^FB560,1,0,L^FDHearing aid cells^FS\n^FO40,90^A0N,250,250^FB480,1,0,L^FD312^FS\n^FO40,340^A0N,56,56^FB480,1,0,L^FDZinc-air, 1.45 V^FS\n^FO40,410^A0N,56,56^FB480,1,0,L^FD6 pieces^FS\n^FO40,480^A0N,56,56^FB480,1,0,L^FDUse by 04/2030^FS\n^FO520,160^BY6^BUN,300,Y,N,Y^FD85001234017^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,35^A0N,90,90^FB620,1,0,L^FDMurmur M3^FS\n^FO40,135^A0N,52,52^FB620,1,0,L^FDReceiver in the canal^FS\n^FO40,225^A0N,50,50^FB620,1,0,L^FDSerial number^FS\n^FO40,280^A0N,80,80^FB620,1,0,L^FDM3-7740-2218^FS\n^FO40,390^A0N,50,50^FB300,1,0,L^FDColour^FS\n^FO40,445^A0N,64,64^FB300,1,0,L^FDSand^FS\n^FO350,390^A0N,50,50^FB300,1,0,L^FDMade^FS\n^FO350,445^A0N,64,64^FB300,1,0,L^FD2027-04^FS\n^FO690,90^BXN,14,200^FDM3-7740-2218^FS\n^FO960,60^GB200,480,10^FS\n^FO970,90^A0N,280,280^FB186,1,0,C^FDR^FS\n^FO970,420^A0N,64,64^FB184,1,0,C^FDRight^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,26^A0N,64,64^FB700,1,0,L^FDEar mould 9162^FS\n^FO760,34^A0N,52,52^FB400,1,0,R^FD1 of 2^FS\n^FO40,105^GB1121,229,4^FS\n^FO40,180^GB1117,4,4^FS\n^FO40,255^GB1117,4,4^FS\n^FO320,105^GB4,225,4^FS\n^FO600,105^GB4,225,4^FS\n^FO880,105^GB4,225,4^FS\n^FO60,122^A0N,48,48^FB244,1,0,L^FDEar^FS\n^FO340,122^A0N,48,48^FB244,1,0,L^FDMaterial^FS\n^FO620,122^A0N,48,48^FB244,1,0,L^FDVent^FS\n^FO900,122^A0N,48,48^FB241,1,0,L^FDBore^FS\n^FO60,197^A0N,48,48^FB244,1,0,L^FDLeft^FS\n^FO340,197^A0N,48,48^FB244,1,0,L^FDSilicone^FS\n^FO620,197^A0N,48,48^FB244,1,0,L^FD1.2 mm^FS\n^FO900,197^A0N,48,48^FB241,1,0,L^FDHorn, 3 mm^FS\n^FO60,272^A0N,48,48^FB244,1,0,L^FDRight^FS\n^FO340,272^A0N,48,48^FB244,1,0,L^FDAcrylic^FS\n^FO620,272^A0N,48,48^FB244,1,0,L^FDNone^FS\n^FO900,272^A0N,48,48^FB241,1,0,L^FD3 mm^FS\n^FO190,360^BY6^BCN,150,Y,N,N,A^FDEM9162-1^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,30^A0N,76,76^FB1120,1,0,L^FDKeep them dry^FS\n^FO40,115^GB1120,6,6^FS\n^FO40,135^A0N,54,54^FB1120,7,6,L^FDOpen the battery door at night and put both hearing aids in the drying box. Wipe them with the soft cloth only. Never use water, alcohol or a hair dryer. Change the wax filter every four weeks, or sooner if the sound becomes quiet. Keep batteries away from children.^FS\n^XZ\n^XA^CI28^PW1200^LL600^LH0,0\n^FO40,35^GB700,140,140^FS\n^FO52,59^A0N,110,110^FB676,1,0,C^FR^FDPASSED^FS\n^FO40,200^A0N,50,50^FB330,1,0,L^FDFinal test^FS\n^FO40,255^A0N,60,60^FB340,1,0,L^FD12 May 2027^FS\n^FO420,200^A0N,50,50^FB320,1,0,L^FDTested by^FS\n^FO420,255^A0N,60,60^FB320,1,0,L^FDBench 4^FS\n^FO40,335^GB700,6,6^FS\n^FO40,355^A0N,52,52^FB700,3,6,L^FDGain and noise are within the limits for this model. Seal broken: test again.^FS\n^FO800,70^BQN,2,13^FDMA,https://test.example.com/50418^FS\n^XZ"
+    },
+    {
+      "id": "tour-cases",
+      "description": "Twelve labels for the transport cases of a concert tour, one for each row of the table, in the order of the rows. Each label is 4 inches wide and 5 inches high, the printer has 203 dpi. All labels have the same design:\n\n- At the top a black bar that goes from edge to edge, with the department in very large white letters in the middle.\n- Under it the contents, in large letters, starting at the left. Long contents may take two lines; leave the space for two lines on every label, so that everything below stands at the same place.\n- A line. Under it at the left the small heading \"Case\" and below that the case number in the largest letters of the whole label. At the right, next to the case number, a QR code with the link from the last column.\n- Another line, and then a box with two rows and two columns, with lines between the cells. Each cell has a small heading at its top and the value in clearly larger letters under it: top left \"Load in\" with the truck, top right \"Position\" with the position, bottom left \"Weight\" with the weight, bottom right \"Outside size\" with the size. The right column is wider than the left one.\n- Below the box, roughly in the middle, a Code 39 barcode with the case number and its readable line.\n- At the very bottom a line, and under it in one small line, in the middle, the same on all labels: \"Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com\"\n\nThe values are printed exactly as in the cells, with nothing added. The names of the columns are not printed, only the headings in quotes above. The links are only in the QR codes and are not printed as text.\n\n| Department | Contents | Case number | Truck | Position | Weight | Size | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| LIGHT | Moving heads, wash, 4 pieces | HX-014 | Truck 1 | Nose, left | 118 kg | 120 x 60 x 95 cm | https://cases.example.com/HX-014 |\n| LIGHT | Moving heads, wash, 4 pieces | HX-015 | Truck 1 | Nose, right | 118 kg | 120 x 60 x 95 cm | https://cases.example.com/HX-015 |\n| LIGHT | Dimmer rack, 48 channels | HX-022 | Truck 1 | Middle, left | 164 kg | 80 x 60 x 140 cm | https://cases.example.com/HX-022 |\n| SOUND | Mixing desk, front of house | HX-101 | Truck 1 | Tail, alone | 139 kg | 160 x 95 x 45 cm | https://cases.example.com/HX-101 |\n| SOUND | Radio microphones and spare batteries | HX-107 | Truck 2 | Nose, left | 41 kg | 60 x 60 x 80 cm | https://cases.example.com/HX-107 |\n| SOUND | Subwoofer, 2 x 18 inch | HX-112 | Truck 2 | Nose, right | 97.5 kg | 80 x 80 x 110 cm | https://cases.example.com/HX-112 |\n| SOUND | Subwoofer, 2 x 18 inch | HX-113 | Truck 2 | Middle, right | 97.5 kg | 80 x 80 x 110 cm | https://cases.example.com/HX-113 |\n| VIDEO | LED wall, tiles 1 to 8 | HX-201 | Truck 2 | Middle, left | 126 kg | 120 x 60 x 80 cm | https://cases.example.com/HX-201 |\n| VIDEO | LED wall, tiles 9 to 16 | HX-202 | Truck 2 | Middle, left | 126 kg | 120 x 60 x 80 cm | https://cases.example.com/HX-202 |\n| RIGGING | Chain hoists, 1 t, with remote | HX-305 | Truck 3 | Nose, floor | 210 kg | 120 x 80 x 70 cm | https://cases.example.com/HX-305 |\n| RIGGING | Shackles, slings & safety wires | HX-311 | Truck 3 | Nose, floor | 185 kg | 80 x 60 x 60 cm | https://cases.example.com/HX-311 |\n| CATERING | Kettles, mugs, first aid kit | HX-900 | Truck 3 | Tail, last in, first out | 36 kg | 80 x 60 x 75 cm | https://cases.example.com/HX-900 |\n\nThe smallest font is 22 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "5",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 22,
+      "labels": [
+        {
+          "texts": [
+            "LIGHT",
+            "Moving heads, wash, 4 pieces",
+            "Case",
+            "HX-014",
+            "Load in",
+            "Truck 1",
+            "Position",
+            "Nose, left",
+            "Weight",
+            "118 kg",
+            "Outside size",
+            "120 x 60 x 95 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-014", "code39 HX-014"]
+        },
+        {
+          "texts": [
+            "LIGHT",
+            "Moving heads, wash, 4 pieces",
+            "Case",
+            "HX-015",
+            "Load in",
+            "Truck 1",
+            "Position",
+            "Nose, right",
+            "Weight",
+            "118 kg",
+            "Outside size",
+            "120 x 60 x 95 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-015", "code39 HX-015"]
+        },
+        {
+          "texts": [
+            "LIGHT",
+            "Dimmer rack, 48 channels",
+            "Case",
+            "HX-022",
+            "Load in",
+            "Truck 1",
+            "Position",
+            "Middle, left",
+            "Weight",
+            "164 kg",
+            "Outside size",
+            "80 x 60 x 140 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-022", "code39 HX-022"]
+        },
+        {
+          "texts": [
+            "SOUND",
+            "Mixing desk, front of house",
+            "Case",
+            "HX-101",
+            "Load in",
+            "Truck 1",
+            "Position",
+            "Tail, alone",
+            "Weight",
+            "139 kg",
+            "Outside size",
+            "160 x 95 x 45 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-101", "code39 HX-101"]
+        },
+        {
+          "texts": [
+            "SOUND",
+            "Radio microphones and spare batteries",
+            "Case",
+            "HX-107",
+            "Load in",
+            "Truck 2",
+            "Position",
+            "Nose, left",
+            "Weight",
+            "41 kg",
+            "Outside size",
+            "60 x 60 x 80 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-107", "code39 HX-107"]
+        },
+        {
+          "texts": [
+            "SOUND",
+            "Subwoofer, 2 x 18 inch",
+            "Case",
+            "HX-112",
+            "Load in",
+            "Truck 2",
+            "Position",
+            "Nose, right",
+            "Weight",
+            "97.5 kg",
+            "Outside size",
+            "80 x 80 x 110 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-112", "code39 HX-112"]
+        },
+        {
+          "texts": [
+            "SOUND",
+            "Subwoofer, 2 x 18 inch",
+            "Case",
+            "HX-113",
+            "Load in",
+            "Truck 2",
+            "Position",
+            "Middle, right",
+            "Weight",
+            "97.5 kg",
+            "Outside size",
+            "80 x 80 x 110 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-113", "code39 HX-113"]
+        },
+        {
+          "texts": [
+            "VIDEO",
+            "LED wall, tiles 1 to 8",
+            "Case",
+            "HX-201",
+            "Load in",
+            "Truck 2",
+            "Position",
+            "Middle, left",
+            "Weight",
+            "126 kg",
+            "Outside size",
+            "120 x 60 x 80 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-201", "code39 HX-201"]
+        },
+        {
+          "texts": [
+            "VIDEO",
+            "LED wall, tiles 9 to 16",
+            "Case",
+            "HX-202",
+            "Load in",
+            "Truck 2",
+            "Position",
+            "Middle, left",
+            "Weight",
+            "126 kg",
+            "Outside size",
+            "120 x 60 x 80 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-202", "code39 HX-202"]
+        },
+        {
+          "texts": [
+            "RIGGING",
+            "Chain hoists, 1 t, with remote",
+            "Case",
+            "HX-305",
+            "Load in",
+            "Truck 3",
+            "Position",
+            "Nose, floor",
+            "Weight",
+            "210 kg",
+            "Outside size",
+            "120 x 80 x 70 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-305", "code39 HX-305"]
+        },
+        {
+          "texts": [
+            "RIGGING",
+            "Shackles, slings & safety wires",
+            "Case",
+            "HX-311",
+            "Load in",
+            "Truck 3",
+            "Position",
+            "Nose, floor",
+            "Weight",
+            "185 kg",
+            "Outside size",
+            "80 x 60 x 60 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-311", "code39 HX-311"]
+        },
+        {
+          "texts": [
+            "CATERING",
+            "Kettles, mugs, first aid kit",
+            "Case",
+            "HX-900",
+            "Load in",
+            "Truck 3",
+            "Position",
+            "Tail, last in, first out",
+            "Weight",
+            "36 kg",
+            "Outside size",
+            "80 x 60 x 75 cm",
+            "Found this case? Hollow Oak Touring, Ferris Quay, lost@example.com"
+          ],
+          "barcodes": ["qrcode https://cases.example.com/HX-900", "code39 HX-900"]
+        }
+      ],
+      "solution": "^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDLIGHT^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDMoving heads, wash, 4 pieces^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-014^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-014^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 1^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDNose, left^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD118 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD120 x 60 x 95 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-014^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDLIGHT^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDMoving heads, wash, 4 pieces^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-015^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-015^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 1^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDNose, right^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD118 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD120 x 60 x 95 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-015^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDLIGHT^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDDimmer rack, 48 channels^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-022^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-022^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 1^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDMiddle, left^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD164 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD80 x 60 x 140 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-022^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDSOUND^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDMixing desk, front of house^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-101^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-101^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 1^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDTail, alone^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD139 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD160 x 95 x 45 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-101^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDSOUND^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDRadio microphones and spare batteries^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-107^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-107^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 2^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDNose, left^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD41 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD60 x 60 x 80 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-107^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDSOUND^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDSubwoofer, 2 x 18 inch^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-112^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-112^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 2^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDNose, right^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD97.5 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD80 x 80 x 110 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-112^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDSOUND^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDSubwoofer, 2 x 18 inch^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-113^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-113^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 2^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDMiddle, right^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD97.5 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD80 x 80 x 110 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-113^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDVIDEO^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDLED wall, tiles 1 to 8^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-201^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-201^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 2^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDMiddle, left^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD126 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD120 x 60 x 80 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-201^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDVIDEO^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDLED wall, tiles 9 to 16^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-202^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-202^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 2^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDMiddle, left^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD126 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD120 x 60 x 80 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-202^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDRIGGING^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDChain hoists, 1 t, with remote^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-305^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-305^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 3^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDNose, floor^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD210 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD120 x 80 x 70 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-305^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDRIGGING^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDShackles, slings & safety wires^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-311^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-311^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 3^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDNose, floor^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD185 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD80 x 60 x 60 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-311^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ\n^XA^CI28^PW812^LL1015^LH0,0\n^FO0,0^GB812,150,150^FS\n^FO12,26^A0N,115,115^FB788,1,0,C^FR^FDCATERING^FS\n^FO30,172^A0N,56,56^FB752,2,4,L^FDKettles, mugs, first aid kit^FS\n^FO30,305^GB752,4,4^FS\n^FO30,320^A0N,28,28^FB300,1,0,L^FDCase^FS\n^FO30,354^A0N,142,142^FB500,1,0,L^FDHX-900^FS\n^FO570,325^BQN,2,6^FDMA,https://cases.example.com/HX-900^FS\n^FO30,525^GB752,4,4^FS\n^FO30,545^GB752,230,4^FS\n^FO30,660^GB752,4,4^FS\n^FO330,545^GB4,230,4^FS\n^FO45,556^A0N,26,26^FB275,1,0,L^FDLoad in^FS\n^FO45,590^A0N,43,43^FB275,1,0,L^FDTruck 3^FS\n^FO345,556^A0N,26,26^FB425,1,0,L^FDPosition^FS\n^FO345,590^A0N,43,43^FB425,1,0,L^FDTail, last in, first out^FS\n^FO45,671^A0N,26,26^FB275,1,0,L^FDWeight^FS\n^FO45,705^A0N,43,43^FB275,1,0,L^FD36 kg^FS\n^FO345,671^A0N,26,26^FB425,1,0,L^FDOutside size^FS\n^FO345,705^A0N,43,43^FB425,1,0,L^FD80 x 60 x 75 cm^FS\n^FO170,795^BY3,2.5^B3N,N,100,Y,N^FDHX-900^FS\n^FO30,940^GB752,4,4^FS\n^FO30,962^A0N,22,22^FB752,1,0,C^FDFound this case? Hollow Oak Touring, Ferris Quay, lost@example.com^FS\n^XZ"
+    },
+    {
+      "id": "recycling-yard",
+      "description": "Labels for a recycling yard: eleven labels in one file, each 4 inches wide and 3 inches high, printed at 203 dpi. Each one is for another purpose and looks different. Please keep this order.\n\nLabel 1 goes on a bale. Top left, large: \"PET bottles, clear\". Top right the small word \"Bale\" and under it, quite large, the number \"20915\". Below is a table with two rows and four columns of the same width, with lines around all cells. The upper row has \"Weight\", \"Pressed\", \"Press\" and \"Wires\", the lower row has \"486 kg\", \"2 June 2027\", \"No. 2\" and \"5\". Under the table the text \"Store under the roof. Sun makes the bales brittle and the wires can break. Stack no more than three high.\" over the whole width. At the bottom a big Code 128 barcode, BL20915-486, with its readable line.\n\nLabel 2 is a weighbridge ticket. Heading \"Weighbridge ticket\" at the left, the date \"3 June 2027\" smaller at the right of the same line, and a line below. Then two columns: small \"Vehicle\" with \"GX 482 TR\" larger under it, and small \"Material\" with \"Scrap copper\" larger under it. Then a table with lines; the first row has the headings, the times are in the middle of their cells and the weights at the right:\n\n| Weighing | Time | Weight |\n| --- | --- | --- |\n| Loaded | 09:14 | 11,420 kg |\n| Empty | 09:41 | 8,060 kg |\n\nBelow the table a black bar over the whole width, in which \"Net\" stands at the left and \"3,360 kg\" at the right, both large and white. At the bottom a Code 39 barcode with the data `WT-88213` and its readable line.\n\nLabel 3 is for the drum with old batteries. A thick frame runs around the whole label. Inside, at the top in the middle, very large: \"DANGER OF FIRE\", a thick line below, and then in the middle \"Lithium batteries only\", a good bit smaller. The rest has two columns. The left, wide one has the text \"Tape the poles of each battery before you put it in. Fill a layer of sand over every layer of batteries. Swollen, hot or wet batteries do not belong here: carry them outside with the tongs and put them in the steel box next to the gate.\" The right one has a QR code with the data `https://yard.example.com/fire` and under it, small and in the middle, \"What to do in a fire\".\n\nLabel 4 hangs on a cage. At the top left, small, \"Small appliances\", and under it, very large, \"Cage 31\". At the top right a Data Matrix code with the data `CAGE-31;WEEE-5;BAY-E`. Below, between two horizontal lines, two lists side by side with a vertical line between them. The left one has the heading \"Goes in\" and under it, one under the other, \"Toasters and kettles\", \"Hair dryers, shavers\", \"Drills without battery\", \"Radios, clocks, toys\" and \"Irons and fans\". The right one has the heading \"Stays out\" and \"Screens of any size\", \"Lamps and tubes\", \"Loose batteries\", \"Fridges and freezers\" and \"Smoke detectors\". The headings are larger than the lists. Under the lower line, in the middle: \"Full cages go to bay E before 4 p.m.\"\n\nLabel 5 is a notice without a barcode. At the top in the middle, large: \"Sort glass by colour\". Then three boxes of the same size side by side. Each has a large heading in the middle, a line below it and then a text:\n- The left box: \"Green\" and \"Wine bottles and every colour you are not sure about, also blue and red glass.\"\n- The middle box: \"Brown\" and \"Beer and medicine bottles. Only really brown glass, no dark green.\"\n- The right box: \"Clear\" and \"Jars and bottles without any tint. One green bottle spoils a whole skip.\"\nUnder the boxes, over the whole width: \"No window panes, mirrors, drinking glasses, ovenware, china or light bulbs. They melt at another temperature. Please take lids and corks off. Labels may stay on.\"\n\nLabel 6 is for a container that leaves the country. At the top left the small heading \"Export container\" and under it, very large, \"KDVU 604418 2\". At the top right the small heading \"Seal\" and under it \"Y77031\". Then, between two lines and divided by a vertical line, two columns, each with a small heading and a larger text under it, which may take two lines: \"Goods\" with \"Aluminium cans, pressed in blocks\", and \"Going to\" with \"Smelter Brandvik, Pier 9, Osmund Harbour\". Then one row with \"Net weight\" and beside it, larger, \"21,480 kg\", and further right \"Lot\" and beside it, larger, \"AL27F\". A line below, and at the bottom a GS1-128 barcode with the data `(01)09501123007149(3100)021480(10)AL27F` and its readable line.\n\nLabel 7 is for a sample bag and is partly filled in by hand. Heading \"Sample of plastic flakes\", with a line across the label below. Then three rows to write on: \"Taken on\", \"Taken by\" and \"From silo\" stand one under the other at the left, and each has a long line to its right for the handwriting. Below, over the whole width, \"Take 2 kg from three places of the silo, mix them in the bucket and fill this bag to the mark. Close it at once.\" At the bottom left the small word \"Sample\" and under it, large, \"F-2071\". At the bottom right a Code 128 barcode with the data `F2071` and its readable line.\n\nLabel 8 is a pass. A black bar from edge to edge at the top with \"VISITOR\" in the middle in large white letters. Below at the left, very large, \"Ilse Varnholt\" and under it, about half as large, \"Town council of Emberley\". Under these two columns with small headings: \"Visits\" with \"Dario Quent\" under it, and \"Valid on\" with \"4 June 2027\" under it. To the right of all this a QR code with the data `VISIT-2027-0604-03`. Then a line across the label, and under it the text \"Wear this pass, a helmet and a yellow vest where everyone can see them. Stay on the green path. Machines have right of way, always. When the siren sounds, go to the gate and wait there. Please give the pass back when you leave.\"\n\nLabel 9 goes on a load that we do not accept. The upper third is a black area from edge to edge with \"REJECTED\" in huge white letters. Then a table of four rows and two columns with lines around all cells; the left column is narrow. The rows are: \"Load\" and \"Mixed paper, 12 bales\"; \"Reason\" and \"Wet, more than 18 % water\"; \"Found by\" and \"Gate 1, Oona P.\"; \"What now\" and \"Back to the sender today\". At the bottom a Code 39 barcode with the data `REJ-0604-2` and its readable line.\n\nLabel 10 is for a tank. At the top left, large, \"Waste oil tank B\". At the top right the small word \"Holds\" and under it \"5,000 litres\". Then a table with lines around all cells and four columns; the first row has the headings, and everything in the table is small:\n\n| Inspection | Done | Next | Result |\n| --- | --- | --- | --- |\n| Leak tray | 4 Jan 2027 | 4 Jul 2027 | Dry |\n| Overfill alarm | 4 Jan 2027 | 4 Jul 2027 | Works |\n| Tank wall | 9 Mar 2026 | 9 Mar 2031 | 6.1 mm |\n| Hose | 11 Apr 2027 | 11 Oct 2027 | New |\n\nUnder it \"Engine and gearbox oil only. No petrol, brake fluid, coolant or cooking oil. Stop filling when the red lamp comes on.\" and at the bottom a Code 128 barcode with the data `TANK-B` and its readable line.\n\nLabel 11 is a price tag for our second-hand shop. At the top, small, \"Second Spring, the shop at the yard\", and under it, large, \"Floor lamp, brass\". Below at the left the price \"14.50\" in the largest letters of the label and under it \"euros, no returns\". To the right of the price an EAN-13 barcode with the number 9501234770161 and its readable line. Then a line, and under it the text \"Our workshop has checked this lamp: new cable, new switch, safe to use. It takes a bulb of up to 40 W, which is not included. What you pay keeps six apprentices in work.\"\n\nOn none of the labels is the font smaller than 26 dots.",
+      "paper": {
+        "width": "4",
+        "height": "3",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 26,
+      "labels": [
+        {
+          "texts": [
+            "PET bottles, clear",
+            "Bale",
+            "20915",
+            "Weight",
+            "Pressed",
+            "Press",
+            "Wires",
+            "486 kg",
+            "2 June 2027",
+            "No. 2",
+            "5",
+            "Store under the roof. Sun makes the bales brittle and the wires can break. Stack no more than three high."
+          ],
+          "barcodes": ["code128 BL20915-486"]
+        },
+        {
+          "texts": [
+            "Weighbridge ticket",
+            "3 June 2027",
+            "Vehicle",
+            "GX 482 TR",
+            "Material",
+            "Scrap copper",
+            "Weighing",
+            "Time",
+            "Weight",
+            "Loaded",
+            "09:14",
+            "11,420 kg",
+            "Empty",
+            "09:41",
+            "8,060 kg",
+            "Net",
+            "3,360 kg"
+          ],
+          "barcodes": ["code39 WT-88213"]
+        },
+        {
+          "texts": [
+            "DANGER OF FIRE",
+            "Lithium batteries only",
+            "Tape the poles of each battery before you put it in. Fill a layer of sand over every layer of batteries. Swollen, hot or wet batteries do not belong here: carry them outside with the tongs and put them in the steel box next to the gate.",
+            "What to do in a fire"
+          ],
+          "barcodes": ["qrcode https://yard.example.com/fire"]
+        },
+        {
+          "texts": [
+            "Small appliances",
+            "Cage 31",
+            "Goes in",
+            "Stays out",
+            "Toasters and kettles",
+            "Screens of any size",
+            "Hair dryers, shavers",
+            "Lamps and tubes",
+            "Drills without battery",
+            "Loose batteries",
+            "Radios, clocks, toys",
+            "Fridges and freezers",
+            "Irons and fans",
+            "Smoke detectors",
+            "Full cages go to bay E before 4 p.m."
+          ],
+          "barcodes": ["datamatrix CAGE-31;WEEE-5;BAY-E"]
+        },
+        {
+          "texts": [
+            "Sort glass by colour",
+            "Green",
+            "Wine bottles and every colour you are not sure about, also blue and red glass.",
+            "Brown",
+            "Beer and medicine bottles. Only really brown glass, no dark green.",
+            "Clear",
+            "Jars and bottles without any tint. One green bottle spoils a whole skip.",
+            "No window panes, mirrors, drinking glasses, ovenware, china or light bulbs. They melt at another temperature. Please take lids and corks off. Labels may stay on."
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Export container",
+            "KDVU 604418 2",
+            "Seal",
+            "Y77031",
+            "Goods",
+            "Aluminium cans, pressed in blocks",
+            "Going to",
+            "Smelter Brandvik, Pier 9, Osmund Harbour",
+            "Net weight",
+            "21,480 kg",
+            "Lot",
+            "AL27F"
+          ],
+          "barcodes": ["code128 (01)09501123007149(3100)021480(10)AL27F"]
+        },
+        {
+          "texts": [
+            "Sample of plastic flakes",
+            "Taken on",
+            "Taken by",
+            "From silo",
+            "Take 2 kg from three places of the silo, mix them in the bucket and fill this bag to the mark. Close it at once.",
+            "Sample",
+            "F-2071"
+          ],
+          "barcodes": ["code128 F2071"]
+        },
+        {
+          "texts": [
+            "VISITOR",
+            "Ilse Varnholt",
+            "Town council of Emberley",
+            "Visits",
+            "Dario Quent",
+            "Valid on",
+            "4 June 2027",
+            "Wear this pass, a helmet and a yellow vest where everyone can see them. Stay on the green path. Machines have right of way, always. When the siren sounds, go to the gate and wait there. Please give the pass back when you leave."
+          ],
+          "barcodes": ["qrcode VISIT-2027-0604-03"]
+        },
+        {
+          "texts": [
+            "REJECTED",
+            "Load",
+            "Mixed paper, 12 bales",
+            "Reason",
+            "Wet, more than 18 % water",
+            "Found by",
+            "Gate 1, Oona P.",
+            "What now",
+            "Back to the sender today"
+          ],
+          "barcodes": ["code39 REJ-0604-2"]
+        },
+        {
+          "texts": [
+            "Waste oil tank B",
+            "Holds",
+            "5,000 litres",
+            "Inspection",
+            "Done",
+            "Next",
+            "Result",
+            "Leak tray",
+            "4 Jan 2027",
+            "4 Jul 2027",
+            "Dry",
+            "Overfill alarm",
+            "4 Jan 2027",
+            "4 Jul 2027",
+            "Works",
+            "Tank wall",
+            "9 Mar 2026",
+            "9 Mar 2031",
+            "6.1 mm",
+            "Hose",
+            "11 Apr 2027",
+            "11 Oct 2027",
+            "New",
+            "Engine and gearbox oil only. No petrol, brake fluid, coolant or cooking oil. Stop filling when the red lamp comes on."
+          ],
+          "barcodes": ["code128 TANK-B"]
+        },
+        {
+          "texts": [
+            "Second Spring, the shop at the yard",
+            "Floor lamp, brass",
+            "14.50",
+            "euros, no returns",
+            "Our workshop has checked this lamp: new cable, new switch, safe to use. It takes a bulb of up to 40 W, which is not included. What you pay keeps six apprentices in work."
+          ],
+          "barcodes": ["ean13 9501234770161"]
+        }
+      ],
+      "solution": "^XA^CI28^PW812^LL609^LH0,0\n^FO25,28^A0N,62,62^FB540,1,0,L^FDPET bottles, clear^FS\n^FO600,22^A0N,28,28^FB187,1,0,R^FDBale^FS\n^FO560,54^A0N,64,64^FB227,1,0,R^FD20915^FS\n^FO25,130^GB762,103,3^FS\n^FO25,180^GB759,3,3^FS\n^FO215,130^GB3,100,3^FS\n^FO405,130^GB3,100,3^FS\n^FO595,130^GB3,100,3^FS\n^FO38,143^A0N,30,30^FB167,1,0,L^FDWeight^FS\n^FO228,143^A0N,30,30^FB167,1,0,L^FDPressed^FS\n^FO418,143^A0N,30,30^FB167,1,0,L^FDPress^FS\n^FO608,143^A0N,30,30^FB166,1,0,L^FDWires^FS\n^FO38,193^A0N,30,30^FB167,1,0,L^FD486 kg^FS\n^FO228,193^A0N,30,30^FB167,1,0,L^FD2 June 2027^FS\n^FO418,193^A0N,30,30^FB167,1,0,L^FDNo. 2^FS\n^FO608,193^A0N,30,30^FB166,1,0,L^FD5^FS\n^FO25,250^A0N,28,28^FB762,2,4,L^FDStore under the roof. Sun makes the bales brittle and the wires can break. Stack no more than three high.^FS\n^FO190,350^BY3^BCN,170,Y,N,N,A^FDBL20915-486^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO25,22^A0N,50,50^FB500,1,0,L^FDWeighbridge ticket^FS\n^FO540,30^A0N,32,32^FB247,1,0,R^FD3 June 2027^FS\n^FO25,82^GB762,3,3^FS\n^FO25,96^A0N,26,26^FB300,1,0,L^FDVehicle^FS\n^FO25,126^A0N,50,50^FB330,1,0,L^FDGX 482 TR^FS\n^FO400,96^A0N,26,26^FB387,1,0,L^FDMaterial^FS\n^FO400,126^A0N,50,50^FB387,1,0,L^FDScrap copper^FS\n^FO25,200^GB762,153,3^FS\n^FO25,250^GB759,3,3^FS\n^FO25,300^GB759,3,3^FS\n^FO275,200^GB3,150,3^FS\n^FO525,200^GB3,150,3^FS\n^FO38,212^A0N,32,32^FB227,1,0,L^FDWeighing^FS\n^FO288,212^A0N,32,32^FB227,1,0,C^FDTime^FS\n^FO538,212^A0N,32,32^FB236,1,0,R^FDWeight^FS\n^FO38,262^A0N,32,32^FB227,1,0,L^FDLoaded^FS\n^FO288,262^A0N,32,32^FB227,1,0,C^FD09:14^FS\n^FO538,262^A0N,32,32^FB236,1,0,R^FD11,420 kg^FS\n^FO38,312^A0N,32,32^FB227,1,0,L^FDEmpty^FS\n^FO288,312^A0N,32,32^FB227,1,0,C^FD09:41^FS\n^FO538,312^A0N,32,32^FB236,1,0,R^FD8,060 kg^FS\n^FO25,365^GB762,70,70^FS\n^FO40,380^A0N,48,48^FB200,1,0,L^FR^FDNet^FS\n^FO400,380^A0N,48,48^FB370,1,0,R^FR^FD3,360 kg^FS\n^FO180,455^BY2,3^B3N,N,100,Y,N^FDWT-88213^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO8,8^GB796,593,8^FS\n^FO30,32^A0N,90,90^FB752,1,0,C^FDDANGER OF FIRE^FS\n^FO30,128^GB752,6,6^FS\n^FO30,145^A0N,56,56^FB752,1,0,C^FDLithium batteries only^FS\n^FO30,220^A0N,32,32^FB500,8,4,L^FDTape the poles of each battery before you put it in. Fill a layer of sand over every layer of batteries. Swollen, hot or wet batteries do not belong here: carry them outside with the tongs and put them in the steel box next to the gate.^FS\n^FO580,230^BQN,2,7^FDMA,https://yard.example.com/fire^FS\n^FO560,480^A0N,28,28^FB220,2,0,C^FDWhat to do in a fire^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO25,20^A0N,30,30^FB330,1,0,L^FDSmall appliances^FS\n^FO25,54^A0N,120,120^FB450,1,0,L^FDCage 31^FS\n^FO640,25^BXN,7,200^FDCAGE-31;WEEE-5;BAY-E^FS\n^FO25,180^GB762,4,4^FS\n^FO404,180^GB4,330,4^FS\n^FO25,510^GB762,4,4^FS\n^FO25,196^A0N,42,42^FB360,1,0,L^FDGoes in^FS\n^FO425,196^A0N,42,42^FB360,1,0,L^FDStays out^FS\n^FO25,252^A0N,34,34^FB365,1,0,L^FDToasters and kettles^FS\n^FO425,252^A0N,34,34^FB362,1,0,L^FDScreens of any size^FS\n^FO25,302^A0N,34,34^FB365,1,0,L^FDHair dryers, shavers^FS\n^FO425,302^A0N,34,34^FB362,1,0,L^FDLamps and tubes^FS\n^FO25,352^A0N,34,34^FB365,1,0,L^FDDrills without battery^FS\n^FO425,352^A0N,34,34^FB362,1,0,L^FDLoose batteries^FS\n^FO25,402^A0N,34,34^FB365,1,0,L^FDRadios, clocks, toys^FS\n^FO425,402^A0N,34,34^FB362,1,0,L^FDFridges and freezers^FS\n^FO25,452^A0N,34,34^FB365,1,0,L^FDIrons and fans^FS\n^FO425,452^A0N,34,34^FB362,1,0,L^FDSmoke detectors^FS\n^FO25,535^A0N,34,34^FB762,1,0,C^FDFull cages go to bay E before 4 p.m.^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO25,22^A0N,76,76^FB762,1,0,C^FDSort glass by colour^FS\n^FO25,110^GB246,310,4^FS\n^FO35,126^A0N,56,56^FB226,1,0,C^FDGreen^FS\n^FO25,186^GB246,4,4^FS\n^FO39,202^A0N,32,32^FB220,6,0,L^FDWine bottles and every colour you are not sure about, also blue and red glass.^FS\n^FO283,110^GB246,310,4^FS\n^FO293,126^A0N,56,56^FB226,1,0,C^FDBrown^FS\n^FO283,186^GB246,4,4^FS\n^FO297,202^A0N,32,32^FB220,6,0,L^FDBeer and medicine bottles. Only really brown glass, no dark green.^FS\n^FO541,110^GB246,310,4^FS\n^FO551,126^A0N,56,56^FB226,1,0,C^FDClear^FS\n^FO541,186^GB246,4,4^FS\n^FO555,202^A0N,32,32^FB220,6,0,L^FDJars and bottles without any tint. One green bottle spoils a whole skip.^FS\n^FO25,440^A0N,34,34^FB762,4,4,L^FDNo window panes, mirrors, drinking glasses, ovenware, china or light bulbs. They melt at another temperature. Please take lids and corks off. Labels may stay on.^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO25,20^A0N,30,30^FB300,1,0,L^FDExport container^FS\n^FO25,54^A0N,84,84^FB600,1,0,L^FDKDVU 604418 2^FS\n^FO600,20^A0N,30,30^FB187,1,0,R^FDSeal^FS\n^FO600,54^A0N,50,50^FB187,1,0,R^FDY77031^FS\n^FO25,145^GB762,3,3^FS\n^FO405,145^GB3,150,3^FS\n^FO25,295^GB762,3,3^FS\n^FO25,160^A0N,28,28^FB360,1,0,L^FDGoods^FS\n^FO25,194^A0N,34,34^FB365,2,0,L^FDAluminium cans, pressed in blocks^FS\n^FO425,160^A0N,28,28^FB360,1,0,L^FDGoing to^FS\n^FO425,194^A0N,34,34^FB362,2,0,L^FDSmelter Brandvik, Pier 9, Osmund Harbour^FS\n^FO25,315^A0N,36,36^FB250,1,0,L^FDNet weight^FS\n^FO290,308^A0N,50,50^FB250,1,0,L^FD21,480 kg^FS\n^FO560,315^A0N,36,36^FB80,1,0,L^FDLot^FS\n^FO630,308^A0N,50,50^FB157,1,0,R^FDAL27F^FS\n^FO25,368^GB762,3,3^FS\n^FO90,390^BY2^BCN,150,Y,N,N,D^FD(01)09501123007149(3100)021480(10)AL27F^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO25,20^A0N,64,64^FB762,1,0,L^FDSample of plastic flakes^FS\n^FO25,92^GB762,3,3^FS\n^FO25,112^A0N,36,36^FB170,1,0,L^FDTaken on^FS\n^FO200,154^GB560,3,3^FS\n^FO25,182^A0N,36,36^FB170,1,0,L^FDTaken by^FS\n^FO200,224^GB560,3,3^FS\n^FO25,252^A0N,36,36^FB170,1,0,L^FDFrom silo^FS\n^FO200,294^GB560,3,3^FS\n^FO25,322^A0N,28,28^FB762,2,4,L^FDTake 2 kg from three places of the silo, mix them in the bucket and fill this bag to the mark. Close it at once.^FS\n^FO25,425^A0N,28,28^FB150,1,0,L^FDSample^FS\n^FO25,460^A0N,68,68^FB280,1,0,L^FDF-2071^FS\n^FO330,420^BY3^BCN,120,Y,N,N,A^FDF2071^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO0,0^GB812,90,90^FS\n^FO12,18^A0N,64,64^FB788,1,0,C^FR^FDVISITOR^FS\n^FO25,110^A0N,84,84^FB540,1,0,L^FDIlse Varnholt^FS\n^FO25,200^A0N,40,40^FB540,1,0,L^FDTown council of Emberley^FS\n^FO25,265^A0N,28,28^FB250,1,0,L^FDVisits^FS\n^FO25,298^A0N,40,40^FB260,1,0,L^FDDario Quent^FS\n^FO300,265^A0N,28,28^FB250,1,0,L^FDValid on^FS\n^FO300,298^A0N,40,40^FB260,1,0,L^FD4 June 2027^FS\n^FO600,110^BQN,2,7^FDMA,VISIT-2027-0604-03^FS\n^FO25,360^GB762,3,3^FS\n^FO25,380^A0N,32,32^FB762,5,4,L^FDWear this pass, a helmet and a yellow vest where everyone can see them. Stay on the green path. Machines have right of way, always. When the siren sounds, go to the gate and wait there. Please give the pass back when you leave.^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO0,0^GB812,190,190^FS\n^FO20,32^A0N,138,138^FB772,1,0,C^FR^FDREJECTED^FS\n^FO25,210^GB762,227,3^FS\n^FO25,266^GB759,3,3^FS\n^FO25,322^GB759,3,3^FS\n^FO25,378^GB759,3,3^FS\n^FO225,210^GB3,224,3^FS\n^FO40,223^A0N,36,36^FB173,1,0,L^FDLoad^FS\n^FO240,223^A0N,36,36^FB532,1,0,L^FDMixed paper, 12 bales^FS\n^FO40,279^A0N,36,36^FB173,1,0,L^FDReason^FS\n^FO240,279^A0N,36,36^FB532,1,0,L^FDWet, more than 18 % water^FS\n^FO40,335^A0N,36,36^FB173,1,0,L^FDFound by^FS\n^FO240,335^A0N,36,36^FB532,1,0,L^FDGate 1, Oona P.^FS\n^FO40,391^A0N,36,36^FB173,1,0,L^FDWhat now^FS\n^FO240,391^A0N,36,36^FB532,1,0,L^FDBack to the sender today^FS\n^FO150,460^BY2,3^B3N,N,100,Y,N^FDREJ-0604-2^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO25,20^A0N,60,60^FB520,1,0,L^FDWaste oil tank B^FS\n^FO560,24^A0N,28,28^FB227,1,0,R^FDHolds^FS\n^FO560,54^A0N,44,44^FB227,1,0,R^FD5,000 litres^FS\n^FO25,112^GB762,233,3^FS\n^FO25,158^GB759,3,3^FS\n^FO25,204^GB759,3,3^FS\n^FO25,250^GB759,3,3^FS\n^FO25,296^GB759,3,3^FS\n^FO230,112^GB3,230,3^FS\n^FO415,112^GB3,230,3^FS\n^FO600,112^GB3,230,3^FS\n^FO37,123^A0N,28,28^FB184,1,0,L^FDInspection^FS\n^FO242,123^A0N,28,28^FB164,1,0,L^FDDone^FS\n^FO427,123^A0N,28,28^FB164,1,0,L^FDNext^FS\n^FO612,123^A0N,28,28^FB163,1,0,L^FDResult^FS\n^FO37,169^A0N,28,28^FB184,1,0,L^FDLeak tray^FS\n^FO242,169^A0N,28,28^FB164,1,0,L^FD4 Jan 2027^FS\n^FO427,169^A0N,28,28^FB164,1,0,L^FD4 Jul 2027^FS\n^FO612,169^A0N,28,28^FB163,1,0,L^FDDry^FS\n^FO37,215^A0N,28,28^FB184,1,0,L^FDOverfill alarm^FS\n^FO242,215^A0N,28,28^FB164,1,0,L^FD4 Jan 2027^FS\n^FO427,215^A0N,28,28^FB164,1,0,L^FD4 Jul 2027^FS\n^FO612,215^A0N,28,28^FB163,1,0,L^FDWorks^FS\n^FO37,261^A0N,28,28^FB184,1,0,L^FDTank wall^FS\n^FO242,261^A0N,28,28^FB164,1,0,L^FD9 Mar 2026^FS\n^FO427,261^A0N,28,28^FB164,1,0,L^FD9 Mar 2031^FS\n^FO612,261^A0N,28,28^FB163,1,0,L^FD6.1 mm^FS\n^FO37,307^A0N,28,28^FB184,1,0,L^FDHose^FS\n^FO242,307^A0N,28,28^FB164,1,0,L^FD11 Apr 2027^FS\n^FO427,307^A0N,28,28^FB164,1,0,L^FD11 Oct 2027^FS\n^FO612,307^A0N,28,28^FB163,1,0,L^FDNew^FS\n^FO25,362^A0N,27,27^FB762,2,4,L^FDEngine and gearbox oil only. No petrol, brake fluid, coolant or cooking oil. Stop filling when the red lamp comes on.^FS\n^FO230,445^BY3^BCN,110,Y,N,N,A^FDTANK-B^FS\n^XZ\n^XA^CI28^PW812^LL609^LH0,0\n^FO25,20^A0N,30,30^FB762,1,0,L^FDSecond Spring, the shop at the yard^FS\n^FO25,64^A0N,76,76^FB762,1,0,L^FDFloor lamp, brass^FS\n^FO25,165^A0N,150,150^FB440,1,0,L^FD14.50^FS\n^FO25,325^A0N,40,40^FB400,1,0,L^FDeuros, no returns^FS\n^FO490,170^BY3^BEN,160,Y,N^FD950123477016^FS\n^FO25,400^GB762,3,3^FS\n^FO25,418^A0N,32,32^FB762,4,4,L^FDOur workshop has checked this lamp: new cable, new switch, safe to use. It takes a bulb of up to 40 W, which is not included. What you pay keeps six apprentices in work.^FS\n^XZ"
+    },
+    {
+      "id": "cable-drums",
+      "description": "We make electric cable and need thirteen labels in one file, each 4 inches wide and 6 inches high, for a 300 dpi printer. There are three designs: first six drum labels, then five test reports, then two pallet labels. Within a design only the data changes. Values from the tables are printed exactly as they are in the cells, with nothing before or after them.\n\nDRUM LABELS (labels 1 to 6, one for each row of the first table, in this order)\nAt the top left \"Kestrel Moor Cables\" in fairly large letters, at the right end of the same line, smaller, \"Cable drum\", and a thick line below. Then the cable type in large letters over the width of the label. Then a table with five rows and two columns, with lines around all cells: the left column has the fixed texts \"Rated voltage\", \"Conductor\", \"Sheath\", \"Outer diameter\" and \"Smallest bend radius\", the right column has the values from the table columns with these names. Below are two boxes side by side. The left one has a thick frame, the small heading \"Length\" and the length in the largest letters of the label. The right one has a thinner frame and is divided by a horizontal line: in its upper half the small heading \"Gross weight\" with the gross weight in large letters under it, in its lower half \"Net weight\" with the net weight in the same way. Under the boxes at the left the small heading \"Drum number\" with the drum number in large letters under it, and to the right of this a Code 128 barcode with the drum number and its readable line. Then, between two thick lines, over the whole width, the same text on all six: \"Roll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor.\" At the bottom in the middle a large barcode of the type ITF (Interleaved 2 of 5) with the 14 digits from the column ITF, which already have their check digit, and with its readable line.\n\n| Cable type | Rated voltage | Conductor | Sheath | Outer diameter | Smallest bend radius | Length | Drum number | Gross weight | Net weight | ITF |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| KM-Flex 5 × 6 mm² | 450/750 V | Copper, class 5 | Rubber, black | 16.8 mm | 85 mm | 500 m | KD-40811 | 286 kg | 241 kg | 19504567001183 |\n| KM-Flex 5 × 6 mm² | 450/750 V | Copper, class 5 | Rubber, black | 16.8 mm | 85 mm | 500 m | KD-40812 | 286 kg | 241 kg | 19504567001183 |\n| KM-Flex 3 × 2.5 mm² | 450/750 V | Copper, class 5 | Rubber, orange | 10.4 mm | 52 mm | 1,000 m | KD-40816 | 232 kg | 187 kg | 19504567001251 |\n| KM-Ground 4 × 16 mm² | 0.6/1 kV | Copper, class 2 | PVC, black | 22.1 mm | 265 mm | 500 m | KD-40820 | 578 kg | 496 kg | 19504567001329 |\n| KM-Ground 4 × 35 mm² | 0.6/1 kV | Aluminium, class 2 | PVC, black | 27.9 mm | 335 mm | 750 m | KD-40823 | 812 kg | 664 kg | 19504567001497 |\n| KM-Signal 12 × 1 mm² | 300/500 V | Copper, class 5 | PVC, grey | 13.2 mm | 160 mm | 1,000 m | KD-40830 | 305 kg | 260 kg | 19504567001565 |\n\nTEST REPORTS (labels 7 to 11, one for each row of the second table, in this order)\nThe same first line as on the drum labels, but with \"Test report\" at the right in place of \"Cable drum\": so \"Kestrel Moor Cables\" at the left, and the thick line below. Then the drum number in very large letters and under it the cable type, less than half as large. Then a table with lines around all cells, with three columns and six rows. The first row has the headings \"Measurement\", \"Unit\" and \"Measured\". The other rows have these fixed texts in the first two columns, and the measured value at the right of the third column:\n- \"Conductor resistance\", \"ohm/km\", and the value from the column Conductor resistance\n- \"Insulation resistance\", \"Mohm km\", and the value from the column Insulation resistance\n- \"Wall of the sheath\", \"mm\", and the value from the column Wall of the sheath\n- \"Wall of the insulation\", \"mm\", and the value from the column Wall of the insulation\n- \"Voltage test, 5 minutes\", \"kV\", and \"2.5\", which is the same on all five labels\nBelow this table a black bar as wide as the table with \"RELEASED\" in large white letters in the middle. Then, over the whole width, the same text on all five: \"All values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.\" Then a thick line. Under it at the left the small heading \"Date of the test\" with the date larger under it, and below that the small heading \"Inspector\" with the name of the inspector larger under it. At the bottom right a QR code with the link from the last column; the link is not printed as text.\n\n| Drum number | Cable type | Conductor resistance | Insulation resistance | Wall of the sheath | Wall of the insulation | Date | Inspector | Link |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| KD-40811 | KM-Flex 5 × 6 mm² | 3.19 | 618 | 2.1 | 0.9 | 3 May 2027 | Wilma Ostrander | https://tests.example.com/KD-40811 |\n| KD-40812 | KM-Flex 5 × 6 mm² | 3.21 | 604 | 2.1 | 0.9 | 3 May 2027 | Wilma Ostrander | https://tests.example.com/KD-40812 |\n| KD-40816 | KM-Flex 3 × 2.5 mm² | 7.82 | 731 | 2.0 | 0.8 | 4 May 2027 | Yusuf Hallam | https://tests.example.com/KD-40816 |\n| KD-40820 | KM-Ground 4 × 16 mm² | 1.13 | 940 | 3.6 | 1.0 | 4 May 2027 | Yusuf Hallam | https://tests.example.com/KD-40820 |\n| KD-40830 | KM-Signal 12 × 1 mm² | 19.1 | 552 | 1.6 | 0.7 | 6 May 2027 | Wilma Ostrander | https://tests.example.com/KD-40830 |\n\nPALLET LABELS (labels 12 and 13)\nFrom top to bottom:\n- Two parts side by side with a vertical line between them. The left one has the small heading \"From\" and the two lines \"Kestrel Moor Cables\" and \"Ropewalk 3, Harrow Fell\", the right one has the small heading \"Carrier\" and \"Collected by the customer\". A thick line below.\n- The small heading \"To\" and three lines: \"Bramblecott Electrical Supply\" in large letters, and \"Unit 12, Tannery Road\" and \"Stowe Abbas SA4 0ZX\", a little smaller. A thick line below.\n- Three columns with vertical lines between them, each with a small heading and a larger value under it: \"Order\" with \"77120\", \"Delivery day\" with \"11 May 2027\", and \"Pallet\" with \"1 of 2\" on label 12 and \"2 of 2\" on label 13. A thick line below.\n- A table with lines around all cells. The first row has the headings, lengths and weights stand at the right of their cells. Label 12 has this table:\n\n| Drum | Cable | Length | Weight |\n| --- | --- | --- | --- |\n| KD-40811 | KM-Flex 5 × 6 mm² | 500 m | 286 kg |\n| KD-40812 | KM-Flex 5 × 6 mm² | 500 m | 286 kg |\n| KD-40816 | KM-Flex 3 × 2.5 mm² | 1,000 m | 232 kg |\n\nLabel 13 has this table, with one row less:\n\n| Drum | Cable | Length | Weight |\n| --- | --- | --- | --- |\n| KD-40820 | KM-Ground 4 × 16 mm² | 500 m | 578 kg |\n| KD-40830 | KM-Signal 12 × 1 mm² | 1,000 m | 305 kg |\n\n- Under the table at the right \"Total weight\" and beside it, larger, \"804 kg\" on label 12 and \"883 kg\" on label 13.\n- A PDF417 code with the data `77120;1 of 2;KD-40811;KD-40812;KD-40816` on label 12 and `77120;2 of 2;KD-40820;KD-40830` on label 13. Its data is not printed as text.\n- A thick line, and under it at the bottom, as wide and high as the space allows, a GS1-128 barcode with the number of the pallet: (00)395012340000771206 on label 12 and (00)395012340000771374 on label 13, with its readable line.\n\nThe smallest font on all thirteen labels is 36 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 36,
+      "labels": [
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Cable drum",
+            "KM-Flex 5 × 6 mm²",
+            "Rated voltage",
+            "450/750 V",
+            "Conductor",
+            "Copper, class 5",
+            "Sheath",
+            "Rubber, black",
+            "Outer diameter",
+            "16.8 mm",
+            "Smallest bend radius",
+            "85 mm",
+            "Length",
+            "500 m",
+            "Gross weight",
+            "286 kg",
+            "Net weight",
+            "241 kg",
+            "Drum number",
+            "KD-40811",
+            "Roll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor."
+          ],
+          "barcodes": ["code128 KD-40811", "itf 19504567001183"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Cable drum",
+            "KM-Flex 5 × 6 mm²",
+            "Rated voltage",
+            "450/750 V",
+            "Conductor",
+            "Copper, class 5",
+            "Sheath",
+            "Rubber, black",
+            "Outer diameter",
+            "16.8 mm",
+            "Smallest bend radius",
+            "85 mm",
+            "Length",
+            "500 m",
+            "Gross weight",
+            "286 kg",
+            "Net weight",
+            "241 kg",
+            "Drum number",
+            "KD-40812",
+            "Roll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor."
+          ],
+          "barcodes": ["code128 KD-40812", "itf 19504567001183"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Cable drum",
+            "KM-Flex 3 × 2.5 mm²",
+            "Rated voltage",
+            "450/750 V",
+            "Conductor",
+            "Copper, class 5",
+            "Sheath",
+            "Rubber, orange",
+            "Outer diameter",
+            "10.4 mm",
+            "Smallest bend radius",
+            "52 mm",
+            "Length",
+            "1,000 m",
+            "Gross weight",
+            "232 kg",
+            "Net weight",
+            "187 kg",
+            "Drum number",
+            "KD-40816",
+            "Roll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor."
+          ],
+          "barcodes": ["code128 KD-40816", "itf 19504567001251"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Cable drum",
+            "KM-Ground 4 × 16 mm²",
+            "Rated voltage",
+            "0.6/1 kV",
+            "Conductor",
+            "Copper, class 2",
+            "Sheath",
+            "PVC, black",
+            "Outer diameter",
+            "22.1 mm",
+            "Smallest bend radius",
+            "265 mm",
+            "Length",
+            "500 m",
+            "Gross weight",
+            "578 kg",
+            "Net weight",
+            "496 kg",
+            "Drum number",
+            "KD-40820",
+            "Roll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor."
+          ],
+          "barcodes": ["code128 KD-40820", "itf 19504567001329"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Cable drum",
+            "KM-Ground 4 × 35 mm²",
+            "Rated voltage",
+            "0.6/1 kV",
+            "Conductor",
+            "Aluminium, class 2",
+            "Sheath",
+            "PVC, black",
+            "Outer diameter",
+            "27.9 mm",
+            "Smallest bend radius",
+            "335 mm",
+            "Length",
+            "750 m",
+            "Gross weight",
+            "812 kg",
+            "Net weight",
+            "664 kg",
+            "Drum number",
+            "KD-40823",
+            "Roll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor."
+          ],
+          "barcodes": ["code128 KD-40823", "itf 19504567001497"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Cable drum",
+            "KM-Signal 12 × 1 mm²",
+            "Rated voltage",
+            "300/500 V",
+            "Conductor",
+            "Copper, class 5",
+            "Sheath",
+            "PVC, grey",
+            "Outer diameter",
+            "13.2 mm",
+            "Smallest bend radius",
+            "160 mm",
+            "Length",
+            "1,000 m",
+            "Gross weight",
+            "305 kg",
+            "Net weight",
+            "260 kg",
+            "Drum number",
+            "KD-40830",
+            "Roll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor."
+          ],
+          "barcodes": ["code128 KD-40830", "itf 19504567001565"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Test report",
+            "KD-40811",
+            "KM-Flex 5 × 6 mm²",
+            "Measurement",
+            "Unit",
+            "Measured",
+            "Conductor resistance",
+            "ohm/km",
+            "3.19",
+            "Insulation resistance",
+            "Mohm km",
+            "618",
+            "Wall of the sheath",
+            "mm",
+            "2.1",
+            "Wall of the insulation",
+            "mm",
+            "0.9",
+            "Voltage test, 5 minutes",
+            "kV",
+            "2.5",
+            "RELEASED",
+            "All values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.",
+            "Date of the test",
+            "3 May 2027",
+            "Inspector",
+            "Wilma Ostrander"
+          ],
+          "barcodes": ["qrcode https://tests.example.com/KD-40811"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Test report",
+            "KD-40812",
+            "KM-Flex 5 × 6 mm²",
+            "Measurement",
+            "Unit",
+            "Measured",
+            "Conductor resistance",
+            "ohm/km",
+            "3.21",
+            "Insulation resistance",
+            "Mohm km",
+            "604",
+            "Wall of the sheath",
+            "mm",
+            "2.1",
+            "Wall of the insulation",
+            "mm",
+            "0.9",
+            "Voltage test, 5 minutes",
+            "kV",
+            "2.5",
+            "RELEASED",
+            "All values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.",
+            "Date of the test",
+            "3 May 2027",
+            "Inspector",
+            "Wilma Ostrander"
+          ],
+          "barcodes": ["qrcode https://tests.example.com/KD-40812"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Test report",
+            "KD-40816",
+            "KM-Flex 3 × 2.5 mm²",
+            "Measurement",
+            "Unit",
+            "Measured",
+            "Conductor resistance",
+            "ohm/km",
+            "7.82",
+            "Insulation resistance",
+            "Mohm km",
+            "731",
+            "Wall of the sheath",
+            "mm",
+            "2.0",
+            "Wall of the insulation",
+            "mm",
+            "0.8",
+            "Voltage test, 5 minutes",
+            "kV",
+            "2.5",
+            "RELEASED",
+            "All values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.",
+            "Date of the test",
+            "4 May 2027",
+            "Inspector",
+            "Yusuf Hallam"
+          ],
+          "barcodes": ["qrcode https://tests.example.com/KD-40816"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Test report",
+            "KD-40820",
+            "KM-Ground 4 × 16 mm²",
+            "Measurement",
+            "Unit",
+            "Measured",
+            "Conductor resistance",
+            "ohm/km",
+            "1.13",
+            "Insulation resistance",
+            "Mohm km",
+            "940",
+            "Wall of the sheath",
+            "mm",
+            "3.6",
+            "Wall of the insulation",
+            "mm",
+            "1.0",
+            "Voltage test, 5 minutes",
+            "kV",
+            "2.5",
+            "RELEASED",
+            "All values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.",
+            "Date of the test",
+            "4 May 2027",
+            "Inspector",
+            "Yusuf Hallam"
+          ],
+          "barcodes": ["qrcode https://tests.example.com/KD-40820"]
+        },
+        {
+          "texts": [
+            "Kestrel Moor Cables",
+            "Test report",
+            "KD-40830",
+            "KM-Signal 12 × 1 mm²",
+            "Measurement",
+            "Unit",
+            "Measured",
+            "Conductor resistance",
+            "ohm/km",
+            "19.1",
+            "Insulation resistance",
+            "Mohm km",
+            "552",
+            "Wall of the sheath",
+            "mm",
+            "1.6",
+            "Wall of the insulation",
+            "mm",
+            "0.7",
+            "Voltage test, 5 minutes",
+            "kV",
+            "2.5",
+            "RELEASED",
+            "All values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.",
+            "Date of the test",
+            "6 May 2027",
+            "Inspector",
+            "Wilma Ostrander"
+          ],
+          "barcodes": ["qrcode https://tests.example.com/KD-40830"]
+        },
+        {
+          "texts": [
+            "From",
+            "Kestrel Moor Cables",
+            "Ropewalk 3, Harrow Fell",
+            "Carrier",
+            "Collected by the customer",
+            "To",
+            "Bramblecott Electrical Supply",
+            "Unit 12, Tannery Road",
+            "Stowe Abbas SA4 0ZX",
+            "Order",
+            "77120",
+            "Delivery day",
+            "11 May 2027",
+            "Pallet",
+            "1 of 2",
+            "Drum",
+            "Cable",
+            "Length",
+            "Weight",
+            "KD-40811",
+            "KM-Flex 5 × 6 mm²",
+            "500 m",
+            "286 kg",
+            "KD-40812",
+            "KM-Flex 5 × 6 mm²",
+            "500 m",
+            "286 kg",
+            "KD-40816",
+            "KM-Flex 3 × 2.5 mm²",
+            "1,000 m",
+            "232 kg",
+            "Total weight",
+            "804 kg"
+          ],
+          "barcodes": ["pdf417 77120;1 of 2;KD-40811;KD-40812;KD-40816", "code128 (00)395012340000771206"]
+        },
+        {
+          "texts": [
+            "From",
+            "Kestrel Moor Cables",
+            "Ropewalk 3, Harrow Fell",
+            "Carrier",
+            "Collected by the customer",
+            "To",
+            "Bramblecott Electrical Supply",
+            "Unit 12, Tannery Road",
+            "Stowe Abbas SA4 0ZX",
+            "Order",
+            "77120",
+            "Delivery day",
+            "11 May 2027",
+            "Pallet",
+            "2 of 2",
+            "Drum",
+            "Cable",
+            "Length",
+            "Weight",
+            "KD-40820",
+            "KM-Ground 4 × 16 mm²",
+            "500 m",
+            "578 kg",
+            "KD-40830",
+            "KM-Signal 12 × 1 mm²",
+            "1,000 m",
+            "305 kg",
+            "Total weight",
+            "883 kg"
+          ],
+          "barcodes": ["pdf417 77120;2 of 2;KD-40820;KD-40830", "code128 (00)395012340000771374"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDCable drum^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,100,100^FB1120,1,0,L^FDKM-Flex 5 × 6 mm²^FS\n^FO40,260^GB1119,394,4^FS\n^FO40,338^GB1115,4,4^FS\n^FO40,416^GB1115,4,4^FS\n^FO40,494^GB1115,4,4^FS\n^FO40,572^GB1115,4,4^FS\n^FO500,260^GB4,390,4^FS\n^FO58,281^A0N,44,44^FB428,1,0,L^FDRated voltage^FS\n^FO518,281^A0N,44,44^FB623,1,0,L^FD450/750 V^FS\n^FO58,359^A0N,44,44^FB428,1,0,L^FDConductor^FS\n^FO518,359^A0N,44,44^FB623,1,0,L^FDCopper, class 5^FS\n^FO58,437^A0N,44,44^FB428,1,0,L^FDSheath^FS\n^FO518,437^A0N,44,44^FB623,1,0,L^FDRubber, black^FS\n^FO58,515^A0N,44,44^FB428,1,0,L^FDOuter diameter^FS\n^FO518,515^A0N,44,44^FB623,1,0,L^FD16.8 mm^FS\n^FO58,593^A0N,44,44^FB428,1,0,L^FDSmallest bend radius^FS\n^FO518,593^A0N,44,44^FB623,1,0,L^FD85 mm^FS\n^FO40,685^GB560,300,8^FS\n^FO60,710^A0N,40,40^FB520,1,0,L^FDLength^FS\n^FO60,785^A0N,148,148^FB520,1,0,C^FD500 m^FS\n^FO620,685^GB540,300,4^FS\n^FO620,835^GB540,4,4^FS\n^FO640,700^A0N,36,36^FB500,1,0,L^FDGross weight^FS\n^FO640,748^A0N,70,70^FB500,1,0,L^FD286 kg^FS\n^FO640,850^A0N,36,36^FB500,1,0,L^FDNet weight^FS\n^FO640,898^A0N,70,70^FB500,1,0,L^FD241 kg^FS\n^FO40,1010^A0N,40,40^FB500,1,0,L^FDDrum number^FS\n^FO40,1056^A0N,110,110^FB560,1,0,L^FDKD-40811^FS\n^FO620,1015^BY4^BCN,140,Y,N,N,A^FDKD-40811^FS\n^FO40,1210^GB1120,6,6^FS\n^FO40,1230^A0N,40,40^FB1120,5,8,L^FDRoll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor.^FS\n^FO40,1490^GB1120,6,6^FS\n^FO290,1530^BY4,2.5^B2N,190,Y,N,N^FD19504567001183^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDCable drum^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,100,100^FB1120,1,0,L^FDKM-Flex 5 × 6 mm²^FS\n^FO40,260^GB1119,394,4^FS\n^FO40,338^GB1115,4,4^FS\n^FO40,416^GB1115,4,4^FS\n^FO40,494^GB1115,4,4^FS\n^FO40,572^GB1115,4,4^FS\n^FO500,260^GB4,390,4^FS\n^FO58,281^A0N,44,44^FB428,1,0,L^FDRated voltage^FS\n^FO518,281^A0N,44,44^FB623,1,0,L^FD450/750 V^FS\n^FO58,359^A0N,44,44^FB428,1,0,L^FDConductor^FS\n^FO518,359^A0N,44,44^FB623,1,0,L^FDCopper, class 5^FS\n^FO58,437^A0N,44,44^FB428,1,0,L^FDSheath^FS\n^FO518,437^A0N,44,44^FB623,1,0,L^FDRubber, black^FS\n^FO58,515^A0N,44,44^FB428,1,0,L^FDOuter diameter^FS\n^FO518,515^A0N,44,44^FB623,1,0,L^FD16.8 mm^FS\n^FO58,593^A0N,44,44^FB428,1,0,L^FDSmallest bend radius^FS\n^FO518,593^A0N,44,44^FB623,1,0,L^FD85 mm^FS\n^FO40,685^GB560,300,8^FS\n^FO60,710^A0N,40,40^FB520,1,0,L^FDLength^FS\n^FO60,785^A0N,148,148^FB520,1,0,C^FD500 m^FS\n^FO620,685^GB540,300,4^FS\n^FO620,835^GB540,4,4^FS\n^FO640,700^A0N,36,36^FB500,1,0,L^FDGross weight^FS\n^FO640,748^A0N,70,70^FB500,1,0,L^FD286 kg^FS\n^FO640,850^A0N,36,36^FB500,1,0,L^FDNet weight^FS\n^FO640,898^A0N,70,70^FB500,1,0,L^FD241 kg^FS\n^FO40,1010^A0N,40,40^FB500,1,0,L^FDDrum number^FS\n^FO40,1056^A0N,110,110^FB560,1,0,L^FDKD-40812^FS\n^FO620,1015^BY4^BCN,140,Y,N,N,A^FDKD-40812^FS\n^FO40,1210^GB1120,6,6^FS\n^FO40,1230^A0N,40,40^FB1120,5,8,L^FDRoll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor.^FS\n^FO40,1490^GB1120,6,6^FS\n^FO290,1530^BY4,2.5^B2N,190,Y,N,N^FD19504567001183^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDCable drum^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,100,100^FB1120,1,0,L^FDKM-Flex 3 × 2.5 mm²^FS\n^FO40,260^GB1119,394,4^FS\n^FO40,338^GB1115,4,4^FS\n^FO40,416^GB1115,4,4^FS\n^FO40,494^GB1115,4,4^FS\n^FO40,572^GB1115,4,4^FS\n^FO500,260^GB4,390,4^FS\n^FO58,281^A0N,44,44^FB428,1,0,L^FDRated voltage^FS\n^FO518,281^A0N,44,44^FB623,1,0,L^FD450/750 V^FS\n^FO58,359^A0N,44,44^FB428,1,0,L^FDConductor^FS\n^FO518,359^A0N,44,44^FB623,1,0,L^FDCopper, class 5^FS\n^FO58,437^A0N,44,44^FB428,1,0,L^FDSheath^FS\n^FO518,437^A0N,44,44^FB623,1,0,L^FDRubber, orange^FS\n^FO58,515^A0N,44,44^FB428,1,0,L^FDOuter diameter^FS\n^FO518,515^A0N,44,44^FB623,1,0,L^FD10.4 mm^FS\n^FO58,593^A0N,44,44^FB428,1,0,L^FDSmallest bend radius^FS\n^FO518,593^A0N,44,44^FB623,1,0,L^FD52 mm^FS\n^FO40,685^GB560,300,8^FS\n^FO60,710^A0N,40,40^FB520,1,0,L^FDLength^FS\n^FO60,785^A0N,148,148^FB520,1,0,C^FD1,000 m^FS\n^FO620,685^GB540,300,4^FS\n^FO620,835^GB540,4,4^FS\n^FO640,700^A0N,36,36^FB500,1,0,L^FDGross weight^FS\n^FO640,748^A0N,70,70^FB500,1,0,L^FD232 kg^FS\n^FO640,850^A0N,36,36^FB500,1,0,L^FDNet weight^FS\n^FO640,898^A0N,70,70^FB500,1,0,L^FD187 kg^FS\n^FO40,1010^A0N,40,40^FB500,1,0,L^FDDrum number^FS\n^FO40,1056^A0N,110,110^FB560,1,0,L^FDKD-40816^FS\n^FO620,1015^BY4^BCN,140,Y,N,N,A^FDKD-40816^FS\n^FO40,1210^GB1120,6,6^FS\n^FO40,1230^A0N,40,40^FB1120,5,8,L^FDRoll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor.^FS\n^FO40,1490^GB1120,6,6^FS\n^FO290,1530^BY4,2.5^B2N,190,Y,N,N^FD19504567001251^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDCable drum^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,100,100^FB1120,1,0,L^FDKM-Ground 4 × 16 mm²^FS\n^FO40,260^GB1119,394,4^FS\n^FO40,338^GB1115,4,4^FS\n^FO40,416^GB1115,4,4^FS\n^FO40,494^GB1115,4,4^FS\n^FO40,572^GB1115,4,4^FS\n^FO500,260^GB4,390,4^FS\n^FO58,281^A0N,44,44^FB428,1,0,L^FDRated voltage^FS\n^FO518,281^A0N,44,44^FB623,1,0,L^FD0.6/1 kV^FS\n^FO58,359^A0N,44,44^FB428,1,0,L^FDConductor^FS\n^FO518,359^A0N,44,44^FB623,1,0,L^FDCopper, class 2^FS\n^FO58,437^A0N,44,44^FB428,1,0,L^FDSheath^FS\n^FO518,437^A0N,44,44^FB623,1,0,L^FDPVC, black^FS\n^FO58,515^A0N,44,44^FB428,1,0,L^FDOuter diameter^FS\n^FO518,515^A0N,44,44^FB623,1,0,L^FD22.1 mm^FS\n^FO58,593^A0N,44,44^FB428,1,0,L^FDSmallest bend radius^FS\n^FO518,593^A0N,44,44^FB623,1,0,L^FD265 mm^FS\n^FO40,685^GB560,300,8^FS\n^FO60,710^A0N,40,40^FB520,1,0,L^FDLength^FS\n^FO60,785^A0N,148,148^FB520,1,0,C^FD500 m^FS\n^FO620,685^GB540,300,4^FS\n^FO620,835^GB540,4,4^FS\n^FO640,700^A0N,36,36^FB500,1,0,L^FDGross weight^FS\n^FO640,748^A0N,70,70^FB500,1,0,L^FD578 kg^FS\n^FO640,850^A0N,36,36^FB500,1,0,L^FDNet weight^FS\n^FO640,898^A0N,70,70^FB500,1,0,L^FD496 kg^FS\n^FO40,1010^A0N,40,40^FB500,1,0,L^FDDrum number^FS\n^FO40,1056^A0N,110,110^FB560,1,0,L^FDKD-40820^FS\n^FO620,1015^BY4^BCN,140,Y,N,N,A^FDKD-40820^FS\n^FO40,1210^GB1120,6,6^FS\n^FO40,1230^A0N,40,40^FB1120,5,8,L^FDRoll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor.^FS\n^FO40,1490^GB1120,6,6^FS\n^FO290,1530^BY4,2.5^B2N,190,Y,N,N^FD19504567001329^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDCable drum^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,100,100^FB1120,1,0,L^FDKM-Ground 4 × 35 mm²^FS\n^FO40,260^GB1119,394,4^FS\n^FO40,338^GB1115,4,4^FS\n^FO40,416^GB1115,4,4^FS\n^FO40,494^GB1115,4,4^FS\n^FO40,572^GB1115,4,4^FS\n^FO500,260^GB4,390,4^FS\n^FO58,281^A0N,44,44^FB428,1,0,L^FDRated voltage^FS\n^FO518,281^A0N,44,44^FB623,1,0,L^FD0.6/1 kV^FS\n^FO58,359^A0N,44,44^FB428,1,0,L^FDConductor^FS\n^FO518,359^A0N,44,44^FB623,1,0,L^FDAluminium, class 2^FS\n^FO58,437^A0N,44,44^FB428,1,0,L^FDSheath^FS\n^FO518,437^A0N,44,44^FB623,1,0,L^FDPVC, black^FS\n^FO58,515^A0N,44,44^FB428,1,0,L^FDOuter diameter^FS\n^FO518,515^A0N,44,44^FB623,1,0,L^FD27.9 mm^FS\n^FO58,593^A0N,44,44^FB428,1,0,L^FDSmallest bend radius^FS\n^FO518,593^A0N,44,44^FB623,1,0,L^FD335 mm^FS\n^FO40,685^GB560,300,8^FS\n^FO60,710^A0N,40,40^FB520,1,0,L^FDLength^FS\n^FO60,785^A0N,148,148^FB520,1,0,C^FD750 m^FS\n^FO620,685^GB540,300,4^FS\n^FO620,835^GB540,4,4^FS\n^FO640,700^A0N,36,36^FB500,1,0,L^FDGross weight^FS\n^FO640,748^A0N,70,70^FB500,1,0,L^FD812 kg^FS\n^FO640,850^A0N,36,36^FB500,1,0,L^FDNet weight^FS\n^FO640,898^A0N,70,70^FB500,1,0,L^FD664 kg^FS\n^FO40,1010^A0N,40,40^FB500,1,0,L^FDDrum number^FS\n^FO40,1056^A0N,110,110^FB560,1,0,L^FDKD-40823^FS\n^FO620,1015^BY4^BCN,140,Y,N,N,A^FDKD-40823^FS\n^FO40,1210^GB1120,6,6^FS\n^FO40,1230^A0N,40,40^FB1120,5,8,L^FDRoll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor.^FS\n^FO40,1490^GB1120,6,6^FS\n^FO290,1530^BY4,2.5^B2N,190,Y,N,N^FD19504567001497^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDCable drum^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,100,100^FB1120,1,0,L^FDKM-Signal 12 × 1 mm²^FS\n^FO40,260^GB1119,394,4^FS\n^FO40,338^GB1115,4,4^FS\n^FO40,416^GB1115,4,4^FS\n^FO40,494^GB1115,4,4^FS\n^FO40,572^GB1115,4,4^FS\n^FO500,260^GB4,390,4^FS\n^FO58,281^A0N,44,44^FB428,1,0,L^FDRated voltage^FS\n^FO518,281^A0N,44,44^FB623,1,0,L^FD300/500 V^FS\n^FO58,359^A0N,44,44^FB428,1,0,L^FDConductor^FS\n^FO518,359^A0N,44,44^FB623,1,0,L^FDCopper, class 5^FS\n^FO58,437^A0N,44,44^FB428,1,0,L^FDSheath^FS\n^FO518,437^A0N,44,44^FB623,1,0,L^FDPVC, grey^FS\n^FO58,515^A0N,44,44^FB428,1,0,L^FDOuter diameter^FS\n^FO518,515^A0N,44,44^FB623,1,0,L^FD13.2 mm^FS\n^FO58,593^A0N,44,44^FB428,1,0,L^FDSmallest bend radius^FS\n^FO518,593^A0N,44,44^FB623,1,0,L^FD160 mm^FS\n^FO40,685^GB560,300,8^FS\n^FO60,710^A0N,40,40^FB520,1,0,L^FDLength^FS\n^FO60,785^A0N,148,148^FB520,1,0,C^FD1,000 m^FS\n^FO620,685^GB540,300,4^FS\n^FO620,835^GB540,4,4^FS\n^FO640,700^A0N,36,36^FB500,1,0,L^FDGross weight^FS\n^FO640,748^A0N,70,70^FB500,1,0,L^FD305 kg^FS\n^FO640,850^A0N,36,36^FB500,1,0,L^FDNet weight^FS\n^FO640,898^A0N,70,70^FB500,1,0,L^FD260 kg^FS\n^FO40,1010^A0N,40,40^FB500,1,0,L^FDDrum number^FS\n^FO40,1056^A0N,110,110^FB560,1,0,L^FDKD-40830^FS\n^FO620,1015^BY4^BCN,140,Y,N,N,A^FDKD-40830^FS\n^FO40,1210^GB1120,6,6^FS\n^FO40,1230^A0N,40,40^FB1120,5,8,L^FDRoll the drum only in the direction of the arrow on the flange. Never drop it from the truck and never lay it on its side. Before you store a drum that is not empty, close the end of the cable with a cap, because water runs along the conductor.^FS\n^FO40,1490^GB1120,6,6^FS\n^FO290,1530^BY4,2.5^B2N,190,Y,N,N^FD19504567001565^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDTest report^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,150,150^FB1120,1,0,L^FDKD-40811^FS\n^FO40,300^A0N,64,64^FB1120,1,0,L^FDKM-Flex 5 × 6 mm²^FS\n^FO40,400^GB1119,544,4^FS\n^FO40,490^GB1115,4,4^FS\n^FO40,580^GB1115,4,4^FS\n^FO40,670^GB1115,4,4^FS\n^FO40,760^GB1115,4,4^FS\n^FO40,850^GB1115,4,4^FS\n^FO650,400^GB4,540,4^FS\n^FO890,400^GB4,540,4^FS\n^FO59,426^A0N,46,46^FB576,1,0,L^FDMeasurement^FS\n^FO669,426^A0N,46,46^FB206,1,0,C^FDUnit^FS\n^FO909,426^A0N,46,46^FB231,1,0,R^FDMeasured^FS\n^FO59,516^A0N,46,46^FB576,1,0,L^FDConductor resistance^FS\n^FO669,516^A0N,46,46^FB206,1,0,C^FDohm/km^FS\n^FO909,516^A0N,46,46^FB231,1,0,R^FD3.19^FS\n^FO59,606^A0N,46,46^FB576,1,0,L^FDInsulation resistance^FS\n^FO669,606^A0N,46,46^FB206,1,0,C^FDMohm km^FS\n^FO909,606^A0N,46,46^FB231,1,0,R^FD618^FS\n^FO59,696^A0N,46,46^FB576,1,0,L^FDWall of the sheath^FS\n^FO669,696^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,696^A0N,46,46^FB231,1,0,R^FD2.1^FS\n^FO59,786^A0N,46,46^FB576,1,0,L^FDWall of the insulation^FS\n^FO669,786^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,786^A0N,46,46^FB231,1,0,R^FD0.9^FS\n^FO59,876^A0N,46,46^FB576,1,0,L^FDVoltage test, 5 minutes^FS\n^FO669,876^A0N,46,46^FB206,1,0,C^FDkV^FS\n^FO909,876^A0N,46,46^FB231,1,0,R^FD2.5^FS\n^FO40,980^GB1120,150,150^FS\n^FO52,1009^A0N,110,110^FB1096,1,0,C^FR^FDRELEASED^FS\n^FO40,1160^A0N,40,40^FB1120,5,8,L^FDAll values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.^FS\n^FO40,1420^GB1120,6,6^FS\n^FO40,1445^A0N,38,38^FB640,1,0,L^FDDate of the test^FS\n^FO40,1490^A0N,60,60^FB640,1,0,L^FD3 May 2027^FS\n^FO40,1585^A0N,38,38^FB640,1,0,L^FDInspector^FS\n^FO40,1630^A0N,60,60^FB640,1,0,L^FDWilma Ostrander^FS\n^FO790,1445^BQN,2,9^FDMA,https://tests.example.com/KD-40811^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDTest report^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,150,150^FB1120,1,0,L^FDKD-40812^FS\n^FO40,300^A0N,64,64^FB1120,1,0,L^FDKM-Flex 5 × 6 mm²^FS\n^FO40,400^GB1119,544,4^FS\n^FO40,490^GB1115,4,4^FS\n^FO40,580^GB1115,4,4^FS\n^FO40,670^GB1115,4,4^FS\n^FO40,760^GB1115,4,4^FS\n^FO40,850^GB1115,4,4^FS\n^FO650,400^GB4,540,4^FS\n^FO890,400^GB4,540,4^FS\n^FO59,426^A0N,46,46^FB576,1,0,L^FDMeasurement^FS\n^FO669,426^A0N,46,46^FB206,1,0,C^FDUnit^FS\n^FO909,426^A0N,46,46^FB231,1,0,R^FDMeasured^FS\n^FO59,516^A0N,46,46^FB576,1,0,L^FDConductor resistance^FS\n^FO669,516^A0N,46,46^FB206,1,0,C^FDohm/km^FS\n^FO909,516^A0N,46,46^FB231,1,0,R^FD3.21^FS\n^FO59,606^A0N,46,46^FB576,1,0,L^FDInsulation resistance^FS\n^FO669,606^A0N,46,46^FB206,1,0,C^FDMohm km^FS\n^FO909,606^A0N,46,46^FB231,1,0,R^FD604^FS\n^FO59,696^A0N,46,46^FB576,1,0,L^FDWall of the sheath^FS\n^FO669,696^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,696^A0N,46,46^FB231,1,0,R^FD2.1^FS\n^FO59,786^A0N,46,46^FB576,1,0,L^FDWall of the insulation^FS\n^FO669,786^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,786^A0N,46,46^FB231,1,0,R^FD0.9^FS\n^FO59,876^A0N,46,46^FB576,1,0,L^FDVoltage test, 5 minutes^FS\n^FO669,876^A0N,46,46^FB206,1,0,C^FDkV^FS\n^FO909,876^A0N,46,46^FB231,1,0,R^FD2.5^FS\n^FO40,980^GB1120,150,150^FS\n^FO52,1009^A0N,110,110^FB1096,1,0,C^FR^FDRELEASED^FS\n^FO40,1160^A0N,40,40^FB1120,5,8,L^FDAll values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.^FS\n^FO40,1420^GB1120,6,6^FS\n^FO40,1445^A0N,38,38^FB640,1,0,L^FDDate of the test^FS\n^FO40,1490^A0N,60,60^FB640,1,0,L^FD3 May 2027^FS\n^FO40,1585^A0N,38,38^FB640,1,0,L^FDInspector^FS\n^FO40,1630^A0N,60,60^FB640,1,0,L^FDWilma Ostrander^FS\n^FO790,1445^BQN,2,9^FDMA,https://tests.example.com/KD-40812^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDTest report^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,150,150^FB1120,1,0,L^FDKD-40816^FS\n^FO40,300^A0N,64,64^FB1120,1,0,L^FDKM-Flex 3 × 2.5 mm²^FS\n^FO40,400^GB1119,544,4^FS\n^FO40,490^GB1115,4,4^FS\n^FO40,580^GB1115,4,4^FS\n^FO40,670^GB1115,4,4^FS\n^FO40,760^GB1115,4,4^FS\n^FO40,850^GB1115,4,4^FS\n^FO650,400^GB4,540,4^FS\n^FO890,400^GB4,540,4^FS\n^FO59,426^A0N,46,46^FB576,1,0,L^FDMeasurement^FS\n^FO669,426^A0N,46,46^FB206,1,0,C^FDUnit^FS\n^FO909,426^A0N,46,46^FB231,1,0,R^FDMeasured^FS\n^FO59,516^A0N,46,46^FB576,1,0,L^FDConductor resistance^FS\n^FO669,516^A0N,46,46^FB206,1,0,C^FDohm/km^FS\n^FO909,516^A0N,46,46^FB231,1,0,R^FD7.82^FS\n^FO59,606^A0N,46,46^FB576,1,0,L^FDInsulation resistance^FS\n^FO669,606^A0N,46,46^FB206,1,0,C^FDMohm km^FS\n^FO909,606^A0N,46,46^FB231,1,0,R^FD731^FS\n^FO59,696^A0N,46,46^FB576,1,0,L^FDWall of the sheath^FS\n^FO669,696^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,696^A0N,46,46^FB231,1,0,R^FD2.0^FS\n^FO59,786^A0N,46,46^FB576,1,0,L^FDWall of the insulation^FS\n^FO669,786^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,786^A0N,46,46^FB231,1,0,R^FD0.8^FS\n^FO59,876^A0N,46,46^FB576,1,0,L^FDVoltage test, 5 minutes^FS\n^FO669,876^A0N,46,46^FB206,1,0,C^FDkV^FS\n^FO909,876^A0N,46,46^FB231,1,0,R^FD2.5^FS\n^FO40,980^GB1120,150,150^FS\n^FO52,1009^A0N,110,110^FB1096,1,0,C^FR^FDRELEASED^FS\n^FO40,1160^A0N,40,40^FB1120,5,8,L^FDAll values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.^FS\n^FO40,1420^GB1120,6,6^FS\n^FO40,1445^A0N,38,38^FB640,1,0,L^FDDate of the test^FS\n^FO40,1490^A0N,60,60^FB640,1,0,L^FD4 May 2027^FS\n^FO40,1585^A0N,38,38^FB640,1,0,L^FDInspector^FS\n^FO40,1630^A0N,60,60^FB640,1,0,L^FDYusuf Hallam^FS\n^FO790,1445^BQN,2,9^FDMA,https://tests.example.com/KD-40816^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDTest report^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,150,150^FB1120,1,0,L^FDKD-40820^FS\n^FO40,300^A0N,64,64^FB1120,1,0,L^FDKM-Ground 4 × 16 mm²^FS\n^FO40,400^GB1119,544,4^FS\n^FO40,490^GB1115,4,4^FS\n^FO40,580^GB1115,4,4^FS\n^FO40,670^GB1115,4,4^FS\n^FO40,760^GB1115,4,4^FS\n^FO40,850^GB1115,4,4^FS\n^FO650,400^GB4,540,4^FS\n^FO890,400^GB4,540,4^FS\n^FO59,426^A0N,46,46^FB576,1,0,L^FDMeasurement^FS\n^FO669,426^A0N,46,46^FB206,1,0,C^FDUnit^FS\n^FO909,426^A0N,46,46^FB231,1,0,R^FDMeasured^FS\n^FO59,516^A0N,46,46^FB576,1,0,L^FDConductor resistance^FS\n^FO669,516^A0N,46,46^FB206,1,0,C^FDohm/km^FS\n^FO909,516^A0N,46,46^FB231,1,0,R^FD1.13^FS\n^FO59,606^A0N,46,46^FB576,1,0,L^FDInsulation resistance^FS\n^FO669,606^A0N,46,46^FB206,1,0,C^FDMohm km^FS\n^FO909,606^A0N,46,46^FB231,1,0,R^FD940^FS\n^FO59,696^A0N,46,46^FB576,1,0,L^FDWall of the sheath^FS\n^FO669,696^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,696^A0N,46,46^FB231,1,0,R^FD3.6^FS\n^FO59,786^A0N,46,46^FB576,1,0,L^FDWall of the insulation^FS\n^FO669,786^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,786^A0N,46,46^FB231,1,0,R^FD1.0^FS\n^FO59,876^A0N,46,46^FB576,1,0,L^FDVoltage test, 5 minutes^FS\n^FO669,876^A0N,46,46^FB206,1,0,C^FDkV^FS\n^FO909,876^A0N,46,46^FB231,1,0,R^FD2.5^FS\n^FO40,980^GB1120,150,150^FS\n^FO52,1009^A0N,110,110^FB1096,1,0,C^FR^FDRELEASED^FS\n^FO40,1160^A0N,40,40^FB1120,5,8,L^FDAll values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.^FS\n^FO40,1420^GB1120,6,6^FS\n^FO40,1445^A0N,38,38^FB640,1,0,L^FDDate of the test^FS\n^FO40,1490^A0N,60,60^FB640,1,0,L^FD4 May 2027^FS\n^FO40,1585^A0N,38,38^FB640,1,0,L^FDInspector^FS\n^FO40,1630^A0N,60,60^FB640,1,0,L^FDYusuf Hallam^FS\n^FO790,1445^BQN,2,9^FDMA,https://tests.example.com/KD-40820^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,60,60^FB640,1,0,L^FDKestrel Moor Cables^FS\n^FO700,50^A0N,40,40^FB460,1,0,R^FDTest report^FS\n^FO40,110^GB1120,6,6^FS\n^FO40,135^A0N,150,150^FB1120,1,0,L^FDKD-40830^FS\n^FO40,300^A0N,64,64^FB1120,1,0,L^FDKM-Signal 12 × 1 mm²^FS\n^FO40,400^GB1119,544,4^FS\n^FO40,490^GB1115,4,4^FS\n^FO40,580^GB1115,4,4^FS\n^FO40,670^GB1115,4,4^FS\n^FO40,760^GB1115,4,4^FS\n^FO40,850^GB1115,4,4^FS\n^FO650,400^GB4,540,4^FS\n^FO890,400^GB4,540,4^FS\n^FO59,426^A0N,46,46^FB576,1,0,L^FDMeasurement^FS\n^FO669,426^A0N,46,46^FB206,1,0,C^FDUnit^FS\n^FO909,426^A0N,46,46^FB231,1,0,R^FDMeasured^FS\n^FO59,516^A0N,46,46^FB576,1,0,L^FDConductor resistance^FS\n^FO669,516^A0N,46,46^FB206,1,0,C^FDohm/km^FS\n^FO909,516^A0N,46,46^FB231,1,0,R^FD19.1^FS\n^FO59,606^A0N,46,46^FB576,1,0,L^FDInsulation resistance^FS\n^FO669,606^A0N,46,46^FB206,1,0,C^FDMohm km^FS\n^FO909,606^A0N,46,46^FB231,1,0,R^FD552^FS\n^FO59,696^A0N,46,46^FB576,1,0,L^FDWall of the sheath^FS\n^FO669,696^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,696^A0N,46,46^FB231,1,0,R^FD1.6^FS\n^FO59,786^A0N,46,46^FB576,1,0,L^FDWall of the insulation^FS\n^FO669,786^A0N,46,46^FB206,1,0,C^FDmm^FS\n^FO909,786^A0N,46,46^FB231,1,0,R^FD0.7^FS\n^FO59,876^A0N,46,46^FB576,1,0,L^FDVoltage test, 5 minutes^FS\n^FO669,876^A0N,46,46^FB206,1,0,C^FDkV^FS\n^FO909,876^A0N,46,46^FB231,1,0,R^FD2.5^FS\n^FO40,980^GB1120,150,150^FS\n^FO52,1009^A0N,110,110^FB1096,1,0,C^FR^FDRELEASED^FS\n^FO40,1160^A0N,40,40^FB1120,5,8,L^FDAll values were measured at 20 °C on a piece from the outer end of the drum. The piece is kept for five years. This report is valid only together with the seal on the drum; if the seal is broken, ask for a new test.^FS\n^FO40,1420^GB1120,6,6^FS\n^FO40,1445^A0N,38,38^FB640,1,0,L^FDDate of the test^FS\n^FO40,1490^A0N,60,60^FB640,1,0,L^FD6 May 2027^FS\n^FO40,1585^A0N,38,38^FB640,1,0,L^FDInspector^FS\n^FO40,1630^A0N,60,60^FB640,1,0,L^FDWilma Ostrander^FS\n^FO790,1445^BQN,2,9^FDMA,https://tests.example.com/KD-40830^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,38,38^FB300,1,0,L^FDFrom^FS\n^FO40,82^A0N,44,44^FB500,1,0,L^FDKestrel Moor Cables^FS\n^FO40,132^A0N,44,44^FB520,1,0,L^FDRopewalk 3, Harrow Fell^FS\n^FO600,30^GB4,160,4^FS\n^FO630,36^A0N,38,38^FB500,1,0,L^FDCarrier^FS\n^FO630,82^A0N,44,44^FB530,1,0,L^FDCollected by the customer^FS\n^FO40,200^GB1120,6,6^FS\n^FO40,220^A0N,38,38^FB300,1,0,L^FDTo^FS\n^FO40,270^A0N,76,76^FB1120,1,0,L^FDBramblecott Electrical Supply^FS\n^FO40,360^A0N,60,60^FB1120,1,0,L^FDUnit 12, Tannery Road^FS\n^FO40,435^A0N,60,60^FB1120,1,0,L^FDStowe Abbas SA4 0ZX^FS\n^FO40,515^GB1120,6,6^FS\n^FO413,515^GB4,160,4^FS\n^FO787,515^GB4,160,4^FS\n^FO40,535^A0N,38,38^FB345,1,0,L^FDOrder^FS\n^FO40,585^A0N,58,58^FB350,1,0,L^FD77120^FS\n^FO433,535^A0N,38,38^FB345,1,0,L^FDDelivery day^FS\n^FO433,585^A0N,58,58^FB350,1,0,L^FD11 May 2027^FS\n^FO807,535^A0N,38,38^FB345,1,0,L^FDPallet^FS\n^FO807,585^A0N,58,58^FB350,1,0,L^FD1 of 2^FS\n^FO40,675^GB1120,6,6^FS\n^FO40,705^GB1119,292,4^FS\n^FO40,777^GB1115,4,4^FS\n^FO40,849^GB1115,4,4^FS\n^FO40,921^GB1115,4,4^FS\n^FO280,705^GB4,288,4^FS\n^FO760,705^GB4,288,4^FS\n^FO960,705^GB4,288,4^FS\n^FO57,725^A0N,40,40^FB210,1,0,L^FDDrum^FS\n^FO297,725^A0N,40,40^FB450,1,0,L^FDCable^FS\n^FO777,725^A0N,40,40^FB170,1,0,R^FDLength^FS\n^FO977,725^A0N,40,40^FB165,1,0,R^FDWeight^FS\n^FO57,797^A0N,40,40^FB210,1,0,L^FDKD-40811^FS\n^FO297,797^A0N,40,40^FB450,1,0,L^FDKM-Flex 5 × 6 mm²^FS\n^FO777,797^A0N,40,40^FB170,1,0,R^FD500 m^FS\n^FO977,797^A0N,40,40^FB165,1,0,R^FD286 kg^FS\n^FO57,869^A0N,40,40^FB210,1,0,L^FDKD-40812^FS\n^FO297,869^A0N,40,40^FB450,1,0,L^FDKM-Flex 5 × 6 mm²^FS\n^FO777,869^A0N,40,40^FB170,1,0,R^FD500 m^FS\n^FO977,869^A0N,40,40^FB165,1,0,R^FD286 kg^FS\n^FO57,941^A0N,40,40^FB210,1,0,L^FDKD-40816^FS\n^FO297,941^A0N,40,40^FB450,1,0,L^FDKM-Flex 3 × 2.5 mm²^FS\n^FO777,941^A0N,40,40^FB170,1,0,R^FD1,000 m^FS\n^FO977,941^A0N,40,40^FB165,1,0,R^FD232 kg^FS\n^FO600,1010^A0N,44,44^FB300,1,0,R^FDTotal weight^FS\n^FO920,1000^A0N,60,60^FB240,1,0,R^FD804 kg^FS\n^FO150,1100^BY4^B7N,12,3,5^FD77120;1 of 2;KD-40811;KD-40812;KD-40816^FS\n^FO40,1330^GB1120,6,6^FS\n^FO250,1370^BY5^BCN,300,Y,N,N,D^FD(00)395012340000771206^FS\n^XZ\n^XA^CI28^PW1200^LL1800^LH0,0\n^FO40,36^A0N,38,38^FB300,1,0,L^FDFrom^FS\n^FO40,82^A0N,44,44^FB500,1,0,L^FDKestrel Moor Cables^FS\n^FO40,132^A0N,44,44^FB520,1,0,L^FDRopewalk 3, Harrow Fell^FS\n^FO600,30^GB4,160,4^FS\n^FO630,36^A0N,38,38^FB500,1,0,L^FDCarrier^FS\n^FO630,82^A0N,44,44^FB530,1,0,L^FDCollected by the customer^FS\n^FO40,200^GB1120,6,6^FS\n^FO40,220^A0N,38,38^FB300,1,0,L^FDTo^FS\n^FO40,270^A0N,76,76^FB1120,1,0,L^FDBramblecott Electrical Supply^FS\n^FO40,360^A0N,60,60^FB1120,1,0,L^FDUnit 12, Tannery Road^FS\n^FO40,435^A0N,60,60^FB1120,1,0,L^FDStowe Abbas SA4 0ZX^FS\n^FO40,515^GB1120,6,6^FS\n^FO413,515^GB4,160,4^FS\n^FO787,515^GB4,160,4^FS\n^FO40,535^A0N,38,38^FB345,1,0,L^FDOrder^FS\n^FO40,585^A0N,58,58^FB350,1,0,L^FD77120^FS\n^FO433,535^A0N,38,38^FB345,1,0,L^FDDelivery day^FS\n^FO433,585^A0N,58,58^FB350,1,0,L^FD11 May 2027^FS\n^FO807,535^A0N,38,38^FB345,1,0,L^FDPallet^FS\n^FO807,585^A0N,58,58^FB350,1,0,L^FD2 of 2^FS\n^FO40,675^GB1120,6,6^FS\n^FO40,705^GB1119,220,4^FS\n^FO40,777^GB1115,4,4^FS\n^FO40,849^GB1115,4,4^FS\n^FO280,705^GB4,216,4^FS\n^FO760,705^GB4,216,4^FS\n^FO960,705^GB4,216,4^FS\n^FO57,725^A0N,40,40^FB210,1,0,L^FDDrum^FS\n^FO297,725^A0N,40,40^FB450,1,0,L^FDCable^FS\n^FO777,725^A0N,40,40^FB170,1,0,R^FDLength^FS\n^FO977,725^A0N,40,40^FB165,1,0,R^FDWeight^FS\n^FO57,797^A0N,40,40^FB210,1,0,L^FDKD-40820^FS\n^FO297,797^A0N,40,40^FB450,1,0,L^FDKM-Ground 4 × 16 mm²^FS\n^FO777,797^A0N,40,40^FB170,1,0,R^FD500 m^FS\n^FO977,797^A0N,40,40^FB165,1,0,R^FD578 kg^FS\n^FO57,869^A0N,40,40^FB210,1,0,L^FDKD-40830^FS\n^FO297,869^A0N,40,40^FB450,1,0,L^FDKM-Signal 12 × 1 mm²^FS\n^FO777,869^A0N,40,40^FB170,1,0,R^FD1,000 m^FS\n^FO977,869^A0N,40,40^FB165,1,0,R^FD305 kg^FS\n^FO600,1010^A0N,44,44^FB300,1,0,R^FDTotal weight^FS\n^FO920,1000^A0N,60,60^FB240,1,0,R^FD883 kg^FS\n^FO150,1100^BY4^B7N,12,3,5^FD77120;2 of 2;KD-40820;KD-40830^FS\n^FO40,1330^GB1120,6,6^FS\n^FO250,1370^BY5^BCN,300,Y,N,N,D^FD(00)395012340000771374^FS\n^XZ"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 Does an agent correct or write a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**The target is missed.** It is half of the tokens and half of the price of the baseline, for jobs of several labels. In the last trial, the eighth, the agent with the server needed 2.1 times the tokens and 8% less at the prices of the API. It was 22% faster, and solved 18 of 18 runs, against 12 without the server. The server was changed after that, and this is not measured yet.
+**The target is met for the price, and missed for the tokens.** It is half of the tokens and half of the price of the baseline, for jobs of several labels. In the last trial, the ninth, the agent with the server needed 55% less at the prices of the API, but 19% more tokens. It was 58% faster, and both sides solved 15 of 18 runs. No single job met both halves. The server was changed after that, and this is not measured yet.
 
 In the seventh trial, with one label for each run, the agent with the server needed 10% fewer tokens and 36% less at the prices of the API. When the agent only corrects labels, the last trial of that, the fifth, needed more tokens with the server.
 
@@ -13,6 +13,29 @@ The comparison uses up a part of a Claude subscription, so a person starts it.
 ## Trials
 
 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+
+**Ninth trial**, with the six jobs of [`trial-9-tasks.json`](trial-9-tasks.json), three of 4 or 5 labels and three of 11 to 13, and three runs for each job and side, with the server of commit b742930 and at most 900 seconds per run. An agent that was told nothing about the server wrote the jobs, and nobody who worked on the server saw them before the trial. Emulator 6.18.0:
+
+| Job | Labels | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Price, baseline / mcp | Target |
+|---|---|---|---|---|---|---|
+| `guitar-strings` | 5 | 3 / 3 | 51.9 / 13.6 | 23,894 / 14,452 | $0.196 / $0.041 | missed, tokens |
+| `pool-service` | 5 | 1 / 2 | 82.3 / 25.6 | 30,938 / 40,330 | $0.284 / $0.120 | missed |
+| `exam-office` | 4 | 3 / 3 | 63.3 / 46.7 | 26,046 / 44,393 | $0.209 / $0.191 | missed |
+| `fishing-lures` | 12 | 3 / 3 | 66.9 / 17.3 | 28,971 / 15,542 | $0.256 / $0.045 | missed, tokens |
+| `solar-park` | 11 | 2 / 3 | 158.5 / 92.4 | 55,197 / 112,371 | $0.575 / $0.371 | missed |
+| `cheese-dairy` | 13 | 3 / 1 | 114.6 / 32.2 | 45,592 / 23,771 | $0.445 / $0.116 | missed, solved less often |
+| Total | 50 | 15 / 15 | 537.5 / 227.8 | 210,638 / 250,859 | $1.965 / $0.883 | 0 of 6 |
+
+Seconds, tokens and price are medians, and the total is their sum. For the target, an unsolved run with the server counts as the most expensive one. So `pool-service` misses the price too, with $0.283.
+
+- **The number of calls decides about the tokens.** In the three jobs with one call, the server side needed 52 to 60% of the tokens of the baseline. In the others, it needed 130 to 204%, with up to seven calls.
+- **All 8 runs with more than one call ended with `Read` and edits of the ZPL.** The layout had nothing for a line to write on. So the agent wrote `Name ____`, which was printed with its underscores, or put free space and a line into columns. Then it corrected these places by hand, and changed small things at the same time, mostly sizes.
+- **In 3 runs, free space took so much room that a label was refused**, and the agent sent the layout again.
+- **Three runs with the server were not solved.** In one, `# ! POOL CLOSED` was printed with its `!`, in place of a black bar. In two, "From" and the address beside it are one text in place of two.
+- **Three runs of the baseline were not solved**, all because of a QR code that was cut off or had texts over it.
+- **All 300 prints were also judged by eye.** The baseline had 4 labels with a serious fault, and the server 1. But the server had small ones on 117 of 150 labels, and the baseline on 13: small barcodes, uneven gaps, and texts that were not in the middle of a bar. The judge did not know the side, but could often guess it from the style.
+
+After this trial, the layout got lines to write on, small texts and a table for each design. Free space gives way if there is no room, and the gaps and barcodes were corrected. The layouts of the first calls of the trial, sent again, now give right labels in one call. That is no proof, because the layout was changed for these jobs.
 
 **Eighth trial**, with the six jobs of [`trial-8-tasks.json`](trial-8-tasks.json), each for four to six labels in one file, and three runs for each job and side, with the server of commit 6321465. An agent that was told nothing about the server wrote the jobs, and nobody who worked on the server saw them before the trial. The target was half of the tokens and price:
 
@@ -222,7 +245,7 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 
 ## Tasks
 
-`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` and `trial-7-tasks.json` have the descriptions of the sixth and seventh, and `trial-8-tasks.json` the jobs of the eighth. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
+`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` and `trial-7-tasks.json` have the descriptions of the sixth and seventh, and `trial-8-tasks.json` and `trial-9-tasks.json` the jobs of the eighth and ninth. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
 
 | Task | What is wrong |
 |---|---|

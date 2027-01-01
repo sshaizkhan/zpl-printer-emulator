@@ -141,6 +141,53 @@ test('a table gives a label for each row, with values that are only texts', asyn
   assert.deepEqual(labels[1].barcodes, ['ean13 5901234123457']);
 });
 
+test('each design can have a table of its own', async () => {
+  const readRows = (csv) => {
+    const [names, ...rows] = csv.split('\n').map((line) => line.split(','));
+    return rows.map((row) => Object.fromEntries(names.map((name, i) => [name, row[i]])));
+  };
+  const layout = '# {name}\n@data\nname\nTea\nMilk\n===\nAlone\n===\n{lot}\n@data\nlot\nA-1';
+  const { labels } = await print(layout, { readRows });
+  assert.deepEqual(
+    labels.map(({ texts }) => texts),
+    [['Tea'], ['Milk'], ['Alone'], ['A-1']]
+  );
+  const wrong = layout.replace('{lot}', '{price}');
+  await assert.rejects(compose(wrong, PAPER, { readRows }), /There is no column for {price}/);
+  await assert.rejects(compose('A\n@data\nlot\nA-1', PAPER, { readRows }), /no {column}/);
+});
+
+test('a text can have a line to write on, in place of its underscores', async () => {
+  const { zpl, labels, findings } = await print('# Check\nDate ____ Signed by ______\n| Name ___ | a_b |\n____');
+  assert.deepEqual(findings, []);
+  assert.deepEqual(labels[0].texts, ['Check', 'Date', 'Signed by', 'Name', 'a_b']);
+  const line = (text) => {
+    const fields = zpl.split('\n');
+    return /\^FO(\d+),(\d+)\^GB(\d+),/.exec(fields[fields.findIndex((each) => each.includes(`^FD${text}^`)) + 1]);
+  };
+  for (const text of ['Date', 'Signed by', 'Name']) {
+    const [, x, y, width] = line(text).map(Number);
+    const place = placeOf(zpl, text);
+    assert.ok(x > place.x + 20 && width > 100, text);
+    assert.ok(y > place.y + place.height * 0.6 && y < place.y + place.height * 1.2, text);
+  }
+});
+
+test('marks can be in any order, and the space after them can be missing', async () => {
+  const { zpl, labels } = await print('# ! CLOSED\n## ^Pool\nA | >[code128 B-1]\n~ Small note\nNormal');
+  assert.deepEqual(labels[0].texts.slice(0, 2), ['CLOSED', 'Pool']);
+  assert.deepEqual(labels[0].barcodes, ['code128 B-1']);
+  assert.match(zpl, /\^FR\S*\^FDCLOSED/);
+  assert.match(zpl, /,C,0\^FDPool/);
+  assert.ok(placeOf(zpl, 'Small note').height < placeOf(zpl, 'Normal').height);
+});
+
+test('free space becomes smaller before a label is refused', async () => {
+  const steps = Array.from({ length: 7 }, (_, i) => `${i + 1}. Turn the valve and wait for a minute.`).join('\n_\n');
+  const { findings } = await print(`! # STEPS\n${steps}\n[code128 A-1]`, { least: 24 });
+  assert.deepEqual(findings, []);
+});
+
 test('labels of a table have the same sizes', async () => {
   const rows = [{ name: 'Tea' }, { name: 'A lot of green tea from a very far place' }, { name: 'Milk' }];
   const { zpl } = await print('{name}\nFixed text', { rows });
