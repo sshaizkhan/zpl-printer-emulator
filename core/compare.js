@@ -17,32 +17,41 @@ const isPng = (buffer) =>
  * Compare two PNG files. tolerance is the percentage of pixels that may differ, from 0 to 100, which the caller checks.
  * diff is a PNG with the differences in red, or null when nothing differs or the sizes do. Images of different sizes
  * never match, and are not decoded. Throws for an expected file that is damaged or no PNG.
+ * withDiff: false leaves diff out, which takes time and memory.
  */
-function comparePng(actual, expected, tolerance = 0) {
+function comparePng(actual, expected, tolerance = 0, { withDiff = true } = {}) {
   if (!isPng(expected)) throw new Error('The reference is not a PNG file');
   const sizes = { size: size(actual), expectedSize: size(expected) };
   if (sizes.size !== sizes.expectedSize) {
     return { match: false, ...sizes, differentPixels: null, differentPercent: null, diff: null };
   }
 
-  const [a, b] = [PNG.sync.read(actual), PNG.sync.read(expected)];
-  const diff = new PNG({ width: a.width, height: a.height });
+  const { match, ...compared } = comparePixels(readPixels(actual), readPixels(expected), tolerance, { withDiff });
+  return { match, ...sizes, ...compared };
+}
+
+/** A PNG as comparePixels() needs it: { width, height, data }, with four bytes for each pixel. */
+const readPixels = (png) => PNG.sync.read(png);
+
+/** The same for two images of the same size that are decoded already. */
+function comparePixels(a, b, tolerance, { withDiff }) {
+  const diff = withDiff ? new PNG({ width: a.width, height: a.height }) : null;
   let differentPixels = 0;
   for (let i = 0; i < a.data.length; i += 4) {
     const value = brightness(a, i);
     const differs = Math.abs(value - brightness(b, i)) > NOTICEABLE;
     if (differs) differentPixels++;
+    if (!diff) continue;
     const faded = 255 - (255 - value) / 4;
     diff.data.set(differs ? [255, 0, 0, 255] : [faded, faded, faded, 255], i);
   }
   const differentPercent = (differentPixels * 100) / (a.width * a.height);
   return {
     match: differentPercent <= tolerance,
-    ...sizes,
     differentPixels,
     differentPercent,
-    diff: differentPixels ? PNG.sync.write(diff) : null,
+    diff: diff && differentPixels ? PNG.sync.write(diff) : null,
   };
 }
 
-module.exports = { comparePng };
+module.exports = { comparePixels, comparePng, readPixels };

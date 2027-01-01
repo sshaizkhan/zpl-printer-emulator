@@ -54,7 +54,9 @@ Each job has a number, from 1, and so has each label that comes out. The number 
 
 `copies`, `printed`, `waiting`, `failed` and `cancelled` count labels with all their copies. `refused` counts labels that are not in `copies`. `waitedFor` has everything that has held the job.
 
-`send_zpl` returns the `reply` itself, at most 4000 characters. `list_print_jobs` only tells what became of it:
+`send_zpl` returns the `reply` itself, at most 4000 characters. With a small `ZPL_MCP_MAX_RESPONSE_BYTES`, it has less of the reply, and then fewer `problems`, but always the number of the job: `replyCut` tells that the reply was longer. If there is not even room for that, it is a `limit_exceeded` and nothing was sent to the printer.
+
+`list_print_jobs` only tells what became of it:
 
 | `reply` | Meaning |
 |---|---|
@@ -85,7 +87,7 @@ It always waits for the whole `waitMs`, and counts then. So a duplicate that com
 | `unsupported_barcode` | The reader does not know this kind of barcode | `unknown` |
 | `expired` | Some labels after the cursor are not kept any more | `unknown` |
 
-Without a reason, it is `passed`. One reason for `failed` is enough, but `too_few` does not count with `expired`. `submitted` is the number of jobs that asked for a label. If it is 2 and `emitted` is 2, the application has sent it twice. If it is 1, the label asked for two copies. Labels that waited already when the cursor was taken count, because they come out after it.
+Without a reason, it is `passed`. One reason for `failed` is enough, but `too_few` does not count with `expired`. `submitted` is the number of jobs that asked for a label. If it is 2 and `emitted` is 2, the application has sent it twice. If it is 1, the label asked for two copies. A printer keeps its last 500 jobs, and a label that is kept still counts for its job after that. `submittedCut` tells that there can be more, because older jobs without such a label are gone. Labels that waited already when the cursor was taken count, because they come out after it.
 
 ## Recordings
 

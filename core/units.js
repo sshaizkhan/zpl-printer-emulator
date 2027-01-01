@@ -30,4 +30,7 @@ function labelSize({ width, height, unit }) {
  */
 const inchesToDots = (inches, density) => Math.floor(inches * dpi(density) + 1e-6);
 
-module.exports = { DOTS, MAX_INCHES, UNITS_PER_INCH, dpi, followUnit, inchesToDots, labelSize };
+/** The inches of a label with exactly so many dots, as labelSize() rounds them, so that none gets lost. */
+const dotsToInches = (dots, density) => Math.ceil((dots * 1000) / dpi(density)) / 1000;
+
+module.exports = { DOTS, MAX_INCHES, UNITS_PER_INCH, dotsToInches, dpi, followUnit, inchesToDots, labelSize };

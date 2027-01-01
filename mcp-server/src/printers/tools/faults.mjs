@@ -88,6 +88,7 @@ export const assertPrintJob = {
     verdict: z.enum(['passed', 'failed', 'unknown']),
     reasons: z.array(z.enum(REASONS)),
     submitted: z.int().describe('Jobs that asked for a label'),
+    submittedCut: z.boolean().describe('Whether there can be more, which are not kept'),
     emitted: z.int().describe('Labels that came out'),
     waiting: z.int(),
     heldBy,
@@ -109,8 +110,10 @@ export const assertPrintJob = {
     await log.waitFor(() => null, { clock, ms, signal });
     // All of this is from the same moment. What is printed while the barcodes are read does not count
     const emitted = log.labelsAfter(cursor, number);
+    const { count: submitted, isCut: submittedCut } = log.submissionsAfter(cursor, number);
     const facts = {
-      submitted: log.submissionsAfter(cursor, number),
+      submitted,
+      submittedCut,
       emitted: emitted.length,
       waiting: log.countWaiting(number),
       heldBy: session.status.heldBy,
@@ -132,7 +135,7 @@ export const assertPrintJob = {
     const reasons = findReasons({ ...facts, count, results, isExpired });
     const result = { verdict: judgeAll(reasons), reasons, ...facts, labels };
     const lines = [
-      `${result.verdict}${reasons.length ? ` (${reasons.join(', ')})` : ''}: ${facts.emitted} of ${count} labels came out within ${ms} ms, from ${facts.submitted} jobs. ${facts.waiting} waiting${facts.heldBy.length ? `, held by ${facts.heldBy.join(', ')}` : ''}.`,
+      `${result.verdict}${reasons.length ? ` (${reasons.join(', ')})` : ''}: ${facts.emitted} of ${count} labels came out within ${ms} ms, from ${submittedCut ? 'at least ' : ''}${submitted} jobs. ${facts.waiting} waiting${facts.heldBy.length ? `, held by ${facts.heldBy.join(', ')}` : ''}.`,
       ...labels.map((label) => {
         const read = label.expected.length ? label.expected : label.barcodes;
         const codesRead = read.map((each) => `${each.result ?? 'read'} ${describeBarcode(each)}`);

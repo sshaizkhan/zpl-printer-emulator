@@ -1,4 +1,4 @@
-import { HEART_GRAPHIC, label } from './label.js';
+import { HEART_GRAPHIC, label } from './label.mjs';
 
 const FILE = { name: 'd:f.x', text: 'Drive, name and type. `R:` is the RAM. The type is always ZPL.' };
 

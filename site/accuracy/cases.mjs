@@ -1,7 +1,7 @@
 // What the accuracy page compares: every label that the examples of the web app print, and more of each barcode
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { GROUPS } from '../../web/client/src/examples/index.js';
+import { GROUPS } from '../../core/examples/index.mjs';
 import { variantsOf } from './variants.mjs';
 
 const { VirtualPrinter, defaults } = createRequire(import.meta.url)('../../core');

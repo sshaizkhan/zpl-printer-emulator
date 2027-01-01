@@ -66,6 +66,20 @@ clientTest('every command and profile can be read, and says the same as the tool
   assert.equal(profiles.length, core.profiles.length);
 });
 
+clientTest('the samples are the labels of the fixtures, and nothing else of these is there', async (client) => {
+  const { cases } = JSON.parse(readFileSync(new URL('../../fixtures/tools.json', import.meta.url), 'utf8'));
+  const { resources } = await client.listResources();
+  const samples = resources.filter(({ uri }) => uri.startsWith('zpl://examples/'));
+  assert.deepEqual(
+    samples.map(({ name }) => name),
+    ['shipping-broken', 'shipping-fixed', 'stored-format', 'several-labels']
+  );
+  for (const { uri, name } of samples) {
+    const { contents } = await client.readResource({ uri });
+    assert.equal(contents[0].text, cases.find(({ id }) => id === name).zpl, name);
+  }
+});
+
 clientTest('only what is in the catalog can be read', async (client) => {
   for (const uri of [
     'zpl://commands/',
@@ -135,3 +149,36 @@ clientTest(
   },
   { env: { ZPL_MCP_MAX_INPUT_BYTES: '1000' } }
 );
+
+const { tasks } = JSON.parse(readFileSync(new URL('../../benchmark/trial-5-tasks.json', import.meta.url), 'utf8'));
+const CARTON = tasks.find(({ id }) => id === 'paint-roller-outer-carton');
+const TARGET = '19521234007187';
+
+clientTest(
+  'without a tool that reads barcodes, the prompt does not say that the data is proven',
+  async (client) => {
+    const { messages } = await client.getPrompt({
+      name: 'correct_label',
+      arguments: { zpl: CARTON.label, barcode: TARGET },
+    });
+    const [steps] = messages.map(({ content }) => content.text);
+    assert.match(steps, /"19521234007187"/);
+    assert.match(steps, /cannot read the barcode data.*not verified/);
+    assert.match(steps, /ZPL_MCP_ALL_TOOLS=true/);
+    const { result } = await ask(client, 'fix_label', { zpl: CARTON.label, paper: '4x6in 203dpi' });
+    assert.equal(result.verdict, 'clean'); // although the barcode has two more digits
+  },
+  { env: { ZPL_MCP_ALL_TOOLS: '' } }
+);
+
+clientTest('with all tools, the prompt asks for overlaps, and its scan finds wrong data', async (client) => {
+  const { messages } = await client.getPrompt({
+    name: 'correct_label',
+    arguments: { zpl: CARTON.label, barcode: TARGET },
+  });
+  assert.match(messages[0].content.text, /validate_label with overlaps: true/);
+  const scan = async (zpl) => (await ask(client, 'scan_barcodes', { zpl, expected: [{ data: TARGET }] })).result;
+  const wrong = await scan(CARTON.label);
+  assert.deepEqual([wrong.verdict, wrong.barcodes.map(({ data }) => data)], ['failed', ['0195212340071870']]);
+  assert.equal((await scan(CARTON.solution)).verdict, 'matched');
+});

@@ -246,7 +246,7 @@ What a tool accepts and returns is in [its contract](docs/mcp-contracts.md), and
 
 ## Examples
 
-The examples of the web app are in `web/client/src/examples`. This writes `docs/examples.md` and `docs/examples/` from them:
+The examples of the commands are in `core/examples`, for the web app, the MCP server and the VS Code extension. This writes `docs/examples.md` and `docs/examples/` from them:
 
 ```bash
 node scripts/examples.mjs

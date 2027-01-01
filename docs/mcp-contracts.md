@@ -60,7 +60,7 @@ Unknown parameters are refused. [The limits](../mcp-server/README.md#limits) bou
 | `copy` | whole number | `1` | Which of its copies, counted from 1. Only serial numbers differ |
 | `time` | `2026-01-31T14:30:00` | now | What `^FC` prints, without a time zone |
 
-`validate_label` also accepts `formatsElsewhere` (default `false`). With `true`, a recalled format that is missing is a warning and no error, for a label whose format is already in the printer.
+`validate_label` also accepts `formatsElsewhere` (default `false`). With `true`, a recalled format that is missing is a warning and no error, for a label whose format is already in the printer. With `overlaps: true` (default `false`), it also looks for [`text_overlaps`](check-findings.md#ids), which takes longer.
 
 ## How ZPL is read
 
@@ -84,8 +84,8 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 |---|---|---|---|
 | `file` | text | | A label file in the folder in which the client has started the server |
 | `zpl` | text | | The ZPL itself. With `file`, the corrected label is saved there, in place of what the file had. Without it, it is in the result |
-| `edits` | list of `{ old, new }` | | What the agent itself wants to change, before the check. Each `old` must be in the label once. They are saved also if mistakes are left |
-| `paper` | text | `4x6in 203dpi` | Width x height in `in`, `cm` or `mm`, and 152, 203, 300 or 600 dpi. If it is left out with `zpl`, the `^PW` and `^LL` of the ZPL count |
+| `edits` | list of `{ old, new }` | | What the agent itself wants to change, before the check. Each `old` must fit at one place of the label only: `AA` fits twice in `AAA`. They are saved also if mistakes are left |
+| `paper` | text | `4x6in 203dpi` | Width x height in `in`, `cm` or `mm`, and 152, 203, 300 or 600 dpi. If it is left out with `zpl`, the `^PW` and `^LL` of the ZPL count, after the edits |
 | `save` | `true`, `false` | `true` | Whether to save the corrected file. With `false`, the new ZPL is in the result |
 | `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections. It has at most 250,000 dots, so a large label is drawn in a half or a third of its size. `render_label` has all dots. An agent should only ask for it if the user wants to see it |
 
@@ -122,7 +122,7 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 | A command with a mixed-up letter, such as `^F0` | The command that exists |
 | A recalled format or graphic that is not stored | The name of the only one that is stored and not used |
 | A QR code without its error correction and mode, or a Data Matrix without quality 200 | Adds it |
-| A name such as `HX_4D20` after `^FH`, which prints as `HXM20` | Writes its `_` as `_5F` |
+| A name such as `HX_4D20` in a text after `^FH`, which prints as `HXM20` | Writes its `_` as `_5F` |
 | A text that cannot be seen on black | Adds `^FR`, so that it is white |
 | No `^XZ` or `^FS`, or UTF-8 without `^CI28` | Adds it |
 | A barcode or text that is cut off | Moves it if there is room. Otherwise it gets smaller, a text to 60% at most |
@@ -135,9 +135,11 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 - **Texts and data are printed as they were written.** What has no mistake stays as it is.
 - **Each change is checked.** It only counts if there are fewer mistakes than before and no new kind, and if the field covers no other one that it did not cover before.
 - **Places and sizes are a guess**, so nothing is changed if the layout still has a mistake after all corrections.
-- **It leaves alone what is not certain**, such as a wrong check digit, or two formats that could be meant. It moves nothing on labels that are turned or mirrored, or that use `^FT`, `^FR`, `^MU`, stored formats, serial numbers or the clock.
+- **It leaves alone what is not certain**, such as a wrong check digit, two formats that could be meant, or `_4D` after `^FH` in a barcode. That barcode can be right, so `left` only tells what to write if the `_` was meant. It moves nothing on labels that are turned or mirrored, or that use `^FT`, `^FR`, `^MU`, stored formats, serial numbers or the clock.
 
-**What it can reach:** files that end with `.zpl`, `.zpl2`, `.zplii`, `.prn`, `.lbl` or `.txt`, are UTF-8, and are in that folder or below it. Links that lead out of it are refused. It saves the whole file at once. A server that was started in the root of a drive, as some clients do, reads no files.
+**What it can reach:** files that end with `.zpl`, `.zpl2`, `.zplii`, `.prn`, `.lbl` or `.txt`, are UTF-8, and are in that folder or below it. Links that lead out of it are refused. It saves the whole file at once, and only when the answer is within the limits. So an error means that the file is as it was. A server that was started in the root of a drive, as some clients do, reads no files.
+
+**The same call again can change more.** An edit from `LOT` to `LOT-X` fits again afterwards. If a call had no answer, look at the file with `fix_label`, `save: false` and no `edits` before you send the edits again.
 
 ### `write_labels`
 
@@ -199,7 +201,8 @@ Writes one or many new labels from a layout, which tells what is where, but no s
       "end": 202
     }
   ],
-  "skippedCount": 1
+  "skippedCount": 1,
+  "notAsked": ["overlaps"]
 }
 ```
 
@@ -210,6 +213,7 @@ Writes one or many new labels from a layout, which tells what is where, but no s
 - `command` is `null` for text that belongs to no command. Do not search for words in `message`, they can change.
 - `counts` has all findings. At most 100 are listed, errors first, and `omitted` has the number of the others.
 - `skipped` has what was not checked, and where. `check` is `layout` or `scan`, and [the reasons](check-findings.md#what-can-be-skipped) are listed. At most 100 are listed, and `skippedCount` has the number of all.
+- `notAsked` has the checks that the call has not turned on, which is only `overlaps`. They do not change the verdict, so without `overlaps: true`, `clean` says nothing about texts over each other.
 
 `verdict` is the first of these that is true:
 
@@ -218,7 +222,7 @@ Writes one or many new labels from a layout, which tells what is where, but no s
 | `errors` | There is an error |
 | `warnings` | There is a warning |
 | `incomplete` | Nothing was found, but something was skipped |
-| `clean` | All checks ran and found at most information |
+| `clean` | All checks that were asked for ran and found at most information |
 
 A label with warnings does not pass: a text that is cut off is only a warning.
 
@@ -375,6 +379,8 @@ It accepts `names`, at most 10, or `search`, or both. `^FO`, `fo` and `^FO50,50`
 - `unknown` has the names that are no command of ZPL II.
 - `matches` has the name and label of each command with all words of `search` in its name, label or summary. At most 20 are listed, and `matchCount` has the number of all.
 
+It does not wait for calls that draw.
+
 Nothing is written for this tool: names and parameters are those of `/api/commands`, `format`, `summary` and `example` are from [the examples](examples.md), and `core/check/emulation.js` has the rest.
 
 ### `compare_labels`
@@ -440,7 +446,7 @@ All but the examples are JSON, with `contract` and the `version` of the server. 
 
 | Prompt | Arguments | What it tells the agent to do |
 |---|---|---|
-| `correct_label` | `zpl`, and if you like `problem` and `barcode` | Correct the label with `fix_label` and look at its image. With `ZPL_MCP_ALL_TOOLS=true`, prove it with the check, the barcodes and a comparison |
+| `correct_label` | `zpl`, and if you like `problem` and `barcode` | Correct the label with `fix_label` and look at its image. With `ZPL_MCP_ALL_TOOLS=true`, prove it with the check, the barcodes and a comparison. Without it, no tool can prove the data of `barcode`, and the prompt says so |
 | `test_paper_out` | `zpl`, and if you like `barcode` | Check that the label comes out once after paper out. Without `ZPL_MCP_PRINTERS=true`, it only tells how to turn on the tools that it needs |
 
 Getting a prompt calls no tool. The ZPL is a message of its own, which the instructions call data. An argument that is missing or not known is an error of the protocol with the code -32602.
@@ -472,7 +478,7 @@ The image of a label is not compared in `tools.json`, because [other fixtures](.
 
 ## The package
 
-`core/` is private, so the npm package cannot depend on it. The server is one bundle, like the VS Code extension. `mcp-server/build.mjs` makes it:
+`core/` is private, so the npm package cannot depend on it. The server is one bundle, like the VS Code extension. `mcp-server/build.mjs` makes it. It only needs `core/`, `mcp-server/`, `LICENSE` and `licenses/`, with the packages of the first two installed:
 
 - **Code:** esbuild puts `core/` and its packages into the bundle. `core/labelize.js` and `core/zxing.js` look for their WebAssembly in `node_modules`, so files that read it from the folder of the bundle replace them.
 - **WebAssembly:** `labelize_wasm_bg.wasm` of `@goodboy008/labelize-wasm` and `zxing_reader.wasm` of `zxing-wasm` are copied beside it.

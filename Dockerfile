@@ -9,7 +9,7 @@ WORKDIR /app/web/client
 COPY web/client/package.json web/client/package-lock.json ./
 RUN npm ci
 COPY web/client/ ./
-# The label designer and the list of faults
+# The label designer, the examples and the list of faults
 COPY core/ /app/core/
 RUN npm run build
 

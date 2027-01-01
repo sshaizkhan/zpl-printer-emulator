@@ -1,6 +1,15 @@
 /** The tool that agents use for most labels: what it reads and saves, and what it costs. */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -173,3 +182,94 @@ toolTest(
   },
   { env: { ZPL_MCP_MAX_INPUT_BYTES: '1000' } }
 );
+
+const LOT = '^XA^FO20,20^A0N,32,32^FDLOT-A^FS^XZ';
+const TINY = { env: { ZPL_MCP_MAX_RESPONSE_BYTES: '1024' } };
+
+toolTest(
+  'nothing is saved when the answer is too large',
+  async (fix, client) => {
+    const edits = [{ old: 'LOT-A', new: 'LOT-B' }];
+    write('lot.zpl', LOT);
+    await assert.rejects(fix({ file: 'lot.zpl', edits, paper: '2x1in', image: true }), /limit_exceeded: The response/);
+    assert.equal(load('lot.zpl'), LOT);
+    await assert.rejects(fix({ file: 'large-answer.zpl', zpl: LOT, paper: '2x1in', image: true }), /limit_exceeded/);
+    assert.equal(existsSync(path.join(folder, 'large-answer.zpl')), false);
+
+    const layout = Array(12).fill('[code128 0123456789012345678901234567890123456789]').join('\n===\n');
+    const labels = { file: 'large-labels.zpl', layout, paper: '1x1in' };
+    const { isError } = await client.callTool({ name: 'write_labels', arguments: labels });
+    assert.equal(existsSync(path.join(folder, 'large-labels.zpl')), !isError);
+
+    const { result } = await fix({ file: 'lot.zpl', edits, paper: '2x1in' });
+    assert.deepEqual([result.saved, load('lot.zpl')], [true, LOT.replace('LOT-A', 'LOT-B')]);
+  },
+  TINY
+);
+
+toolTest('the same call again can change a file again, and the tool says so', async (fix, client) => {
+  const { tools } = await client.listTools();
+  const hints = Object.fromEntries(tools.map(({ name, annotations }) => [name, annotations.idempotentHint]));
+  assert.deepEqual(hints, { fix_label: false, write_labels: true });
+  write('again.zpl', LOT);
+  const args = { file: 'again.zpl', edits: [{ old: 'LOT', new: 'LOT-X' }], paper: '2x1in' };
+  await fix(args);
+  await fix(args);
+  assert.ok(load('again.zpl').includes('^FDLOT-X-X-A^FS'));
+  await fix({ ...args, save: false });
+  await fix({ zpl: load('again.zpl'), edits: args.edits });
+  assert.ok(load('again.zpl').includes('^FDLOT-X-X-A^FS'));
+});
+
+toolTest('an edit that fits at two places is refused, also if they overlap', async (fix) => {
+  const sent = '^XA^FO20,20^A0N,32^FDAAA^FS\r\n^FO20,80^A0N,32^FDb^FS^XZ';
+  const change = async (...edits) => (await fix({ zpl: sent, edits })).result.zpl;
+  const twice = /edits\.\d\.old: it must be in the label once, and is there more than once/;
+  await assert.rejects(change({ old: 'AA', new: 'B' }), twice);
+  await assert.rejects(change({ old: '^FS', new: '' }), twice);
+  await assert.rejects(change({ old: 'none', new: '' }), /is not there/);
+  assert.equal(
+    await change({ old: 'AAA^FS\n', new: '$&^FS\n' }),
+    sent.replace('AAA', () => '$&')
+  );
+
+  write('overlap.zpl', sent);
+  const edits = [
+    { old: 'FDb', new: 'FDc' },
+    { old: 'AA', new: 'B' },
+  ];
+  await assert.rejects(fix({ file: 'overlap.zpl', edits }), twice);
+  assert.equal(load('overlap.zpl'), sent);
+});
+
+toolTest('the size of a label in dots is kept to the dot, and is that after the edits', async (fix) => {
+  const box = '^XA^PW400^LL200^FO360,30^GB40,60,4^FS^XZ';
+  const { result, png } = await fix({ zpl: box, image: true });
+  assert.deepEqual([result.verdict, result.changes, result.zpl], ['clean', [], undefined]);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [400, 200]);
+
+  const sent = '^XA^PW406^LL203^FO10,20^A0N,52^FDItem^FS^XZ';
+  const edits = [{ old: '^LL203', new: '^LL110' }];
+  for (const [args, height] of [
+    [{}, 110],
+    [{ file: 'size.zpl' }, 110],
+    [{ paper: '2x1in' }, 203],
+  ]) {
+    const { png: drawn } = await fix({ zpl: sent, edits, image: true, ...args });
+    assert.deepEqual([drawn.readUInt32BE(16), drawn.readUInt32BE(20)], [406, height]);
+  }
+});
+
+toolTest('the data of a barcode is never changed, also if it looks like a mistake', async (fix) => {
+  for (const zpl of ['^XA^FO20,30^BY2^BCN,70,Y,N,N^FH^FDAB_4D20^FS^XZ', '^XA^FO40,30^BQN,2,4^FH^FDQA,LOT_4D20^FS^XZ']) {
+    write('hex.zpl', zpl);
+    const { result } = await fix({ file: 'hex.zpl' });
+    assert.deepEqual([result.verdict, result.saved, result.changes], ['warnings', false, []]);
+    assert.equal(result.left[0].id, 'hex_replaces_text');
+    assert.match(result.left[0].message, /To print _, write _5F/); // so that the agent can do it, if it is meant
+    assert.equal(load('hex.zpl'), zpl);
+    const edits = [{ old: '_4D20', new: '_5F4D20' }];
+    assert.equal((await fix({ file: 'hex.zpl', edits })).result.verdict, 'clean');
+    assert.equal(load('hex.zpl'), zpl.replace('_4D', '_5F4D'));
+  }
+});

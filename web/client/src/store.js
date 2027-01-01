@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { EXAMPLES } from './examples';
+import { EXAMPLES } from '@core/examples/index.mjs';
 import { recall, remember } from './storage';
 
 const MAX_LABELS = 50; // the server keeps as many

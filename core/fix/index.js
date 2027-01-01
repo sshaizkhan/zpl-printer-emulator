@@ -113,7 +113,8 @@ function* fixData({ zpl, finding }) {
     yield [replace(barcode, withValue(barcode, 2, '200'))];
   }
   if (finding.id === 'text_hidden' && !findLast(/^FR$/)) yield [insert(data.start, '^FR')];
-  if (finding.id === 'hex_replaces_text') {
+  // A barcode can be right as it is, and another one would be read from it then. The finding tells what to write
+  if (finding.id === 'hex_replaces_text' && !findLast(BARCODE)) {
     const mark = indicatorOf(tokens);
     const code = mark + mark.charCodeAt(0).toString(16).toUpperCase();
     const isMeant = (text) => !/^[A-Z\d]$/i.test(decodeHex(text, mark));

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { localTime } from '../../../core/clock.js';
-import { comparePng } from '../../../core/compare.js';
+import { comparePixels, readPixels } from '../../../core/compare.js';
 import { paper, selection, zpl } from '../arguments.mjs';
 import { describeDrawn, drawLabel, drawn } from '../draw.mjs';
 import { readReference, withReference } from '../reference-png.mjs';
@@ -57,15 +57,17 @@ export const compareLabels = {
     const other = fromPng
       ? { png: fromPng.png, facts: { status: 'rendered', ...fromPng, problems: [] } }
       : await drawLabel({ ...at, zpl: referenceZpl }, printer);
-    const { facts, png } = await drawLabel(at, printer);
+    const { facts, png, pixels } = await drawLabel(at, printer);
 
     let verdict = 'not_compared';
     let compared = { differentPixels: null, differentPercent: null, diff: null };
     if (png && other.png) {
-      const compare = () => comparePng(png, other.png, tolerance);
-      compared = fromPng ? withReference(compare) : compare();
-      if (compared.differentPixels === null) verdict = 'size_mismatch';
-      else verdict = compared.match ? 'match' : 'different';
+      if (facts.width !== other.facts.width || facts.height !== other.facts.height) verdict = 'size_mismatch';
+      else {
+        const expected = fromPng ? withReference(() => readPixels(other.png)) : other.pixels;
+        compared = comparePixels(pixels, expected, tolerance, { withDiff: includeDiff });
+        verdict = compared.match ? 'match' : 'different';
+      }
     }
     const { differentPixels, differentPercent, diff } = compared;
     const reference = {
@@ -76,6 +78,6 @@ export const compareLabels = {
       problems: other.facts.problems,
     };
     const result = { verdict, tolerance, differentPixels, differentPercent, ...facts, reference };
-    return { result, text: describe(result), png: includeDiff ? diff : null };
+    return { result, text: describe(result), png: diff };
   },
 };

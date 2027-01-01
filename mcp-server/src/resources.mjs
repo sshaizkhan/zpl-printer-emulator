@@ -4,7 +4,7 @@
  */
 import { ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { profiles } from '../../core/index.js';
-import { cases } from '../../fixtures/tools.json';
+import { SAMPLES } from '../../core/examples/samples.mjs';
 import { version } from '../package.json';
 import { CONTRACT } from './errors.mjs';
 import { commands, describeCommand } from './tools/command-reference.mjs';
@@ -12,13 +12,6 @@ import { commands, describeCommand } from './tools/command-reference.mjs';
 const MAX_URI = 200; // characters of a wrong one in the error
 const ZPL = 'text/plain';
 const JSON_TYPE = 'application/json';
-
-const EXAMPLES = {
-  'shipping-broken': 'A shipping label whose barcode is cut off at the right edge',
-  'shipping-fixed': 'The same label with the barcode at a place where it can be read',
-  'stored-format': 'A format that is stored, and a label that recalls it',
-  'several-labels': 'Two labels in one job, with copies and serial numbers',
-};
 
 const toJson = (facts) => JSON.stringify({ contract: CONTRACT, version, ...facts });
 
@@ -50,10 +43,7 @@ const catalog = new Map([
     `zpl://profiles/${profile.id}`,
     { mimeType: JSON_TYPE, read: () => toJson({ profile }) },
   ]),
-  ...Object.keys(EXAMPLES).map((id) => [
-    `zpl://examples/${id}`,
-    { mimeType: ZPL, read: () => cases.find((each) => each.id === id).zpl },
-  ]),
+  ...SAMPLES.map(({ id, zpl }) => [`zpl://examples/${id}`, { mimeType: ZPL, read: () => zpl }]),
 ]);
 
 /** Those with a code or ID are only in the templates, so that the list stays short. */
@@ -72,7 +62,7 @@ export const resources = [
     description: 'The printers that the emulator can stand for',
     mimeType: JSON_TYPE,
   },
-  ...Object.entries(EXAMPLES).map(([id, description]) => ({
+  ...SAMPLES.map(({ id, description }) => ({
     uri: `zpl://examples/${id}`,
     name: id,
     title: `Example: ${id}`,

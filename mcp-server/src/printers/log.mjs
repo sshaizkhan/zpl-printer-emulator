@@ -26,6 +26,7 @@ export class PrinterLog {
     this.cursor = 0; // of the last printed label
     this.forgottenJob = 0; // the last one that is gone
     this.forgottenLabel = 0;
+    this.forgottenRequest = -1; // the cursor of the last job that is gone and asked for a label, but printed none
     this.latest = null; // what the trace has told about the label that comes next
     this.waiters = new Set();
     printer.on('trace', (event) => this._follow(event));
@@ -98,6 +99,8 @@ export class PrinterLog {
     if (!oldest) return;
     this.jobs.delete(oldest.job);
     this.forgottenJob = Math.max(this.forgottenJob, oldest.job);
+    const hasAsked = oldest.copies + oldest.refused > 0;
+    if (hasAsked && !oldest.printed) this.forgottenRequest = Math.max(this.forgottenRequest, oldest.cursor);
   }
 
   // ~JA. active: the copy that still comes out
@@ -144,12 +147,22 @@ export class PrinterLog {
     return this.labels.filter((label) => label.cursor > after && (job === undefined || label.job === job));
   }
 
-  /** Jobs with a label that was not over yet at the cursor: how often somebody has asked for a label since. */
+  /**
+   * Jobs with a label that was not over yet at the cursor: how often somebody has asked for a label since. A label is
+   * proof of its job, also if that is not kept any more. isCut: whether there can be others that left no label.
+   */
   submissionsAfter(after, job) {
-    const isSince = (each) => each.cursor >= after || waitingOf(each) > 0 || this.labelsAfter(after, each.job).length;
-    return [...this.jobs.values()].filter(
-      (each) => (job === undefined || each.job === job) && each.copies + each.refused > 0 && isSince(each)
-    ).length;
+    const isMeant = (number) => job === undefined || number === job;
+    const since = new Set(this.labelsAfter(after, job).map((label) => label.job));
+    for (const each of this.jobs.values()) {
+      const isSince = each.cursor >= after || waitingOf(each) > 0;
+      if (isMeant(each.job) && each.copies + each.refused > 0 && isSince) since.add(each.job);
+    }
+    const isCut =
+      job === undefined
+        ? this.forgottenRequest >= after || (this.forgottenJob > 0 && this.isForgotten(after))
+        : !this.jobs.has(job) && !since.has(job);
+    return { count: since.size, isCut };
   }
 
   /** The copies that are not over, of one job or of all. */

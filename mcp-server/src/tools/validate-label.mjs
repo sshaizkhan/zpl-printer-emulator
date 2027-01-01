@@ -23,7 +23,7 @@ const plural = (count, name) => `${count} ${name}${count === 1 ? '' : 's'}`;
 export const describePlace = ({ command, line, column, start, end, message }) =>
   `line ${line}, column ${column}, offsets ${start}-${end}${command ? `, ${command}` : ''}: ${message}`;
 
-function describe({ verdict, labels, findings, counts, skipped, skippedCount }) {
+function describe({ verdict, labels, findings, counts, skipped, skippedCount, notAsked }) {
   const total = counts.error + counts.warning + counts.info;
   const lines = [
     ...findings.map((finding) => `${finding.severity} ${finding.id}, ${describePlace(finding)}`),
@@ -32,6 +32,7 @@ function describe({ verdict, labels, findings, counts, skipped, skippedCount }) 
   const left = total + skippedCount - Math.min(lines.length, MAX_LINES);
   return [
     `Verdict: ${verdict}. ${plural(labels, 'label')}, ${plural(counts.error, 'error')}, ${plural(counts.warning, 'warning')}.`,
+    ...(notAsked.length ? ['Not checked: texts over something else. Set overlaps: true for that.'] : []),
     ...lines.slice(0, MAX_LINES),
     ...(left ? [`${left} more are not in this text.`] : []),
   ].join('\n');
@@ -41,7 +42,7 @@ export const validateLabel = {
   name: 'validate_label',
   title: 'Check a label',
   description:
-    'Finds mistakes in ZPL, with the offsets of the part to change: unknown commands, wrong parameters, text or barcodes that are cut off, missing stored formats, and barcodes that cannot be read. Prints nothing. Only the verdict "clean" means that all checks ran and found no mistake.',
+    'Finds mistakes in ZPL, with the offsets of the part to change: unknown commands, wrong parameters, text or barcodes that are cut off, missing stored formats, and barcodes that cannot be read. Prints nothing. Only the verdict "clean" means that all checks that were asked for ran and found no mistake.',
   input: z.strictObject({
     zpl,
     paper,
@@ -49,6 +50,10 @@ export const validateLabel = {
       .boolean()
       .default(false)
       .describe('Whether a stored format that the ZPL recalls can be in the printer already'),
+    overlaps: z
+      .boolean()
+      .default(false)
+      .describe('Also look for texts that are printed over something else. Slower, and can be meant'),
   }),
   output: z.strictObject({
     verdict: z.enum(['errors', 'warnings', 'incomplete', 'clean']),
@@ -58,13 +63,16 @@ export const validateLabel = {
     omitted: COUNTS.describe('How many findings are not listed'),
     skipped: z.array(z.strictObject({ check: z.enum(['layout', 'scan']), reason: z.string(), ...place })),
     skippedCount: z.int(),
+    notAsked: z.array(z.enum(['overlaps'])).describe('Checks that this call has not turned on'),
   }),
-  async run({ zpl: sent, paper: size, formatsElsewhere }, { printer }) {
+  async run({ zpl: sent, paper: size, formatsElsewhere, overlaps }, { printer }) {
     const { labels, findings, counts, omitted, skipped, skippedCount } = await printer.inspect(sent, size, {
       isAlone: formatsElsewhere,
+      withOverlaps: overlaps,
     });
     const verdict = judge({ counts, skippedCount });
-    const result = { verdict, labels, findings, counts, omitted, skipped, skippedCount };
+    const notAsked = overlaps ? [] : ['overlaps'];
+    const result = { verdict, labels, findings, counts, omitted, skipped, skippedCount, notAsked };
     return { result, text: describe(result) };
   },
 };

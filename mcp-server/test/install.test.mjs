@@ -89,6 +89,10 @@ test('a client finds the mistake, corrects it, and proves it with the barcode', 
         'compare_labels',
       ]
     );
+    const { result: help } = await ask(client, 'get_command_reference', { names: ['^FO'] });
+    assert.match(help.commands[0].example, /\^FO/);
+    const { contents } = await client.readResource({ uri: 'zpl://examples/shipping-broken' });
+    assert.equal(contents[0].text, BROKEN);
     const scan = (zpl, data) => ask(client, 'scan_barcodes', { zpl, expected: [{ ...EXPECTED, data }] });
 
     // Broken, for the reason that is meant

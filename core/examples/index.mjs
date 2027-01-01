@@ -1,13 +1,13 @@
-import barcodes from './barcodes.js';
-import barcodes2d from './barcodes-2d.js';
-import postalBarcodes from './barcodes-postal.js';
-import fields from './fields.js';
-import formats from './formats.js';
-import graphics, { storedGraphics } from './graphics.js';
-import { PAPER } from './label.js';
-import layout from './layout.js';
-import printerCommands from './printer-commands.js';
-import text from './text.js';
+import barcodes from './barcodes.mjs';
+import barcodes2d from './barcodes-2d.mjs';
+import postalBarcodes from './barcodes-postal.mjs';
+import fields from './fields.mjs';
+import formats from './formats.mjs';
+import graphics, { storedGraphics } from './graphics.mjs';
+import { PAPER } from './label.mjs';
+import layout from './layout.mjs';
+import printerCommands from './printer-commands.mjs';
+import text from './text.mjs';
 
 /**
  * An example that prints labels:
@@ -19,7 +19,10 @@ import text from './text.js';
 const labels = (examples) =>
   examples.map((example) => ({ zpl: example.steps[0].send, ...example, paper: PAPER, printsLabels: true }));
 
-/** The examples of the web app. docs/examples is written from them too, see scripts/examples.mjs. */
+/**
+ * The examples of the commands. The web app, the MCP server and the VS Code extension show them, and docs/examples is
+ * written from them, see scripts/examples.mjs.
+ */
 export const GROUPS = [
   { id: 'printer-commands', title: 'Printer commands', examples: printerCommands },
   { id: 'text', title: 'Text', examples: labels(text) },
@@ -34,6 +37,3 @@ export const GROUPS = [
 ];
 
 export const EXAMPLES = GROUPS.flatMap(({ examples }) => examples);
-
-/** How long a step stays on the screen, in ms: long enough to read it, and to look at the label. */
-export const readingTime = ({ say, printsLabels }) => Math.max(printsLabels ? 4000 : 3200, 1200 + say.length * 50);

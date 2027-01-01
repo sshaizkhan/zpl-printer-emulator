@@ -31,10 +31,10 @@ const CORRECT = {
       toSteps(
         hasAll
           ? [
-              'Call validate_label. Each finding has the offsets of the part to change. What is in skipped was not checked.',
+              'Call validate_label with overlaps: true. Each finding has the offsets of the part to change. What is in skipped was not checked.',
               'Call get_command_reference for commands that you are not sure about.',
               'Change only what has to be changed, and keep the rest as it is.',
-              'Call validate_label again, until the verdict is "clean". If it cannot be, tell the user what is left.',
+              'Call validate_label again in the same way, until the verdict is "clean". If it cannot be, tell the user what is left. A text over something else can be meant.',
               `Call scan_barcodes ${expect(data)}. Only the verdict "matched" counts.`,
               'Call compare_labels with the ZPL before and after, to see that nothing else has changed.',
               'Call render_label, and look at the image.',
@@ -45,7 +45,9 @@ const CORRECT = {
               'Correct what is in left with edits, and other mistakes that you see, and change nothing else. If something cannot be corrected, tell the user.',
               ...(data === undefined
                 ? []
-                : [`See that the label has a barcode with the data ${JSON.stringify(data)}.`]),
+                : [
+                    `Compare the data of the barcode in the ZPL with ${JSON.stringify(data)}, and what its command adds, such as a check digit. This server cannot read the barcode data from the image now, so tell the user that it is not verified, and that ZPL_MCP_ALL_TOOLS=true adds scan_barcodes for that.`,
+                  ]),
             ]
       ),
       'Then return the corrected ZPL with these results. They are about the image of the emulator, not about a print on paper.',

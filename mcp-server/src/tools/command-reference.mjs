@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { describeCommands } from '../../../core/check/commands.js';
 import { EMULATED, LIMITS } from '../../../core/check/emulation.js';
 import { tokenize } from '../../../core/tokens.js';
-import { EXAMPLES } from '../../../web/client/src/examples/index.js';
+import { EXAMPLES } from '../../../core/examples/index.mjs';
 
 const MAX_NAMES = 10;
 const MAX_FOUND = 20;
@@ -58,6 +58,7 @@ const describe = ({ commands: found, unknown, matches, matchCount }) =>
 
 export const commandReference = {
   name: 'get_command_reference',
+  isStatic: true,
   title: 'Look up ZPL commands',
   description:
     'Tells what ZPL commands do: their parameters, an example, and whether the emulator carries them out. Give names, or words to search for.',

@@ -97,3 +97,31 @@ test('a recording with too much data tells so, and the last three are kept', asy
   assert.throws(() => session.recordings.find(ids[0]), /no such recording/);
   for (const id of ids.slice(1)) assert.ok(session.recordings.find(id));
 });
+
+test('a submission counts as long as its label is kept, and what is not known is told', async () => {
+  const check = async (args) => {
+    const { verdict, submitted, submittedCut, emitted } = await call('assert_print_job', { waitMs: 0, ...args });
+    return [verdict, submitted, submittedCut, emitted];
+  };
+  const ask = (times) => {
+    for (let i = 0; i < times; i++) session.printer.receive('~HS');
+  };
+  await call('send_zpl', { zpl: LABEL });
+  ask(499);
+  assert.deepEqual(await check({ after: 0, job: 1 }), ['passed', 1, false, 1]);
+  ask(1); // job 1 is not kept any more
+  assert.equal((await call('list_print_jobs')).expired, true);
+  for (const job of [1, undefined]) assert.deepEqual(await check({ after: 0, job }), ['passed', 1, false, 1]);
+  assert.deepEqual(await check({ after: 0, job: 2, count: 0 }), ['passed', 0, false, 0]);
+  ask(1);
+  assert.deepEqual(await check({ after: 0, job: 2, count: 0 }), ['passed', 0, true, 0]); // it could have asked
+
+  // A label that never came out leaves nothing behind
+  await open();
+  await call('set_printer_fault', { fault: 'paper_out' });
+  await call('send_zpl', { zpl: LABEL });
+  await call('send_zpl', { zpl: '~JA' });
+  assert.deepEqual(await check({ after: 0, count: 0 }), ['passed', 1, false, 0]);
+  ask(500);
+  assert.deepEqual(await check({ after: 0, count: 0 }), ['passed', 0, true, 0]);
+});

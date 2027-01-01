@@ -1,4 +1,4 @@
-import { label } from './label.js';
+import { label } from './label.mjs';
 
 export default [
   {
