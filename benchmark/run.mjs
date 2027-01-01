@@ -5,14 +5,14 @@
  *   node benchmark/run.mjs --start --out results     does it, with the subscription that Claude Code is signed in with
  *
  * --runs (5) for each task and side, --model (claude-opus-5-6), --effort (medium), --limit-seconds (300) for each run.
- * README.md tells how to install it. CI never runs it with a model.
+ * BENCHMARK_TASKS=new-tasks.json takes the tasks of that file. README.md tells how to install it. CI never runs it with a model.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { runAgent } from './agent.mjs';
-import { emulator, file, prompt, tasks } from './grade.mjs';
+import { emulator, file, prompt, taskFile, tasks } from './grade.mjs';
 import { createReport, formatReport } from './report.mjs';
 
 const SERVER_FILE = fileURLToPath(new URL('../mcp-server/dist/index.js', import.meta.url));
@@ -37,7 +37,7 @@ export function plan(runs, random = Math.random) {
  */
 export async function runAll({ claude, model, effort, runs, limitSeconds, save = () => {}, log = () => {} }) {
   const date = new Date().toISOString().slice(0, 10);
-  const recording = { format: 1, source: 'measured', model, date, emulator, effort, limitSeconds, runs: [] };
+  const recording = { format: 1, source: 'measured', model, date, emulator, effort, limitSeconds, taskFile, runs: [] };
   const planned = plan(runs);
   for (const { task, side } of planned) {
     const server = side === 'mcp' ? SERVER : undefined;
@@ -72,7 +72,7 @@ async function main() {
   const limitSeconds = readNumber('limit-seconds', values['limit-seconds']);
   const count = runs * tasks.length * 2;
   console.log(
-    `${count} runs of ${model} with effort ${effort}, at most ${Math.ceil((count * limitSeconds) / 60)} minutes.`
+    `${count} runs of ${model} with effort ${effort} on ${taskFile}, at most ${Math.ceil((count * limitSeconds) / 60)} minutes.`
   );
   console.log('They count towards the limits of the Claude subscription that Claude Code is signed in with.');
   if (!values.start) return console.log('Nothing has started. Add --start to do it');
