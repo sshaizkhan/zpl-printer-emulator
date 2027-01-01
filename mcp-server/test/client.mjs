@@ -9,7 +9,7 @@ export async function withServer({ command = process.execPath, args = [], env = 
     command,
     args,
     cwd: tmpdir(),
-    env: { ...process.env, ...env },
+    env: { ...process.env, ZPL_MCP_ALL_TOOLS: 'true', ...env },
     stderr: 'pipe',
   });
   let errors = '';

@@ -1,12 +1,14 @@
 import { commandReference } from './command-reference.mjs';
 import { compareLabels } from './compare-labels.mjs';
+import { fixLabel } from './fix-label.mjs';
 import { inspectLabel } from './inspect-label.mjs';
 import { renderLabel } from './render-label.mjs';
 import { scanBarcodes } from './scan-barcodes.mjs';
 import { validateLabel } from './validate-label.mjs';
 
 /**
- * The tools that the server offers. Each has a file of its own here, and is added to this list:
+ * The tools that the server always offers, and those that ZPL_MCP_ALL_TOOLS=true adds. An agent gets the definition of
+ * each one in every request, which costs tokens and time, so only add one to the first list if most labels need it. Each has a file of its own here, and is added to this list:
  *
  *   export const validateLabel = {
  *     name: 'validate_label',
@@ -21,6 +23,8 @@ import { validateLabel } from './validate-label.mjs';
  *
  * printer has the functions of core within the limits, see ../printer.mjs. ../draw.mjs draws a label with them.
  * run() can throw a ToolError, whose message the agent reads. Any other error is an internal_error without details.
- * All tools only read: one that does not needs annotations of its own.
+ * All but fix_label only read: one that does not needs annotations of its own.
  */
-export const tools = [validateLabel, renderLabel, scanBarcodes, inspectLabel, commandReference, compareLabels];
+export const usualTools = [fixLabel];
+export const moreTools = [validateLabel, renderLabel, scanBarcodes, inspectLabel, commandReference, compareLabels];
+export const tools = [...usualTools, ...moreTools];
