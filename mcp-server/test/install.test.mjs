@@ -1,6 +1,6 @@
 /**
  * Installs the packed server outside of the repository, and lets a client correct a broken label with it. MCP_TARBALL is
- * the package to test. Without it, one is packed.
+ * the package to test. Without it, one is packed from dist/.
  */
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
@@ -27,7 +27,9 @@ before(() => {
   mkdirSync(packed);
   mkdirSync(project);
   const run = (line, cwd) => execSync(line, { cwd, stdio: 'pipe' });
-  if (!given) run(`npm pack --pack-destination "${packed}"`, fileURLToPath(new URL('..', import.meta.url)));
+  // Without scripts, because they would build dist/ again while the other tests start servers from it
+  if (!given)
+    run(`npm pack --ignore-scripts --pack-destination "${packed}"`, fileURLToPath(new URL('..', import.meta.url)));
   const tarball = given ? path.resolve(given) : path.join(packed, readdirSync(packed)[0]);
   writeFileSync(path.join(project, 'package.json'), '{ "private": true }');
   // The bundle has everything, so this needs no registry
