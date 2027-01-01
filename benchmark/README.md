@@ -2,34 +2,47 @@
 
 Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**There are no results yet.** A real comparison costs money, so a person starts it.
+**In a first trial, the server did not help.** Both sides solved all five labels, and the server used more tokens for each. The comparison uses up a part of a Claude subscription, so a person starts it.
+
+## Trial
+
+One run for each task and side, so a difference in time can be chance. 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run:
+
+| Task | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|---|
+| `shipping-broken` | 1 of 1 / 1 of 1 | 7.0 / 10.9 | 14,471 / 37,011 | missed |
+| `wrong-command` | 1 of 1 / 1 of 1 | 5.1 / 8.1 | 13,880 / 27,812 | missed |
+| `missing-format` | 1 of 1 / 1 of 1 | 9.0 / 8.6 | 14,134 / 26,488 | missed, not fewer tokens |
+| `unreadable-barcode` | 1 of 1 / 1 of 1 | 7.4 / 13.0 | 14,344 / 40,637 | missed |
+| `correct-label` | 1 of 1 / 1 of 1 | 7.3 / 9.1 | 9,321 / 28,106 | missed |
+
+The baseline corrected each label right away, in 2 or 3 requests to the model. With the server, each request also has the definitions of the tools, and the agent used 2 to 5 calls to check its work. The emulator has graded the labels, which is no proof about a real printer.
 
 ## Run it
 
-It needs Node.js 20 or later, and the server:
+It needs Node.js 20 or later, the server, and [Claude Code](https://code.claude.com/docs/en/setup) on macOS or Linux, signed in with a Claude subscription:
 
 ```bash
-(cd core && npm ci) && (cd mcp-server && npm ci && npm run build) && (cd benchmark && npm ci)
+(cd core && npm ci) && (cd mcp-server && npm ci && npm run build)
 ```
 
-This shows a guess of the cost, and calls nothing:
+This tells how many runs there are, and starts nothing:
 
 ```bash
 node benchmark/run.mjs --runs 5
 ```
 
-With `--max-cost` in dollars, it calls the model. It needs a key of the Claude API in `ANTHROPIC_API_KEY`, or a sign-in with `ant auth login`:
-
 ```bash
-node benchmark/run.mjs --runs 5 --max-cost 20 --out benchmark-results
+node benchmark/run.mjs --runs 5 --start --out benchmark-results
 ```
 
-The folder then has `runs.json`, `report.json` and `report.md`. It stops before the next run when the others have cost `--max-cost`, so it can cost one run more. Then there is no report, because tasks are missing. `--model`, `--effort` and `--limit-seconds` set the rest.
+The folder then has `runs.json`, `report.json` and `report.md`. `--model`, `--effort` and `--limit-seconds` set the rest.
 
-- **Both sides** have the same model, effort, prompt and time limit, and an editor for the one file. Only the tools of the server differ.
-- **The label is only in memory**, so the agent cannot find this repository or change a file.
+- **No API key is used**, also if one is set. The runs count towards the limits of the plan. If a limit is reached, or the plan would go on at an extra cost, the benchmark stops, without a report.
+- **Each run is a session of its own** (`claude -p`) in a new folder outside of the repository, which has only the label.
+- **Both sides** have the same model, effort, prompt and time limit, and the tools `Read`, `Edit` and `Write`. There is no shell and no web. Only the MCP server differs, and the agent gets its tools in the first request, without searching for them.
+- **Your own settings**, `CLAUDE.md`, skills and other MCP servers are left out. The run stops if the session has other tools than planned.
 - **The order** is random, and each round has every task once on both sides.
-- **No other model takes over** when this one refuses, because that would be another comparison. Such a run has failed.
 
 ## Try the report
 
@@ -87,14 +100,14 @@ A file with runs has these:
 | `limitSeconds` | The time limit of each run |
 | `runs` | All runs in the order in which they ran, which should mix tasks and sides |
 
-Other keys, such as the settings of the model, are copied to the JSON report. Each run has these, and `run.mjs` adds its `cost` in dollars, `requests`, the `calls` of tools, and the `error` if it has failed:
+Other keys, such as the settings of the model, are copied to the JSON report. Each run has these, and `run.mjs` adds the number of `requests`, the `calls` of tools, the `modelUsage` and version of Claude Code, and `apiPrice`, which is what Claude Code estimates that the API would cost in dollars:
 
 | Key | Meaning |
 |---|---|
 | `task`, `side` | The ID of the task, and `baseline` or `mcp` |
 | `end` | `answered`, `timeout` or `error`. Only `answered` can be solved |
-| `seconds` | From the prompt to the last answer |
-| `tokens` | What the API has reported for all requests of the run. `input` is what did not come from the cache, also if it was written to it. `cachedInput` was read from the cache. `output` is the rest. The total is the sum of the three. A request that was stopped by the time limit reports none, so those runs have used more |
+| `seconds` | From the prompt to the last answer, without the start of Claude Code |
+| `tokens` | What Claude Code reports for all requests of the run, with its own instructions, which are the same on both sides. Small requests that Claude Code makes to another model are only in `modelUsage`. `input` is what did not come from the cache, also if it was written to it. `cachedInput` was read from the cache. `output` is the rest. The total is the sum of the three. A request that was stopped by the time limit reports none, so those runs have used more |
 | `answer` | The content of `label.zpl` after the run, or `null` if it is gone |
 
 Every task needs the same number of runs on both sides, at least one. Otherwise there is no report, so that no task or failed run is left out.

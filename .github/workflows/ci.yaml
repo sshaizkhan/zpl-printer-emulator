@@ -393,7 +393,7 @@ jobs:
         working-directory: mcp-server
       - run: npm ci
         working-directory: benchmark
-      - name: Test the benchmark with a script in place of a model
+      - name: Test the benchmark with a script in place of Claude Code
         run: node --test benchmark/run.test.mjs
 
   docker:
