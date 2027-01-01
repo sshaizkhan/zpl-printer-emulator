@@ -1,4 +1,4 @@
-<!-- Written by scripts/examples.mjs from web/client/src/examples. Do not edit it here. -->
+<!-- Written by scripts/examples.mjs from core/examples. Do not edit it here. -->
 # Examples
 
 Every command, shown on the virtual printer, with a video of each. The same examples are in the web app under **Examples**, where you can change the ZPL and run it yourself.

@@ -140,7 +140,7 @@ test('a fault of a scenario stays after an example', async () => {
 });
 
 test('what the labels of an example set is put back too', async () => {
-  const { EXAMPLES } = await import('../../client/src/examples/index.js');
+  const { EXAMPLES } = await import('../../../core/examples/index.mjs');
   const { printers, connect } = start({ density: '8', sizeFromZpl: true });
   const send = connect();
   const { first } = printers;
@@ -162,7 +162,7 @@ test('what the labels of an example set is put back too', async () => {
 });
 
 test('an example prints the same as on a new printer, whatever ZPL has set', async () => {
-  const { EXAMPLES } = await import('../../client/src/examples/index.js');
+  const { EXAMPLES } = await import('../../../core/examples/index.mjs');
   const example = EXAMPLES.find(({ id }) => id === 'label-home');
   const play = async (zpl) => {
     const { printers, connect } = start({ zplPaperOut: false });

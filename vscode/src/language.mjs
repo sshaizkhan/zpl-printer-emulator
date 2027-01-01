@@ -1,7 +1,7 @@
 /** What the editor knows about ZPL, without VS Code: offsets are those of the text. */
 import commands from '../../core/check/commands.js';
 import { tokenize } from '../../core/designer/parse.mjs';
-import { GROUPS } from '../../web/client/src/examples/index.js';
+import { GROUPS } from '../../core/examples/index.mjs';
 
 const PAGES = 'https://github.com/sshaizkhan/zpl-printer-emulator/blob/master/docs/examples';
 const GUIDE = 'https://docs.zebra.com/us/en/printers/software/zpl-pg.html';

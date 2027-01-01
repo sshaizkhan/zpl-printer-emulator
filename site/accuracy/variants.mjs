@@ -1,6 +1,6 @@
 // More labels of each barcode for the accuracy page. The examples only show barcodes with wide bars that are upright
 // and placed with ^FO.
-import { label, PAPER } from '../../web/client/src/examples/label.js';
+import { label, PAPER } from '../../core/examples/label.mjs';
 
 const TEXT = 'https://example.com';
 const DATABAR = '0950110153000';

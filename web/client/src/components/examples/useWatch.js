@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { readingTime } from '../../examples';
+import { readingTime } from '../../examples/reading-time';
 import { changedPart } from '../../examples/changed-part';
 import { changeForExample, endExample } from '../../socket';
 import { useActivePrinter, useStore } from '../../store';

@@ -5,7 +5,7 @@ const { HostedPrinter } = require('../hosted-printer');
 
 // The examples of the web app must match what the printer does
 test('every example works', async (t) => {
-  const { EXAMPLES } = await import('../../client/src/examples/index.js');
+  const { EXAMPLES } = await import('../../../core/examples/index.mjs');
   const { findPart, replyLines } = await import('../../client/src/examples/reply.js');
 
   for (const { id, zpl, parts, paper, printsLabels, steps } of EXAMPLES) {

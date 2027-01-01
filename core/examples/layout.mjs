@@ -1,4 +1,4 @@
-import { label } from './label.js';
+import { label } from './label.mjs';
 
 const TEXT = '^FO50,50^A0N,70^FDThis way up^FS';
 const FRAME = '^FO20,20^GB450,130,4^FS';

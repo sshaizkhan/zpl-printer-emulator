@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { describeCommands } from '../../../core/check/commands.js';
 import { EMULATED, LIMITS } from '../../../core/check/emulation.js';
 import { tokenize } from '../../../core/tokens.js';
-import { EXAMPLES } from '../../../web/client/src/examples/index.js';
+import { EXAMPLES } from '../../../core/examples/index.mjs';
 
 const MAX_NAMES = 10;
 const MAX_FOUND = 20;

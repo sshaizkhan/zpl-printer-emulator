@@ -478,7 +478,7 @@ The image of a label is not compared in `tools.json`, because [other fixtures](.
 
 ## The package
 
-`core/` is private, so the npm package cannot depend on it. The server is one bundle, like the VS Code extension. `mcp-server/build.mjs` makes it:
+`core/` is private, so the npm package cannot depend on it. The server is one bundle, like the VS Code extension. `mcp-server/build.mjs` makes it. It only needs `core/`, `mcp-server/`, `LICENSE` and `licenses/`, with the packages of the first two installed:
 
 - **Code:** esbuild puts `core/` and its packages into the bundle. `core/labelize.js` and `core/zxing.js` look for their WebAssembly in `node_modules`, so files that read it from the folder of the bundle replace them.
 - **WebAssembly:** `labelize_wasm_bg.wasm` of `@goodboy008/labelize-wasm` and `zxing_reader.wasm` of `zxing-wasm` are copied beside it.
