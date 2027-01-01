@@ -390,6 +390,10 @@ jobs:
         working-directory: mcp-server
       - run: npm test
         working-directory: mcp-server
+      - run: npm ci
+        working-directory: benchmark
+      - name: Test the benchmark with a script in place of a model
+        run: node --test benchmark/run.test.mjs
 
   docker:
     name: ${{ matrix.name }}

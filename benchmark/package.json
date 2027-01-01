@@ -1,0 +1,13 @@
+{
+  "name": "zpl-printer-benchmark",
+  "description": "Runs a model on the tasks of the benchmark, with and without the MCP server",
+  "license": "ISC",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@modelcontextprotocol/client": "2.6.0"
+  }
+}
