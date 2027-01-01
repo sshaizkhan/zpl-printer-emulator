@@ -438,8 +438,8 @@ test('text blocks keep the spaces inside a line', async () => {
 });
 
 // The box of the black dots
-async function boxOf(zpl) {
-  const { width, height, data } = PNG.sync.read(await render(`^XA${zpl}^XZ`, defaults));
+async function boxOf(zpl, paper = defaults) {
+  const { width, height, data } = PNG.sync.read(await render(`^XA${zpl}^XZ`, paper));
   const [xs, ys] = [new Set(), new Set()];
   for (let i = 0; i < width * height; i++) {
     if (data[4 * i] >= 128) continue;
@@ -456,6 +456,33 @@ test('lines stay in a text block in all sizes', async () => {
   for (let size = 10; size <= 32; size++) {
     const { right } = await boxOf(`^FO20,20^A0N,${size}^FB370,9,2,L,12^FD${text}^FS`);
     assert.ok(right < 390 && right > 270, `${size}: ${right}`);
+  }
+});
+
+// The expected boxes are those of Labelary
+test('a text that is about as wide as its ^FB is divided and aligned like on a printer', async () => {
+  for (const [field, expected] of [
+    // 812.5 dots wide. The space after the line only counts where it fits.
+    ['^FO200,74^A0N,190,190^FB812,1,0,C^FDA-14-03', [248, 957]],
+    ['^FO200,74^A0N,190,190^FB813,1,0,C^FDA-14-03', [203, 1007]],
+    ['^FO200,74^A0N,190,190^FB830,1,0,C^FDA-14-03', [211, 1015]],
+    ['^FO200,74^A0N,190,190^FB900,1,0,C^FDA-14-03', [218, 1022]],
+    ['^FO200,74^A0N,190,190^FB812,2^FDA-14-03', [203, 912]],
+    ['^CF0,190^FO200,74^FB812,2,0,R^FDA-14-03', [293, 1006]],
+    // A word that is too long has no space after its parts
+    ['^FO500,500^A0N,90,90^FB300,3,0,C^FDSee WAREHOUSE', [514, 781]],
+    ['^FO500,500^A0N,90,90^FB300,3,0,R^FDSee WAREHOUSE', [527, 796]],
+    // The space where a line is divided counts up to the edge of the block
+    ['^FO300,300^A0N,90,90^FB430,3,0,C^FDHello World again', [306, 722]],
+    ['^FO300,300^A0N,90,90^FB450,3,0,R^FDHello World again', [306, 744]],
+    ['^FO300,300^A0N,90,90^FB470,3,0,R^FDHello World again', [321, 764]],
+    ['^CI28^FO300,300^A0N,90,90^FB430,3,0,C^FDHéllo World again', [306, 722]],
+    ['^FO300,300^ABN,22,14^FB205,3,0,R^FDHello World again', [300, 501]],
+    ['^FO300,300^AGN,60,40^FB540,3,0,R^FDHello World again', [304, 825]],
+  ]) {
+    const { left, right } = await boxOf(`${field}^FS`, { ...defaults, width: '6', height: '4' });
+    assertClose(left, expected[0], `left of ${field}`);
+    assertClose(right, expected[1], `right of ${field}`);
   }
 });
 
