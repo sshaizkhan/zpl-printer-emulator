@@ -79,6 +79,10 @@ The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the e
 
 ![VS Code with the ZPL of a shipping label, and the label beside it: a mistake is underlined and corrected, and a text is added](docs/images/vscode.gif)
 
+## Let an agent check labels
+
+The [MCP server](docs/mcp.md) gives agents such as Claude Code, Codex, or those in VS Code and Cursor tools to check a label, draw it, and read the barcodes from its image. An agent can then prove that a corrected label is right, instead of only saying so. It runs on your machine and sends labels nowhere, but the client gives them to its model. It is not on npm yet, and is built from a copy of this repository.
+
 ## Use it in automated tests
 
 | Language | Install | Needs |

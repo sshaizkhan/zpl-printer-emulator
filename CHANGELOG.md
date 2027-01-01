@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- [MCP server](docs/mcp.md): agents such as Claude Code, Codex, or those in VS Code and Cursor can check, draw, scan and compare labels with the emulator, offline. Virtual printers and tools for templates can be turned on. It is not on npm yet, so build it from the source code.
+
 ## 6.17.3
 
 ### Changed

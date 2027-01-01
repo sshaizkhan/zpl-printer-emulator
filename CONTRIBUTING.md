@@ -231,7 +231,7 @@ npm only trusts a workflow for a package that exists, so the first version is pu
 2. Run `npm login`, and then `npm publish` with the path of the file, such as `./mcp-server/zpl-printer-mcp-6.18.0.tgz`.
 3. In the settings of the package on npm, add a trusted publisher: GitHub Actions, user `sshaizkhan`, repository `zpl-printer-emulator`, workflow `release.yaml`, no environment. Allow `npm publish`, because npm only allows `npm stage publish` by itself. A new trust is only kept if it is used within two days, so add it shortly before a release.
 4. Set `PUBLISH_MCP_NPM` to `true`. The next release publishes there. After that, set `PUBLISH_MCP_REGISTRY` too. It needs no account, because the registry trusts the workflows of `sshaizkhan` for names that begin with `io.github.sshaizkhan/`.
-5. Tell in `mcp-server/README.md` that it is published, and how to start it.
+5. Tell in `README.md`, `mcp-server/README.md` and `docs/mcp.md` that it is published. The last one has the commands and the links for VS Code and Cursor ready, under "Once it is published". Try them first.
 
 - **To check a release,** look at the table on the page of its run, or run the workflow **Check a release**.
 - **If a job fails,** run only the failed jobs again. A version that is on npm already is not published twice: it must have the same files as this one, and then the MCP Registry goes on. If the files differ, somebody has published another build. Release the next version then.
