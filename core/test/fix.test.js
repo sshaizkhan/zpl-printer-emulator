@@ -37,10 +37,7 @@ test('each kind of mistake is corrected with one small change', { concurrency: t
     ],
     'a word that is too wide for its block': [
       '^XA^PW812^FO0,40^A0N,200,200^FB812,1,0,C^FDA-14-03^FS^XZ',
-      [
-        ['^A0N,200,200', '^A0N,192,192'],
-        ['^A0N,192,192', '^A0N,176,176'],
-      ],
+      [['^A0N,200,200', '^A0N,184,184']],
     ],
     'a text over the bars above it': [
       label('^FO40,120^BY2^BUN,82,N,N,Y^FD41027733158^FS', '^FO40,205^A0N,24,24^FD410277331583^FS'),
