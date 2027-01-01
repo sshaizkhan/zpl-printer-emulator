@@ -14,6 +14,7 @@ const { replay } = require('./replay');
 const { PrinterFiles } = require('./printer-files');
 const { Timeline } = require('./timeline');
 const { newPrinter, unescapeZpl } = require('./helpers');
+const offline = require('./offline');
 const { render } = require('./render');
 const { LIMITS, parseSettings, parseWhole, withNewNames } = require('./settings');
 const { StoredFiles } = require('./stored-files');
@@ -42,6 +43,7 @@ module.exports = {
   fields,
   isTruthy,
   newPrinter,
+  offline,
   parseSettings,
   parseWhole,
   readEnvironment,

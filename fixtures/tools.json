@@ -1,0 +1,209 @@
+{
+  "format": 1,
+  "cases": [
+    {
+      "id": "clean-label",
+      "proves": "A label without mistakes has no findings.",
+      "zpl": "^XA\n^FO40,40^A0N,40,40^FDTEST-10482^FS\n^XZ\n",
+      "findings": [],
+      "errors": [],
+      "labels": [
+        {
+          "copies": 1,
+          "texts": ["TEST-10482"],
+          "barcodes": [],
+          "unread": []
+        }
+      ]
+    },
+    {
+      "id": "clipped-field",
+      "proves": "A text that reaches over the edge is found at its own place, also after CRLF and characters outside ASCII.",
+      "zpl": "^XA^CI28\r\n^FO40,40^A0N,40,40^FDCafé^FS\r\n^FO700,100^A0N,40,40^FDTEST-10482^FS\r\n^XZ\r\n",
+      "findings": [
+        {
+          "severity": "warning",
+          "message": "It does not fit on the label. Cut off: 100 dots at the right",
+          "command": "^FD",
+          "line": 3,
+          "column": 1,
+          "start": 40,
+          "end": 73,
+          "source": "^FO700,100^A0N,40,40^FDTEST-10482"
+        }
+      ],
+      "errors": [],
+      "labels": [
+        {
+          "copies": 1,
+          "texts": ["Café", "TEST-10482"],
+          "barcodes": [],
+          "unread": []
+        }
+      ]
+    },
+    {
+      "id": "missing-format",
+      "proves": "A stored format that is not in the same ZPL is missing. The rest of the label is printed without it, so an image alone does not show the mistake.",
+      "zpl": "^XA^XFE:SHIP.ZPL^FS^FN1^FDTEST-10482^FS^XZ\n",
+      "findings": [
+        {
+          "severity": "error",
+          "message": "The format E:SHIP.ZPL is not stored",
+          "command": "^XF",
+          "line": 1,
+          "column": 4,
+          "start": 3,
+          "end": 16,
+          "source": "^XFE:SHIP.ZPL"
+        }
+      ],
+      "errors": ["The format E:SHIP.ZPL is not stored"],
+      "labels": [
+        {
+          "copies": 1,
+          "texts": ["TEST-10482"],
+          "barcodes": [],
+          "unread": []
+        }
+      ]
+    },
+    {
+      "id": "stored-format",
+      "proves": "A format counts for the labels after it in the same ZPL, and is no label itself.",
+      "zpl": "^XA^DFE:SHIP.ZPL^FS^FO40,40^A0N,40,40^FN1^FS^XZ\n^XA^XFE:SHIP.ZPL^FS^FN1^FDTEST-10482^FS^XZ\n",
+      "findings": [],
+      "errors": [],
+      "labels": [
+        {
+          "copies": 1,
+          "texts": ["TEST-10482"],
+          "barcodes": [],
+          "unread": []
+        }
+      ]
+    },
+    {
+      "id": "several-labels",
+      "proves": "Labels are numbered in the order of the ZPL. Copies of ^PQ do not count as labels of their own.",
+      "zpl": "^XA^FO40,40^A0N,40,40^FDFirst^FS^PQ3^XZ\n^XA^PW406^XZ\n^XA^FO40,40^A0N,40,40^SN008,1,Y^FS^PQ2^XZ\n",
+      "findings": [],
+      "errors": [],
+      "labels": [
+        {
+          "copies": 3,
+          "texts": ["First"],
+          "barcodes": [],
+          "unread": []
+        },
+        {
+          "copies": 2,
+          "texts": ["008"],
+          "barcodes": [],
+          "unread": []
+        }
+      ]
+    },
+    {
+      "id": "barcode",
+      "proves": "A barcode is read from the image with its leading zeros.",
+      "zpl": "^XA^FO40,40^BY2^BCN,80,N^FD0012345678^FS^XZ\n",
+      "findings": [],
+      "errors": [],
+      "labels": [
+        {
+          "copies": 1,
+          "texts": [],
+          "barcodes": [
+            {
+              "type": "code128",
+              "data": "0012345678"
+            }
+          ],
+          "unread": []
+        }
+      ]
+    },
+    {
+      "id": "unsupported-barcode",
+      "proves": "A barcode that the reader does not know is unsupported, although the check finds nothing.",
+      "zpl": "^XA^FO40,40^BY2^BMN,B,80,N^FD123456^FS^XZ\n",
+      "findings": [],
+      "errors": [],
+      "labels": [
+        {
+          "copies": 1,
+          "texts": [],
+          "barcodes": [],
+          "unread": [
+            {
+              "type": "msi",
+              "data": "123456",
+              "reason": "unsupported"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "settings-only",
+      "proves": "ZPL that only changes settings prints no label, and is no mistake.",
+      "zpl": "^XA^PW406^XZ\n",
+      "findings": [],
+      "errors": [],
+      "labels": []
+    },
+    {
+      "id": "shipping-broken",
+      "proves": "The barcode reaches over the right edge. Its source still has the right data, but nobody can read it.",
+      "zpl": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDOrder TEST-10482^FS\n^FO40,190^A0N,32,32^FDCafé box, 2 of 3^FS\n^FO560,280^BY3^BCN,120,Y,N,N^FD0012345678^FS\n^XZ\n",
+      "findings": [
+        {
+          "severity": "warning",
+          "message": "It does not fit on the label. Cut off: more than 150 dots at the right",
+          "command": "^BC",
+          "line": 6,
+          "column": 1,
+          "start": 161,
+          "end": 202,
+          "source": "^FO560,280^BY3^BCN,120,Y,N,N^FD0012345678"
+        }
+      ],
+      "errors": [],
+      "labels": [
+        {
+          "copies": 1,
+          "texts": ["Northwind Test Goods", "Order TEST-10482", "Café box, 2 of 3"],
+          "barcodes": [],
+          "unread": [
+            {
+              "type": "code128",
+              "data": "0012345678",
+              "reason": "unreadable"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shipping-fixed",
+      "proves": "The label of shipping-broken with only the barcode moved to the left.",
+      "zpl": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDOrder TEST-10482^FS\n^FO40,190^A0N,32,32^FDCafé box, 2 of 3^FS\n^FO120,280^BY3^BCN,120,Y,N,N^FD0012345678^FS\n^XZ\n",
+      "findings": [],
+      "errors": [],
+      "labels": [
+        {
+          "copies": 1,
+          "texts": ["Northwind Test Goods", "Order TEST-10482", "Café box, 2 of 3"],
+          "barcodes": [
+            {
+              "type": "code128",
+              "data": "0012345678"
+            }
+          ],
+          "unread": []
+        }
+      ]
+    }
+  ]
+}
