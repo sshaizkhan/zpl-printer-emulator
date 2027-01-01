@@ -3,33 +3,36 @@ import { z } from 'zod';
 import { version } from '../package.json';
 import { CONTRACT, ToolError, toErrorResult } from './errors.mjs';
 import { checkLimit, countText } from './limits.mjs';
+import { printerTools } from './printers/tools/index.mjs';
 import { tools } from './tools/index.mjs';
 
-const ERROR = z.strictObject({
-  contract: z.literal(CONTRACT),
-  error: z.strictObject({
-    code: z.enum(['invalid_arguments', 'limit_exceeded', 'timeout', 'internal_error']),
-    message: z.string(),
-  }),
-});
-
-// Some clients compare errors with the schema too, so it has both
-function toOutputSchema(output) {
-  const [result, error] = [output.extend({ contract: z.literal(CONTRACT) }), ERROR].map((schema) => {
-    const { $schema, ...json } = z.toJSONSchema(schema);
-    return json;
+const CODES = ['invalid_arguments', 'limit_exceeded', 'timeout', 'internal_error'];
+const errorWith = (codes) =>
+  z.strictObject({
+    contract: z.literal(CONTRACT),
+    error: z.strictObject({ code: z.enum(codes), message: z.string() }),
   });
-  return { type: 'object', anyOf: [result, error] };
+
+// Without the version of JSON Schema, which is the usual one of MCP. The agent would pay for it with each tool
+function toSchema(schema, options) {
+  const { $schema, ...json } = z.toJSONSchema(schema, options);
+  return json;
 }
 
-const listed = tools.map(({ name, title, description, input, output, annotations }) => ({
+// Some clients compare errors with the schema too, so it has both
+function toOutputSchema(output, codes = []) {
+  const result = toSchema(output.extend({ contract: z.literal(CONTRACT) }));
+  return { type: 'object', anyOf: [result, toSchema(errorWith([...CODES, ...codes]))] };
+}
+
+const toListed = ({ name, title, description, input, output, annotations, codes }) => ({
   name,
   title,
   description,
-  inputSchema: z.toJSONSchema(input, { io: 'input' }),
-  outputSchema: toOutputSchema(output),
+  inputSchema: toSchema(input, { io: 'input' }),
+  outputSchema: toOutputSchema(output, codes),
   annotations: { readOnlyHint: true, openWorldHint: false, ...annotations },
-}));
+});
 
 /** Throws if the arguments are not valid. The message names them, but not their values. */
 function parseArguments({ input }, args = {}) {
@@ -41,18 +44,20 @@ function parseArguments({ input }, args = {}) {
   throw new ToolError('invalid_arguments', problems.join('. '));
 }
 
-/** An MCP server with all tools, whose calls go through the runner. */
-export function createServer(runner, limits) {
+/** An MCP server with all tools, whose calls go through the runner. With printers, it also has the tools for these. */
+export function createServer(runner, limits, printers) {
+  const offered = printers ? [...tools, ...printerTools] : tools;
+  const listed = offered.map(toListed);
   const mcp = new McpServer({ name: 'zpl-printer', version }, { capabilities: { tools: {} } });
   // registerTool() would answer wrong arguments with a text of its own, and not with an error of the contract
   mcp.server.setRequestHandler('tools/list', () => ({ tools: listed }));
   mcp.server.setRequestHandler('tools/call', async ({ params: { name, arguments: args } }, { mcpReq: { signal } }) => {
-    const tool = tools.find((each) => each.name === name);
+    const tool = offered.find((each) => each.name === name);
     if (!tool) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `There is no tool ${name.slice(0, 100)}`);
     try {
       const parsed = parseArguments(tool, args);
       checkLimit(limits, 'inputBytes', countText(args), 'The text in the arguments has', 'bytes');
-      return await runner.run(name, parsed, signal);
+      return await (printerTools.includes(tool) ? printers : runner).run(name, parsed, signal);
     } catch (err) {
       if (err instanceof ToolError) return toErrorResult(err);
       throw err;

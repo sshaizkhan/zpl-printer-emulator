@@ -2,9 +2,23 @@ import { Worker } from 'node:worker_threads';
 import { ToolError, toErrorResult } from './errors.mjs';
 import { checkLimit } from './limits.mjs';
 
-const WATCH_MS = 100; // between two looks at the memory. V8 enforces its own limits for a thread far too late
+export const WATCH_MS = 100; // between two looks at the memory. V8 enforces its own limits for a thread far too late
 
-const FAILED = new ToolError('internal_error', 'The server has failed. This says nothing about the label');
+export const FAILED = new ToolError('internal_error', 'The server has failed. This says nothing about the label');
+
+/** Starts a thread. data: its workerData. */
+export function startThread(file, data) {
+  const worker = new Worker(file, {
+    workerData: data,
+    env: {}, // no setting of the emulator counts here, such as LABELARY_URL
+    // What it writes can have a part of a label, and must not get between the messages of the protocol
+    stdout: true,
+    stderr: true,
+  });
+  worker.stdout.resume();
+  worker.stderr.resume();
+  return worker;
+}
 
 /**
  * Runs the calls in a worker thread, one after the other. Drawing is WebAssembly that nothing can interrupt, so a call
@@ -19,6 +33,10 @@ export class Runner {
     this.current = null;
     this.waiting = [];
     this.isClosed = false;
+  }
+
+  get isBusy() {
+    return !!(this.current || this.stopping);
   }
 
   /** Resolves to the result of the tool, which can be an error. Rejects if signal is aborted or the runner is closed. */
@@ -78,15 +96,7 @@ export class Runner {
   }
 
   _start() {
-    const worker = new Worker(this.file, {
-      workerData: { limits: this.limits },
-      env: {}, // no setting of the emulator counts here, such as LABELARY_URL
-      // What it writes can have a part of a label, and must not get between the messages of the protocol
-      stdout: true,
-      stderr: true,
-    });
-    worker.stdout.resume();
-    worker.stderr.resume();
+    const worker = startThread(this.file, { limits: this.limits });
     const whenCurrent = (handle) => (value) => worker === this.worker && handle(value);
     worker.on(
       'message',

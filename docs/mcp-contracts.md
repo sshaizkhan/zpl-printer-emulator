@@ -2,6 +2,8 @@
 
 The MCP server lets an agent check, draw and scan ZPL. This page tells what its tools accept and return, and how they use `core/`. [The server](../mcp-server/README.md) has the limits and how to start it.
 
+The tools for virtual printers are on [a page of their own](mcp-printers.md), because the server only has them when they are turned on.
+
 This is version 1. Each result has it as `contract: 1`. New optional parameters, keys and error codes do not change it. Everything else does, such as another meaning or default.
 
 ## Decision

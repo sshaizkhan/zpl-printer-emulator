@@ -1,6 +1,7 @@
 /** The offline printer of core for the tools, which does no more work than the limits allow. */
 import { inflateSync } from 'node:zlib';
-import { offline, parseSettings, defaults, readLabel } from '../../core/index.js';
+import { offline, parseSettings, defaults, readLabel, render } from '../../core/index.js';
+import { inchesToDots, labelSize } from '../../core/units.js';
 import { ToolError } from './errors.mjs';
 import { checkLimit } from './limits.mjs';
 
@@ -8,7 +9,7 @@ const UNITS = { in: '1', cm: '2', mm: '3' }; // of core/defaults.js
 const COMPRESSED = /:Z64:([A-Z\d+/=\s]*)/gi;
 
 /** The paper of a call as core needs it. */
-function toPaper({ width, height, unit, density }) {
+export function toPaper({ width, height, unit, density }) {
   const paper = { width, height, unit: UNITS[unit], density };
   try {
     parseSettings(paper, defaults);
@@ -33,6 +34,25 @@ function countUnpacked(zpl, max) {
   return bytes;
 }
 
+/** Throws if there are more dots than the limit allows. */
+const checkPixels = (limits, { width, height }) =>
+  checkLimit(limits, 'pixels', width * height, `The image of ${width} x ${height} dots has`, 'dots');
+
+/** Throws if the compressed images of ZPL are larger than the limit allows when they are unpacked. */
+export function checkUnpacked(limits, zpl) {
+  if (countUnpacked(zpl, limits.expandedBytes) <= limits.expandedBytes) return;
+  const message = `The unpacked images have more than ${limits.expandedBytes} bytes. ZPL_MCP_MAX_EXPANDED_BYTES sets this`;
+  throw new ToolError('limit_exceeded', message);
+}
+
+/** render() of core for a VirtualPrinter, within the limits. What it throws is told as the reason of a missing label. */
+export const limitRender = (limits) => async (zpl, size, options) => {
+  const { width, height } = labelSize(size);
+  checkPixels(limits, { width: inchesToDots(width, size.density), height: inchesToDots(height, size.density) });
+  checkUnpacked(limits, zpl);
+  return render(zpl, size, options);
+};
+
 export function createPrinter(limits) {
   const checkExpanded = (bytes) => {
     if (bytes <= limits.expandedBytes) return;
@@ -46,9 +66,9 @@ export function createPrinter(limits) {
   // The printer reports an error as a message. One about a limit has to end the call
   async function withinPixels(draw) {
     let refusal = null;
-    const beforeRender = ({ width, height }) => {
+    const beforeRender = (size) => {
       try {
-        checkLimit(limits, 'pixels', width * height, `The image of ${width} x ${height} dots has`, 'dots');
+        checkPixels(limits, size);
       } catch (err) {
         refusal ??= err;
         throw err;
@@ -93,6 +113,9 @@ export function createPrinter(limits) {
       if (!printed.label && !printed.errors.length) throw new Error('The label was not printed');
       return printed;
     },
+
+    /** For replay() of core. */
+    render: limitRender(limits),
 
     readLabel,
     isBlank: offline.isBlank,
