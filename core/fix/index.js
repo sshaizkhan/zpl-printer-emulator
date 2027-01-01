@@ -1,20 +1,25 @@
 /**
  * Corrects mistakes of a label that have one obvious correction, with as small a change as possible. Everything else
- * stays as it was sent. A change only counts if the check then finds fewer mistakes, and no new one.
+ * stays as it was sent. A change only counts if the check then finds fewer mistakes, and no new one. Where a field is
+ * printed is a guess, so nothing is changed if something on the label still has no good place after all corrections.
  */
 const { COMMANDS } = require('../check/commands');
+const { decodeHex, indicatorOf, splitCodes } = require('../hex');
 const { Prefixes } = require('../prefixes');
 const { groupFields, tokenize } = require('../tokens');
 const { inchesToDots, labelSize } = require('../units');
-const { grow, hasInkIn, measure } = require('./boxes');
+const { countCovered, grow, hasInkIn, listFields, measure } = require('./boxes');
 
 const MAX_CHANGES = 10; // for one text
 const MAX_TRIES = 40; // checks for one text
+const MAX_FAILED = 6; // places or sizes for one finding. If the nearest do not help, the others rarely do
 const MAX_LINES = 20; // that a ^FB gets in addition
 const GAP = 20; // dots between a field that is moved and the others
 const SMALLEST = 0.6; // of its size, for a text that is too wide
 const MIN_MARGIN = 10;
 const ENDS_FIELD = /^(?:missing_fs|duplicate_data)$/; // what the fields have changes then
+const CHANGES_DATA = /^(?:qr_header_missing|hex_replaces_text)$/; // on purpose, so that it is printed as it was written
+const PLACES = /^(?:cut_off|outside_label|text_too_long|text_hidden|barcode_(?:covered|too_close|inverted))$/;
 const DATA = /^F[DV]$/;
 const BARCODE = /^B[^Y]$/;
 const LOOKALIKES = { 0: 'O', O: '0', 1: 'I', I: '1', 5: 'S', S: '5', 8: 'B', B: '8', 2: 'Z', Z: '2' };
@@ -93,6 +98,29 @@ function* fixEnd({ zpl, finding }) {
   }
 }
 
+/** What a field needs in addition, so that its data is printed as it was written. */
+function* fixData({ zpl, finding }) {
+  const tokens = groupFields(tokenize(zpl)).find((field) => field.some((token) => isAt(token, finding)));
+  const findLast = (test) => tokens?.findLast(({ code }) => test.test(code ?? ''));
+  const data = findLast(DATA);
+  if (!data) return;
+  if (finding.id === 'qr_header_missing') yield [insert(data.start + data.name.length, 'QA,')];
+  if (finding.id === 'datamatrix_quality') {
+    const barcode = findLast(/^BX$/);
+    yield [replace(barcode, withValue(barcode, 2, '200'))];
+  }
+  if (finding.id === 'text_hidden' && !findLast(/^FR$/)) yield [insert(data.start, '^FR')];
+  if (finding.id === 'hex_replaces_text') {
+    const mark = indicatorOf(tokens);
+    const code = mark + mark.charCodeAt(0).toString(16).toUpperCase();
+    const isMeant = (text) => !/^[A-Z\d]$/i.test(decodeHex(text, mark));
+    const written = splitCodes(data.parameters, mark)
+      .map(({ codes, text }) => text ?? codes.map((each) => (isMeant(each) ? each : code + each.slice(1))).join(''))
+      .join('');
+    yield [replace(data, `${data.name}${written}`.trimEnd())];
+  }
+}
+
 /** The size of the bars that counts for a field, and the ^BY in it */
 function barsOf(zpl, field) {
   const all = tokenize(zpl).filter(({ code, start }) => code === 'BY' && start < field.tokens.at(-1).end);
@@ -161,6 +189,15 @@ function findPlaces(field, fields, { right, bottom, margin }, xs) {
   return places.filter(isFree).sort((a, b) => distance(a) - distance(b));
 }
 
+function* fixBlock({ zpl, finding }) {
+  const block = listFields(zpl)
+    .find(({ tokens }) => tokens.some((token) => isAt(token, finding)))
+    ?.find(/^FB$/);
+  if (!block) return;
+  const lines = parseInt(valuesOf(block)[1], 10) || 1;
+  for (let more = 1; more <= MAX_LINES; more++) yield [replace(block, withValue(block, 1, lines + more))];
+}
+
 async function* fixLayout(context) {
   const { zpl, finding, paper, drawn } = context;
   const fields = await measure(zpl, paper, drawn);
@@ -173,12 +210,6 @@ async function* fixLayout(context) {
   const { box } = field;
   const width = box.right - box.left + 1;
 
-  if (finding.id === 'text_too_long') {
-    const block = field.find(/^FB$/);
-    const lines = parseInt(valuesOf(block)[1], 10) || 1;
-    for (let more = 1; more <= MAX_LINES; more++) yield [replace(block, withValue(block, 1, lines + more))];
-    return;
-  }
   if (finding.id === 'cut_off' || finding.id === 'outside_label') {
     const xs = [box.left, area.right - width].filter((x) => x <= box.left);
     for (const place of findPlaces(field, fields, area, xs)) {
@@ -215,7 +246,11 @@ const FIXES = {
   missing_fs: fixEnd,
   duplicate_data: fixEnd,
   utf8_misread: fixEnd,
-  text_too_long: fixLayout,
+  qr_header_missing: fixData,
+  datamatrix_quality: fixData,
+  hex_replaces_text: fixData,
+  text_hidden: fixData,
+  text_too_long: fixBlock,
   cut_off: fixLayout,
   outside_label: fixLayout,
   barcode_covered: fixLayout,
@@ -233,30 +268,31 @@ function isBetter(now, before) {
   return weigh(now) < weigh(before) && worse.every((finding) => known.has(keyOf(finding)));
 }
 
-/** Whether a changed text or barcode now covers another field, which the check only notices for barcodes. */
+/** Whether a changed text or barcode now covers more of the other fields, which the check only notices for barcodes. */
 async function covers(zpl, before, { paper, drawn }) {
-  const [now, then] = [await measure(zpl, paper, drawn), await measure(before, paper, drawn)];
-  if (!now || !then || now.length !== then.length) return false;
-  const pairs = (fields) =>
-    new Set(
-      fields.flatMap((field, i) =>
-        fields
-          .slice(i + 1)
-          .flatMap((other, j) =>
-            hasInkIn(field, other.box) && hasInkIn(other, field.box) ? [`${i} ${i + 1 + j}`] : []
-          )
-      )
-    );
-  const old = pairs(then);
-  return [...pairs(now)].some((pair) => !old.has(pair));
+  const [now, then] = [zpl, before].map(listFields);
+  if (now.length !== then.length) return false;
+  const written = ({ tokens }) => tokens.map(({ text }) => text.trim()).join('');
+  for (const [i, field] of now.entries()) {
+    if (written(field) === written(then[i])) continue;
+    const [more, less] = [
+      await countCovered(zpl, field.index, paper, drawn),
+      await countCovered(before, then[i].index, paper, drawn),
+    ];
+    if (more > less) return true;
+  }
+  return false;
 }
 
 /**
- * inspect(zpl) resolves to the findings as VirtualPrinter.inspect() does. size has the paper as render() needs it.
+ * inspectWith(zpl, { drawn }) resolves to the findings as VirtualPrinter.inspect() does. size has the paper as render() needs it.
  * Resolves to { zpl, changes, report }: changes are [{ id, message, line, before, after }], where before and after are
- * the commands that differ, and report is what inspect() tells about the new ZPL.
+ * the commands that differ, and report is what inspect() tells about that ZPL, which is the one that was sent if changes
+ * is empty.
  */
-async function fix(sent, size, inspect) {
+async function fix(sent, size, inspectWith) {
+  const checked = new Map();
+  const inspect = (zpl) => inspectWith(zpl, { drawn: checked }); // it draws most fields only once
   const inches = labelSize(size);
   const paper = {
     density: size.density,
@@ -264,7 +300,8 @@ async function fix(sent, size, inspect) {
     height: inchesToDots(inches.height, size.density),
   };
   let zpl = sent;
-  let report = await inspect(zpl);
+  const first = await inspect(zpl);
+  let report = first;
   const changes = [];
   const given = new Set(); // findings without a correction
   const drawn = new Map(); // what measure() has drawn
@@ -277,13 +314,15 @@ async function fix(sent, size, inspect) {
     );
     if (!finding) break;
     let found = null;
+    let failed = 0;
     for await (const edits of FIXES[finding.id]({ zpl, finding, paper, drawn })) {
-      if (++tries > MAX_TRIES) break;
+      if (++tries > MAX_TRIES || (FIXES[finding.id] === fixLayout && ++failed > MAX_FAILED)) break;
       const changed = apply(zpl, edits);
-      if (!ENDS_FIELD.test(finding.id) && contentOf(changed) !== contentOf(zpl)) continue;
+      if (!ENDS_FIELD.test(finding.id) && !CHANGES_DATA.test(finding.id) && contentOf(changed) !== contentOf(zpl))
+        continue;
       const now = await inspect(changed);
       if (!isBetter(now, report)) continue;
-      if (FIXES[finding.id] === fixLayout && (await covers(changed, zpl, { paper, drawn }))) continue;
+      if (PLACES.test(finding.id) && (await covers(changed, zpl, { paper, drawn }))) continue;
       found = { changed, now };
       break;
     }
@@ -295,6 +334,8 @@ async function fix(sent, size, inspect) {
     zpl = found.changed;
     report = found.now;
   }
+  const isPlaced = ({ id, severity }) => severity === 'info' || !PLACES.test(id);
+  if (!report.findings.every(isPlaced)) return { zpl: sent, changes: [], report: first };
   return { zpl, changes, report };
 }
 
@@ -304,7 +345,9 @@ function compareLines(before, after) {
   while (before[start] === after[start]) start++;
   let same = 0; // characters at the end
   while (same < Math.min(before.length, after.length) - start && before.at(-1 - same) === after.at(-1 - same)) same++;
-  start = Math.max(before.slice(0, start + 1).search(/[\^~][^^~]*$/), 0);
+  // What is added in front of a command belongs to the one before it, unless it is a command too
+  const isAdded = /[\^~]/.test(before[start] ?? '') && !/[\^~]/.test(after[start] ?? '');
+  start = Math.max(before.slice(0, isAdded ? start : start + 1).search(/[\^~][^^~]*$/), 0);
   const rest = before.slice(before.length - same);
   const next = rest.search(/[\^~\r\n]|$/);
   const end = same - next;

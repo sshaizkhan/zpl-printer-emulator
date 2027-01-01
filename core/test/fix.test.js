@@ -44,6 +44,19 @@ test('each kind of mistake is corrected with one small change', { concurrency: t
       label('^FO40,120^A0N,30,30^FDOne', '^FO40,160^A0N,30,30^FDTwo^FS'),
       [['^FDOne', '^FDOne^FS']],
     ],
+    'a QR code without its mode': [
+      label('^FO40,120^BQN,2,6^FDhttps://example.com/1^FS'),
+      [['^FDhttps://example.com/1', '^FDQA,https://example.com/1']],
+    ],
+    'an old Data Matrix': [label('^FO40,120^BXN,8^FDTEST-0042^FS'), [['^BXN,8', '^BXN,8,200']]],
+    'a text on black': [
+      label('^FO40,120^GB400,80,80^FS', '^FO60,140^A0N,40,40^FDKeep cool^FS'),
+      [['^FDKeep cool', '^FR^FDKeep cool']],
+    ],
+    'a name that is read as a code': [
+      label('^FO40,120^A0N,40,40^FH^FDAB_4D20 _B0C^FS'),
+      [['^FDAB_4D20 _B0C', '^FDAB_5F4D20 _B0C']],
+    ],
   };
   for (const [name, [zpl, expected]] of Object.entries(cases)) {
     await t.test(name, async () => {
@@ -96,6 +109,15 @@ test('a correction never covers another field, or changes texts and data', async
       .split('\n')
       .slice(0, 24)
   );
+});
+
+test('no place or size is changed if the layout still has a mistake then', async () => {
+  // Nearly all of it is turned by mistake, and a smaller text would only hide that
+  const { tasks } = JSON.parse(fs.readFileSync(path.join(__dirname, '../../benchmark/new-tasks.json'), 'utf8'));
+  const { label: zpl } = tasks.find(({ id }) => id === 'courier-side-text');
+  const { zpl: same, changes, report } = await offline.fix(zpl);
+  assert.deepEqual([same, changes], [zpl, []]);
+  assert.ok(report.findings.some(({ id }) => id === 'cut_off'));
 });
 
 test('the broken example is corrected', async () => {

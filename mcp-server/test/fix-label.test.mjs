@@ -43,7 +43,8 @@ toolTest('it is the only tool unless others are turned on, and is small', async 
 toolTest('a file is corrected and saved, and a right one is not touched', async (fix) => {
   write('broken.zpl', BROKEN.replaceAll('\n', '\r\n'));
   const { result, text } = await fix({ file: 'broken.zpl' });
-  assert.deepEqual([result.verdict, result.saved, result.left, result.zpl], ['clean', true, [], undefined]);
+  assert.deepEqual([result.verdict, result.saved, result.left], ['clean', true, []]);
+  assert.equal(result.zpl, load('broken.zpl')); // so that the agent sees the label without reading the file
   const [{ id, line, before, after: now }] = result.changes;
   assert.deepEqual([id, line, before], ['cut_off', 6, '^FO560,280']);
   assert.equal(load('broken.zpl'), BROKEN.replace(before, now).replaceAll('\n', '\r\n'));
@@ -52,8 +53,31 @@ toolTest('a file is corrected and saved, and a right one is not touched', async 
   write('right.zpl', RIGHT);
   const right = await fix({ file: path.join(folder, 'right.zpl') });
   assert.deepEqual([right.result.verdict, right.result.saved, right.result.changes], ['clean', false, []]);
+  assert.equal(right.result.zpl, RIGHT);
   assert.equal(load('right.zpl'), RIGHT);
   assert.deepEqual(readdirSync(folder).sort(), ['broken.zpl', 'right.zpl']); // no copy is left
+});
+
+toolTest('the agent corrects the rest with edits, which are checked and saved', async (fix) => {
+  const TWO = '^XA\r\n^FO40,40^A0N,40^FDWrong name^FS\r\n^F040,120^A0N,40^FDText^FS\r\n^XZ\r\n';
+  write('edited.zpl', TWO);
+  const edits = [{ old: 'Wrong name^FS\n', new: 'Name of $& ^FS\n' }];
+  const { result } = await fix({ file: 'edited.zpl', edits });
+  assert.deepEqual([result.verdict, result.saved, result.changes.length, result.zpl], ['clean', true, 1, undefined]);
+  const now = TWO.replace('Wrong name', () => 'Name of $& ').replace('^F040', '^FO40');
+  assert.equal(load('edited.zpl'), now);
+
+  for (const old of ['no such text', '^FS']) {
+    await assert.rejects(fix({ file: 'edited.zpl', edits: [{ old, new: '' }] }), /edits\.0\.old: it must be .* once/);
+  }
+  assert.equal(load('edited.zpl'), now);
+  const { result: sent } = await fix({ zpl: TWO, edits });
+  assert.equal(sent.zpl, now);
+});
+
+toolTest('a large file is not in the answer', async (fix) => {
+  write('image.zpl', `^XA^FO40,40^GFA,8000,8000,20,${'F0'.repeat(8000)}^FS^XZ`);
+  assert.equal((await fix({ file: 'image.zpl' })).result.zpl, undefined);
 });
 
 toolTest('without a file, or with save: false, the new ZPL comes back', async (fix) => {

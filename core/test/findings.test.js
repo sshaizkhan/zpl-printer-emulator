@@ -39,6 +39,7 @@ const EXAMPLES = {
   field_without_data: inLabel(at('^A0N,30'), LINE),
   data_empty: inLabel(at('^BCN,50^FD'), LINE),
   invalid_hex: inLabel(at('^A0N,30^FH^FD_ZZ')),
+  hex_replaces_text: inLabel(at('^A0N,30^FH^FDAB_4D20')),
   utf8_misread: inLabel(at('^A0N,30^FDCafé')),
   unknown_font: inLabel(at('^AJN,30^FDText')),
   font_missing: inLabel(at('^A@N,30,30,E:NO.TTF^FDText')),
@@ -66,6 +67,7 @@ const EXAMPLES = {
   datamatrix_quality: inLabel(at('^BXN,6^FDText')),
   datamatrix_fnc1: inLabel(at('^BXN,6,200^FD_101')),
   pdf417_too_much_data: inLabel(at(`^B7N,5,0,1,3^FD${'Text '.repeat(40)}`), LINE),
+  text_hidden: inLabel('^FO40,40^GB300,60,60^FS', at('^A0N,30^FDText')),
   outside_label: inLabel('^FO900,50^GB20,20,2^FS'),
   cut_off: inLabel('^FO800,50^GB40,20,2^FS'),
   not_printable: inLabel(at('^BEN,50^FDabc')),
@@ -90,6 +92,18 @@ test('every mistake has its documented ID, and /api/check finds the same without
       problems,
       findings.map(({ id: _, ...problem }) => problem)
     );
+  }
+});
+
+test('codes and texts that are meant are no mistakes', async () => {
+  for (const zpl of [
+    inLabel('^CI28', at('^A0N,30^FH^FDCaf_C3_A9 _5E 5_7E')),
+    inLabel(at('^A0N,30^FH^FD_41_42_43')), // some programs write everything as codes
+    inLabel('^FO40,40^GB300,60,60^FS', at('^A0N,30^FR^FDText')),
+    inLabel('^FO40,40^GB300,60,3^FS', at('^A0N,30^FDText')),
+    inLabel('^FO40,40^GB300,15,15^FS', at('^A0N,40^FDText')),
+  ]) {
+    assert.deepEqual((await inspect(zpl)).findings, [], zpl);
   }
 });
 

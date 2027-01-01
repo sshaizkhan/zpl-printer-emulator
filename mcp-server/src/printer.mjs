@@ -109,7 +109,8 @@ export function createPrinter(limits) {
     inspect,
 
     /** As in core/offline.js. Each ZPL that it tries has to stay within the limits. */
-    fix: (zpl, paper) => offline.fix(zpl, toPaper(paper), { inspect: (text) => inspect(text, paper) }),
+    fix: (zpl, paper) =>
+      offline.fix(zpl, toPaper(paper), { inspect: (text, options) => inspect(text, paper, options) }),
 
     async printLabel(label, paper, options) {
       const converted = toPaper(paper);

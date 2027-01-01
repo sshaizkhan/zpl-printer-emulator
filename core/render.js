@@ -88,6 +88,7 @@ async function prepare({ density }, { width, height }) {
       return { width: 0, height: 0, data: [] }; // the error is about the field, so the label has it as well
     }
   };
+  measure.paper = `${dpmm} ${side}`; // what its images depend on, besides the ZPL
   // Why a label cannot be drawn, or null
   const findProblem = (label) => {
     try {

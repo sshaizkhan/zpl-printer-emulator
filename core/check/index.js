@@ -1,7 +1,7 @@
 /** Finds mistakes in ZPL that a printer would silently ignore, or print as something else. */
 const { serialCharacters } = require('../copies');
 const { findMisread, printText, readCharset } = require('../character-sets');
-const { decodeHex } = require('../hex');
+const { decodeHex, splitCodes } = require('../hex');
 const { addDefaults } = require('../label-defaults');
 const { hasBinary } = require('../prefixes');
 const { findForeign } = require('../image-data');
@@ -21,6 +21,15 @@ const WITHOUT_PARAMETERS = /^(?:XA|XZ|FS|FR)$/;
 const SGD = /! ?U1?\s[^\r\n]*/g; // Set-Get-Do commands
 
 const inOrder = (a, b) => a.start - b.start;
+/** The escapes of ^FH that stand for a letter or digit, which nobody has to escape. Then a part of the text was meant. */
+function findAccidental(data, mark) {
+  const parts = splitCodes(data, mark);
+  if (!parts.some(({ text }) => text?.trim())) return []; // some programs escape everything
+  return parts
+    .flatMap(({ codes = [] }) => codes.map((text) => ({ text, printed: decodeHex(text, mark) })))
+    .filter(({ printed }) => /^[A-Z\d]$/i.test(printed));
+}
+
 const quote = (value) => `"${value.length > 20 ? `${value.slice(0, 20)}...` : value}"`;
 
 /** What is told for each reason why a part of the check did not run. docs/check-findings.md explains them. */
@@ -246,6 +255,12 @@ function checkField({ tokens, hasContent, closed }, state, report) {
     if (new RegExp(`${escaped}(?![0-9A-F]{2})`, 'i').test(text.replaceAll(mark + mark, ''))) {
       report.add('warning', 'invalid_hex', data, `With ^FH, two hexadecimal digits must follow ${mark}`);
     }
+    const [accidental] = findAccidental(text, mark);
+    if (accidental) {
+      const code = mark + mark.charCodeAt(0).toString(16).toUpperCase();
+      const message = `With ^FH, ${accidental.text} prints as ${accidental.printed}. To print ${mark}, write ${code}`;
+      report.add('warning', 'hex_replaces_text', data, message);
+    }
     text = decodeHex(text, mark, state.charset);
   }
   const misread = !state.warnedUnicode && findMisread(data.parameters, tokens, state.charset);
@@ -288,7 +303,7 @@ function skipLabel(report, range, hasBarcodes, reason) {
  * What the printer does with a complete label: tokens are its commands from ^XA to ^XZ. formats has the labels that are
  * only stored, by their keys, until another one recalls them.
  */
-async function checkLabel(tokens, sent, { storage, media, configs, isAlone }, formats, report) {
+async function checkLabel(tokens, sent, { storage, media, configs, isAlone, drawn }, formats, report) {
   const {
     zpl,
     graphics,
@@ -348,6 +363,7 @@ async function checkLabel(tokens, sent, { storage, media, configs, isAlone }, fo
     media.complete(await withGraphics(zpl, [...new Set([...graphics, ...fonts])]), { defaults: paper.defaults }),
     {
       density: configs.density,
+      drawn,
       ...media.dotsFor(paper),
     }
   );
@@ -394,7 +410,7 @@ function read(sent, prefixes) {
 /**
  * Check ZPL, a text or a Buffer, without printing it. printer is { configs, storage, media, prefixes }: all but configs are changed as
  * if the ZPL were printed, so give it copies. With isAlone, formats can be stored elsewhere, so a missing one is only a
- * warning.
+ * warning. drawn: see checkLayout().
  *
  * Resolves to:
  * - findings: at most 100 problems in the order of the ZPL. Each is { id, severity, message, command, line, column,

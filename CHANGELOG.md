@@ -4,6 +4,7 @@
 
 ### Added
 - [MCP server](docs/mcp.md): agents such as Claude Code, Codex, or those in VS Code and Cursor can check and correct a label file with the emulator in one call, offline. Tools that draw, scan and compare labels, virtual printers and tools for templates can be turned on. It is not on npm yet, so build it from the source code.
+- The check finds texts that cannot be seen, such as black on a black box, and names such as `HX_4D20` in a field with `^FH`, where `_4D` prints as `M`.
 
 ## 6.17.3
 

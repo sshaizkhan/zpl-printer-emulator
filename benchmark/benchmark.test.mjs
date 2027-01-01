@@ -10,6 +10,7 @@ import { createReport, findMisses, formatReport, summarize } from './report.mjs'
 
 const RECORDING = new URL('recorded/invented.json', import.meta.url);
 const recording = JSON.parse(readFileSync(RECORDING, 'utf8'));
+const newer = JSON.parse(readFileSync(new URL('new-tasks.json', import.meta.url), 'utf8'));
 const find = (id) => tasks.find((task) => task.id === id);
 
 /** Grades the solution of a task after a change, which must change something */
@@ -27,13 +28,14 @@ function missesOf(...runs) {
 }
 
 test('the solution of every task is solved, and its label is not, unless it was right', async () => {
-  for (const task of tasks) {
+  for (const task of [...tasks, ...newer.tasks]) {
     assert.deepEqual(await grade(task, task.solution), { solved: true, problems: [] }, task.id);
     assert.equal((await grade(task, task.label)).solved, task.mistake === null, task.id);
   }
 });
 
 test('the prompt tells the baseline nothing about the emulator, and not which label is wrong', () => {
+  assert.equal(newer.prompt, prompt);
   assert.doesNotMatch(prompt, /emulat|mcp|tool|server|validate|render|scan_/i);
   for (const { id } of tasks) assert.ok(!prompt.includes(id));
 });

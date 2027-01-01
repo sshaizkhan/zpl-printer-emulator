@@ -2,13 +2,34 @@
 
 Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**In the last trial, the server met the target for 9 of 10 tasks.** It needed 54% less time and 30% fewer tokens than `claude-opus-5-6` without it, and both solved every label. Before that, it had lost two trials on every task. The comparison uses up a part of a Claude subscription, so a person starts it.
+**On labels that were new to it, the server met the target for only 5 of 10 tasks**, and two labels were solved only without it. On the labels for which it was made, it met the target for 9 of 10. It was changed after that, and this is not measured yet. The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trials
 
-One run for each task and side, so a difference in time can be chance. 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
 
-**Third trial**, all ten tasks, with `fix_label` as the only tool. Each label was solved by both sides:
+**Fourth trial**, with the ten tasks of [`new-tasks.json`](new-tasks.json), and three runs for each task and side. The labels were written by an agent that knew nothing about the server, and were not changed after that:
+
+| Task | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|---|
+| `bin-location-tag` | 3 / 3 | 6.5 / 3.7 | 15,055 / 9,402 | met |
+| `pump-spare-part` | 3 / 0 | 8.3 / 3.4 | 15,250 / 9,264 | missed, not solved |
+| `courier-side-text` | 3 / 3 | 9.9 / 22.3 | 15,681 / 23,851 | missed |
+| `carton-order-barcode` | 3 / 3 | 10.4 / 5.2 | 15,850 / 9,442 | met |
+| `granola-ingredients` | 3 / 3 | 9.3 / 6.5 | 15,838 / 9,414 | met |
+| `return-qr-code` | 3 / 3 | 9.1 / 10.9 | 15,067 / 21,125 | missed |
+| `cold-chain-box` | 3 / 0 | 7.7 / 3.5 | 15,317 / 9,275 | missed, not solved |
+| `component-reel` | 3 / 3 | 8.7 / 10.0 | 15,313 / 21,391 | missed |
+| `pallet-landscape` | 3 / 3 | 10.1 / 3.6 | 9,814 / 9,278 | met |
+| `freezer-sample-rack` | 3 / 3 | 8.7 / 3.3 | 9,614 / 9,234 | met |
+| Total | 30 / 24 | 88.6 / 72.5 | 142,799 / 131,676 | 5 of 10 |
+
+Seconds and tokens are medians, and the total is their sum. It flatters the server, because its wrong answers were fast.
+
+- **It made the agent miss two mistakes.** The tool said that the label passes all checks, so the agent did not look at it. It now returns the label, and finds both mistakes.
+- **Where it could not correct the label, it cost more than it saved**, because the agent then read and changed the file itself. Now it takes the edits of the agent, and corrects two of these three.
+
+**Third trial**, the ten tasks of `tasks.json` with one run for each side, so a difference in time can be chance, and with `fix_label` as the only tool. Each label was solved by both sides:
 
 | Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
 |---|---|---|---|
@@ -29,9 +50,8 @@ With the server, each run was one call and 2 requests to the model. Without it, 
 - **The tasks were known** when `fix_label` was written, and it corrects all of them by itself. So this tells what an agent saves if the tool can correct the mistake, and not how often it can.
 - **The tool and the grader use the same emulator**, so both miss what it does not know.
 - **A right label saves little**, because the baseline only reads it and answers.
-- After this trial, the definition of the tool became a little shorter. This is not measured.
 
-**Second trial**, all ten tasks, with six tools and without `fix_label`. Each label was solved by both sides:
+**Second trial**, the same ten tasks and number of runs, with six tools and without `fix_label`. Each label was solved by both sides:
 
 | Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
 |---|---|---|---|
@@ -93,7 +113,7 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 
 ## Tasks
 
-[`tasks.json`](tasks.json) has one prompt for all tasks, and these labels. All data is invented.
+`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, which has the same prompt. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
 
 | Task | What is wrong |
 |---|---|

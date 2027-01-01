@@ -2,7 +2,7 @@
 
 The [MCP server](../mcp-server/README.md) lets an agent such as Claude Code, Codex, or the one in VS Code or Cursor check and correct ZPL labels with this emulator. It runs on your machine, and needs no web app, printer, account or internet.
 
-**It saves time and tokens when it can correct the mistake.** In [a small trial](../benchmark/README.md#trials) with ten short labels and the model `claude-opus-5-6`, an agent with the server needed 54% less time and 30% fewer tokens. Both solved every label. The labels were known when the tool was written, so other labels can save less. The server also gives an answer that does not come from the model: where a label is cut off, and whether a barcode can be read from its image.
+**Whether it saves time and tokens depends on the label.** In [small trials](../benchmark/README.md#trials), an agent was faster with it where it could correct the mistake, and slower where it could not. An earlier version also made the agent miss two mistakes that it found alone. The server gives an answer that does not come from the model: where a label is cut off, and whether a barcode can be read from its image.
 
 - [Build it](#build-it)
 - [Add it to your client](#add-it-to-your-client)
@@ -135,7 +135,7 @@ The [changelog](../CHANGELOG.md) tells what has changed. An update can [change h
 
 > Correct before.zpl with the zpl-printer tools, and tell me what you changed.
 
-`fix_label` moves the barcode from `^FO560,280` to `^FO337,280`, saves the file, and returns the verdict `clean`: all checks ran and found no mistake, and the barcode was read from the image.
+`fix_label` moves the barcode from `^FO560,280` to `^FO337,280`, saves the file, and returns the verdict `clean`: all checks ran and found no mistake, and the barcode was read from the image. It also returns the label, because the agent still has to look for mistakes that no check knows.
 
 With [all tools](#more-tools), an agent can also prove that the barcode has the right data. What they say about the file before, and about [a corrected label](../examples/mcp/labels/after.zpl):
 

@@ -6,7 +6,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw,
 
 | Tool | What it does |
 |---|---|
-| `fix_label` | Checks a label file, corrects it, and checks it again, in one call. It can also return the image |
+| `fix_label` | Checks a label file, corrects what it can, checks it again, and returns it, in one call. It also takes the edits of the agent, and can return the image |
 
 **This is the only tool by default**, because an agent pays for each one with tokens and time in every request. With `ZPL_MCP_ALL_TOOLS=true` in the configuration of the client, there are these too:
 
@@ -21,7 +21,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw,
 
 With [`ZPL_MCP_PRINTERS=true`](#virtual-printers), there are 13 more tools for virtual printers that keep their state. With [`ZPL_MCP_EDITING=true`](#templates-and-fields), there are 4 more that fill in templates and change a field.
 
-`fix_label` changes [label files of the project](../docs/mcp-contracts.md#fix_label), and never their texts or barcode data. With the other tools, the agent changes the ZPL itself. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
+`fix_label` changes [label files of the project](../docs/mcp-contracts.md#fix_label), so that texts and data are printed as they were written. With the other tools, the agent changes the ZPL itself. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
 
 ## Resources and prompts
 

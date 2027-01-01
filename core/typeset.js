@@ -59,6 +59,10 @@ const find = (field, code) => {
   return found && split(found[1]);
 };
 
+const MAX_INKS = 1000;
+const MAX_KEY = 5000; // characters
+const inks = new Map(); // what inkOf() has returned for the latest fields, by their ZPL and paper
+
 // The size of what is drawn, from the top left corner of the paper, and where it starts
 function inkOf({ width, height, data }) {
   const ink = { width: 0, height: 0, left: width, top: height };
@@ -155,7 +159,18 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
   const toDots = (value) => Math.round(parseFloat(value) * unit.dots) || 0;
   const inUnit = ([x, y]) => `${x / unit.dots},${y / unit.dots}`;
   const setUnit = ({ letter, conversion }) => `^MU${letter},1,${conversion}`;
-  const drawField = (field, height, width) => draw(`${files}^XA${setup}^FWN^LH0,0${field}^FS^XZ`, height, width);
+  const wrap = (field) => `${files}^XA${setup}^FWN^LH0,0${field}^FS^XZ`;
+  const drawField = (field, height, width) => draw(wrap(field), height, width);
+
+  // A check draws nearly the same label many times, and most of its fields stay the same
+  function inkOfField(field, height) {
+    const key = `${draw.paper} ${height} ${wrap(field)}`;
+    const canKeep = draw.paper && key.length < MAX_KEY && !/\^FC/i.test(key); // a clock goes on
+    const ink = (canKeep && inks.get(key)) || inkOf(drawField(field, height));
+    if (canKeep) inks.set(key, ink);
+    if (inks.size > MAX_INKS) inks.delete(inks.keys().next().value);
+    return ink;
+  }
 
   function follow(name, parameters) {
     const values = split(parameters);
@@ -197,7 +212,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
     if (TEXT_PARAMETER[type]) upright[TEXT_PARAMETER[type]] = 'N';
     // LOGMARS always has a text. Without one, it is a Code 39 with a check character.
     const command = type === 'L' ? `^B3N,Y,${values[1] ?? ''},N` : `^B${type}${upright}`;
-    const { width, height } = inkOf(drawField(`^FO0,0${field.replace(BARCODE, command)}`));
+    const { width, height } = inkOfField(`^FO0,0${field.replace(BARCODE, command)}`);
     if (!width) return null;
     const step = type === 'Q' ? QR_STEP * (values[2] ?? moduleSize) : 1;
     const thickness = height - (LONG_BARS[type] ?? 0);
@@ -210,7 +225,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
    */
   function shiftCentred(field, direction) {
     const font = [...field.matchAll(/\^(?:A[A-Z\d@]|FP)[^^~]*/gi)].join('').replace(/(\^A[A-Z\d@])\s*[RIB]/gi, '$1N');
-    const [apart, close] = ['H H', 'HH'].map((text) => inkOf(drawField(`^FO0,0${font}^FD${text}`, 400)).width);
+    const [apart, close] = ['H H', 'HH'].map((text) => inkOfField(`^FO0,0${font}^FD${text}`, 400).width);
     const half = Math.round((apart - close) / 2);
     return { N: [-half, 0], R: [0, -half], I: [half, 0], B: [0, half] }[direction] ?? [0, 0];
   }
@@ -224,7 +239,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
     const [, before, lines, rest] = /^([^]*\^F[DV])([^^]*\\&)([^^]*\S[^^]*)$/i.exec(field) ?? [];
     if (!rest) return null;
     const heightOf = (data) =>
-      inkOf(drawField(`^FO0,0${upright.replace(/(\^F[DV])[^^]*$/i, (_, code) => code + data)}`)).height;
+      inkOfField(`^FO0,0${upright.replace(/(\^F[DV])[^^]*$/i, (_, code) => code + data)}`).height;
     const height = heightOf(lines + rest);
     const least = lines.split('\\&').length - 1;
     for (let above = least; above < least + 10; above++) {
@@ -324,7 +339,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
     const narrow = field.replace(/(\^FB)([^,^~]*)/i, (_, command, width) => {
       return command + (toDots(width) - 2 * missing) / unit.dots;
     });
-    const [before, after] = [field, narrow].map((block) => inkOf(drawField(`^FO0,0${block}`)));
+    const [before, after] = [field, narrow].map((block) => inkOfField(`^FO0,0${block}`));
     return before.width - before.left === after.width - after.left && before.height === after.height ? narrow : field;
   }
 
@@ -367,7 +382,7 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
 
   // ^GS, or a field that prints nothing
   const sizeOfSymbol = (field) => {
-    const { width, height } = inkOf(drawField(`^FO0,0${field}`));
+    const { width, height } = inkOfField(`^FO0,0${field}`);
     return { length: width, thickness: height };
   };
 

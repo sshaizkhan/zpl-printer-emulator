@@ -84,6 +84,7 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 |---|---|---|---|
 | `file` | text | | A label file in the folder in which the client has started the server |
 | `zpl` | text | | The ZPL itself. The corrected one is in the result |
+| `edits` | list of `{ old, new }` | | What the agent itself wants to change, before the check. Each `old` must be in the label once. They are saved also if mistakes are left |
 | `paper` | text | `4x6in 203dpi` | Width x height in `in`, `cm` or `mm`, and 152, 203, 300 or 600 dpi |
 | `save` | `true`, `false` | `true` | Whether to save the corrected file. With `false`, the new ZPL is in the result |
 | `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections |
@@ -103,14 +104,16 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
     }
   ],
   "left": [],
-  "leftCount": 0
+  "leftCount": 0,
+  "zpl": "^XA^CI28..."
 }
 ```
 
 - `verdict` is about the label after the changes, with the values of [`validate_label`](#validate_label).
 - `changes` has what was corrected, with its [ID](check-findings.md#ids), and the commands before and after.
 - `left` has what is not corrected or was not checked, at most 10, and `leftCount` counts all. The agent or the user has to look at it.
-- `zpl` is only there if something has changed and was not saved.
+- `zpl` is the label as it is now, so that the agent can look for mistakes that no check knows. It is left out if the agent has sent it or its edits, unless there is a change to save, and for files of more than 8000 characters.
+- **`clean` is no proof that the label is right.** It only means that the check knows no mistake in it.
 
 **What it corrects:**
 
@@ -118,13 +121,17 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 |---|---|
 | A command with a mixed-up letter, such as `^F0` | The command that exists |
 | A recalled format or graphic that is not stored | The name of the only one that is stored and not used |
+| A QR code without its error correction and mode, or a Data Matrix without quality 200 | Adds it |
+| A name such as `HX_4D20` after `^FH`, which prints as `HXM20` | Writes its `_` as `_5F` |
+| A text that cannot be seen on black | Adds `^FR`, so that it is white |
 | No `^XZ` or `^FS`, or UTF-8 without `^CI28` | Adds it |
 | A barcode or text that is cut off | Moves it if there is room. Otherwise it gets smaller, a text to 60% at most |
 | A text over a barcode, or too close to it | Moves the text to the nearest free place |
 | A text with more lines than its `^FB` | Allows more lines |
 
-- **Texts and the data of barcodes never change**, and neither does what has no mistake.
+- **Texts and data are printed as they were written.** What has no mistake stays as it is.
 - **Each change is checked.** It only counts if there are fewer mistakes than before and no new kind, and if the field covers no other one that it did not cover before.
+- **Places and sizes are a guess**, so nothing is changed if the layout still has a mistake after all corrections.
 - **It leaves alone what is not certain**, such as a wrong check digit, or two formats that could be meant. It moves nothing on labels that are turned or mirrored, or that use `^FT`, `^FR`, `^MU`, stored formats, serial numbers or the clock.
 
 **What it can reach:** files that end with `.zpl`, `.zpl2`, `.zplii`, `.prn`, `.lbl` or `.txt`, are UTF-8, and are in that folder or below it. Links that lead out of it are refused. It saves the whole file at once. A server that was started in the root of a drive, as some clients do, reads no files.
