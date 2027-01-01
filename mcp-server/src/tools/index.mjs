@@ -1,6 +1,6 @@
 import { commandReference } from './command-reference.mjs';
 import { compareLabels } from './compare-labels.mjs';
-import { fixLabel } from './fix-label.mjs';
+import { fixLabel, fixLabelWithImage } from './fix-label.mjs';
 import { inspectLabel } from './inspect-label.mjs';
 import { renderLabel } from './render-label.mjs';
 import { scanBarcodes } from './scan-barcodes.mjs';
@@ -31,4 +31,6 @@ import { writeLabels } from './write-labels.mjs';
  */
 export const usualTools = [fixLabel, writeLabels];
 export const moreTools = [validateLabel, renderLabel, scanBarcodes, inspectLabel, commandReference, compareLabels];
+/** The first list for a server with all tools */
+export const usualToolsOfAll = [fixLabelWithImage, writeLabels];
 export const tools = [...usualTools, ...moreTools];

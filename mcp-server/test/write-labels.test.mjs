@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { ask, withServer } from './client.mjs';
 
 const BUILT = fileURLToPath(new URL('../dist/index.js', import.meta.url));
-const MAX_DEFINITION = 1100; // characters. The agent pays for them in every request
+const MAX_DEFINITION = 1300; // characters. The agent pays for them in every request
 const PAPER = '4x2in 203dpi';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'write-labels-'));
@@ -34,10 +34,16 @@ toolTest('the labels are saved, and the answer does not repeat them', async (wri
   const { result, text } = await write({ file: 'two.zpl', paper: PAPER, layout: '# One\n[code128 A-1]\n===\nTwo' });
   const { contract, ...rest } = result;
   assert.deepEqual(rest, { saved: true, labels: 2, unchecked: 0, left: [], leftCount: 0 });
-  assert.equal(text, 'two.zpl is saved with 2 labels. The check found no mistakes.');
+  assert.equal(
+    text,
+    'two.zpl is saved with 2 labels. Everything fits, and each barcode can be read, so nothing is left to do.'
+  );
   const zpl = load('two.zpl');
   assert.equal(zpl.match(/\^XA/g).length, 2);
   assert.match(zpl, /\^PW812\^LL406/);
+
+  const told = await write({ paper: PAPER, layout: 'Store at > 5 C' });
+  assert.match(told.text, /At the right: > 5 C\. Write &gt; if/);
 
   const shown = await write({ paper: PAPER, layout: 'One' });
   assert.equal(shown.result.saved, false);

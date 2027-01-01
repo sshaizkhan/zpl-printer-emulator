@@ -57,6 +57,51 @@ test('a label has all texts and barcodes, and the check finds no mistake', async
   assert.ok(to.x > from.x + 300);
 });
 
+test('frames, boxes, bars and free space are drawn, and nothing is printed over them', async () => {
+  const layout = `[[
+! ^ # Danger
+! ^ Two rows
+***
+{
+[
+Packed by
+_
+]
+|
+# > 14
+}
+| a | b |
+|  |  |
+| 1 | 2 | 3 |
+A text > at the right
+Store at &gt; 5 C
+^ A text that is a bit too long for one line of this label, and is in the middle
+]]`;
+  const { zpl, labels, findings } = await print(layout);
+  assert.deepEqual(findings, []);
+  const texts = [
+    'Danger',
+    'Two rows',
+    'Packed by',
+    '14',
+    'a',
+    'b',
+    '1',
+    '2',
+    '3',
+    'A text',
+    'at the right',
+    'Store at > 5 C',
+  ];
+  for (const text of texts) assert.ok(labels[0].texts.includes(text), text);
+  const fieldOf = (text) => zpl.split('\n').find((line) => line.includes(`^FD${text}^FS`));
+  assert.match(fieldOf('Danger'), /\^FR/); // white
+  assert.doesNotMatch(fieldOf('a'), /\^FR/);
+  for (const text of ['14', 'at the right']) assert.match(fieldOf(text), /\^FB\d+,1,\d+,R/);
+  const [, width, height] = /\^FO\d+,\d+\^GB(\d+),(\d+)/.exec(zpl).map(Number);
+  assert.ok(width > 750 && height > 550, 'the frame is as large as the label');
+});
+
 test('each kind of barcode can be read', async () => {
   const kinds = {
     'code128 A-1': 'code128 A-1',
@@ -120,6 +165,7 @@ test('mistakes in a layout are told with their line', async () => {
     ['[gs1-128 0195]', /identifiers in brackets/],
     ['{\nA\n|\nB', /Line 1: the { has no }/],
     ['A\n}', /Line 2: this } does not belong/],
+    ['A\n[[\nB\n]', /Line 2: the \[\[ has no ]]/],
     ['{price}', /There is no column for {price}/, [{ name: 'A' }]],
     ['A', /no {column}/, [{ name: 'A' }]],
   ]) {

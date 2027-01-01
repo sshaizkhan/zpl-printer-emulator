@@ -31,6 +31,14 @@ function share(naturals, room) {
   }
 }
 
+/** Makes the block of a centred text narrower, so that its last line is not a single word. It has as many lines as before. */
+function balance({ text, height, align, lines }, { x, y, width }) {
+  if (align !== 'C' || lines === 1) return { x, y, width };
+  let least = width;
+  for (let next = width - height / 2; wrap(text, height, next)?.length === lines; next -= height / 2) least = next;
+  return { x: x + (width - least) / 2, y, width: least };
+}
+
 /** sizes: { unit, contrast, bars, squares, title, isWrapping } and the fixed { dot, least, paper, line, measured } */
 class Arranger {
   constructor(sizes) {
@@ -50,7 +58,8 @@ class Arranger {
     const { width, below } = this.measured.get(barcode);
     const { isSquare, quiet = 10, most = Infinity } = KINDS[barcode.kind];
     const modules = width + 2 * quiet;
-    const wanted = isSquare ? this.squares / below : 0.38 * this.dot * (this.bars > 0.2 * this.paper.height ? 1.35 : 1);
+    const wide = Math.min(0.38 * (this.bars > 0.2 * this.paper.height ? 1.35 : 1) * (this.modules ?? 1), 0.7);
+    const wanted = isSquare ? this.squares / below : wide * this.dot;
     const least = Math.max(Math.round((isSquare ? 0.35 : 0.19) * this.dot), isSquare ? 2 : 1);
     const module = clamp(Math.min(Math.round(wanted), Math.floor(room / modules)), 0, most);
     if (module < least) return null;
@@ -109,7 +118,7 @@ class Arranger {
       const field = { text, height, align, lines: lines.length, pitch };
       parts.push({
         height: height + (lines.length - 1) * pitch,
-        draw: (x, y) => [writeText(field, { x, y, width })],
+        draw: (x, y) => [writeText(field, balance(field, { x, y, width }))],
       });
     }
     const gap = Math.round(this.gap * 0.5);
@@ -192,7 +201,11 @@ class Arranger {
     if (widths.some((each) => each < 1)) return null;
     const cells = rows.map((row) => row.map((cell, i) => this.cell(cell, widths[i], sides[i])));
     if (cells.flat().includes(null)) return null;
-    const heights = cells.map((row) => Math.max(...row.map(({ height }) => height), this.least) + 2 * pad + line);
+    const isEmpty = rows.map((row) => row.every((cell) => cell.every(({ barcode, text }) => !barcode && !text)));
+    const heights = cells.map((row, i) => {
+      const least = isEmpty[i] ? Math.max(this.least, this.freeHeight * 0.6) : this.least; // for writing by hand
+      return Math.max(...row.map(({ height }) => height), least) + 2 * pad + line;
+    });
     const height = sum(heights) + line;
     const draw = (x, y) => {
       const [left, top, right] = [Math.round(x), Math.round(y), Math.round(x + width)];
@@ -215,8 +228,9 @@ class Arranger {
   /** How wide the blocks of a column are, if nothing is divided */
   naturalOf(blocks, room) {
     const widths = blocks.map((block) => {
-      if (block.type === 'rule') return 0;
+      if (block.type === 'rule' || block.type === 'space') return 0;
       if (block.type === 'columns') return room;
+      if (block.blocks) return this.naturalOf(block.blocks, room) + 2 * this.edgeOf(block);
       const columns = block.rows[0].map((_, i) =>
         Math.max(...block.rows.map((row) => this.naturalWidth(row[i], room)))
       );
@@ -260,9 +274,60 @@ class Arranger {
     return { height, draw };
   }
 
-  rule(_, width) {
-    const draw = (x, y) => [`^FO${Math.round(x)},${Math.round(y)}^GB${Math.round(width)},${this.line},${this.line}^FS`];
-    return { height: this.line, draw };
+  thicknessOf({ isThick }) {
+    return isThick ? this.line * 3 : this.line;
+  }
+
+  rule(block, width) {
+    const line = this.thicknessOf(block);
+    const draw = (x, y) => [`^FO${Math.round(x)},${Math.round(y)}^GB${Math.round(width)},${line},${line}^FS`];
+    return { height: line, draw };
+  }
+
+  /** What is left free for writing by hand */
+  get freeHeight() {
+    return clamp(0.1 * this.paper.height, 5 * this.dot, 12 * this.dot);
+  }
+
+  space() {
+    return { height: this.freeHeight, draw: () => [] };
+  }
+
+  /** From the outer side of a box or bar to what is in it */
+  edgeOf(block) {
+    return (block.type === 'box' ? this.thicknessOf(block) : 0) + Math.round(this.pad * 1.4);
+  }
+
+  /** Rows with a box around them. draw() can make it higher, and puts the rows in the middle then. */
+  box(block, width) {
+    const edge = this.edgeOf(block);
+    const inside = this.stack(block.blocks, width - 2 * edge);
+    if (!inside) return null;
+    const line = this.thicknessOf(block);
+    const height = inside.height + 2 * edge;
+    const draw = (x, y, room = height) => {
+      const more = Math.min((room - height) / (inside.count + 1), this.unit * 1.5);
+      const top = y + edge + (room - height - more * (inside.count - 1)) / 2;
+      const size = `${Math.round(width)},${Math.round(room)}`;
+      return [
+        `^FO${Math.round(x)},${Math.round(y)}^GB${size},${line}^FS`,
+        ...inside.draw(x + edge, top, Math.max(more, 0)),
+      ];
+    };
+    return { height, draw, isHigher: true };
+  }
+
+  /** White rows on black */
+  bar(block, width) {
+    const edge = this.edgeOf(block);
+    const inside = this.stack(block.blocks, width - 2 * edge);
+    if (!inside) return null;
+    const height = Math.round(inside.height + 2 * edge);
+    const draw = (x, y) => [
+      `^FO${Math.round(x)},${Math.round(y)}^GB${Math.round(width)},${height},${height}^FS`,
+      ...inside.draw(x + edge, y + edge).map((field) => field.replace(/^(\^FO\d+,\d+)/, '$1^FR')),
+    ];
+    return { height, draw };
   }
 
   /** Blocks below each other. draw(x, y, more) puts more dots into each gap. */
@@ -282,7 +347,7 @@ class Arranger {
         return drawn;
       });
     };
-    return { height, count: placed.length, draw };
+    return { height, count: placed.length, draw, only: placed.length === 1 ? placed[0] : null };
   }
 }
 
@@ -314,7 +379,7 @@ function chooseSizes(blocks, fixed) {
   const most = Math.max(Math.min(room.height * 0.3, 7 * dot), least);
   const barcodesAt = (k) => ({
     bars: clamp(0.2 * paper.height * k, Math.min(6 * dot, 0.3 * paper.height), 26 * dot),
-    squares: clamp(0.34 * Math.min(paper.height, paper.width) * k, 6 * dot, 34 * dot),
+    squares: clamp(0.26 * Math.min(paper.height, paper.width) * k, 6 * dot, 34 * dot),
   });
   let best = null;
   for (const isWrapping of [false, true]) {
@@ -347,10 +412,13 @@ function arrange(blocks, fixed, sizes) {
     fit({ ...chosen, bars: chosen.bars * factor, squares: chosen.squares * factor })
   );
   if (grow) chosen = { ...chosen, bars: chosen.bars * grow, squares: chosen.squares * grow };
+  const modules = search(1, 1.7, (factor) => fit({ ...chosen, modules: factor }));
+  if (modules) chosen = { ...chosen, modules };
   const title = search(chosen.title, 2.2, (factor) => fit({ ...chosen, title: factor }));
   if (title) chosen = { ...chosen, title };
   const stack = fit(chosen);
   if (!stack) return null;
+  if (stack.only?.isHigher) return { fields: stack.only.draw(margin, margin, room.height), sizes: chosen }; // a frame
   const left = room.height - stack.height;
   const more = Math.min(left / (stack.count + 1), chosen.unit * 1.2);
   const top = margin + (left - more * (stack.count - 1)) / 2;

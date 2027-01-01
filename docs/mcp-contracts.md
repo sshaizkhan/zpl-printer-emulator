@@ -87,7 +87,7 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 | `edits` | list of `{ old, new }` | | What the agent itself wants to change, before the check. Each `old` must fit at one place of the label only: `AA` fits twice in `AAA`. They are saved also if mistakes are left |
 | `paper` | text | `4x6in 203dpi` | Width x height in `in`, `cm` or `mm`, and 152, 203, 300 or 600 dpi. If it is left out with `zpl`, the `^PW` and `^LL` of the ZPL count, after the edits |
 | `save` | `true`, `false` | `true` | Whether to save the corrected file. With `false`, the new ZPL is in the result |
-| `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections. It has at most 250,000 dots, so a large label is drawn in a half or a third of its size. `render_label` has all dots. An agent should only ask for it if the user wants to see it |
+| `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections. It has at most 250,000 dots, so a large label is drawn in a half or a third of its size. `render_label` has all dots. Only a server with `ZPL_MCP_ALL_TOOLS=true` has this parameter, because agents look at each label otherwise, which costs more than it helps |
 
 ```json
 {
@@ -143,7 +143,7 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 
 ### `write_labels`
 
-Writes one or many new labels from a layout, which tells what is where, but no sizes and positions. [The layout](layout.md) has its own page. The tool takes the largest texts and barcodes that fit, and checks each label as `fix_label` does, except for texts that are printed over each other.
+Writes one or many new labels from a layout, which tells what is where, but no sizes and positions. [The layout](layout.md) has its own page. The tool chooses the sizes of texts and barcodes that fit, and checks each label as `fix_label` does, except for texts that are printed over each other.
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
@@ -446,7 +446,7 @@ All but the examples are JSON, with `contract` and the `version` of the server. 
 
 | Prompt | Arguments | What it tells the agent to do |
 |---|---|---|
-| `correct_label` | `zpl`, and if you like `problem` and `barcode` | Correct the label with `fix_label` and look at its image. With `ZPL_MCP_ALL_TOOLS=true`, prove it with the check, the barcodes and a comparison. Without it, no tool can prove the data of `barcode`, and the prompt says so |
+| `correct_label` | `zpl`, and if you like `problem` and `barcode` | Correct the label with `fix_label`. With `ZPL_MCP_ALL_TOOLS=true`, prove it with the check, the barcodes and a comparison. Without it, no tool can prove the data of `barcode`, and the prompt says so |
 | `test_paper_out` | `zpl`, and if you like `barcode` | Check that the label comes out once after paper out. Without `ZPL_MCP_PRINTERS=true`, it only tells how to turn on the tools that it needs |
 
 Getting a prompt calls no tool. The ZPL is a message of its own, which the instructions call data. An argument that is missing or not known is an error of the protocol with the code -32602.

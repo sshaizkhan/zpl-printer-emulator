@@ -100,21 +100,28 @@ function findSmall(zpl, least) {
   return small;
 }
 
+/** Code 128 with brackets in its bars. The reader shows a GS1-128, which has none there, in the same way. */
+function findBrackets(zpl) {
+  return groupFields(tokenize(zpl)).flatMap((field) => {
+    const find = (test) => field.findLast(({ code }) => test.test(code ?? ''))?.parameters.trim();
+    const [command, data] = [find(/^BC$/), find(/^F[DV]$/)];
+    return command !== undefined && /^\(\d{2,4}\)/.test(data ?? '') && !/^D/i.test(command.split(',')[5] ?? '')
+      ? [data]
+      : [];
+  });
+}
+
 // What the printer ignores without a difference on the label
 const FORMAL = /^(?:extra_parameters|invalid_parameter|label_length_(?:unused|late))$/;
 
 /** What is wrong with a printed label of a description. expected: { texts, barcodes } */
-async function findWrong({ fields, image }, { texts, barcodes }, { hasBrackets, wantsGs1 }) {
+async function findWrong({ fields, image }, { texts, barcodes }) {
   const problems = [];
   const found = (await readLabel(image, fields)).barcodes;
   const read = found.map(({ type, data }) => `${type} ${data}`);
-  const isGs1 = (text) => /^code128 \(/.test(text); // the reader writes its identifiers in brackets
-  const simplify = (list) =>
-    list
-      .map((text) => text.replace(/^itf /, 'interleaved2of5 ').replace(hasBrackets ? /\x1d/g : /[()\x1d]/g, ''))
-      .sort();
-  const isRightKind = hasBrackets || read.every((text) => !text.startsWith('code128 ') || isGs1(text) === wantsGs1);
-  if (!isRightKind || !isDeepStrictEqual(simplify(read), simplify(barcodes))) {
+  // All data must be exactly right. The reader writes the identifiers of a GS1-128 in brackets, and so do the tasks
+  const sort = (list) => list.map((text) => text.replace(/^itf /, 'interleaved2of5 ')).sort();
+  if (!isDeepStrictEqual(sort(read), sort(barcodes))) {
     problems.push(`The barcodes read from the image are: ${JSON.stringify(read)}, not ${JSON.stringify(barcodes)}`);
   }
   const printed = fields.filter(({ type }) => type === 'text').map(({ data }) => data);
@@ -129,10 +136,9 @@ async function findWrong({ fields, image }, { texts, barcodes }, { hasBrackets, 
 
 /**
  * The same as grade() for what the agent has written from a description. There are many right ones. A task for several
- * labels has them as labels: [{ texts, barcodes }], in the order in which they must be printed. There, the data of a
- * GS1-128 has its brackets, because each label can have another kind.
+ * labels has them as labels: [{ texts, barcodes }], in the order in which they must be printed.
  */
-async function gradeNew({ description, paper, texts, barcodes, labels: several, leastFont }, answer) {
+async function gradeNew({ paper, texts, barcodes, labels: several, leastFont }, answer) {
   const problems = [];
   const { findings } = await offline.inspect(answer, paper, { withOverlaps: true });
   for (const { severity, id, command, message } of findings) {
@@ -146,11 +152,13 @@ async function gradeNew({ description, paper, texts, barcodes, labels: several, 
   if (labels.length !== wanted.length) problems.push(`It prints ${labels.length} labels, not ${wanted.length}`);
   else {
     for (const [i, label] of labels.entries()) {
-      const kinds = { hasBrackets: !!several, wantsGs1: /GS1-128/i.test(description) };
-      const found = await findWrong(label, wanted[i], kinds);
+      const found = await findWrong(label, wanted[i]);
       problems.push(...found.map((problem) => (several ? `Label ${i + 1}: ${problem}` : problem)));
     }
   }
+  const plain = findBrackets(answer);
+  if (plain.length)
+    problems.push(`These barcodes are no GS1-128, and have the brackets in their bars: ${JSON.stringify(plain)}`);
   const small = leastFont ? findSmall(answer, leastFont) : [];
   if (small.length) problems.push(`These texts are less than ${leastFont} dots high: ${JSON.stringify(small)}`);
   return { solved: !problems.length, problems: [...new Set(problems)] };

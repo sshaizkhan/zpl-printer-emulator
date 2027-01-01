@@ -72,5 +72,6 @@ export const usualTools = [
     },
   },
 ];
+export const usualToolsOfAll = usualTools;
 export const moreTools = [];
 export const tools = usualTools;

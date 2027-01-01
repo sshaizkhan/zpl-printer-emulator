@@ -12,7 +12,7 @@ const RECORDING = new URL('recorded/invented.json', import.meta.url);
 const recording = JSON.parse(readFileSync(RECORDING, 'utf8'));
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const later = ['new-tasks.json', 'trial-5-tasks.json'].map(read);
-const written = ['trial-6-tasks.json', 'trial-7-tasks.json'].map(read);
+const written = ['trial-6-tasks.json', 'trial-7-tasks.json', 'trial-8-tasks.json'].map(read);
 const find = (id) => tasks.find((task) => task.id === id);
 
 /** Grades the solution of a task after a change, which must change something */
@@ -39,7 +39,7 @@ test('the solution of every task is solved, and its label is not, unless it was 
 test('the solution of every description is solved', async () => {
   for (const task of written.flatMap((file) => file.tasks)) {
     assert.deepEqual(await grade(task, task.solution), { solved: true, problems: [] }, task.id);
-    for (const text of task.texts) assert.ok(task.description.includes(`"${text}"`), text);
+    for (const text of task.texts ?? []) assert.ok(task.description.includes(`"${text}"`), text);
   }
 });
 
@@ -126,14 +126,38 @@ test('a label from a description is solved with any layout that prints right', a
   }
   assert.equal((await grade(task, null)).solved, false);
 
-  // The tasks have the data of a GS1-128 without the brackets that the reader writes
-  const gs1 = { ...task, description: 'With a GS1-128', texts: [], barcodes: ['code128 0195012345678903'] };
-  const withData = (data, mode) => `^XA^PW812^LL406^FO40,40^BY2^BCN,100,Y,N,N${mode}^FD${data}^FS^XZ`;
-  assert.deepEqual(await grade(gs1, withData('(01)95012345678903', ',D')), { solved: true, problems: [] });
-  assert.equal((await grade(gs1, withData('0195012345678903', ''))).solved, false);
   const itf = { ...task, texts: [], barcodes: ['itf 15400141288763'] };
   const ITF = '^XA^PW812^LL406^FO40,40^BY3^B2N,100,Y,N,N^FD15400141288763^FS^XZ';
   assert.deepEqual(await grade(itf, ITF), { solved: true, problems: [] });
+});
+
+test('the data of a barcode must be exactly right, also its brackets and separators', async () => {
+  const paper = { width: '4', height: '2', density: '8', unit: '1' };
+  const gradeCode = (barcode, field) =>
+    grade(
+      { description: 'A code', paper, texts: [], barcodes: [barcode] },
+      `^XA^PW812^LL406^FO40,40^BY2${field}^FS^XZ`
+    );
+  const gs1 = (data, mode = ',D') => `^BCN,100,Y,N,N${mode}^FD${data}`;
+  const GS1 = 'code128 (01)95012345678903(10)A1(21)7';
+  for (const [barcode, field] of [
+    ['qrcode A(B)12', '^BQN,2,4^FDQA,A(B)12'],
+    ['datamatrix A<GS>B', '^BXN,6,200^FDA\x1dB'],
+    [GS1, gs1('(01)95012345678903(10)A1>8(21)7')],
+    [GS1, gs1('>;>8019501234567890310>6A1>8217', '')],
+  ]) {
+    assert.deepEqual(await gradeCode(barcode, field), { solved: true, problems: [] }, field);
+  }
+  for (const [barcode, field] of [
+    ['qrcode A(B)12', '^BQN,2,4^FDQA,AB12'],
+    ['qrcode AB12', '^BQN,2,4^FDQA,A(B)12'],
+    ['datamatrix A<GS>B', '^BXN,6,200^FDAB'],
+    [GS1, gs1('(01)95012345678903(10)A1(21)7')], // the separator is missing, so a scanner takes 217 as a part of the lot
+    [GS1, gs1('0195012345678903', '')],
+    [GS1, gs1('(01)95012345678903(10)A1(21)7', '')],
+  ]) {
+    assert.equal((await gradeCode(barcode, field)).solved, false, field);
+  }
 });
 
 test('a job of several labels is solved if all of them are right, and in the right order', async () => {
@@ -167,6 +191,8 @@ test('with a share as the target, the tokens and the price must be within it', (
   assert.deepEqual(findMisses(baseline, run(10, 101, 0.1), 0.5), ['more than 50% of the tokens']);
   assert.deepEqual(findMisses(baseline, run(10, 100, 0.11), 0.5), ['more than 50% of the price']);
   assert.deepEqual(findMisses(baseline, run(10, 100, null), 0.5), ['more than 50% of the price']);
+  const unsolved = baseline.map((each) => ({ ...each, solved: false }));
+  assert.deepEqual(findMisses(unsolved, run(10, 101, 0.1), 0.5), ['more than 50% of the tokens']);
 });
 
 test('the median of an even number of values is between the two in the middle', () => {

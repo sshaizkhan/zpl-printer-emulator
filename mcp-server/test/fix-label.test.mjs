@@ -44,6 +44,7 @@ toolTest('only it and write_labels are there unless others are turned on, and it
     ['fix_label', 'write_labels']
   );
   const [{ name, description, inputSchema, annotations }] = tools;
+  assert.equal(inputSchema.properties.image, undefined); // only with all tools, because an agent looks at each label then
   assert.equal(annotations.readOnlyHint, false);
   const { length } = JSON.stringify({ name, description, input_schema: inputSchema });
   assert.ok(length <= MAX_DEFINITION, `It has ${length} characters`);
@@ -124,16 +125,20 @@ toolTest('a large file is not in the answer', async (fix) => {
   assert.equal((await fix({ file: 'image.zpl' })).result.zpl, undefined);
 });
 
-toolTest('without a file, or with save: false, the new ZPL comes back', async (fix) => {
-  write('kept.zpl', BROKEN);
-  for (const args of [{ zpl: BROKEN }, { file: 'kept.zpl', save: false }]) {
-    const { result, png } = await fix({ ...args, image: true });
-    assert.deepEqual([result.verdict, result.saved], ['clean', false]);
-    assert.ok(result.zpl.includes(result.changes[0].after));
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [406, 609]); // a half, because a model pays for each dot
-  }
-  assert.equal(load('kept.zpl'), BROKEN);
-});
+toolTest(
+  'without a file, or with save: false, the new ZPL comes back',
+  async (fix) => {
+    write('kept.zpl', BROKEN);
+    for (const args of [{ zpl: BROKEN }, { file: 'kept.zpl', save: false }]) {
+      const { result, png } = await fix({ ...args, image: true });
+      assert.deepEqual([result.verdict, result.saved], ['clean', false]);
+      assert.ok(result.zpl.includes(result.changes[0].after));
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [406, 609]); // a half, because a model pays for each dot
+    }
+    assert.equal(load('kept.zpl'), BROKEN);
+  },
+  { env: { ZPL_MCP_ALL_TOOLS: 'true' } }
+);
 
 toolTest('what it cannot correct is told, and the size of the paper counts', async (fix) => {
   const { result } = await fix({ zpl: '^XA^FO40,40^BEN,80^FD1234567890129^FS^XZ' });
@@ -184,7 +189,7 @@ toolTest(
 );
 
 const LOT = '^XA^FO20,20^A0N,32,32^FDLOT-A^FS^XZ';
-const TINY = { env: { ZPL_MCP_MAX_RESPONSE_BYTES: '1024' } };
+const TINY = { env: { ZPL_MCP_MAX_RESPONSE_BYTES: '1024', ZPL_MCP_ALL_TOOLS: 'true' } };
 
 toolTest(
   'nothing is saved when the answer is too large',
@@ -242,23 +247,27 @@ toolTest('an edit that fits at two places is refused, also if they overlap', asy
   assert.equal(load('overlap.zpl'), sent);
 });
 
-toolTest('the size of a label in dots is kept to the dot, and is that after the edits', async (fix) => {
-  const box = '^XA^PW400^LL200^FO360,30^GB40,60,4^FS^XZ';
-  const { result, png } = await fix({ zpl: box, image: true });
-  assert.deepEqual([result.verdict, result.changes, result.zpl], ['clean', [], undefined]);
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [400, 200]);
+toolTest(
+  'the size of a label in dots is kept to the dot, and is that after the edits',
+  async (fix) => {
+    const box = '^XA^PW400^LL200^FO360,30^GB40,60,4^FS^XZ';
+    const { result, png } = await fix({ zpl: box, image: true });
+    assert.deepEqual([result.verdict, result.changes, result.zpl], ['clean', [], undefined]);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [400, 200]);
 
-  const sent = '^XA^PW406^LL203^FO10,20^A0N,52^FDItem^FS^XZ';
-  const edits = [{ old: '^LL203', new: '^LL110' }];
-  for (const [args, height] of [
-    [{}, 110],
-    [{ file: 'size.zpl' }, 110],
-    [{ paper: '2x1in' }, 203],
-  ]) {
-    const { png: drawn } = await fix({ zpl: sent, edits, image: true, ...args });
-    assert.deepEqual([drawn.readUInt32BE(16), drawn.readUInt32BE(20)], [406, height]);
-  }
-});
+    const sent = '^XA^PW406^LL203^FO10,20^A0N,52^FDItem^FS^XZ';
+    const edits = [{ old: '^LL203', new: '^LL110' }];
+    for (const [args, height] of [
+      [{}, 110],
+      [{ file: 'size.zpl' }, 110],
+      [{ paper: '2x1in' }, 203],
+    ]) {
+      const { png: drawn } = await fix({ zpl: sent, edits, image: true, ...args });
+      assert.deepEqual([drawn.readUInt32BE(16), drawn.readUInt32BE(20)], [406, height]);
+    }
+  },
+  { env: { ZPL_MCP_ALL_TOOLS: 'true' } }
+);
 
 toolTest('the data of a barcode is never changed, also if it looks like a mistake', async (fix) => {
   for (const zpl of ['^XA^FO20,30^BY2^BCN,70,Y,N,N^FH^FDAB_4D20^FS^XZ', '^XA^FO40,30^BQN,2,4^FH^FDQA,LOT_4D20^FS^XZ']) {

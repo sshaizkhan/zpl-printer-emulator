@@ -2,15 +2,40 @@
 
 Does an agent correct or write a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**In the last trial, the agent with the server was faster and used fewer tokens for all ten labels.** It wrote them from descriptions that were new to it, in 37% less time and with 10% fewer tokens. Both sides solved all 30 runs. In the trial before, with other labels and an older version of the server, it needed 44% more tokens, but solved 30 of 30 runs, and 25 without the server. So each was measured once, and no trial has shown both. When the agent only corrects labels, the last trial of that, the fifth, needed more tokens with the server.
+**The target is missed.** It is half of the tokens and half of the price of the baseline, for jobs of several labels. In the last trial, the eighth, the agent with the server needed 2.1 times the tokens and 8% less at the prices of the API. It was 22% faster, and solved 18 of 18 runs, against 12 without the server. The server was changed after that, and this is not measured yet.
 
-**The target is now half of the tokens and half of the price**, for jobs of several labels, and no trial has measured that yet. Every trial below was before the tool [`write_labels`](../docs/layout.md), and had the target of less time and fewer tokens. With one label for each run, half of the tokens is out of reach: about 9,000 of the 15,000 tokens of a run are there whatever the agent writes.
+In the seventh trial, with one label for each run, the agent with the server needed 10% fewer tokens and 36% less at the prices of the API. When the agent only corrects labels, the last trial of that, the fifth, needed more tokens with the server.
+
+**Half of the tokens is out of reach for small jobs.** The tools of Claude Code, the prompt and the description are in both requests of a run, and are about 10,000 of the 20,000 tokens of the smallest job.
 
 The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trials
 
 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+
+**Eighth trial**, with the six jobs of [`trial-8-tasks.json`](trial-8-tasks.json), each for four to six labels in one file, and three runs for each job and side, with the server of commit 6321465. An agent that was told nothing about the server wrote the jobs, and nobody who worked on the server saw them before the trial. The target was half of the tokens and price:
+
+| Job | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Price, baseline / mcp | Target |
+|---|---|---|---|---|---|
+| `honey-jars` | 3 / 3 | 41.4 / 28.9 | 20,375 / 46,303 | $0.148 / $0.137 | missed |
+| `dental-implants` | 3 / 3 | 38.2 / 31.3 | 19,534 / 58,864 | $0.142 / $0.159 | missed |
+| `brewery-kegs` | 3 / 3 | 59.9 / 46.8 | 26,028 / 44,898 | $0.230 / $0.186 | missed |
+| `vet-patient` | 1 / 3 | 79.5 / 62.2 | 30,487 / 78,739 | $0.270 / $0.291 | missed |
+| `lift-plates` | 0 / 3 | 90.0 / 80.7 | 33,158 / 108,000 | $0.302 / $0.337 | missed |
+| `film-rental` | 2 / 3 | 127.0 / 91.5 | 44,814 / 37,770 | $0.461 / $0.314 | missed |
+| Total | 12 / 18 | 436.0 / 341.4 | 174,396 / 374,574 | $1.553 / $1.424 | 0 of 6 |
+
+Seconds, tokens and price are medians, and the total is their sum. The price is what Claude Code estimates for the API.
+
+- **The layout itself is short.** For `dental-implants`, the agent wrote about 620 characters in the first call, and 3,800 without the server.
+- **Then the agent looked at the label.** It asked for the image in 16 of 18 runs, and changed the ZPL by hand in most of them, with up to 76 edits. Each of these calls is a request with everything before it again, most of it from the cache.
+- **The layout lacked what the jobs asked for**, such as a frame, a black bar with white text and free space for a signature. In 4 runs, the agent wrote the ZPL itself.
+- **All six unsolved runs of the baseline had a QR code** that was cut off or had a text over it.
+- **All prints were also judged by eye**, by one judge who knew some of the ZPL already. None with the server had a serious fault, but it had more small ones in spacing and use of room.
+- When the trial ended, the report counted `vet-patient` and `lift-plates` as met, because most runs of the baseline were not solved. Now such a run counts with the tokens and the price that it has used.
+
+After this trial, the layout got frames, boxes, black bars and free space, and the tool tells that nothing is left to do. By default, `fix_label` has no parameter for the image any more. Written by hand, one layout for each job now solves all six. That is no proof, because the layout was changed for these jobs.
 
 **Seventh trial**, in which the agent writes the label again, with the ten descriptions of [`trial-7-tasks.json`](trial-7-tasks.json), three runs for each task and side, and the server of commit ee02806. An agent that was told nothing about the server wrote them, and nobody who worked on the server saw them before the trial. All 60 runs were solved:
 
@@ -61,6 +86,7 @@ Seconds and tokens are medians, and the total is their sum.
 - **The image cost the most.** The agent asked for it in 28 of 30 runs, and 47 times in all.
 - **A second call costs about as much as all of the baseline**, because each request has everything before it again. Where one call was enough, both sides needed about the same.
 - **All prints were also judged by eye**, before it was known which side had written them. None of those with the server looked wrong. Two of the baseline counted as solved although the bars run into the digits below them.
+- **Graded again with a later version**, two more runs of the baseline are not solved, both for `tea-towel-price-tag`, because a text is printed over a line or box. So 23 of its 30 runs are right. The table has the first result.
 - **All failures are in two of ten tasks**, so with other labels, the difference can be smaller. The server and the grader use the same checks.
 - **The image also caused most second calls.** In 11 of the 17 runs with more than one call, the first label was right already, and the agent changed its look after it had seen it. In the other 6, it had made the same two mistakes as the baseline.
 
@@ -196,7 +222,7 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 
 ## Tasks
 
-`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` and `trial-7-tasks.json` have the descriptions of the sixth and seventh. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
+`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` and `trial-7-tasks.json` have the descriptions of the sixth and seventh, and `trial-8-tasks.json` the jobs of the eighth. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
 
 | Task | What is wrong |
 |---|---|
@@ -215,9 +241,9 @@ The first five are easy to see in the ZPL. The last five were added after the fi
 
 The prompt does not tell which label is right, and is the same for both sides. For each task, `label` is what the agent gets, and `solution` is one right answer. `mistake` and `solution` are only for the grader and for people.
 
-A task can have a `description` in place of a label. Then the folder is empty, and the agent gets the description after the prompt and writes the label. `paper` is the size that the grader uses, and `leastFont` the smallest height of a font in dots.
+A task can have a `description` in place of a label. Then the folder is empty, and the agent gets the description after the prompt and writes the label. `paper` is the size that the grader uses, and `leastFont` the smallest height of a font in dots. The data of a GS1-128 has its identifiers in brackets.
 
-A description can also be about several labels in one file. Then `labels` has the `texts` and `barcodes` of each one, in the order in which they must be printed, and the data of a GS1-128 with its brackets. With `"target": 0.5` beside `tasks`, the server meets the target if it needs at most half of the tokens and half of the price of the baseline, and less time. The price is what Claude Code estimates for the API.
+A description can also be about several labels in one file. Then `labels` has the `texts` and `barcodes` of each one, in the order in which they must be printed. With `"target": 0.5` beside `tasks`, the server meets the target if it needs at most half of the tokens and half of the price of the baseline, and less time. The price is what Claude Code estimates for the API.
 
 ## Grading
 
