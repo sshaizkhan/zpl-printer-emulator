@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { BARCODES } from '../designer/barcodes.mjs';
-import { matchColumns, parseCsv } from '../designer/csv.mjs';
+import { CsvError, matchColumns, parseCsv } from '../designer/csv.mjs';
 import * as edit from '../designer/edit.mjs';
 import { beautify } from '../designer/format.mjs';
 import { align, distribute, hit, snap } from '../designer/geometry.mjs';
@@ -1339,4 +1339,29 @@ test('^LT and ^JM stay for the labels after them in a design too', () => {
   assert.deepEqual(shiftsOf(label), ['^LT9', '^JMB']);
   assert.deepEqual(shiftsOf(parse(`^XA^LT9^JMB^XZ^XA^LT0^JMA^FO1,1^FDx^FS^XZ`)[1]), []);
   assert.match(previewOfLabel(`^XA^LT9^JMB^FO1,1^FDx^FS^XZ${second}`, 1, {}), /^\^XA\^LT9\^JMB/);
+});
+
+test('a strict table refuses what would lose a value, and others stay as they were', () => {
+  const strict = (csv) => parseCsv(csv, { isStrict: true });
+  for (const [csv, problem] of [
+    ['id,name\n1,Bob\n2,"May\n3,Jill', /^row 2: a quote is not closed/],
+    ['id,name\n1,May,discarded', /^row 1: it has 3 values for 2 columns/],
+    ['id,name\n1,Bob\n2,"May\n3,"Jill"', /^row 2: there is "J" after the end/],
+    ['id,"name\n1,Bob', /^the names of the columns: a quote/],
+    ['id,name\n\n,\n2,"May', /^row 2: /],
+  ]) {
+    assert.throws(
+      () => strict(csv),
+      (err) => err instanceof CsvError && problem.test(err.message)
+    );
+    assert.ok(parseCsv(csv).columns.length);
+  }
+  const { rows } = strict('id,note\r\n1,"a ""b"", c\r\nd" \r\n\r\n2, x ,\r\n3\r\n,\r\n4," y "\r\n,\r\n');
+  assert.deepEqual(rows, [
+    ['1', 'a "b", c\r\nd'],
+    ['2', 'x'],
+    ['3', ''],
+    ['', ''],
+    ['4', ' y '],
+  ]);
 });

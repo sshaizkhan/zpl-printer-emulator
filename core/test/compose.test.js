@@ -179,13 +179,118 @@ test('mistakes in a layout are told with their line', async () => {
 test('the check tries smaller sizes, and stops when the time is over', async () => {
   const finding = { severity: 'warning', id: 'cut_off', message: 'x' };
   let calls = 0;
-  const inspect = async () => (calls++ ? [] : [finding]);
+  const inspect = async () => ({ findings: calls++ ? [] : [finding] });
   const sizes = async (options) => (await compose('# A', PAPER, options)).zpl;
   assert.notEqual(await sizes({ inspect }), await sizes());
   assert.equal(calls, 2);
-  assert.deepEqual((await compose('A', PAPER, { inspect: async () => [finding] })).findings, [
+  assert.deepEqual((await compose('A', PAPER, { inspect: async () => ({ findings: [finding] }) })).findings, [
     { label: 1, ...finding },
   ]);
   const { unchecked, labels } = await compose('A\n===\nB', PAPER, { inspect, seconds: 0 });
   assert.deepEqual([unchecked, labels, calls], [2, 2, 2]);
+});
+
+test('a value of a table is only printed, whatever it looks like', async () => {
+  const values = [
+    'bare hands',
+    'bare A123',
+    '[qr ALPHA]',
+    'a | b',
+    '# 1',
+    '> x',
+    '---',
+    'A<br>B',
+    '&gt;',
+    'A^B~C_D\\E',
+    '{id}',
+  ];
+  const rows = values.map((id) => ({ id }));
+  const { labels, findings } = await print('{id}', { rows });
+  assert.deepEqual(findings, []);
+  assert.deepEqual(
+    labels,
+    values.map((text) => ({ texts: [text], barcodes: [] }))
+  );
+  for (const [kind, type] of [
+    ['qr', 'qrcode'],
+    ['code128', 'code128'],
+    ['code128 bare', 'code128'],
+    ['pdf417', 'pdf417'],
+  ]) {
+    const printed = await print(`[${kind} {id}]`, { rows });
+    assert.deepEqual(
+      printed.labels.map(({ barcodes }) => barcodes),
+      values.map((data) => [`${type} ${data}`])
+    );
+  }
+  const { zpl } = await compose('[code128 bare {id}]', PAPER, { rows });
+  assert.ok(zpl.match(/\^BCN,\d+,N,/g).length === values.length);
+});
+
+test('a value with several lines has them in a text, and keeps them in a barcode', async () => {
+  const { labels } = await print('{a} | [qr {a}]', { rows: [{ a: '18 Tannery Lane\r\nSampletown' }] });
+  assert.deepEqual(labels[0].texts, ['18 Tannery Lane', 'Sampletown']);
+  assert.deepEqual(labels[0].barcodes, ['qrcode 18 Tannery Lane\r\nSampletown']);
+});
+
+test('a label without anything on it is refused, and an empty cell is not', async () => {
+  const refuses = (layout, rows, message) =>
+    assert.rejects(compose(layout, PAPER, { rows }), (err) => err instanceof LayoutError && message.test(err.message));
+  await refuses('{name}', [{ name: 'Apple' }, { name: '' }, { name: 'Pear' }], /^row 2: its label would be empty/);
+  await refuses('{\n{name}\n|\n_\n}', [{ name: ' ' }], /^row 1: /);
+  await refuses('[qr {name}]', [{ name: 'A' }, { name: '' }], /^row 2: the qr has no data \(line 1 of the layout\)/);
+  await refuses('[ean13 {name}]', [{ name: '4006381333932' }], /^row 1: the check digit/);
+  await refuses('A\n===\n_', undefined, /^Label 2: there is nothing on it/);
+  const inspect = async () => ({ findings: [], labels: 0 });
+  await assert.rejects(compose('A', PAPER, { inspect }), /Label 1: there is nothing on it/);
+
+  const rows = [
+    { name: 'Apple', lot: '12' },
+    { name: '', lot: '13' },
+    { name: 'Pear', lot: '' },
+  ];
+  const { labels } = await print('| Name | {name} |\n| Lot | {lot} |', { rows });
+  assert.deepEqual(
+    labels.map(({ texts }) => texts.filter((text) => text !== 'Name' && text !== 'Lot')),
+    [['Apple', '12'], ['13'], ['Pear']]
+  );
+});
+
+test('two columns with the same name are refused, in any order', async () => {
+  for (const row of [
+    { code: 'A-1', Code: 'B-2' },
+    { Code: 'B-2', code: 'A-1' },
+    { code: 'A-1', ' code ': 'B-2' },
+  ])
+    await assert.rejects(compose('{code}', PAPER, { rows: [row] }), /columns 1 and 2 have the same name/);
+  assert.deepEqual((await print('{ CODE }', { rows: [{ Code: 'A-1' }] })).labels[0].texts, ['A-1']);
+});
+
+test('the number of labels is limited with the repeated and the single ones, before any is drawn', async () => {
+  const rows = (length) => Array.from({ length }, () => ({ id: 'A' }));
+  const inspect = () => assert.fail('a label was checked');
+  for (const [layout, count, total] of [
+    ['{id}\n===\n{id}', 3, 6],
+    ['{id}\n===\nEnd', 5, 6],
+    ['A\n===\nB\n===\nC\n===\nD\n===\nE\n===\nF', undefined, 6],
+  ]) {
+    const options = { rows: count && rows(count), most: 5, inspect };
+    await assert.rejects(compose(layout, PAPER, options), new RegExp(`There are ${total} labels, and at most 5`));
+  }
+  assert.equal((await compose('{id}\n===\nEnd', PAPER, { rows: rows(4), most: 5 })).labels, 5);
+});
+
+test('a check that did not run is told with its label and reason, apart from the time', async () => {
+  const skip = (check) => ({ check, reason: 'too_large', message: 'x', line: 1 });
+  let calls = 0;
+  const inspect = async () => ({ findings: [], skipped: calls++ ? [skip('layout'), skip('scan'), skip('scan')] : [] });
+  const { skipped, unchecked } = await compose('A\n===\n[qr A]', PAPER, { inspect });
+  const expected = { label: 2, reason: 'too_large', message: 'x' };
+  assert.deepEqual(skipped, [
+    { ...expected, check: 'layout' },
+    { ...expected, check: 'scan' },
+  ]);
+  assert.equal(unchecked, 0);
+  const late = await compose('A\n===\nB', PAPER, { inspect, seconds: 0 });
+  assert.deepEqual([late.skipped, late.unchecked], [[], 2]);
 });

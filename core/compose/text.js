@@ -4,10 +4,10 @@ const { widthInFont0 } = require('../font-widths');
 const SAFE = 1.012; // a printer can need a bit more than what was measured
 
 const escapeHex = (text) =>
-  text.replace(/[\^~_]/g, (character) => `_${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+  text.replace(/[\^~_\r\n]/g, (character) => `_${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
 
-/** The data of a field: { hex, text }. hex is ^FH, if a character would otherwise be a command */
-const escapeData = (data) => (/[\^~]/.test(data) ? { hex: '^FH', text: escapeHex(data) } : { hex: '', text: data });
+/** The data of a field: { hex, text }. hex is ^FH, if a character would otherwise be a command, or be left out */
+const escapeData = (data) => (/[\^~\r\n]/.test(data) ? { hex: '^FH', text: escapeHex(data) } : { hex: '', text: data });
 
 /** In dots, for a font of this height. Letters with an accent are as wide as without, and unknown ones as wide as high */
 function widthOf(text, height) {

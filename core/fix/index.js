@@ -22,6 +22,8 @@ const ENDS_FIELD = /^(?:missing_fs|duplicate_data)$/; // what the fields have ch
 const CHANGES_DATA = /^(?:qr_header_missing|hex_replaces_text)$/; // on purpose, so that it is printed as it was written
 const PLACES =
   /^(?:cut_off|outside_label|text_too_long|text_(?:hidden|overlaps)|barcode_(?:covered|too_close|inverted))$/;
+const EDGE = /^(?:cut_off|outside_label)$/; // corrected by changing only the field itself
+const CAUSE = 'print_width_narrow'; // tells of the same mistakes as EDGE
 const DATA = /^F[DV]$/;
 const BARCODE = /^B[^Y]$/;
 const LOOKALIKES = { 0: 'O', O: '0', 1: 'I', I: '1', 5: 'S', S: '5', 8: 'B', B: '8', 2: 'Z', Z: '2' };
@@ -226,12 +228,23 @@ function* fixBlock({ zpl, finding }) {
   for (let more = 1; more <= MAX_LINES; more++) yield [replace(block, withValue(block, 1, lines + more))];
 }
 
+/** How wide the label of a token is printed, in dots. Its ^PW can be narrower than the paper, and that of an earlier label counts. */
+function widthAt(zpl, { start }, paper) {
+  const tokens = tokenize(zpl);
+  const end = tokens.find((token) => token.name === '^XZ' && token.start >= start)?.start ?? zpl.length;
+  const widths = tokens
+    .filter((token) => token.code === 'PW' && token.start < end)
+    .map((token) => parseInt(valuesOf(token)[0], 10));
+  return Math.min(widths.findLast((width) => width >= 2) ?? paper.width, paper.width);
+}
+
 async function* fixLayout(context) {
-  const { zpl, finding, paper, drawn } = context;
+  const { zpl, finding, drawn } = context;
   const all = listFields(zpl);
   const found = all.find(({ tokens }) => tokens.some((token) => isAt(token, finding)));
   if (found) yield* raiseQrCode({ zpl, fields: all, field: found });
-  const fields = await measure(zpl, paper, drawn);
+  const fields = await measure(zpl, context.paper, drawn);
+  const paper = { ...context.paper, width: widthAt(zpl, finding, context.paper) };
   const field = fields?.find(({ tokens }) => tokens.some((token) => isAt(token, finding)));
   if (!field?.find(/^FO$/)) return;
   // The others show which margin the label has
@@ -301,6 +314,17 @@ async function* fixLayout(context) {
   }
 }
 
+/** Whether a line, box or image of these findings is wider than the label. No place is right for it, and none gets smaller. */
+async function isTooWide(zpl, findings, paper, drawn) {
+  const fields = (await measure(zpl, paper, drawn)) ?? [];
+  return fields.some(
+    ({ box, tokens, find }) =>
+      !find(DATA) &&
+      box.right - box.left >= widthAt(zpl, tokens[0], paper) &&
+      findings.some((each) => tokens.some((token) => isAt(token, each)))
+  );
+}
+
 const FIXES = {
   unknown_command: fixCommand,
   format_missing: fixFile,
@@ -327,7 +351,7 @@ const keyOf = ({ id, command }) => `${id} ${command}`;
 function isBetter(now, before) {
   const weigh = ({ counts }) => counts.error * 1000 + counts.warning;
   const known = new Set(before.findings.map(keyOf));
-  const worse = now.findings.filter(({ severity }) => severity !== 'info');
+  const worse = now.findings.filter(({ id, severity }) => severity !== 'info' && id !== CAUSE);
   // A command that was not known can have mistakes that could not be found before
   return weigh(now) < weigh(before) && worse.every((finding) => known.has(keyOf(finding)));
 }
@@ -357,7 +381,12 @@ async function covers(zpl, before, { paper, drawn }) {
 async function fix(sent, size, inspectWith) {
   const checked = new Map();
   let withOverlaps = false; // they take long to find, so only when all else is corrected
-  const inspect = (zpl) => inspectWith(zpl, { drawn: checked, withOverlaps }); // it draws most fields only once
+  const reports = new Map(); // by what inspect() depends on, because some places are tried twice
+  const inspect = (zpl) => {
+    const key = `${withOverlaps} ${zpl}`;
+    if (!reports.has(key)) reports.set(key, inspectWith(zpl, { drawn: checked, withOverlaps })); // it draws most fields only once
+    return reports.get(key);
+  };
   const inches = labelSize(size);
   const paper = {
     density: size.density,
@@ -368,14 +397,21 @@ async function fix(sent, size, inspectWith) {
   let report = await inspect(zpl);
   const changes = [];
   const given = new Set(); // findings without a correction
+  const nameOf = (each) => `${keyOf(each)} ${each.start}`;
   const drawn = new Map(); // what measure() has drawn
   let tries = 0;
   // With other prefixes, the offsets in the ZPL and those of its commands differ
   const canChange = new Prefixes().normalize(sent).zpl === sent;
   while (canChange && changes.length < MAX_CHANGES) {
-    const finding = report.findings.find(
-      (each) => each.severity !== 'info' && FIXES[each.id] && !given.has(`${keyOf(each)} ${each.start}`)
+    const open = report.findings.filter(
+      (each) => each.severity !== 'info' && FIXES[each.id] && !given.has(nameOf(each))
     );
+    // A field that stays cut off undoes all corrections below, and those of other fields cannot change that
+    const edges = report.findings.filter(({ id }) => EDGE.test(id));
+    if (edges.length && open.every(({ id }) => EDGE.test(id))) {
+      if (edges.some((each) => given.has(nameOf(each))) || (await isTooWide(zpl, edges, paper, drawn))) break;
+    }
+    const [finding] = open;
     if (!finding) {
       if (withOverlaps) break;
       withOverlaps = true;
@@ -396,7 +432,7 @@ async function fix(sent, size, inspectWith) {
       break;
     }
     if (!found) {
-      given.add(`${keyOf(finding)} ${finding.start}`);
+      given.add(nameOf(finding));
       continue;
     }
     changes.push({ id: finding.id, message: finding.message, ...compareLines(zpl, found.changed) });
