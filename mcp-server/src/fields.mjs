@@ -1,4 +1,5 @@
 /** Finds the fields of a label: what they have, where they are placed, and where they stand in the ZPL that was sent. */
+import { createHash } from 'node:crypto';
 import { BARCODES, readFields } from '../../core/fields.js';
 import { hasOpenPlaces, parametersOf, parse } from '../../core/designer/parse.mjs';
 import { printsNothing } from '../../core/formats.js';
@@ -102,12 +103,24 @@ function readTransforms({ tokens, settings }, zpl) {
   };
 }
 
+/** A short name for exactly this ZPL, so that a change of it can be noticed. */
+export const revisionOf = (zpl) => createHash('sha256').update(zpl).digest('hex').slice(0, 16);
+
+/** The fields of one label, as { labels, fields, unlocated }: labels is how many there are. fields is null without it. */
+export async function readLabelFields(zpl, paper, label, printer) {
+  const { labels } = await printer.listLabels(zpl, paper);
+  const chosen = labels[label - 1];
+  if (!chosen) return { labels: labels.length, fields: null, unlocated: null };
+  const complete = await printer.completeLabel(chosen, paper);
+  const about = { number: label, count: labels.length, density: paper.density };
+  return { labels: labels.length, ...listFields(zpl, complete, about) };
+}
+
 /**
  * The fields of one label: { fields, unlocated }. sent is the ZPL of the call, label is { zpl, placed } of completeLabel()
- * in
- * core/offline.js, and number is the one of it among count labels. docs/mcp-contracts.md has the keys of a field.
+ * in core/offline.js, and number is the one of it among count labels. docs/mcp-contracts.md has the keys of a field.
  */
-export function listFields(sent, { zpl, placed }, { number, count, density }) {
+function listFields(sent, { zpl, placed }, { number, count, density }) {
   const [label] = parse(zpl, { density });
   const isClock = /\^FC/i.test(zpl); // what it prints moves the field after it
   const [complete] = hasOpenPlaces(label) && !isClock ? parse(placed, { density }) : [];

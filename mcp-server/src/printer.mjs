@@ -90,6 +90,8 @@ export function createPrinter(limits) {
   }
 
   return {
+    limits,
+
     /** As in core/offline.js. paper is that of ../arguments.mjs. */
     listLabels,
 

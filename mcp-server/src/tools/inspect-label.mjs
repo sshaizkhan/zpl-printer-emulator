@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { paper, selection, zpl } from '../arguments.mjs';
-import { listFields } from '../fields.mjs';
+import { readLabelFields, revisionOf } from '../fields.mjs';
 
 const MAX_FIELDS = 100;
 const MAX_LINES = 20; // of the text. The structured result has all
@@ -18,13 +18,13 @@ function describeField({ ref, type, data, position, source }) {
   return `${ref} ${type}${data === null ? '' : ` ${shorten(data)}`} ${place}${from}, ${where}`;
 }
 
-function describe({ status, labels, label, fields, fieldCount }, first) {
+function describe({ status, labels, label, revision, fields, fieldCount }, first) {
   if (status === 'nothing_to_print') return 'The ZPL has no label to print.';
   if (status === 'label_not_found') return `There is no label ${label}. The ZPL has ${labels}.`;
   const lines = fields.slice(0, MAX_LINES).map(describeField);
   const left = fieldCount - (first - 1) - lines.length;
   return [
-    `Label ${label} of ${labels}: ${fieldCount} field${fieldCount === 1 ? '' : 's'}.`,
+    `Label ${label} of ${labels}: ${fieldCount} field${fieldCount === 1 ? '' : 's'}. Revision ${revision}.`,
     ...lines,
     ...(left > 0 ? [`${left} more are not in this text.`] : []),
   ].join('\n');
@@ -46,6 +46,7 @@ export const inspectLabel = {
     labels: z.int().describe('How many labels the ZPL has'),
     label: z.int(),
     density: z.int().describe('Dots per mm'),
+    revision: z.string().describe('Of this ZPL, for patch_label_field'),
     fields: z.array(
       z.strictObject({
         ref: z.string().describe('Label and field, counted from 1. Only for this ZPL'),
@@ -75,23 +76,20 @@ export const inspectLabel = {
       .describe('Why a field of the label has no source'),
   }),
   async run({ zpl: sent, paper: size, label, first }, { printer }) {
-    const { labels } = await printer.listLabels(sent, size);
-    const facts = { labels: labels.length, label, density: size.density };
-    const chosen = labels[label - 1];
-    if (!chosen) {
-      const status = labels.length ? 'label_not_found' : 'nothing_to_print';
-      const result = { status, ...facts, fields: [], fieldCount: 0, unlocated: null };
+    const { labels, fields: all, unlocated } = await readLabelFields(sent, size, label, printer);
+    const facts = { labels, label, density: size.density, revision: revisionOf(sent) };
+    if (!all) {
+      const status = labels ? 'label_not_found' : 'nothing_to_print';
+      const result = { status, ...facts, fields: [], fieldCount: 0, unlocated };
       return { result, text: describe(result, first) };
     }
-    const complete = await printer.completeLabel(chosen, size);
-    const all = listFields(sent, complete, { number: label, count: labels.length, density: size.density });
-    const fields = all.fields.slice(first - 1, first - 1 + MAX_FIELDS);
+    const fields = all.slice(first - 1, first - 1 + MAX_FIELDS);
     const result = {
       status: 'listed',
       ...facts,
       fields,
-      fieldCount: all.fields.length,
-      unlocated: all.unlocated,
+      fieldCount: all.length,
+      unlocated,
     };
     return { result, text: describe(result, first) };
   },

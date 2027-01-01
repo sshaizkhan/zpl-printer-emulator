@@ -213,7 +213,7 @@ This builds its Docker image from the packed package, and compares the answers o
 (cd mcp-server && npm pack) && docker build --build-arg VERSION="$(node -p "require('./mcp-server/package.json').version")" -t zpl-printer-mcp mcp-server && node scripts/smoke-mcp.mjs zpl-printer-mcp mcp-server/dist/index.js
 ```
 
-The tools for virtual printers are in `src/printers`, and `test/session.test.mjs` runs them without a server, with a clock that the test moves.
+The tools of `ZPL_MCP_EDITING=true` are in `src/editing`. The tools for virtual printers are in `src/printers`, and `test/session.test.mjs` runs them without a server, with a clock that the test moves.
 
 ### Publishing it
 

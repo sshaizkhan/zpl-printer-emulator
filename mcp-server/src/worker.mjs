@@ -10,10 +10,11 @@ import { checkLimit } from './limits.mjs';
 import { createPrinter } from './printer.mjs';
 import { openSession } from './printers/session.mjs';
 import { printerTools } from './printers/tools/index.mjs';
+import { editingTools } from './editing/index.mjs';
 import { tools } from './tools/index.mjs';
 
 const { limits } = workerData;
-const all = [...tools, ...printerTools];
+const all = [...tools, ...editingTools, ...printerTools];
 const printer = createPrinter(limits);
 const session = workerData.printer ? openSession({ ...workerData.printer, limits }) : null;
 const controllers = new Map(); // by the number of the call, for those that can be cancelled

@@ -6,6 +6,7 @@ import { checkLimit, countText } from './limits.mjs';
 import { printerTools } from './printers/tools/index.mjs';
 import { getPrompt, prompts } from './prompts.mjs';
 import { readResource, resources, resourceTemplates } from './resources.mjs';
+import { editingTools } from './editing/index.mjs';
 import { tools } from './tools/index.mjs';
 
 const CODES = ['invalid_arguments', 'limit_exceeded', 'timeout', 'internal_error'];
@@ -49,9 +50,12 @@ function parseArguments({ input }, args = {}, limits) {
   return data;
 }
 
-/** An MCP server with all tools, whose calls go through the runner. With printers, it also has the tools for these. */
-export function createServer(runner, limits, printers) {
-  const offered = printers ? [...tools, ...printerTools] : tools;
+/**
+ * An MCP server with the usual tools, whose calls go through the runner. With printers or hasEditing, it also has the
+ * tools for these.
+ */
+export function createServer(runner, limits, { printers, hasEditing }) {
+  const offered = [...tools, ...(hasEditing ? editingTools : []), ...(printers ? printerTools : [])];
   const listed = offered.map(toListed);
   const mcp = new McpServer(
     { name: 'zpl-printer', version },
