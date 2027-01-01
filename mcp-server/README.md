@@ -13,7 +13,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw,
 | `get_command_reference` | Tells what a ZPL command does, its parameters, and whether the emulator carries it out |
 | `compare_labels` | Compares the pixels of a label with other ZPL or a PNG, to show that nothing else has changed |
 
-With [`ZPL_MCP_PRINTERS=true`](#virtual-printers), there are 13 more tools for virtual printers that keep their state.
+With [`ZPL_MCP_PRINTERS=true`](#virtual-printers), there are 13 more tools for virtual printers that keep their state. With [`ZPL_MCP_EDITING=true`](#templates-and-fields), there are 4 more that fill in templates and change a field.
 
 The agent changes the ZPL itself, and then checks it again. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
 
@@ -43,6 +43,19 @@ With `ZPL_MCP_PRINTER_PORTS=true` too, an agent can ask for a printer with a por
 
 - **A printer only exists in memory.** It saves no files, and sends nothing to other printers. It is gone when it is deleted, when the server ends, or 15 minutes after the last call about it. Jobs over TCP do not count as calls.
 - **Each has a thread of its own.** One that does not answer in time is removed, and the others go on.
+
+## Templates and fields
+
+With `ZPL_MCP_EDITING=true` in the configuration of the client, the server also has these. They are off by default for the same reason as the printers. [Their contracts](../docs/mcp-editing.md) tell more.
+
+| Tool | What it does |
+|---|---|
+| `inspect_template` | Lists the variables of a template: placeholders such as `{{name}}`, and the numbered fields (`^FN`) of a stored format |
+| `populate_template` | Returns the ZPL with the values of one label. A value cannot start a command |
+| `validate_template_batch` | Checks a template with up to 100 rows of values, and tells which rows break the label |
+| `patch_label_field` | Moves a field or replaces its data, and returns the new ZPL with its findings. All other ZPL stays as it is |
+
+They save nothing: the agent gets the new ZPL, and changes the file itself.
 
 ## Tested with
 

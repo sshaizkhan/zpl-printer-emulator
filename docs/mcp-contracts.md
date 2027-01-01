@@ -2,7 +2,7 @@
 
 The MCP server lets an agent check, draw, scan and compare ZPL. This page tells what its tools accept and return, and how they use `core/`. [The server](../mcp-server/README.md) has the limits and how to start it.
 
-The tools for virtual printers are on [a page of their own](mcp-printers.md), because the server only has them when they are turned on.
+The tools for [virtual printers](mcp-printers.md), and those that [fill in templates and change fields](mcp-editing.md), are on pages of their own, because the server only has them when they are turned on.
 
 This is version 1. Each result has it as `contract: 1`. New optional parameters, keys and error codes do not change it. Everything else does, such as another meaning or default.
 
@@ -207,6 +207,7 @@ It lists the texts, barcodes and graphics of one label in the order in which the
   "labels": 1,
   "label": 1,
   "density": 8,
+  "revision": "138218ddeca9d715",
   "fields": [
     {
       "ref": "1.2",
@@ -225,6 +226,7 @@ It lists the texts, barcodes and graphics of one label in the order in which the
 ```
 
 - `status` is `listed`, `nothing_to_print` or `label_not_found`, as for `render_label`. `fieldCount` is the number of all fields of the label.
+- `revision` is a short name for exactly this `zpl`. [`patch_label_field`](mcp-editing.md#patch_label_field) needs it.
 - `ref` has the number of the label and of the field in it, from 1. It stays the same for the same `zpl`. After a change, other fields can have it.
 - `type` is `text`, one of [the barcodes of `fields`](api.md#labels), `box`, `circle`, `ellipse`, `diagonal`, `image`, `symbol` or `other`.
 - `data` is what the ZPL asks for, as in [`fields`](api.md#labels). It is `null` for graphics, and empty for a field without data. It does not tell whether the field is visible, or whether a barcode can be read.
