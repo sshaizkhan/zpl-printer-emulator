@@ -2,7 +2,21 @@
 
 Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**There are no results yet.** The comparison uses up a part of a Claude subscription, so a person starts it.
+**In a first trial, the server did not help.** Both sides solved all five labels, and the server used more tokens for each. The comparison uses up a part of a Claude subscription, so a person starts it.
+
+## Trial
+
+One run for each task and side, so a difference in time can be chance. 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run:
+
+| Task | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|---|
+| `shipping-broken` | 1 of 1 / 1 of 1 | 7.0 / 10.9 | 14,471 / 37,011 | missed |
+| `wrong-command` | 1 of 1 / 1 of 1 | 5.1 / 8.1 | 13,880 / 27,812 | missed |
+| `missing-format` | 1 of 1 / 1 of 1 | 9.0 / 8.6 | 14,134 / 26,488 | missed, not fewer tokens |
+| `unreadable-barcode` | 1 of 1 / 1 of 1 | 7.4 / 13.0 | 14,344 / 40,637 | missed |
+| `correct-label` | 1 of 1 / 1 of 1 | 7.3 / 9.1 | 9,321 / 28,106 | missed |
+
+The baseline corrected each label right away, in 2 or 3 requests to the model. With the server, each request also has the definitions of the tools, and the agent used 2 to 5 calls to check its work. The emulator has graded the labels, which is no proof about a real printer.
 
 ## Run it
 
@@ -93,7 +107,7 @@ Other keys, such as the settings of the model, are copied to the JSON report. Ea
 | `task`, `side` | The ID of the task, and `baseline` or `mcp` |
 | `end` | `answered`, `timeout` or `error`. Only `answered` can be solved |
 | `seconds` | From the prompt to the last answer, without the start of Claude Code |
-| `tokens` | What Claude Code reports for all requests of the run, with its own instructions, which are the same on both sides. `input` is what did not come from the cache, also if it was written to it. `cachedInput` was read from the cache. `output` is the rest. The total is the sum of the three. A request that was stopped by the time limit reports none, so those runs have used more |
+| `tokens` | What Claude Code reports for all requests of the run, with its own instructions, which are the same on both sides. Small requests that Claude Code makes to another model are only in `modelUsage`. `input` is what did not come from the cache, also if it was written to it. `cachedInput` was read from the cache. `output` is the rest. The total is the sum of the three. A request that was stopped by the time limit reports none, so those runs have used more |
 | `answer` | The content of `label.zpl` after the run, or `null` if it is gone |
 
 Every task needs the same number of runs on both sides, at least one. Otherwise there is no report, so that no task or failed run is left out.
