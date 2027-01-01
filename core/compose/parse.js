@@ -5,21 +5,27 @@
  *   # Title | > ## right        cells next to each other. # is the largest text, then ##, ### and none. > is right, ^ centred
  *   Lot<br>## 604182            several lines in one cell
  *   | Width | 150 cm |          a table with lines around its cells. A row such as |--|-----:| sets widths and sides
- *   ---                         a line over the full width
+ *   ! Title                     white on a black bar. Such rows below each other share the bar
+ *   ---  and  ***               a line over the full width, and a thick one
  *   [code128 ABC-1]             a barcode
+ *   _                           free space, for writing by hand
  *   {  left rows  |  right rows  }   each on a line of its own: columns with rows. || draws a line between them
+ *   [  rows  ]                  each on a line of its own: a box around rows. [[ and ]] draw a thick one
  */
 const { KINDS, readBarcode } = require('./barcodes');
 
-const MAX_DEPTH = 4; // of columns in columns
+const MAX_DEPTH = 6; // of columns and boxes in each other
+const CLOSING = { '{': '}', '[': ']', '[[': ']]' };
 
 /** What is wrong with a layout, for the person or agent that wrote it */
 class LayoutError extends Error {}
 
 function readLine(text, at, fill) {
-  const [, side, marks, written] = /^\s*([>^](?=\s))?\s*(#{1,3}(?=\s))?\s*(.*?)\s*$/s.exec(text);
-  const line = { align: { '>': 'R', '^': 'C' }[side] ?? null, level: marks ? marks.length : 0 };
-  const content = fill(written);
+  // The marks can be in any order
+  const [, marks, written] = /^\s*((?:(?:[>^]|#{1,3})\s+)*)(.*?)\s*$/s.exec(text);
+  const align = marks.includes('>') ? 'R' : marks.includes('^') ? 'C' : null;
+  const line = { align, level: /#+/.exec(marks)?.[0].length ?? 0 };
+  const content = fill(written.replaceAll('&gt;', '>'));
   const [, kind, bare, data] = /^\[([a-z][a-z\d-]*)( bare)? (.+)\]$/i.exec(content) ?? [];
   if (!kind || !KINDS[kind.toLowerCase()]) {
     if (/^\[(?:qr|code|ean|upc|gs1|itf|pdf|data|aztec)[\w-]* /i.test(content)) {
@@ -36,6 +42,13 @@ function readLine(text, at, fill) {
 
 const readCell = (text, at, fill) => text.split(/<br ?\/?>/i).map((line) => readLine(line, at, fill));
 
+/** The cells of a row without lines around them. A > after a text starts a cell of its own, also without a | before it. */
+const splitCells = (line) =>
+  line.split(/\s\|\s/).flatMap((cell) => {
+    const [, before, after] = /^([^[]*?[^\s>^#][^[]*?)\s+(>\s.*)$/s.exec(cell) ?? [];
+    return before ? [before, after] : [cell];
+  });
+
 /** The cells of a table row, without the | at both ends */
 const splitRow = (line) => line.replace(/^\||\|$/g, '').split('|');
 
@@ -48,36 +61,49 @@ function readBlocks(lines, fill, depth = 0) {
     const { text, at } = lines[i];
     const last = blocks.at(-1);
     if (!text) continue;
-    if (text === '---') blocks.push({ type: 'rule' });
-    else if (text === '{') {
-      if (depth === MAX_DEPTH) throw new LayoutError(`Line ${at}: there are too many columns in columns`);
+    if (text === '---' || text === '***') blocks.push({ type: 'rule', isThick: text === '***' });
+    else if (text === '_') blocks.push({ type: 'space' });
+    else if (/^! +\S/.test(text)) {
+      const isNext = last?.type === 'bar' && last.end === i - 1;
+      const bar = isNext ? last : { type: 'bar', blocks: [] };
+      if (!isNext) blocks.push(bar);
+      bar.end = i;
+      bar.blocks.push(...readBlocks([{ text: text.slice(1).trim(), at }], fill, depth + 1));
+    } else if (CLOSING[text]) {
+      if (depth === MAX_DEPTH) throw new LayoutError(`Line ${at}: there are too many columns or boxes in each other`);
       const parts = [[]];
       const divided = [];
       let open = 1;
       while (open) {
         const next = lines[++i];
-        if (!next) throw new LayoutError(`Line ${at}: the { has no }`);
-        if (next.text === '{') open++;
-        if (next.text === '}') open--;
-        if (open === 1 && /^\|\|?$/.test(next.text)) {
+        if (!next) throw new LayoutError(`Line ${at}: the ${text} has no ${CLOSING[text]}`);
+        if (next.text === text) open++;
+        if (next.text === CLOSING[text]) open--;
+        if (text === '{' && open === 1 && /^\|\|?$/.test(next.text)) {
           divided.push(next.text === '||');
           parts.push([]);
         } else if (open) parts.at(-1).push(next);
       }
-      blocks.push({ type: 'columns', divided, parts: parts.map((part) => readBlocks(part, fill, depth + 1)) });
+      const inside = parts.map((part) => readBlocks(part, fill, depth + 1));
+      blocks.push(
+        text === '{'
+          ? { type: 'columns', divided, parts: inside }
+          : { type: 'box', isThick: text === '[[', blocks: inside[0] }
+      );
     } else if (/^\|.*\|$/.test(text) && text.length > 2) {
       const cells = splitRow(text);
-      const isNew = last?.type !== 'table' || last.end !== i - 1;
-      const table = isNew ? { type: 'table', rows: [], weights: null, sides: [] } : last;
+      const isNew = last?.type !== 'table' || last.end !== i - 1 || last.count !== cells.length;
+      const table = isNew ? { type: 'table', rows: [], count: cells.length, weights: null, sides: [] } : last;
       if (isNew) blocks.push(table);
       table.end = i;
       if (isRuler(cells)) {
         table.weights = cells.map((cell) => cell.trim().length);
         table.sides = cells.map((cell) => ({ '-:': 'R', ':-': 'L', '::': 'C' })[cell.trim()[0] + cell.trim().at(-1)]);
       } else table.rows.push(cells.map((cell) => readCell(cell, at, fill)));
-    } else if (/^[{}]$|^\|\|?$/.test(text)) throw new LayoutError(`Line ${at}: this ${text} does not belong to a {`);
-    else {
-      const cells = text.split(/\s\|\s/).map((cell) => readCell(cell, at, fill));
+    } else if (/^(?:\}|\]\]?|\|\|?)$/.test(text)) {
+      throw new LayoutError(`Line ${at}: this ${text} does not belong to a { or [`);
+    } else {
+      const cells = splitCells(text).map((cell) => readCell(cell, at, fill));
       // Rows with as many cells share their columns, so that the values stand below each other
       const isNext = last?.type === 'row' && cells.length > 1 && last.rows[0].length === cells.length;
       if (isNext) last.rows.push(cells);
@@ -86,10 +112,7 @@ function readBlocks(lines, fill, depth = 0) {
   }
   for (const block of blocks) {
     if (block.type !== 'table') continue;
-    const count = Math.max(...block.rows.map((row) => row.length), 0);
-    if (!count) throw new LayoutError('A table needs a row with texts');
-    for (const row of block.rows) while (row.length < count) row.push(readCell('', 0, fill));
-    if (block.weights?.length !== count) block.weights = null;
+    if (!block.rows.length) throw new LayoutError('A table needs a row with texts');
   }
   return blocks;
 }
@@ -112,4 +135,11 @@ function parseLayout(layout) {
   }));
 }
 
-module.exports = { LayoutError, parseLayout };
+/** The texts of a layout that are at the right because of a > after another text. It could also be meant to be printed. */
+const findSplit = (layout) =>
+  layout.split(/\r?\n/).flatMap((line) => {
+    if (/^\s*\|.*\|\s*$/.test(line)) return [];
+    return line.split(/\s\|\s/).flatMap((cell) => splitCells(cell).slice(1));
+  });
+
+module.exports = { LayoutError, findSplit, parseLayout };

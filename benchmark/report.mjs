@@ -71,6 +71,7 @@ function summarizeSide(runs) {
  * a fast wrong answer, or a run that fails at the start, would lower the median.
  *
  * share: how much of the tokens and the price of the baseline is allowed, such as 0.5. Without it, the price does not count.
+ * With it, an unsolved run of the baseline counts with what it has used, so that its mistakes do not help the server.
  */
 export function findMisses(baseline, mcp, share) {
   const solved = [baseline, mcp].map((runs) => runs.filter((run) => run.solved).length);
@@ -87,10 +88,13 @@ export function findMisses(baseline, mcp, share) {
     if (!isLower(medians('totalTokens'))) misses.push('not fewer tokens');
     return misses;
   }
-  const isWithin = ([before, now]) => now < Infinity && now <= before * share;
+  const isWithin = (key) => {
+    const [, now] = medians(key);
+    return now < Infinity && now <= summarize(baseline.map((run) => run[key] ?? 0)).median * share;
+  };
   const allowed = `${Math.round(share * 100)}%`;
-  if (!isWithin(medians('totalTokens'))) misses.push(`more than ${allowed} of the tokens`);
-  if (!isWithin(medians('apiPrice'))) misses.push(`more than ${allowed} of the price`);
+  if (!isWithin('totalTokens')) misses.push(`more than ${allowed} of the tokens`);
+  if (!isWithin('apiPrice')) misses.push(`more than ${allowed} of the price`);
   return misses;
 }
 

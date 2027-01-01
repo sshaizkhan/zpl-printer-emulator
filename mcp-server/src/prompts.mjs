@@ -40,8 +40,8 @@ const CORRECT = {
               'Call render_label, and look at the image.',
             ]
           : [
-              'Call fix_label with the ZPL as zpl, and with image: true. It keeps texts and data as they are written.',
-              'Look at the image, and at changes. Only the verdict "clean" means that all checks ran and found no mistake.',
+              'Call fix_label with the ZPL as zpl. It keeps texts and data as they are written.',
+              'Look at changes. Only the verdict "clean" means that all checks ran and found no mistake.',
               'Correct what is in left with edits, and other mistakes that you see, and change nothing else. If something cannot be corrected, tell the user.',
               ...(data === undefined
                 ? []
@@ -50,7 +50,7 @@ const CORRECT = {
                   ]),
             ]
       ),
-      'Then return the corrected ZPL with these results. They are about the image of the emulator, not about a print on paper.',
+      'Then return the corrected ZPL with these results. They are about the emulator, not about a print on paper.',
       DATA,
     ].join('\n\n'),
 };

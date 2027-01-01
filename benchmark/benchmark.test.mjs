@@ -12,7 +12,7 @@ const RECORDING = new URL('recorded/invented.json', import.meta.url);
 const recording = JSON.parse(readFileSync(RECORDING, 'utf8'));
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const later = ['new-tasks.json', 'trial-5-tasks.json'].map(read);
-const written = ['trial-6-tasks.json', 'trial-7-tasks.json'].map(read);
+const written = ['trial-6-tasks.json', 'trial-7-tasks.json', 'trial-8-tasks.json'].map(read);
 const find = (id) => tasks.find((task) => task.id === id);
 
 /** Grades the solution of a task after a change, which must change something */
@@ -39,7 +39,7 @@ test('the solution of every task is solved, and its label is not, unless it was 
 test('the solution of every description is solved', async () => {
   for (const task of written.flatMap((file) => file.tasks)) {
     assert.deepEqual(await grade(task, task.solution), { solved: true, problems: [] }, task.id);
-    for (const text of task.texts) assert.ok(task.description.includes(`"${text}"`), text);
+    for (const text of task.texts ?? []) assert.ok(task.description.includes(`"${text}"`), text);
   }
 });
 
@@ -191,6 +191,8 @@ test('with a share as the target, the tokens and the price must be within it', (
   assert.deepEqual(findMisses(baseline, run(10, 101, 0.1), 0.5), ['more than 50% of the tokens']);
   assert.deepEqual(findMisses(baseline, run(10, 100, 0.11), 0.5), ['more than 50% of the price']);
   assert.deepEqual(findMisses(baseline, run(10, 100, null), 0.5), ['more than 50% of the price']);
+  const unsolved = baseline.map((each) => ({ ...each, solved: false }));
+  assert.deepEqual(findMisses(unsolved, run(10, 101, 0.1), 0.5), ['more than 50% of the tokens']);
 });
 
 test('the median of an even number of values is between the two in the middle', () => {

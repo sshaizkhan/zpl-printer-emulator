@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { PAPER_TEXT, readPaper } from '../arguments.mjs';
 import { ToolError } from '../errors.mjs';
 import { createLabel } from '../files.mjs';
+import { findSplit } from '../../../core/compose/parse.js';
 import { parseCsv } from '../../../core/designer/csv.mjs';
 
 const MAX_LEFT = 10; // findings in the answer. leftCount has all
@@ -34,26 +35,33 @@ function checkCount(labels) {
   );
 }
 
-function describe({ labels, unchecked, left, leftCount, zpl }, file) {
+function describe({ labels, unchecked, left, leftCount, zpl }, file, atRight) {
   const lines = [
     file === undefined ? `The ZPL has ${count(labels, 'label')}.` : `${file} is saved with ${count(labels, 'label')}.`,
   ];
   if (unchecked) lines.push(`There was no time to check the last ${unchecked}.`);
-  if (!leftCount) lines.push(`The check found no mistakes${unchecked ? ' in the others' : ''}.`);
-  else lines.push(`Problems, ${leftCount} in all:`, ...left.map(({ label, message }) => `Label ${label}: ${message}`));
+  if (!leftCount) {
+    const others = unchecked ? ' of the others' : '';
+    lines.push(`Everything${others} fits, and each barcode can be read, so nothing is left to do.`);
+  }
+  if (atRight.length) lines.push(`At the right: ${atRight.join(', ')}. Write &gt; if the > was meant to be printed.`);
+  if (leftCount)
+    lines.push(`Problems, ${leftCount} in all:`, ...left.map(({ label, message }) => `Label ${label}: ${message}`));
   return [lines.join(leftCount ? '\n' : ' '), ...(zpl === undefined ? [] : ['', zpl])].join('\n');
 }
 
 export const writeLabels = {
   name: 'write_labels',
   title: 'Write new labels',
-  description: `Use this for every new label, also for several in one file, and do not write ZPL. It chooses sizes and positions, checks the result and saves it. Each line of the layout is a row:
+  description: `Use this for every new label, with all labels of a file in one call, and do not write ZPL. It chooses sizes and positions, and reads each barcode from the print. So the file is ready then: do not check or change it. Each line of the layout is a row:
 # largest text, then ##, ### and no mark
 a | > b: cells, > is right, ^ centered, <br> a new line in a cell
-| a | b |: a table with lines
----: a line
+| a | b |: a table with lines. Empty rows are for writing by hand
+! text: white on a black bar
+---: a line, ***: a thick one, _: free space
 [code128 A1]: a barcode, also gs1-128 (with brackets), code39, code93, ean13, ean8, upca, itf14, itf, qr, datamatrix, aztec, pdf417. [code128 bare A1] has no text below
 {, | and } on lines of their own: the rows between them stand side by side
+[ and ] on lines of their own: a box around rows, [[ and ]] a thick one
 ===: the next label`,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
@@ -84,6 +92,6 @@ a | > b: cells, > is right, ^ centered, <br> a new line in a cell
       leftCount: findings.length,
       ...(label ? {} : { zpl }),
     };
-    return { result, text: describe(result, file), save: label && (() => label.save(zpl)) };
+    return { result, text: describe(result, file, findSplit(layout)), save: label && (() => label.save(zpl)) };
   },
 };

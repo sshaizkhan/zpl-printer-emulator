@@ -8,7 +8,7 @@ import { printerTools } from './printers/tools/index.mjs';
 import { getPrompt, prompts } from './prompts.mjs';
 import { readResource, resources, resourceTemplates } from './resources.mjs';
 import { editingTools } from './editing/index.mjs';
-import { moreTools, usualTools } from './tools/index.mjs';
+import { moreTools, usualTools, usualToolsOfAll } from './tools/index.mjs';
 
 const CODES = ['invalid_arguments', 'limit_exceeded', 'timeout', 'internal_error'];
 const errorWith = (codes) =>
@@ -57,8 +57,7 @@ function parseArguments({ input }, args = {}, limits) {
  */
 export function createServer(runner, limits, { printers, hasEditing, hasAll }) {
   const offered = [
-    ...usualTools,
-    ...(hasAll ? moreTools : []),
+    ...(hasAll ? [...usualToolsOfAll, ...moreTools] : usualTools),
     ...(hasEditing ? editingTools : []),
     ...(printers ? printerTools : []),
   ];

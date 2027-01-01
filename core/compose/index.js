@@ -41,9 +41,9 @@ function readLabels(layout, rows) {
 }
 
 const barcodesOf = (blocks) =>
-  blocks.flatMap(({ rows = [], parts = [] }) => [
+  blocks.flatMap(({ rows = [], parts = [], blocks: inside = [] }) => [
     ...rows.flat(2).flatMap(({ barcode }) => (barcode ? [barcode] : [])),
-    ...parts.flatMap(barcodesOf),
+    ...[...parts, inside].flatMap(barcodesOf),
   ]);
 
 /**

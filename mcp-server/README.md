@@ -6,7 +6,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw,
 
 | Tool | What it does |
 |---|---|
-| `fix_label` | Checks a label file, corrects what it can, checks it again, and returns it, in one call. It can also write a new label to a file and check it in the same call. It takes the edits of the agent, and can return the image |
+| `fix_label` | Checks a label file, corrects what it can, checks it again, and returns it, in one call. It can also write a new label to a file and check it in the same call. It takes the edits of the agent. With all tools, it can also return the image |
 | `write_labels` | Writes one or many new labels from a [short layout](../docs/layout.md) or a layout and a table, and checks them. It chooses all sizes and positions |
 
 **These are the only tools by default**, because an agent pays for each one with tokens and time in every request. With `ZPL_MCP_ALL_TOOLS=true` in the configuration of the client, there are these too:

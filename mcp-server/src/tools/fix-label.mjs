@@ -57,26 +57,29 @@ function describe({ verdict, changes, left, leftCount, zpl }, { name, isSaved })
   return lines.join('\n');
 }
 
-export const fixLabel = {
-  name: 'fix_label',
-  title: 'Check and correct a label',
-  description:
-    'Use this instead of Read and Write for ZPL. With file, it returns the label. With zpl too, it saves that. It corrects wrong commands, unreadable barcodes, and what is cut off or covered, so do not calculate sizes. It does not know what was meant, so look for other mistakes. Correct those and what is left with edits.',
-  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
-  // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
-  input: z
+// Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
+const inputWith = (more) =>
+  z
     .strictObject({
       file: z.string().optional(),
-      zpl: z.string().optional().describe('A new label'),
+      zpl: z.string().optional().describe('With file, it is saved there'),
       edits: z
         .array(z.strictObject({ old: z.string().min(1), new: z.string() }))
         .optional()
         .describe('Done first'),
       paper: PAPER_TEXT.optional(),
       save: z.boolean().default(true),
-      image: z.boolean().default(false).describe('For the user'),
+      ...more,
     })
-    .refine(({ file, zpl }) => file !== undefined || zpl !== undefined, 'Give file, zpl or both'),
+    .refine(({ file, zpl }) => file !== undefined || zpl !== undefined, 'Give file, zpl or both');
+
+export const fixLabel = {
+  name: 'fix_label',
+  title: 'Check and correct a label',
+  description:
+    'Use this instead of Read and Write for existing ZPL. With file, it returns the label. It corrects wrong commands, unreadable barcodes, and what is cut off or covered, so do not calculate sizes. It does not know what was meant, so look for other mistakes. Correct those and what is left with edits.',
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+  input: inputWith({}),
   output: z.strictObject({
     verdict: z.enum(['errors', 'warnings', 'incomplete', 'clean']),
     saved: z.boolean(),
@@ -126,4 +129,13 @@ export const fixLabel = {
       save: isSaved ? () => label.save(zpl) : undefined,
     };
   },
+};
+
+/**
+ * The same with a parameter for the image, for a server with all tools. Otherwise agents look at each label, and every
+ * look is a request with everything before it again, see the eighth trial in benchmark/README.md.
+ */
+export const fixLabelWithImage = {
+  ...fixLabel,
+  input: inputWith({ image: z.boolean().default(false).describe('For the user') }),
 };

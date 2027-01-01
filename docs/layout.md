@@ -18,10 +18,13 @@ Keep this side up. Store it in a dry place.
 | Layout | Meaning |
 |---|---|
 | `# Text` | The largest text of the label. `##` and `###` are smaller, but larger than a text without a mark |
-| `> Text`, `^ Text` | At the right, or centred. This comes first: `> ## Text` |
+| `> Text`, `^ Text` | At the right, or centred. With `##`, in any order: `> ## Text` |
 | `Lot \| 604182` | Cells beside each other, with a space on both sides of the `\|`. Rows below each other with the same number of cells share their columns |
 | `Lot<br>## 604182` | Several lines in one cell |
-| `---` | A line from side to side |
+| `Lot > 604182` | The same as `Lot \| > 604182`, and the answer of the tool tells it. To print a `>`, write `&gt;` |
+| `! Text` | White on a black bar from side to side. Such rows below each other share the bar |
+| `---`, `***` | A line from side to side, and a thick one |
+| `_` | Free space, for writing by hand |
 
 A text that is too wide is divided into several lines. A title becomes smaller before that.
 
@@ -34,6 +37,23 @@ A row that starts and ends with `|` is part of a table with lines around its cel
 |--------|---:|
 | New chain | $64.00 |
 ```
+
+A row without any text is higher, for writing by hand. Rows with another number of cells start a new table.
+
+## Boxes
+
+Rows between `[` and `]` have a box around them, and those between `[[` and `]]` a thick one. Each of these is on a line of its own. A box around all rows is as large as the label:
+
+```
+[
+Signature
+_
+]
+```
+
+These labels have bars, boxes, a frame, tables and columns. All data is invented:
+
+![Seven labels: a type plate, a notice in a frame, a rescue guide with a black bar, care rules in a table, a return label with two boxes, a list with a box for a signature, and a note with a QR code at the right](images/layout-boxes.png)
 
 ## Barcodes
 
@@ -81,5 +101,5 @@ The normal texts of these labels have the same size. Titles and barcodes use the
 ## Limits
 
 - All labels of a call have the same paper.
-- There are no images, no rotated texts, no white texts on black, and no fonts to choose. Write the ZPL for those.
+- There are no images, no rotated texts, and no fonts to choose. Write the ZPL for those.
 - The check uses the emulator. It is no proof about a real printer.
