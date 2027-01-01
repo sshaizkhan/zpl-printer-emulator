@@ -2,7 +2,7 @@
  * Renders the fields of a label on larger paper, to find those that cannot be rendered, that do not
  * fit on the label, whose text does not fit in its block, or whose barcode cannot be scanned.
  */
-const { PNG } = require('pngjs');
+const { readGray } = require('../gray');
 const { MAX_TOP } = require('../label-defaults');
 const { halve, isDoubled } = require('../low-density');
 const { PRINTS_NOTHING, completePositions, render } = require('../render');
@@ -20,6 +20,10 @@ const SIDES = ['left', 'top', 'right', 'bottom'];
 const WHOLE_LABEL = /^(?:LL|PM|PO|PQ|PW)$/; // what moves or mirrors all of it is left out
 const SHIFT = /^L[ST]$/; // moves all of it too, wherever it stands
 
+const SOLID = 10; // dots. Nothing disappears on a thinner line
+const HIDDEN = 0.8; // how much of a text, so that it cannot be read
+const THICKNESS = { GB: 2, GC: 1, GD: 2, GE: 2 }; // the parameter with the thickness of a line
+
 const PLACEHOLDER = /\{[^}]*\}|<[^>]*>/; // of a template, such as {{name}}: its length says nothing about the text
 
 const hasData = ({ code, parameters }) => /^(?:F[DV]|SN)$/.test(code) && parameters !== '';
@@ -27,14 +31,7 @@ const isTemplate = ({ tokens }) => tokens.some((token) => hasData(token) && PLAC
 const numbersOf = ({ parameters }) => parameters.split(',').map((value) => parseFloat(value) || 0);
 const position = (token) => numbersOf(token).map((value) => value * token.dots);
 
-const isDark = ({ data }, i) => data[i] < DARK && data[i + 3] >= DARK;
-
-function countDark(png) {
-  const image = PNG.sync.read(png);
-  let count = 0;
-  for (let i = 0; i < image.data.length; i += 4) if (isDark(image, i)) count++;
-  return count;
-}
+const countDark = (png) => readGray(png).dots.reduce((count, dot) => count + (dot < DARK), 0);
 
 /** Why a PDF417 with too much data is not printed. parameters are those of ^B7. */
 function describeOmission(parameters) {
@@ -46,13 +43,33 @@ function describeOmission(parameters) {
     : 'It is not printed: this is too much data for a PDF417';
 }
 
+const isText = ({ tokens }) => tokens.some(hasData) && !tokens.some(({ code }) => /^(?:B[^Y]|GS)$/.test(code));
+
+/** Whether a field can be dark enough to hide a text: an image, or a box or shape with thick lines. */
+const canHide = ({ tokens }) =>
+  tokens.some((token) => {
+    const at = THICKNESS[token.code];
+    return at ? position(token)[at] >= SOLID : /^(?:GF|XG|IM)$/.test(token.code);
+  });
+
+/** How much of the ink of a text makes no difference on the label, from 0 to 1. */
+function shareHidden(text, background, label) {
+  let [ink, hidden] = [0, 0];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] >= DARK) continue;
+    ink++;
+    if (background[i] < DARK === label[i] < DARK) hidden++;
+  }
+  return ink && hidden / ink;
+}
+
 // How far the ink reaches over each edge of the label, in dots
 function overhang(png, { width, height }) {
-  const image = PNG.sync.read(png);
+  const image = readGray(png);
   let [left, top, right, bottom] = [Infinity, Infinity, -1, -1];
   for (let y = 0; y < image.height; y++) {
     for (let x = 0; x < image.width; x++) {
-      if (!isDark(image, (y * image.width + x) * 4)) continue;
+      if (image.dots[y * image.width + x] >= DARK) continue;
       left = Math.min(left, x);
       top = Math.min(top, y);
       right = Math.max(right, x);
@@ -141,8 +158,10 @@ function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
  * - skipped: [{ index, check, reason }] for what was not checked, see SKIPPED in index.js. index is undefined for all
  *   of the label
  * - fieldCount: the number of its fields
+ *
+ * drawn keeps what was drawn and what was found out about it, for the next check of nearly the same label.
  */
-async function checkLayout(given, { density, ...paperSize }) {
+async function checkLayout(given, { density, drawn = new Map(), ...paperSize }) {
   // Doubled dots are checked as they are in the label, on paper that has half as many
   const isLarge = isDoubled(given);
   const [width, height] = [paperSize.width, paperSize.height].map((dots) => (isLarge ? halve(dots) : dots));
@@ -187,15 +206,23 @@ async function checkLayout(given, { density, ...paperSize }) {
   }
 
   let renders = 0;
+  const entries = new Map(); // what drawn has, by the PNG
   let all; // the label with all of its fields
   const draw = async (chosen, extraLines) => {
     if (chosen.length === visible.length && !extraLines && all) return all;
     renders++;
     await new Promise(setImmediate); // so that the printer can answer meanwhile
-    const png = await render(onLargerPaper(prefix, fields, new Set(chosen), extraLines), paper);
+    const own = onLargerPaper(prefix, fields, new Set(chosen), extraLines);
+    const key = `${paper.density} ${paper.width} ${paper.height} ${own}`;
+    if (!drawn.has(key)) drawn.set(key, { png: render(own, paper) });
+    const entry = drawn.get(key);
+    const png = await entry.png;
+    entries.set(png, entry);
     if (chosen.length === visible.length && !extraLines) all = png;
     return png;
   };
+  // What read(png) returns for a drawing. Unpacking one takes as long as drawing it
+  const look = (png, name, read) => (entries.get(png)[name] ??= read(png));
   const canPrint = async (chosen) => {
     try {
       await draw(chosen);
@@ -207,7 +234,7 @@ async function checkLayout(given, { density, ...paperSize }) {
   const findCutOff = async (chosen) => {
     try {
       const png = await draw(chosen);
-      const over = isTooLarge ? {} : overhang(png, { width, height });
+      const over = isTooLarge ? {} : look(png, `overhang ${width} ${height}`, () => overhang(png, { width, height }));
       return SIDES.some((side) => over[side]) && ['cut_off', 'warning', describeOverhang(over)];
     } catch (err) {
       if (err.message === PRINTS_NOTHING) return null;
@@ -225,7 +252,7 @@ async function checkLayout(given, { density, ...paperSize }) {
     } catch {
       return null; // there is no text to compare
     }
-    const [as, longer] = images.map(countDark);
+    const [as, longer] = images.map((png) => look(png, 'dark', countDark));
     if (as === longer) return null;
     const lines = linesOf(chosen[0].tokens.find(({ code }) => code === 'FB'));
     const room = lines === 1 ? 'the one line' : `the ${lines} lines`;
@@ -305,6 +332,26 @@ async function checkLayout(given, { density, ...paperSize }) {
       findLongText
     );
   }
+  const drawable = visible.filter((field) => !isBroken(field));
+  const texts = drawable.filter((field) => isText(field));
+  if (!isTooLarge && texts.length && drawable.some(canHide)) {
+    const readDrawn = async (chosen) => {
+      const png = await draw(chosen).catch(() => null);
+      return png && readGray(png).dots;
+    };
+    const label = await readDrawn(drawable);
+    const background = await readDrawn(drawable.filter((field) => !isText(field)));
+    await search(texts, async (chosen) => {
+      const drawn = label && background && (await readDrawn(chosen));
+      if (!drawn || shareHidden(drawn, background, label) < (chosen.length > 1 ? Number.MIN_VALUE : HIDDEN))
+        return null;
+      return [
+        'text_hidden',
+        'warning',
+        'The text cannot be seen on what is printed there. Add ^FR to print it in white on black, or move it',
+      ];
+    });
+  }
   for (const field of unchecked) skip(field, 'layout', 'too_many_images');
   for (const field of fields) {
     const reason = barcodeOf(field) && field.tokens.some(hasData) && whyNotScanned(field);
@@ -312,7 +359,6 @@ async function checkLayout(given, { density, ...paperSize }) {
   }
   if (!isTooLarge) {
     const canScan = (field) => field.tokens.some(hasData) && !whyNotScanned(field);
-    const drawable = visible.filter((field) => !isBroken(field));
     // What cannot be printed cannot be scanned either
     const tryDraw = (chosen) => draw(chosen).catch(() => null);
     await scanBarcodes({

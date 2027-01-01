@@ -2,13 +2,81 @@
 
 Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**The server has lost both trials.** Without it, `claude-opus-5-6` solved every label as well, faster and with fewer tokens. The comparison uses up a part of a Claude subscription, so a person starts it.
+**The server makes the agent faster on new labels, but does not save tokens there.** In the last trial, with ten labels that were new to it, both sides solved everything. The agent with the server needed 17% less time and 32% more tokens, so it missed the target for all 10 tasks. It saves both only where the tool corrects the mistake by itself, as on the labels for which it was made. The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trials
 
-One run for each task and side, so a difference in time can be chance. 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
 
-**Second trial**, all ten tasks. Each label was solved by both sides:
+**Fifth trial**, with the ten tasks of [`trial-5-tasks.json`](trial-5-tasks.json), again new labels by an agent that knew nothing about the server, and three runs for each task and side. All 60 runs were solved:
+
+| Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|
+| `cell-bank-vial-box` | 8.3 / 7.2 | 15,560 / 21,981 | missed |
+| `paint-roller-outer-carton` | 11.0 / 9.7 | 15,723 / 19,020 | missed |
+| `mill-pallet-logistics` | 9.9 / 8.3 | 15,596 / 21,659 | missed |
+| `ceramics-handling-tag` | 11.0 / 10.7 | 19,070 / 25,591 | missed |
+| `deli-noodle-tray` | 7.9 / 7.2 | 15,606 / 20,950 | missed |
+| `server-room-asset` | 11.4 / 6.5 | 15,635 / 19,866 | missed |
+| `spare-parts-parcel` | 9.6 / 13.0 | 15,599 / 22,863 | missed, also slower |
+| `bulk-bin-sign` | 9.1 / 6.3 | 9,563 / 11,328 | missed |
+| `garden-centre-rack` | 11.3 / 6.6 | 10,073 / 12,190 | missed |
+| `pharmacy-tote-slip` | 10.5 / 7.6 | 9,992 / 12,433 | missed |
+| Total | 100.1 / 83.2 | 142,417 / 187,881 | 0 of 10 |
+
+Seconds and tokens are medians, and the total is their sum.
+
+- **The tool corrected one of the seven mistakes by itself**, the missing `^CI28`. The agent corrected the others, and for that it needed as many requests as without the server, 81 on both sides. Each was larger.
+- **Three mistakes are unknown to the check**: a second check digit, a GS1 barcode without its mode, and an image with the wrong row length. The agent found them because the tool now returns the label.
+- **In 18 of 30 runs, the agent also read the file**, which the tool had returned already.
+- **For a right label, more than 1,000 tokens are not explained** by the definition of the tool, the label and the thinking. The agent may have asked for the image, which the benchmark did not record then.
+
+After this trial, the description tells the agent to use the tool instead of reading the file, and that the image costs many tokens. The benchmark now records what the agent passes to each tool. **No trial has measured this yet.**
+
+**Fourth trial**, with the ten tasks of [`new-tasks.json`](new-tasks.json), and three runs for each task and side. The labels were written by an agent that knew nothing about the server, and were not changed after that:
+
+| Task | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|---|
+| `bin-location-tag` | 3 / 3 | 6.5 / 3.7 | 15,055 / 9,402 | met |
+| `pump-spare-part` | 3 / 0 | 8.3 / 3.4 | 15,250 / 9,264 | missed, not solved |
+| `courier-side-text` | 3 / 3 | 9.9 / 22.3 | 15,681 / 23,851 | missed |
+| `carton-order-barcode` | 3 / 3 | 10.4 / 5.2 | 15,850 / 9,442 | met |
+| `granola-ingredients` | 3 / 3 | 9.3 / 6.5 | 15,838 / 9,414 | met |
+| `return-qr-code` | 3 / 3 | 9.1 / 10.9 | 15,067 / 21,125 | missed |
+| `cold-chain-box` | 3 / 0 | 7.7 / 3.5 | 15,317 / 9,275 | missed, not solved |
+| `component-reel` | 3 / 3 | 8.7 / 10.0 | 15,313 / 21,391 | missed |
+| `pallet-landscape` | 3 / 3 | 10.1 / 3.6 | 9,814 / 9,278 | met |
+| `freezer-sample-rack` | 3 / 3 | 8.7 / 3.3 | 9,614 / 9,234 | met |
+| Total | 30 / 24 | 88.6 / 72.5 | 142,799 / 131,676 | 5 of 10 |
+
+Seconds and tokens are medians, and the total is their sum. It flatters the server, because its wrong answers were fast.
+
+- **It made the agent miss two mistakes.** The tool said that the label passes all checks, so the agent did not look at it. After this trial, it returned the label, and found both mistakes.
+- **Where it could not correct the label, it cost more than it saved**, because the agent then read and changed the file itself. After this trial, it took the edits of the agent, and corrected two of these three.
+
+**Third trial**, the ten tasks of `tasks.json` with one run for each side, so a difference in time can be chance, and with `fix_label` as the only tool. Each label was solved by both sides:
+
+| Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|
+| `shipping-broken` | 7.7 / 3.9 | 14,319 / 9,609 | met |
+| `wrong-command` | 6.3 / 3.6 | 13,910 / 9,609 | met |
+| `missing-format` | 6.5 / 4.0 | 14,082 / 9,667 | met |
+| `unreadable-barcode` | 7.8 / 4.2 | 14,230 / 9,646 | met |
+| `correct-label` | 7.4 / 3.8 | 9,403 / 9,555 | missed, not fewer tokens |
+| `wide-barcode` | 8.8 / 4.4 | 15,306 / 9,640 | met |
+| `qr-over-text` | 10.5 / 4.0 | 15,319 / 9,602 | met |
+| `text-block` | 10.6 / 4.6 | 15,398 / 9,691 | met |
+| `wide-text` | 10.9 / 4.7 | 15,476 / 9,670 | met |
+| `correct-full` | 13.0 / 3.9 | 10,327 / 9,559 | met |
+| Total | 89.4 / 41.1 | 137,770 / 96,248 | 9 of 10 |
+
+With the server, each run was one call and 2 requests to the model. Without it, the agent needed 3 for a label with a mistake.
+
+- **The tasks were known** when `fix_label` was written, and it corrects all of them by itself. So this tells what an agent saves if the tool can correct the mistake, and not how often it can.
+- **The tool and the grader use the same emulator**, so both miss what it does not know.
+- **A right label saves little**, because the baseline only reads it and answers.
+
+**Second trial**, the same ten tasks and number of runs, with six tools and without `fix_label`. Each label was solved by both sides:
 
 | Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
 |---|---|---|---|
@@ -24,9 +92,9 @@ One run for each task and side, so a difference in time can be chance. 2027-01-0
 | `correct-full` | 10.8 / 15.7 | 10,165 / 30,975 | missed |
 | Total | 83.6 / 137.6 | 137,756 / 370,149 | 0 of 10 |
 
-**First trial**, only the first five tasks. Each label was solved by both sides, in 35.9 / 49.7 seconds with 66,150 / 160,054 tokens. The target was missed for all five.
+**First trial**, only the first five tasks, with the same six tools. Each label was solved by both sides, in 35.9 / 49.7 seconds with 66,150 / 160,054 tokens. The target was missed for all five.
 
-The baseline read each label and made at most one edit, in 2 or 3 requests to the model. With the server, each request also has the definitions of the tools, and the agent used 2 to 5 calls of the server to check its work. The emulator has graded the labels, which is no proof about a real printer.
+In these two trials, each request had the definitions of six tools, and the agent wrote the whole label again for each of its 2 to 5 calls. The emulator has graded the labels, which is no proof about a real printer.
 
 ## Run it
 
@@ -70,7 +138,7 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 
 ## Tasks
 
-[`tasks.json`](tasks.json) has one prompt for all tasks, and these labels. All data is invented.
+`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
 
 | Task | What is wrong |
 |---|---|
@@ -117,7 +185,7 @@ A file with runs has these:
 | `limitSeconds` | The time limit of each run |
 | `runs` | All runs in the order in which they ran, which should mix tasks and sides |
 
-Other keys, such as the settings of the model, are copied to the JSON report. Each run has these, and `run.mjs` adds the number of `requests`, the `calls` of tools, the `modelUsage` and version of Claude Code, and `apiPrice`, which is what Claude Code estimates that the API would cost in dollars:
+Other keys, such as the settings of the model, are copied to the JSON report. Each run has these, and `run.mjs` adds the number of `requests`, the `calls` of tools and their `inputs`, the `modelUsage` and version of Claude Code, and `apiPrice`, which is what Claude Code estimates that the API would cost in dollars:
 
 | Key | Meaning |
 |---|---|
@@ -131,4 +199,4 @@ Every task needs the same number of runs on both sides, at least one. Otherwise 
 
 ## Limits without a model
 
-`run.test.mjs` also checks what the server adds to every run, for all labels of [`fixtures/tools.json`](../fixtures/tools.json): the definitions of its six tools have at most 8600 characters, and each result has at most 1000 characters without its image, and takes at most 5 seconds. `compare_labels` compares each label with itself, and `get_command_reference` looks up two commands, because its text grows with each one. CI machines are slow, so the time only finds a call that hangs.
+`run.test.mjs` also checks what the server adds to every run, for all labels of [`fixtures/tools.json`](../fixtures/tools.json): the definition of its tool has at most 900 characters, and each result has at most 1000 characters without its image, and takes at most 5 seconds. CI machines are slow, so the time only finds a call that hangs.

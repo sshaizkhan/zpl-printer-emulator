@@ -1,0 +1,248 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "prompt": "The file label.zpl has the ZPL of a label. It is for a Zebra printer with 203 dpi and labels of 4 x 6 inches. Its texts and the data of its barcodes are right, but it may have a mistake, so that it does not print as it should or a scanner cannot read it. If you find one, correct the file, and change nothing else. If the label is right, leave the file as it is. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "bin-location-tag",
+      "mistake": "The second format recalls the stored form BINTAGS.ZPL, but the first one stored it as BINTAG.ZPL, so nothing of the form prints.",
+      "label": "^XA\n^DFR:BINTAG.ZPL^FS\n^PW812\n^LL1218\n^FO30,30^GB752,1158,4^FS\n^FO60,70^A0N,44,44^FDNORTH HALL STORAGE^FS\n^FO60,130^A0N,30,30^FN1^FS\n^FO30,190^GB752,4,4^FS\n^FO60,220^A0N,32,32^FDLOCATION^FS\n^FO60,270^A0N,150,130^FN2^FS\n^FO90,470^BY2,3,200^B3N,N,200,N,N^FN2^FS\n^FO30,730^GB752,4,4^FS\n^FO60,760^A0N,30,30^FDMAX LOAD^FS\n^FO60,805^A0N,70,70^FN3^FS\n^FO430,760^A0N,30,30^FDLEVEL HEIGHT^FS\n^FO430,805^A0N,70,70^FN4^FS\n^FO30,910^GB752,4,4^FS\n^FO60,945^A0N,30,30^FDPICK FACE FOR^FS\n^FO60,990^A0N,48,48^FN5^FS\n^FO60,1100^A0N,28,28^FDReport damaged racks to the shift lead^FS\n^XZ\n^XA\n^XFR:BINTAGS.ZPL^FS\n^FN1^FDAisle 07, left side^FS\n^FN2^FDK07-214-C^FS\n^FN3^FD850 kg^FS\n^FN4^FD1450 mm^FS\n^FN5^FDGarden hoses 25 m^FS\n^PQ1\n^XZ\n",
+      "solution": "^XA\n^DFR:BINTAG.ZPL^FS\n^PW812\n^LL1218\n^FO30,30^GB752,1158,4^FS\n^FO60,70^A0N,44,44^FDNORTH HALL STORAGE^FS\n^FO60,130^A0N,30,30^FN1^FS\n^FO30,190^GB752,4,4^FS\n^FO60,220^A0N,32,32^FDLOCATION^FS\n^FO60,270^A0N,150,130^FN2^FS\n^FO90,470^BY2,3,200^B3N,N,200,N,N^FN2^FS\n^FO30,730^GB752,4,4^FS\n^FO60,760^A0N,30,30^FDMAX LOAD^FS\n^FO60,805^A0N,70,70^FN3^FS\n^FO430,760^A0N,30,30^FDLEVEL HEIGHT^FS\n^FO430,805^A0N,70,70^FN4^FS\n^FO30,910^GB752,4,4^FS\n^FO60,945^A0N,30,30^FDPICK FACE FOR^FS\n^FO60,990^A0N,48,48^FN5^FS\n^FO60,1100^A0N,28,28^FDReport damaged racks to the shift lead^FS\n^XZ\n^XA\n^XFR:BINTAG.ZPL^FS\n^FN1^FDAisle 07, left side^FS\n^FN2^FDK07-214-C^FS\n^FN3^FD850 kg^FS\n^FN4^FD1450 mm^FS\n^FN5^FDGarden hoses 25 m^FS\n^PQ1\n^XZ\n",
+      "texts": [
+        "NORTH HALL STORAGE",
+        "Aisle 07, left side",
+        "LOCATION",
+        "K07-214-C",
+        "MAX LOAD",
+        "850 kg",
+        "LEVEL HEIGHT",
+        "1450 mm",
+        "PICK FACE FOR",
+        "Garden hoses 25 m",
+        "Report damaged racks to the shift lead"
+      ],
+      "barcodes": [
+        "code39 K07-214-C"
+      ]
+    },
+    {
+      "id": "pump-spare-part",
+      "mistake": "The part number field has ^FH, so its _4D is taken as a hex code and HX_4D20-B prints as HXM20-B.",
+      "label": "^XA\n^CI28\n^PW812\n^LL1218\n^FO40,40^A0N,56,56^FDTarnbeck Pumps^FS\n^FO40,105^A0N,28,28^FDGenuine spare part^FS\n^FO40,150^GB732,3,3^FS\n^FO40,175^A0N,28,28^FDPart number^FS\n^FO40,212^A0N,90,80^FH^FDHX_4D20-B^FS\n^FO40,330^A0N,28,28^FDDescription^FS\n^FO40,367^A0N,44,44^FDShaft seal, carbon / ceramic^FS\n^FO40,440^A0N,28,28^FDBore^FS\n^FO40,477^A0N,44,44^FH^FD_C3_98 42 mm^FS\n^FO420,440^A0N,28,28^FDQuantity^FS\n^FO420,477^A0N,44,44^FD2 pcs^FS\n^FO40,550^GB732,3,3^FS\n^FO80,590^BY3^BCN,180,N,N,N^FDHX_4D20-B^FS\n^FO40,820^GB732,3,3^FS\n^FO40,850^A0N,30,30^FDFits series: TB 200, TB 220, TB 260^FS\n^FO40,900^A0N,30,30^FDStore dry, 5 to 30 °C^FS\n^FO40,950^A0N,30,30^FDPacked 2026-11-18 by line 3^FS\n^XZ\n",
+      "solution": "^XA\n^CI28\n^PW812\n^LL1218\n^FO40,40^A0N,56,56^FDTarnbeck Pumps^FS\n^FO40,105^A0N,28,28^FDGenuine spare part^FS\n^FO40,150^GB732,3,3^FS\n^FO40,175^A0N,28,28^FDPart number^FS\n^FO40,212^A0N,90,80^FDHX_4D20-B^FS\n^FO40,330^A0N,28,28^FDDescription^FS\n^FO40,367^A0N,44,44^FDShaft seal, carbon / ceramic^FS\n^FO40,440^A0N,28,28^FDBore^FS\n^FO40,477^A0N,44,44^FH^FD_C3_98 42 mm^FS\n^FO420,440^A0N,28,28^FDQuantity^FS\n^FO420,477^A0N,44,44^FD2 pcs^FS\n^FO40,550^GB732,3,3^FS\n^FO80,590^BY3^BCN,180,N,N,N^FDHX_4D20-B^FS\n^FO40,820^GB732,3,3^FS\n^FO40,850^A0N,30,30^FDFits series: TB 200, TB 220, TB 260^FS\n^FO40,900^A0N,30,30^FDStore dry, 5 to 30 °C^FS\n^FO40,950^A0N,30,30^FDPacked 2026-11-18 by line 3^FS\n^XZ\n",
+      "texts": [
+        "Tarnbeck Pumps",
+        "Genuine spare part",
+        "Part number",
+        "HX_4D20-B",
+        "Description",
+        "Shaft seal, carbon / ceramic",
+        "Bore",
+        "Ø 42 mm",
+        "Quantity",
+        "2 pcs",
+        "Fits series: TB 200, TB 220, TB 260",
+        "Store dry, 5 to 30 °C",
+        "Packed 2026-11-18 by line 3"
+      ],
+      "barcodes": [
+        "code128 HX_4D20-B"
+      ]
+    },
+    {
+      "id": "courier-side-text",
+      "mistake": "^FWR for the side text is never set back to ^FWN, so all later fields without an own orientation print rotated.",
+      "label": "^XA\n^PW812\n^LL1218\n^FO30,30^GB752,1150,3^FS\n^FO690,30^GB3,1150,3^FS\n^FWR\n^FO712,330^A0,48,48^FDEVENING DELIVERY^FS\n^FO60,60^A0,30,30^FDFrom^FS\n^FO60,100^A0,34,34^FDOrlin Lamps, Dock 4^FS\n^FO60,142^A0,34,34^FD18 Ferry Lane, Westmoor^FS\n^FO30,200^GB660,3,3^FS\n^FO60,225^A0,30,30^FDTo^FS\n^FO60,268^A0,54,54^FDMira Oldacre^FS\n^FO60,332^A0,46,46^FD7 Quarry Steps^FS\n^FO60,388^A0,46,46^FDHOLLINFORD HF6 2QT^FS\n^FO30,460^GB660,3,3^FS\n^FO60,485^A0,30,30^FDRoute^FS\n^FO60,525^A0,110,100^FDW-38^FS\n^FO400,485^A0,30,30^FDParcel^FS\n^FO400,525^A0,110,100^FD1/2^FS\n^FO30,660^GB660,3,3^FS\n^FO80,710^BY2^B7,8,4,6^FDOL88120457|HF62QT|W38|1/2|EVE^FS\n^FO30,1080^GB660,3,3^FS\n^FO60,1110^A0,36,36^FDOL88120457^FS\n^XZ\n",
+      "solution": "^XA\n^PW812\n^LL1218\n^FO30,30^GB752,1150,3^FS\n^FO690,30^GB3,1150,3^FS\n^FWR\n^FO712,330^A0,48,48^FDEVENING DELIVERY^FS\n^FWN\n^FO60,60^A0,30,30^FDFrom^FS\n^FO60,100^A0,34,34^FDOrlin Lamps, Dock 4^FS\n^FO60,142^A0,34,34^FD18 Ferry Lane, Westmoor^FS\n^FO30,200^GB660,3,3^FS\n^FO60,225^A0,30,30^FDTo^FS\n^FO60,268^A0,54,54^FDMira Oldacre^FS\n^FO60,332^A0,46,46^FD7 Quarry Steps^FS\n^FO60,388^A0,46,46^FDHOLLINFORD HF6 2QT^FS\n^FO30,460^GB660,3,3^FS\n^FO60,485^A0,30,30^FDRoute^FS\n^FO60,525^A0,110,100^FDW-38^FS\n^FO400,485^A0,30,30^FDParcel^FS\n^FO400,525^A0,110,100^FD1/2^FS\n^FO30,660^GB660,3,3^FS\n^FO80,710^BY2^B7,8,4,6^FDOL88120457|HF62QT|W38|1/2|EVE^FS\n^FO30,1080^GB660,3,3^FS\n^FO60,1110^A0,36,36^FDOL88120457^FS\n^XZ\n",
+      "texts": [
+        "EVENING DELIVERY",
+        "From",
+        "Orlin Lamps, Dock 4",
+        "18 Ferry Lane, Westmoor",
+        "To",
+        "Mira Oldacre",
+        "7 Quarry Steps",
+        "HOLLINFORD HF6 2QT",
+        "Route",
+        "W-38",
+        "Parcel",
+        "1/2",
+        "OL88120457"
+      ],
+      "barcodes": [
+        "pdf417 OL88120457|HF62QT|W38|1/2|EVE"
+      ]
+    },
+    {
+      "id": "carton-order-barcode",
+      "mistake": "The ^BY5 of the carton barcode also applies to the order barcode, which so becomes wider than the label and is cut off at the right.",
+      "label": "^XA\n^PW812\n^LL1218\n^FO40,40^A0N,60,60^FDBRISCOE & VALE TOYS^FS\n^FO40,115^A0N,32,32^FDWooden train set, 48 pieces^FS\n^FO40,170^GB732,4,4^FS\n^FO40,195^A0N,28,28^FDITEM^FS\n^FO40,230^A0N,46,46^FDWT-4800^FS\n^FO320,195^A0N,28,28^FDCOLOR^FS\n^FO320,230^A0N,46,46^FDNatural^FS\n^FO580,195^A0N,28,28^FDUNITS^FS\n^FO580,230^A0N,46,46^FD12^FS\n^FO40,300^GB732,4,4^FS\n^BY5,2.5,190\n^FO80,340^B2N,190,N,N,N^FD10477310058262^FS\n^FO80,550^A0N,40,40^FD1 04 77310 05826 2^FS\n^FO40,620^GB732,4,4^FS\n^FO40,645^A0N,28,28^FDCARTON^FS\n^FO40,680^A0N,46,46^FD3 of 9^FS\n^FO320,645^A0N,28,28^FDGROSS WEIGHT^FS\n^FO320,680^A0N,46,46^FD14.6 kg^FS\n^FO40,760^A0N,28,28^FDCUSTOMER ORDER^FS\n^FO60,810^BCN,140,N,N,N^FDBVT-QX-71930-LKM^FS\n^FO60,970^A0N,40,40^FDBVT-QX-71930-LKM^FS\n^XZ\n",
+      "solution": "^XA\n^PW812\n^LL1218\n^FO40,40^A0N,60,60^FDBRISCOE & VALE TOYS^FS\n^FO40,115^A0N,32,32^FDWooden train set, 48 pieces^FS\n^FO40,170^GB732,4,4^FS\n^FO40,195^A0N,28,28^FDITEM^FS\n^FO40,230^A0N,46,46^FDWT-4800^FS\n^FO320,195^A0N,28,28^FDCOLOR^FS\n^FO320,230^A0N,46,46^FDNatural^FS\n^FO580,195^A0N,28,28^FDUNITS^FS\n^FO580,230^A0N,46,46^FD12^FS\n^FO40,300^GB732,4,4^FS\n^BY5,2.5,190\n^FO80,340^B2N,190,N,N,N^FD10477310058262^FS\n^FO80,550^A0N,40,40^FD1 04 77310 05826 2^FS\n^FO40,620^GB732,4,4^FS\n^FO40,645^A0N,28,28^FDCARTON^FS\n^FO40,680^A0N,46,46^FD3 of 9^FS\n^FO320,645^A0N,28,28^FDGROSS WEIGHT^FS\n^FO320,680^A0N,46,46^FD14.6 kg^FS\n^FO40,760^A0N,28,28^FDCUSTOMER ORDER^FS\n^FO60,810^BY2^BCN,140,N,N,N^FDBVT-QX-71930-LKM^FS\n^FO60,970^A0N,40,40^FDBVT-QX-71930-LKM^FS\n^XZ\n",
+      "texts": [
+        "BRISCOE & VALE TOYS",
+        "Wooden train set, 48 pieces",
+        "ITEM",
+        "WT-4800",
+        "COLOR",
+        "Natural",
+        "UNITS",
+        "12",
+        "1 04 77310 05826 2",
+        "CARTON",
+        "3 of 9",
+        "GROSS WEIGHT",
+        "14.6 kg",
+        "CUSTOMER ORDER",
+        "BVT-QX-71930-LKM"
+      ],
+      "barcodes": [
+        "interleaved2of5 10477310058262",
+        "code128 BVT-QX-71930-LKM"
+      ],
+      "freeBelow": 800
+    },
+    {
+      "id": "granola-ingredients",
+      "mistake": "The ^FB of the ingredients allows only 2 lines but the text needs more, so the rest prints on top of the last line.",
+      "label": "^XA\n^CI28\n^PW812\n^LL1218\n^FO0,50^A0N,80,76^FB812,1,0,C^FDHoney Oat Granola^FS\n^FO0,145^A0N,34,34^FB812,1,0,C^FDwith apricots and hazelnuts^FS\n^FO40,210^GB732,3,3^FS\n^FO40,240^A0N,32,32^FB732,2,6,L^FDIngredients: oat flakes 46%, sunflower seeds, honey 14%, dried apricots (apricots, rice flour), hazelnuts 7%, rapeseed oil, pumpkin seeds, cinnamon, sea salt. May contain traces of milk, sesame and other nuts.^FS\n^FO40,480^GB732,3,3^FS\n^FO40,505^A0N,30,30^FDNutrition per 100 g^FS\n^FO40,555^A0N,28,28^FDEnergy^FS\n^FO500,555^A0N,28,28^FD1894 kJ / 452 kcal^FS\n^FO40,595^A0N,28,28^FDFat^FS\n^FO500,595^A0N,28,28^FD18.2 g^FS\n^FO40,635^A0N,28,28^FDCarbohydrate^FS\n^FO500,635^A0N,28,28^FD58.0 g^FS\n^FO40,675^A0N,28,28^FDProtein^FS\n^FO500,675^A0N,28,28^FD10.4 g^FS\n^FO40,725^GB732,3,3^FS\n^FO40,755^A0N,28,28^FDBest before^FS\n^FO40,792^A0N,50,50^FD14.08.2027^FS\n^FO500,755^A0N,28,28^FDNet weight^FS\n^FO500,792^A0N,50,50^FD375 g^FS\n^FO260,890^BY3^BEN,150,Y,N^FD204718300562^FS\n^FO0,1130^A0N,26,26^FB812,1,0,C^FDPellow Mill Bakery, 3 Tide Road, Carrowby^FS\n^XZ\n",
+      "solution": "^XA\n^CI28\n^PW812\n^LL1218\n^FO0,50^A0N,80,76^FB812,1,0,C^FDHoney Oat Granola^FS\n^FO0,145^A0N,34,34^FB812,1,0,C^FDwith apricots and hazelnuts^FS\n^FO40,210^GB732,3,3^FS\n^FO40,240^A0N,32,32^FB732,5,6,L^FDIngredients: oat flakes 46%, sunflower seeds, honey 14%, dried apricots (apricots, rice flour), hazelnuts 7%, rapeseed oil, pumpkin seeds, cinnamon, sea salt. May contain traces of milk, sesame and other nuts.^FS\n^FO40,480^GB732,3,3^FS\n^FO40,505^A0N,30,30^FDNutrition per 100 g^FS\n^FO40,555^A0N,28,28^FDEnergy^FS\n^FO500,555^A0N,28,28^FD1894 kJ / 452 kcal^FS\n^FO40,595^A0N,28,28^FDFat^FS\n^FO500,595^A0N,28,28^FD18.2 g^FS\n^FO40,635^A0N,28,28^FDCarbohydrate^FS\n^FO500,635^A0N,28,28^FD58.0 g^FS\n^FO40,675^A0N,28,28^FDProtein^FS\n^FO500,675^A0N,28,28^FD10.4 g^FS\n^FO40,725^GB732,3,3^FS\n^FO40,755^A0N,28,28^FDBest before^FS\n^FO40,792^A0N,50,50^FD14.08.2027^FS\n^FO500,755^A0N,28,28^FDNet weight^FS\n^FO500,792^A0N,50,50^FD375 g^FS\n^FO260,890^BY3^BEN,150,Y,N^FD204718300562^FS\n^FO0,1130^A0N,26,26^FB812,1,0,C^FDPellow Mill Bakery, 3 Tide Road, Carrowby^FS\n^XZ\n",
+      "texts": [
+        "Honey Oat Granola",
+        "with apricots and hazelnuts",
+        "Ingredients: oat flakes 46%, sunflower seeds, honey 14%, dried apricots (apricots, rice flour), hazelnuts 7%, rapeseed oil, pumpkin seeds, cinnamon, sea salt. May contain traces of milk, sesame and other nuts.",
+        "Nutrition per 100 g",
+        "Energy",
+        "1894 kJ / 452 kcal",
+        "Fat",
+        "18.2 g",
+        "Carbohydrate",
+        "58.0 g",
+        "Protein",
+        "10.4 g",
+        "Best before",
+        "14.08.2027",
+        "Net weight",
+        "375 g",
+        "Pellow Mill Bakery, 3 Tide Road, Carrowby"
+      ],
+      "barcodes": [
+        "ean13 2047183005628"
+      ]
+    },
+    {
+      "id": "return-qr-code",
+      "mistake": "The QR code data lacks the error correction and input mode prefix (such as QA,), so the printer takes the first characters of the address for it and the code is wrong.",
+      "label": "^XA\n^PW812\n^LL1218\n^FO40,50^A0N,70,70^FDEASY RETURN^FS\n^FO40,135^A0N,32,32^FDKeep this label with your order^FS\n^FO40,190^GB732,6,6^FS\n^FO40,225^A0N,34,34^FD1. Put the item back in its box^FS\n^FO40,275^A0N,34,34^FD2. Scan the code and choose a reason^FS\n^FO40,325^A0N,34,34^FD3. Hand the box in at any parcel shop^FS\n^FO40,390^GB732,6,6^FS\n^FO40,420^A0N,28,28^FDReturn number^FS\n^FO40,457^A0N,60,60^FDR-5520-9146^FS\n^FO500,420^A0N,28,28^FDValid until^FS\n^FO500,457^A0N,60,60^FD28 Feb^FS\n^FO275,580^BQN,2,9^FDhttps://return.example/r/55209146^FS\n^XZ\n",
+      "solution": "^XA\n^PW812\n^LL1218\n^FO40,50^A0N,70,70^FDEASY RETURN^FS\n^FO40,135^A0N,32,32^FDKeep this label with your order^FS\n^FO40,190^GB732,6,6^FS\n^FO40,225^A0N,34,34^FD1. Put the item back in its box^FS\n^FO40,275^A0N,34,34^FD2. Scan the code and choose a reason^FS\n^FO40,325^A0N,34,34^FD3. Hand the box in at any parcel shop^FS\n^FO40,390^GB732,6,6^FS\n^FO40,420^A0N,28,28^FDReturn number^FS\n^FO40,457^A0N,60,60^FDR-5520-9146^FS\n^FO500,420^A0N,28,28^FDValid until^FS\n^FO500,457^A0N,60,60^FD28 Feb^FS\n^FO275,580^BQN,2,9^FDQA,https://return.example/r/55209146^FS\n^XZ\n",
+      "texts": [
+        "EASY RETURN",
+        "Keep this label with your order",
+        "1. Put the item back in its box",
+        "2. Scan the code and choose a reason",
+        "3. Hand the box in at any parcel shop",
+        "Return number",
+        "R-5520-9146",
+        "Valid until",
+        "28 Feb"
+      ],
+      "barcodes": [
+        "qrcode https://return.example/r/55209146"
+      ],
+      "freeBelow": 560
+    },
+    {
+      "id": "cold-chain-box",
+      "mistake": "The text KEEP AT 2 - 8 C lies on a solid black bar without ^FR, so it prints black on black.",
+      "label": "^XA\n^PW812\n^LL1218\n^FO30,30^GB752,110,110^FS\n^FO60,55^A0N,70,70^FR^FDMEDICAL GOODS^FS\n^FO50,175^A0N,30,30^FDConsignee^FS\n^FO50,215^A0N,44,44^FDSt. Aldwin Clinic Pharmacy^FS\n^FO50,268^A0N,36,36^FD52 Heron Street, Lower Pinfold^FS\n^FO30,330^GB752,3,3^FS\n^FO50,355^A0N,30,30^FDProduct^FS\n^FO50,395^A0N,44,44^FDVelomirin 20 mg/ml, 10 vials^FS\n^FO50,460^A0N,30,30^FDBatch^FS\n^FO50,500^A0N,44,44^FD6T0397^FS\n^FO300,460^A0N,30,30^FDExpiry^FS\n^FO300,500^A0N,44,44^FD2027-09^FS\n^FO30,580^GB752,110,110^FS\n^FO60,605^A0N,70,70^FDKEEP AT 2 - 8 C^FS\n^FO620,760^BY2^BCR,120,N,N,N^FD6T0397-0021^FS\n^FO50,740^A0N,30,30^FDBox^FS\n^FO50,780^A0N,90,90^FD21 / 60^FS\n^FO50,910^A0N,30,30^FDPacked^FS\n^FO50,950^A0N,44,44^FD2026-12-09 06:40^FS\n^FO50,1020^A0N,30,30^FDMax. time out of cooling^FS\n^FO50,1060^A0N,44,44^FD30 minutes^FS\n^XZ\n",
+      "solution": "^XA\n^PW812\n^LL1218\n^FO30,30^GB752,110,110^FS\n^FO60,55^A0N,70,70^FR^FDMEDICAL GOODS^FS\n^FO50,175^A0N,30,30^FDConsignee^FS\n^FO50,215^A0N,44,44^FDSt. Aldwin Clinic Pharmacy^FS\n^FO50,268^A0N,36,36^FD52 Heron Street, Lower Pinfold^FS\n^FO30,330^GB752,3,3^FS\n^FO50,355^A0N,30,30^FDProduct^FS\n^FO50,395^A0N,44,44^FDVelomirin 20 mg/ml, 10 vials^FS\n^FO50,460^A0N,30,30^FDBatch^FS\n^FO50,500^A0N,44,44^FD6T0397^FS\n^FO300,460^A0N,30,30^FDExpiry^FS\n^FO300,500^A0N,44,44^FD2027-09^FS\n^FO30,580^GB752,110,110^FS\n^FO60,605^A0N,70,70^FR^FDKEEP AT 2 - 8 C^FS\n^FO620,760^BY2^BCR,120,N,N,N^FD6T0397-0021^FS\n^FO50,740^A0N,30,30^FDBox^FS\n^FO50,780^A0N,90,90^FD21 / 60^FS\n^FO50,910^A0N,30,30^FDPacked^FS\n^FO50,950^A0N,44,44^FD2026-12-09 06:40^FS\n^FO50,1020^A0N,30,30^FDMax. time out of cooling^FS\n^FO50,1060^A0N,44,44^FD30 minutes^FS\n^XZ\n",
+      "texts": [
+        "MEDICAL GOODS",
+        "Consignee",
+        "St. Aldwin Clinic Pharmacy",
+        "52 Heron Street, Lower Pinfold",
+        "Product",
+        "Velomirin 20 mg/ml, 10 vials",
+        "Batch",
+        "6T0397",
+        "Expiry",
+        "2027-09",
+        "KEEP AT 2 - 8 C",
+        "Box",
+        "21 / 60",
+        "Packed",
+        "2026-12-09 06:40",
+        "Max. time out of cooling",
+        "30 minutes"
+      ],
+      "barcodes": [
+        "code128 6T0397-0021"
+      ]
+    },
+    {
+      "id": "component-reel",
+      "mistake": "The ^BX has no quality level, so it defaults to ECC 000 instead of 200 and current scanners cannot read the Data Matrix.",
+      "label": "^XA\n^PW812\n^LL1218\n^FO40,40^A0N,50,50^FDQuillon Components^FS\n^FO560,48^A0N,36,36^FDREEL 0417^FS\n^FO40,105^GB732,3,3^FS\n^FO40,130^A0N,28,28^FDMfr. part^FS\n^FO40,165^A0N,50,50^FDQC0603X7R104K^FS\n^FO40,235^BY2^BCN,90,N,N,N^FDQC0603X7R104K^FS\n^FO40,355^A0N,28,28^FDQuantity^FS\n^FO40,390^A0N,50,50^FD4000^FS\n^FO40,460^BY2^BCN,90,N,N,N^FD4000^FS\n^FO40,580^A0N,28,28^FDLot^FS\n^FO40,615^A0N,50,50^FDL26W47-B^FS\n^FO40,685^BY2^BCN,90,N,N,N^FDL26W47-B^FS\n^FO40,805^GB732,3,3^FS\n^FO40,840^A0N,34,34^FD100 nF, 50 V, 10 %^FS\n^FO40,890^A0N,34,34^FDMSL 1, lead free^FS\n^FO40,940^A0N,34,34^FDDate code 2647^FS\n^FO540,850^BXN,8^FDQC0603X7R104K;4000;L26W47-B;0417^FS\n^XZ\n",
+      "solution": "^XA\n^PW812\n^LL1218\n^FO40,40^A0N,50,50^FDQuillon Components^FS\n^FO560,48^A0N,36,36^FDREEL 0417^FS\n^FO40,105^GB732,3,3^FS\n^FO40,130^A0N,28,28^FDMfr. part^FS\n^FO40,165^A0N,50,50^FDQC0603X7R104K^FS\n^FO40,235^BY2^BCN,90,N,N,N^FDQC0603X7R104K^FS\n^FO40,355^A0N,28,28^FDQuantity^FS\n^FO40,390^A0N,50,50^FD4000^FS\n^FO40,460^BY2^BCN,90,N,N,N^FD4000^FS\n^FO40,580^A0N,28,28^FDLot^FS\n^FO40,615^A0N,50,50^FDL26W47-B^FS\n^FO40,685^BY2^BCN,90,N,N,N^FDL26W47-B^FS\n^FO40,805^GB732,3,3^FS\n^FO40,840^A0N,34,34^FD100 nF, 50 V, 10 %^FS\n^FO40,890^A0N,34,34^FDMSL 1, lead free^FS\n^FO40,940^A0N,34,34^FDDate code 2647^FS\n^FO540,850^BXN,8,200^FDQC0603X7R104K;4000;L26W47-B;0417^FS\n^XZ\n",
+      "texts": [
+        "Quillon Components",
+        "REEL 0417",
+        "Mfr. part",
+        "QC0603X7R104K",
+        "Quantity",
+        "4000",
+        "Lot",
+        "L26W47-B",
+        "100 nF, 50 V, 10 %",
+        "MSL 1, lead free",
+        "Date code 2647"
+      ],
+      "barcodes": [
+        "code128 QC0603X7R104K",
+        "code128 4000",
+        "code128 L26W47-B",
+        "datamatrix QC0603X7R104K;4000;L26W47-B;0417"
+      ]
+    },
+    {
+      "id": "pallet-landscape",
+      "mistake": null,
+      "label": "^XA\n^PW812\n^LL1218\n^FWR\n^FO690,50^A0,80,80^FDULVERDALE SEEDS^FS\n^FO700,900^A0,50,50^FDPALLET 12^FS\n^FO670,40^GB4,1138,4^FS\n^FO610,50^A0,32,32^FDContents^FS\n^FO545,50^A0,52,52^FDWinter barley, treated^FS\n^FO610,760^A0,32,32^FDBags^FS\n^FO545,760^A0,52,52^FD40 x 25 kg^FS\n^FO480,50^A0,32,32^FDLot^FS\n^FO415,50^A0,52,52^FDWB-2611-08^FS\n^FO480,760^A0,32,32^FDNet^FS\n^FO415,760^A0,52,52^FD1000 kg^FS\n^FO385,40^GB4,1138,4^FS\n^FO130,180^BY4^BC,210,N,N,N^FDHS0012WB261108^FS\n^FO65,180^A0,44,44^FDHS0012WB261108^FS\n^XZ\n",
+      "solution": "^XA\n^PW812\n^LL1218\n^FWR\n^FO690,50^A0,80,80^FDULVERDALE SEEDS^FS\n^FO700,900^A0,50,50^FDPALLET 12^FS\n^FO670,40^GB4,1138,4^FS\n^FO610,50^A0,32,32^FDContents^FS\n^FO545,50^A0,52,52^FDWinter barley, treated^FS\n^FO610,760^A0,32,32^FDBags^FS\n^FO545,760^A0,52,52^FD40 x 25 kg^FS\n^FO480,50^A0,32,32^FDLot^FS\n^FO415,50^A0,52,52^FDWB-2611-08^FS\n^FO480,760^A0,32,32^FDNet^FS\n^FO415,760^A0,52,52^FD1000 kg^FS\n^FO385,40^GB4,1138,4^FS\n^FO130,180^BY4^BC,210,N,N,N^FDHS0012WB261108^FS\n^FO65,180^A0,44,44^FDHS0012WB261108^FS\n^XZ\n",
+      "texts": [
+        "ULVERDALE SEEDS",
+        "PALLET 12",
+        "Contents",
+        "Winter barley, treated",
+        "Bags",
+        "40 x 25 kg",
+        "Lot",
+        "WB-2611-08",
+        "Net",
+        "1000 kg",
+        "HS0012WB261108"
+      ],
+      "barcodes": [
+        "code128 HS0012WB261108"
+      ]
+    },
+    {
+      "id": "freezer-sample-rack",
+      "mistake": null,
+      "label": "^XA\n^CI28\n^PW812\n^LL1218\n^LH36,24\n^FT0,70^A0N,64,64^FDCryo Rack 9^FS\n^FT0,120^A0N,32,32^FH\\^FDInstitut f\\C3\\BCr Moorkunde^FS\n^FO0,140^GB740,70,70^FS\n^FT20,192^A0N,48,48^FR^FD-80 °C^FS\n^FT0,260^A0N,30,30^FDSamples^FS\n^FT0,310^A0N,46,46^FD96 x 0.5 ml^FS\n^FT400,260^A0N,30,30^FDOwner^FS\n^FT400,310^A0N,46,46^FDT. Wendrach^FS\n^FT20,500^BY3^BCN,150,N,N,N^FD>:CRYO>544719028^FS\n^FT20,545^A0N,36,36^FDCRYO 4471 9028^FS\n^XZ\n",
+      "solution": "^XA\n^CI28\n^PW812\n^LL1218\n^LH36,24\n^FT0,70^A0N,64,64^FDCryo Rack 9^FS\n^FT0,120^A0N,32,32^FH\\^FDInstitut f\\C3\\BCr Moorkunde^FS\n^FO0,140^GB740,70,70^FS\n^FT20,192^A0N,48,48^FR^FD-80 °C^FS\n^FT0,260^A0N,30,30^FDSamples^FS\n^FT0,310^A0N,46,46^FD96 x 0.5 ml^FS\n^FT400,260^A0N,30,30^FDOwner^FS\n^FT400,310^A0N,46,46^FDT. Wendrach^FS\n^FT20,500^BY3^BCN,150,N,N,N^FD>:CRYO>544719028^FS\n^FT20,545^A0N,36,36^FDCRYO 4471 9028^FS\n^XZ\n",
+      "texts": [
+        "Cryo Rack 9",
+        "Institut für Moorkunde",
+        "-80 °C",
+        "Samples",
+        "96 x 0.5 ml",
+        "Owner",
+        "T. Wendrach",
+        "CRYO 4471 9028"
+      ],
+      "barcodes": [
+        "code128 CRYO44719028"
+      ]
+    }
+  ]
+}

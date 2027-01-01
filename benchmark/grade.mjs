@@ -11,7 +11,9 @@ const { VirtualPrinter, defaults, readLabel } = require('./index.js');
 const { PNG } = require('pngjs');
 
 export const { version: emulator } = require('./package.json');
-export const { file, prompt, tasks } = JSON.parse(readFileSync(new URL('tasks.json', import.meta.url), 'utf8'));
+/** The tasks, as the name of a file in this folder. BENCHMARK_TASKS sets another one. */
+export const taskFile = process.env.BENCHMARK_TASKS || 'tasks.json';
+export const { file, prompt, tasks } = JSON.parse(readFileSync(new URL(taskFile, import.meta.url), 'utf8'));
 
 /** Checks and prints ZPL with a new printer. Resolves to { findings, errors, labels } */
 async function print(zpl) {

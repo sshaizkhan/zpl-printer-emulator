@@ -1,8 +1,8 @@
 # Use the MCP server with an agent
 
-The [MCP server](../mcp-server/README.md) lets an agent such as Claude Code, Codex, or the one in VS Code or Cursor check, draw and scan ZPL labels with this emulator. It runs on your machine, and needs no web app, printer, account or internet.
+The [MCP server](../mcp-server/README.md) lets an agent such as Claude Code, Codex, or the one in VS Code or Cursor check and correct ZPL labels with this emulator. It runs on your machine, and needs no web app, printer, account or internet.
 
-**Use it for proof, not for speed.** In [two trials](../benchmark/README.md#trials), the model `claude-opus-5-6` also corrected every one of ten short labels without the server, faster and with fewer than half of the tokens. What the server adds is an answer that does not come from the model: where a label is cut off, and what a scanner reads from its image.
+**Do not expect it to save tokens.** In the last of some [small trials](../benchmark/README.md#trials), with labels that were new to it, an agent was 17% faster with it and used 32% more tokens, and solved everything with and without it. It saves both where it corrects the mistake by itself. The server gives an answer that does not come from the model: where a label is cut off, and whether a barcode can be read from its image.
 
 - [Build it](#build-it)
 - [Add it to your client](#add-it-to-your-client)
@@ -111,13 +111,13 @@ In `.cursor/mcp.json` of your project, or in `~/.cursor/mcp.json` for all projec
 
 ### More tools
 
-The server has six tools. [Virtual printers](../mcp-server/README.md#virtual-printers) and [tools for templates](../mcp-server/README.md#templates-and-fields) have to be turned on, because an agent pays for each tool with tokens in every request. Set a variable for that:
+The server has one tool, `fix_label`. [Six more](../mcp-server/README.md) that only check, draw, scan and compare, [virtual printers](../mcp-server/README.md#virtual-printers) and [tools for templates](../mcp-server/README.md#templates-and-fields) have to be turned on, because an agent pays for each tool with tokens in every request. Set a variable for that:
 
 ```bash
-claude mcp add zpl-printer --env ZPL_MCP_PRINTERS=true -- node /path/to/zpl-printer-emulator/mcp-server/dist/index.js
+claude mcp add zpl-printer --env ZPL_MCP_ALL_TOOLS=true -- node /path/to/zpl-printer-emulator/mcp-server/dist/index.js
 ```
 
-Codex has `--env` too. In a JSON file, add `"env": { "ZPL_MCP_PRINTERS": "true" }` beside `args`.
+Codex has `--env` too. In a JSON file, add `"env": { "ZPL_MCP_ALL_TOOLS": "true" }` beside `args`. `ZPL_MCP_PRINTERS` and `ZPL_MCP_EDITING` turn on the others.
 
 ### Update it
 
@@ -133,16 +133,18 @@ The [changelog](../CHANGELOG.md) tells what has changed. An update can [change h
 
 [`examples/mcp/labels/before.zpl`](../examples/mcp/labels/before.zpl) is an invented shipping label. Its barcode starts too far to the right, so a part of it is cut off. Copy the file into your project, and give your agent this prompt:
 
-> Check before.zpl with the zpl-printer tools. Its barcode must be a Code 128 with the data 0012345678. Correct only what is wrong, and prove with the tools that the barcode can be read and that nothing else has changed. Tell me what you changed.
+> Correct before.zpl with the zpl-printer tools, and tell me what you changed.
 
-What the tools say about it, and about [the corrected label](../examples/mcp/labels/after.zpl):
+`fix_label` moves the barcode from `^FO560,280` to `^FO337,280`, saves the file, and returns the verdict `clean`: all checks ran and found no mistake, and the barcode was read from the image. It also returns the label, because the agent still has to look for mistakes that no check knows.
+
+With [all tools](#more-tools), an agent can also prove that the barcode has the right data. What they say about the file before, and about [a corrected label](../examples/mcp/labels/after.zpl):
 
 | | `before.zpl` | `after.zpl` |
 |---|---|---|
 | `validate_label` | `warnings`: line 6, "It does not fit on the label", with the ID `cut_off` | `clean` |
 | `scan_barcodes` with the data `0012345678` | `failed`, the barcode is `unreadable` | `matched` |
 
-In `after.zpl`, the barcode has moved from `^FO560,280` to `^FO120,280`. An agent can choose another place that fits. These answers are always the same, but the words and steps of a model are not.
+In `after.zpl`, the barcode is at `^FO120,280`, another place that fits. These answers are always the same, but the words and steps of a model are not.
 
 To run the same checks without a model, use [the demo](#build-it). Its exit code is 0 if all answers are as in the table.
 
@@ -165,7 +167,7 @@ Run the demo first. If it works, the server is fine, and the configuration of th
 
 ## What the client and the model see
 
-- **The server sends nothing anywhere.** It talks only to the client that has started it. It reads no files of yours and writes none.
+- **The server sends nothing anywhere.** It talks only to the client that has started it. It only reads and changes the label files that the agent names, in the folder where the client has started it.
 - **The client sends your labels to its model.** The ZPL that the agent passes to a tool, and the findings, barcode data and images that come back, become part of the conversation. Names and addresses on a label then go to the provider of the model, under its terms. Use invented data if they must not.
 - **A label can contain instructions.** Text on it is data, but a model can take it for a request. Keep the approval of commands turned on in the client for labels that you do not trust.
 

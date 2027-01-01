@@ -9,3 +9,5 @@ target/
 **/bin/Debug/
 **/bin/Release/
 obj/
+benchmark/new-tasks.json
+benchmark/trial-5-tasks.json

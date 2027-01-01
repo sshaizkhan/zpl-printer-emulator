@@ -1,6 +1,6 @@
 # Findings of the check
 
-`VirtualPrinter.inspect(zpl)` of `core/` finds the same mistakes as [`/api/check`](api.md#check-zpl). It also gives each one a stable ID, and tells what it did not check. `/api/check` has neither. [`validate_label`](mcp-contracts.md#validate_label) is built on this.
+`VirtualPrinter.inspect(zpl)` of `core/` finds the same mistakes as [`/api/check`](api.md#check-zpl). It also gives each one a stable ID, and tells what it did not check. `/api/check` has neither. [`validate_label`](mcp-contracts.md#validate_label) is built on this, and [`fix_label`](mcp-contracts.md#fix_label) corrects some of them.
 
 ```json
 {
@@ -59,6 +59,7 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `field_without_data` | A font or barcode without data |
 | `data_empty` | The data of a barcode is empty |
 | `invalid_hex` | After `^FH`, no two hexadecimal digits follow the mark |
+| `hex_replaces_text` | After `^FH`, a part of the text is read as the code of a letter or digit, such as `_4D` in `HX_4D20` |
 | `utf8_misread` | UTF-8 without `^CI28`, which prints as other characters |
 | `unknown_font` | A font that printers do not have |
 | `font_missing` | The file of a font is not stored |
@@ -86,6 +87,7 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `datamatrix_quality` | An old kind of Data Matrix |
 | `datamatrix_fnc1` | `_1` in a Data Matrix without an escape character |
 | `pdf417_too_much_data` | The data does not fit in the PDF417 |
+| `text_hidden` | A text cannot be seen on what is printed there, such as black on a black box |
 | `outside_label` | A field starts outside the label |
 | `cut_off` | A field reaches over the edge of the label |
 | `not_printable` | The renderer cannot print the field |

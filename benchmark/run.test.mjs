@@ -14,12 +14,7 @@ import { SERVER, plan, runAll } from './run.mjs';
 
 const CLAUDE = [process.execPath, fileURLToPath(new URL('test/claude.mjs', import.meta.url))];
 const MODEL = 'claude-opus-5-6';
-const LIMITS = { definitions: 8600, text: 1000, ms: 5000 }; // characters, and the time of one call
-// What a tool gets for a label, if that is more or something else than the ZPL
-const ARGUMENTS = {
-  get_command_reference: () => ({ names: ['^BC', '^FO'] }),
-  compare_labels: (zpl) => ({ zpl, referenceZpl: zpl }),
-};
+const LIMITS = { definitions: 900, text: 1000, ms: 5000 }; // characters, and the time of one call
 const broken = tasks.find(({ id }) => id === 'shipping-broken');
 const { cases } = JSON.parse(readFileSync(new URL('../fixtures/tools.json', import.meta.url), 'utf8'));
 
@@ -33,7 +28,7 @@ const usage = {
   output_tokens: 50,
 };
 const answer = (id, ...content) => ({ type: 'assistant', message: { id, content, usage } });
-const use = (name) => ({ type: 'tool_use', name });
+const use = (name, input) => ({ type: 'tool_use', name, input });
 const result = {
   type: 'result',
   is_error: false,
@@ -55,7 +50,13 @@ const options = { claude: CLAUDE, model: MODEL, effort: 'medium', limitSeconds: 
 const start = (changes) => runAgent({ ...options, prompt, file, label: broken.label, ...changes });
 
 test('a run has the tokens and time of Claude Code, and the file at the end', async () => {
-  const events = ['init', answer('1', use('Read')), answer('1', use('Edit')), answer('2'), result];
+  const events = [
+    'init',
+    answer('1', use('Read', { file_path: 'a' })),
+    answer('1', use('Edit', { old_string: 'b' })),
+    answer('2'),
+    result,
+  ];
   const { value, sessions } = await withScript({ events, file: '^XA^XZ' }, start);
   assert.deepEqual(value, {
     end: 'answered',
@@ -64,6 +65,7 @@ test('a run has the tokens and time of Claude Code, and the file at the end', as
     answer: '^XA^XZ',
     requests: 2,
     calls: ['Read', 'Edit'],
+    inputs: [{ file_path: 'a' }, { old_string: 'b' }],
     apiPrice: 0.25,
     modelUsage: { a: {} },
     claudeCode: '0.0.0',
@@ -165,7 +167,7 @@ test('the server stays within its limits for the size of its tools and the size 
     for (const { id, zpl } of cases) {
       for (const { name } of tools) {
         const started = performance.now();
-        const { content } = await client.callTool({ name, arguments: ARGUMENTS[name]?.(zpl) ?? { zpl } });
+        const { content } = await client.callTool({ name, arguments: { zpl } });
         const ms = performance.now() - started;
         const text = content.map((part) => part.text ?? '').join('');
         assert.ok(text.length <= LIMITS.text, `${name} answers ${id} with ${text.length} characters`);

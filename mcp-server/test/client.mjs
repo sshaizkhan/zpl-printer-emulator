@@ -4,12 +4,12 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 /** Runs use(client) with a server of its own. Resolves to what the server has written to its error output. */
-export async function withServer({ command = process.execPath, args = [], env = {}, options }, use) {
+export async function withServer({ command = process.execPath, args = [], env = {}, cwd = tmpdir(), options }, use) {
   const transport = new StdioClientTransport({
     command,
     args,
-    cwd: tmpdir(),
-    env: { ...process.env, ...env },
+    cwd,
+    env: { ...process.env, ZPL_MCP_ALL_TOOLS: 'true', ...env },
     stderr: 'pipe',
   });
   let errors = '';

@@ -10,7 +10,7 @@ export const createPrinter = {
   name: 'create_printer',
   title: 'Create a virtual printer',
   description:
-    'Creates a virtual Zebra printer that keeps its settings, stored formats and queue between jobs. To check a single label, validate_label needs no printer. It is removed after some time without a call. Delete it when you are done.',
+    'Creates a virtual Zebra printer that keeps its settings, stored formats and queue between jobs. To check a single label, fix_label needs no printer. It is removed after some time without a call. Delete it when you are done.',
   input: z.strictObject({
     paper,
     rollLabels: z.int().min(1).max(1000000).optional().describe('Labels on the roll. Without it, endless'),

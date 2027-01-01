@@ -4,7 +4,7 @@ import { paper, zpl } from '../src/arguments.mjs';
 
 const whole = z.number().int();
 
-export const tools = [
+export const usualTools = [
   {
     name: 'test_draw',
     description: 'Draws the first label',
@@ -64,3 +64,5 @@ export const tools = [
     },
   },
 ];
+export const moreTools = [];
+export const tools = usualTools;

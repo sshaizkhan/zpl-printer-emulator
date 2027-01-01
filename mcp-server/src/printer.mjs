@@ -89,6 +89,12 @@ export function createPrinter(limits) {
     return listed;
   }
 
+  /** With labels: how many the ZPL prints. */
+  async function inspect(zpl, paper, options) {
+    const { labels } = await listLabels(zpl, paper);
+    return { ...(await offline.inspect(zpl, toPaper(paper), options)), labels: labels.length };
+  }
+
   return {
     limits,
 
@@ -100,11 +106,11 @@ export function createPrinter(limits) {
       return offline.check(zpl, toPaper(paper), options);
     },
 
-    /** With labels: how many the ZPL prints. */
-    async inspect(zpl, paper, options) {
-      const { labels } = await listLabels(zpl, paper);
-      return { ...(await offline.inspect(zpl, toPaper(paper), options)), labels: labels.length };
-    },
+    inspect,
+
+    /** As in core/offline.js. Each ZPL that it tries has to stay within the limits. */
+    fix: (zpl, paper) =>
+      offline.fix(zpl, toPaper(paper), { inspect: (text, options) => inspect(text, paper, options) }),
 
     async printLabel(label, paper, options) {
       const converted = toPaper(paper);

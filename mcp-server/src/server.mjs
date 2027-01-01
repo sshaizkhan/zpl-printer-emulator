@@ -7,7 +7,7 @@ import { printerTools } from './printers/tools/index.mjs';
 import { getPrompt, prompts } from './prompts.mjs';
 import { readResource, resources, resourceTemplates } from './resources.mjs';
 import { editingTools } from './editing/index.mjs';
-import { tools } from './tools/index.mjs';
+import { moreTools, usualTools } from './tools/index.mjs';
 
 const CODES = ['invalid_arguments', 'limit_exceeded', 'timeout', 'internal_error'];
 const errorWith = (codes) =>
@@ -51,11 +51,16 @@ function parseArguments({ input }, args = {}, limits) {
 }
 
 /**
- * An MCP server with the usual tools, whose calls go through the runner. With printers or hasEditing, it also has the
- * tools for these.
+ * An MCP server with the usual tools, whose calls go through the runner. With hasAll, printers or hasEditing, it
+ * also has the tools for these.
  */
-export function createServer(runner, limits, { printers, hasEditing }) {
-  const offered = [...tools, ...(hasEditing ? editingTools : []), ...(printers ? printerTools : [])];
+export function createServer(runner, limits, { printers, hasEditing, hasAll }) {
+  const offered = [
+    ...usualTools,
+    ...(hasAll ? moreTools : []),
+    ...(hasEditing ? editingTools : []),
+    ...(printers ? printerTools : []),
+  ];
   const listed = offered.map(toListed);
   const mcp = new McpServer(
     { name: 'zpl-printer', version },
@@ -84,7 +89,7 @@ export function createServer(runner, limits, { printers, hasEditing }) {
     const prompt = prompts.find((each) => each.listed.name === name);
     if (!prompt) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `There is no prompt ${name.slice(0, 100)}`);
     try {
-      return getPrompt(prompt, parseArguments(prompt, args, limits), { hasPrinters: !!printers });
+      return getPrompt(prompt, parseArguments(prompt, args, limits), { hasPrinters: !!printers, hasAll });
     } catch (err) {
       if (err instanceof ToolError) throw new ProtocolError(ProtocolErrorCode.InvalidParams, err.message); // it has no codes
       throw err;

@@ -6,6 +6,12 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw,
 
 | Tool | What it does |
 |---|---|
+| `fix_label` | Checks a label file, corrects what it can, checks it again, and returns it, in one call. It also takes the edits of the agent, and can return the image |
+
+**This is the only tool by default**, because an agent pays for each one with tokens and time in every request. With `ZPL_MCP_ALL_TOOLS=true` in the configuration of the client, there are these too:
+
+| Tool | What it does |
+|---|---|
 | `validate_label` | Finds mistakes, with the place in the ZPL and an ID that does not change |
 | `render_label` | Draws a label as a PNG image |
 | `scan_barcodes` | Reads the barcodes from the pixels of the label, and compares them with what you expect |
@@ -15,7 +21,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw,
 
 With [`ZPL_MCP_PRINTERS=true`](#virtual-printers), there are 13 more tools for virtual printers that keep their state. With [`ZPL_MCP_EDITING=true`](#templates-and-fields), there are 4 more that fill in templates and change a field.
 
-The agent changes the ZPL itself, and then checks it again. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
+`fix_label` changes [label files of the project](../docs/mcp-contracts.md#fix_label), so that texts and data are printed as they were written. With the other tools, the agent changes the ZPL itself. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
 
 ## Resources and prompts
 
@@ -58,13 +64,13 @@ docker build --build-arg VERSION=6.17.3 -t zpl-printer-mcp mcp-server
 docker run --rm -i --network none zpl-printer-mcp
 ```
 
-It needs `-i`, and no `-t`, port, volume or network. The container is removed when the client closes the input. CI compares its answers and images with those of the package, on Intel and ARM. Once it is published, its name is `ghcr.io/sshaizkhan/zpl-printer-emulator:mcp`.
+It needs `-i`, and no `-t`, port, volume or network. The server in the container cannot see your files, so `fix_label` only takes `zpl` there, and returns the corrected label. The container is removed when the client closes the input. CI compares its answers and images with those of the package, on Intel and ARM. Once it is published, its name is `ghcr.io/sshaizkhan/zpl-printer-emulator:mcp`.
 
 Virtual printers work too, with `-e ZPL_MCP_PRINTERS=true`. Their ports can only be reached inside of the container.
 
 ## Virtual printers
 
-The tools above forget everything after each call. To test how an application handles a printer, for example when the paper runs out, set `ZPL_MCP_PRINTERS=true` in the configuration of the client. The agent can then create printers, send jobs, set faults, and check that exactly one label came out. It can also record a printer and replay that. [Their contracts](../docs/mcp-printers.md) have an example.
+The tools above keep nothing in memory after a call. To test how an application handles a printer, for example when the paper runs out, set `ZPL_MCP_PRINTERS=true` in the configuration of the client. The agent can then create printers, send jobs, set faults, and check that exactly one label came out. It can also record a printer and replay that. [Their contracts](../docs/mcp-printers.md) have an example.
 
 They are off by default, because each tool costs an agent tokens in every conversation.
 
@@ -114,7 +120,7 @@ ZPL from an agent can be wrong or expensive. A call that reaches a limit ends wi
 
 ## What it cannot do
 
-- **Calls set nothing but the paper**, except those for [virtual printers](#virtual-printers). There is no parameter for a file or an address, and unknown parameters are refused.
+- **Calls set nothing but the paper**, except those for [virtual printers](#virtual-printers). Only `fix_label` has a parameter for a file, which must be a label in the folder where the server was started. There is none for an address, and unknown parameters are refused.
 - **It cannot be used over a network.** [The decision](../docs/mcp-remote.md) tells why, and what that would need.
 - **It never asks a Labelary server**, also if `LABELARY_URL` is set.
 - **Its error output never has a part of a label.** When a tool fails, it only tells the name of the tool, the kind of the error and the place in the code.

@@ -2,6 +2,8 @@
 
 The MCP server lets an agent check, draw, scan and compare ZPL. This page tells what its tools accept and return, and how they use `core/`. [The server](../mcp-server/README.md) has the limits and how to start it.
 
+**The server only has [`fix_label`](#fix_label), unless `ZPL_MCP_ALL_TOOLS=true` adds the other tools of this page.** An agent gets the definition of each tool in every request, and pays for it with tokens and time.
+
 The tools for [virtual printers](mcp-printers.md), and those that [fill in templates and change fields](mcp-editing.md), are on pages of their own, because the server only has them when they are turned on.
 
 This is version 1. Each result has it as `contract: 1`. New optional parameters, keys and error codes do not change it. Everything else does, such as another meaning or default.
@@ -13,6 +15,7 @@ This is version 1. Each result has it as `contract: 1`. New optional parameters,
 | Function | What it does | Used by |
 |---|---|---|
 | `inspect(zpl, paper)` | `VirtualPrinter.inspect` on a new printer: the findings with their IDs, and what was skipped | `validate_label` |
+| `fix(zpl, paper)` | Corrects what has one obvious correction, and inspects the result | `fix_label` |
 | `check(zpl, paper)` | `VirtualPrinter.check` on a new printer: the list of `/api/check` | the fixtures |
 | `listLabels(zpl, paper, { time })` | Finds the labels, with stored formats and graphics filled in. Prints none | all but `validate_label` and `get_command_reference` |
 | `printLabel(label, paper, { copy, time })` | Prints one copy of one of them on another new printer | `render_label`, `scan_barcodes`, `compare_labels` |
@@ -36,7 +39,7 @@ flowchart TD
 
 ## What the tools accept
 
-`get_command_reference` is not about a label, so it has [parameters of its own](#get_command_reference). All others accept:
+`get_command_reference` is not about a label, so it has [parameters of its own](#get_command_reference), and so does [`fix_label`](#fix_label), to be small. All others accept:
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
@@ -72,6 +75,66 @@ Unknown parameters are refused. [The limits](../mcp-server/README.md#limits) bou
 ## Results
 
 Each result has `structuredContent` as below, and a short text with the same facts. The text has at most 20 findings, and tells how many it leaves out.
+
+### `fix_label`
+
+Checks a label, corrects what it can, and checks it again, in one call. It needs either `file` or `zpl`:
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `file` | text | | A label file in the folder in which the client has started the server |
+| `zpl` | text | | The ZPL itself. The corrected one is in the result |
+| `edits` | list of `{ old, new }` | | What the agent itself wants to change, before the check. Each `old` must be in the label once. They are saved also if mistakes are left |
+| `paper` | text | `4x6in 203dpi` | Width x height in `in`, `cm` or `mm`, and 152, 203, 300 or 600 dpi |
+| `save` | `true`, `false` | `true` | Whether to save the corrected file. With `false`, the new ZPL is in the result |
+| `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections. It costs the agent many tokens |
+
+```json
+{
+  "contract": 1,
+  "verdict": "clean",
+  "saved": true,
+  "changes": [
+    {
+      "id": "cut_off",
+      "message": "It does not fit on the label. Cut off: more than 150 dots at the right",
+      "line": 6,
+      "before": "^FO560,280",
+      "after": "^FO337,280"
+    }
+  ],
+  "left": [],
+  "leftCount": 0,
+  "zpl": "^XA^CI28..."
+}
+```
+
+- `verdict` is about the label after the changes, with the values of [`validate_label`](#validate_label).
+- `changes` has what was corrected, with its [ID](check-findings.md#ids), and the commands before and after.
+- `left` has what is not corrected or was not checked, at most 10, and `leftCount` counts all. The agent or the user has to look at it.
+- `zpl` is the label as it is now, so that the agent can look for mistakes that no check knows. It is left out if the agent has sent it or its edits, unless there is a change to save, and for files of more than 8000 characters.
+- **`clean` is no proof that the label is right.** It only means that the check knows no mistake in it.
+
+**What it corrects:**
+
+| Mistake | Correction |
+|---|---|
+| A command with a mixed-up letter, such as `^F0` | The command that exists |
+| A recalled format or graphic that is not stored | The name of the only one that is stored and not used |
+| A QR code without its error correction and mode, or a Data Matrix without quality 200 | Adds it |
+| A name such as `HX_4D20` after `^FH`, which prints as `HXM20` | Writes its `_` as `_5F` |
+| A text that cannot be seen on black | Adds `^FR`, so that it is white |
+| No `^XZ` or `^FS`, or UTF-8 without `^CI28` | Adds it |
+| A barcode or text that is cut off | Moves it if there is room. Otherwise it gets smaller, a text to 60% at most |
+| A text over a barcode, or too close to it | Moves the text to the nearest free place |
+| A text with more lines than its `^FB` | Allows more lines |
+
+- **Texts and data are printed as they were written.** What has no mistake stays as it is.
+- **Each change is checked.** It only counts if there are fewer mistakes than before and no new kind, and if the field covers no other one that it did not cover before.
+- **Places and sizes are a guess**, so nothing is changed if the layout still has a mistake after all corrections.
+- **It leaves alone what is not certain**, such as a wrong check digit, or two formats that could be meant. It moves nothing on labels that are turned or mirrored, or that use `^FT`, `^FR`, `^MU`, stored formats, serial numbers or the clock.
+
+**What it can reach:** files that end with `.zpl`, `.zpl2`, `.zplii`, `.prn`, `.lbl` or `.txt`, are UTF-8, and are in that folder or below it. Links that lead out of it are refused. It saves the whole file at once. A server that was started in the root of a drive, as some clients do, reads no files.
 
 ### `validate_label`
 
@@ -347,7 +410,7 @@ All but the examples are JSON, with `contract` and the `version` of the server. 
 
 | Prompt | Arguments | What it tells the agent to do |
 |---|---|---|
-| `correct_label` | `zpl`, and if you like `problem` and `barcode` | Correct the label, and prove it with the check, the barcodes and a comparison |
+| `correct_label` | `zpl`, and if you like `problem` and `barcode` | Correct the label with `fix_label` and look at its image. With `ZPL_MCP_ALL_TOOLS=true`, prove it with the check, the barcodes and a comparison |
 | `test_paper_out` | `zpl`, and if you like `barcode` | Check that the label comes out once after paper out. Without `ZPL_MCP_PRINTERS=true`, it only tells how to turn on the tools that it needs |
 
 Getting a prompt calls no tool. The ZPL is a message of its own, which the instructions call data. An argument that is missing or not known is an error of the protocol with the code -32602.

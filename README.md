@@ -81,7 +81,7 @@ The [extension](vscode/README.md) shows the labels of a `.zpl` file beside the e
 
 ## Let an agent check labels
 
-The [MCP server](docs/mcp.md) gives agents such as Claude Code, Codex, or those in VS Code and Cursor tools to check a label, draw it, and read the barcodes from its image. An agent can then prove that a corrected label is right, instead of only saying so. It runs on your machine and sends labels nowhere, but the client gives them to its model. It is not on npm yet, and is built from a copy of this repository.
+The [MCP server](docs/mcp.md) gives agents such as Claude Code, Codex, or those in VS Code and Cursor a tool that checks a label, corrects its file, and reads the barcodes from its image, in one call. More tools draw, scan and compare labels. It runs on your machine and sends labels nowhere, but the client gives them to its model. It is not on npm yet, and is built from a copy of this repository.
 
 ## Use it in automated tests
 
