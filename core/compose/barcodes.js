@@ -6,7 +6,13 @@ const { render } = require('../render');
 const { escapeData } = require('./text');
 
 const QR_SHIFT = 10; // dots that ^BQ is printed below its ^FO, which is the height that ^BY has then
-const PROBE = { size: { width: '15', height: '3', unit: '1', density: '8' }, module: 2, x: 200, y: 100, bars: 100 };
+const PROBE = { module: 2, x: 200, y: 100, bars: 100 };
+// The time to draw one grows with its paper, and nearly all barcodes fit on the small one
+const PAPERS = [
+  { width: '4', height: '1.5', unit: '1', density: '8' },
+  { width: '15', height: '3', unit: '1', density: '8' },
+];
+const EDGE = 40; // dots. No space in a barcode is as wide, so one that is cut off has ink there
 
 /** AIs whose length is fixed, so that no separator has to follow: by their first two digits */
 const FIXED = /^(?:0[0-4]|1[1-9]|20|3[1-6]|41)/;
@@ -143,6 +149,35 @@ async function checkPayload(barcode, { width, dots }, box) {
 
 const sizes = new Map();
 
+/** The box around all ink of an image, or null */
+function findInk({ width, height, dots }) {
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let y = 0, i = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, i++) {
+      if (dots[i] >= 128) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      bottom = y;
+    }
+  }
+  return right < 0 ? null : { left, top, right, bottom };
+}
+
+/** Draws a barcode on the smallest paper that has room for it. Resolves to { image, box }, where box is null without any ink. */
+async function drawAlone(barcode) {
+  const zpl = `^XA^CI28${writeBarcode(barcode, PROBE)}^XZ`;
+  const [small, large] = PAPERS;
+  const draw = async (paper) => {
+    const image = readGray(await render(zpl, paper));
+    return { image, box: findInk(image) };
+  };
+  const drawn = await draw(small).catch(() => null); // the large one tells why
+  const { image, box } = drawn ?? {};
+  const isWhole = box && box.right < image.width - EDGE && box.bottom < image.height - EDGE;
+  return isWhole ? drawn : draw(large);
+}
+
 /**
  * Draws a barcode alone, to check its data and to find out how large its ink is, in modules: { width, below, left, top }.
  * below is the readable line, for squares all of its height. left is how far it starts before its position.
@@ -150,28 +185,17 @@ const sizes = new Map();
 async function measureBarcode(barcode) {
   const key = JSON.stringify(barcode);
   if (sizes.has(key)) return sizes.get(key);
-  const { size, module, x, y, bars } = PROBE;
-  const field = writeBarcode(barcode, { x, y, module, bars });
-  const image = readGray(await render(`^XA^CI28${field}^XZ`, size));
-  const { width, height, dots } = image;
-  let [left, top, right, bottom] = [width, height, -1, -1];
-  for (let i = 0; i < dots.length; i++) {
-    if (dots[i] >= 128) continue;
-    const [column, row] = [i % width, Math.floor(i / width)];
-    [left, top, right, bottom] = [
-      Math.min(left, column),
-      Math.min(top, row),
-      Math.max(right, column),
-      Math.max(bottom, row),
-    ];
+  const { image, box } = await drawAlone(barcode);
+  if (!box || box.right === image.width - 1) {
+    throw new Error(`a ${barcode.kind} cannot have the data ${payloadOf(barcode)}`);
   }
-  if (right < 0 || right === width - 1) throw new Error(`a ${barcode.kind} cannot have the data ${payloadOf(barcode)}`);
-  await checkPayload(barcode, image, { left, top, right, bottom });
+  await checkPayload(barcode, image, box);
+  const { module, x, bars } = PROBE;
   const { isSquare } = KINDS[barcode.kind];
   const measured = {
-    width: (right - left + 1) / module,
-    below: (bottom - top + 1 - (isSquare ? 0 : bars)) / module,
-    left: (left - x) / module,
+    width: (box.right - box.left + 1) / module,
+    below: (box.bottom - box.top + 1 - (isSquare ? 0 : bars)) / module,
+    left: (box.left - x) / module,
     top: 0,
   };
   if (sizes.size > 500) sizes.clear();
