@@ -215,9 +215,9 @@ The first five are easy to see in the ZPL. The last five were added after the fi
 
 The prompt does not tell which label is right, and is the same for both sides. For each task, `label` is what the agent gets, and `solution` is one right answer. `mistake` and `solution` are only for the grader and for people.
 
-A task can have a `description` in place of a label. Then the folder is empty, and the agent gets the description after the prompt and writes the label. `paper` is the size that the grader uses, and `leastFont` the smallest height of a font in dots.
+A task can have a `description` in place of a label. Then the folder is empty, and the agent gets the description after the prompt and writes the label. `paper` is the size that the grader uses, and `leastFont` the smallest height of a font in dots. The data of a GS1-128 has its identifiers in brackets.
 
-A description can also be about several labels in one file. Then `labels` has the `texts` and `barcodes` of each one, in the order in which they must be printed, and the data of a GS1-128 with its brackets. With `"target": 0.5` beside `tasks`, the server meets the target if it needs at most half of the tokens and half of the price of the baseline, and less time. The price is what Claude Code estimates for the API.
+A description can also be about several labels in one file. Then `labels` has the `texts` and `barcodes` of each one, in the order in which they must be printed. With `"target": 0.5` beside `tasks`, the server meets the target if it needs at most half of the tokens and half of the price of the baseline, and less time. The price is what Claude Code estimates for the API.
 
 ## Grading
 
