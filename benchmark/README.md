@@ -26,7 +26,7 @@ One run for each task and side, so a difference in time can be chance. 2027-01-0
 
 **First trial**, only the first five tasks. Each label was solved by both sides, in 35.9 / 49.7 seconds with 66,150 / 160,054 tokens. The target was missed for all five.
 
-The baseline read each label and corrected it with one edit, in 2 or 3 requests to the model. With the server, each request also has the definitions of the tools, and the agent used 2 to 6 calls of the server to check its work. The emulator has graded the labels, which is no proof about a real printer.
+The baseline read each label and made at most one edit, in 2 or 3 requests to the model. With the server, each request also has the definitions of the tools, and the agent used 2 to 5 calls of the server to check its work. The emulator has graded the labels, which is no proof about a real printer.
 
 ## Run it
 
