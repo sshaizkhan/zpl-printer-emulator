@@ -6,17 +6,18 @@ This is version 1. Each result has it as `contract: 1`. New optional parameters,
 
 ## Decision
 
-**Each call gets a printer of its own, which opens no port.** The server uses `offline` of [`core/index.js`](../core/index.js), which has three functions:
+**Each call gets a printer of its own, which opens no port.** The server uses `offline` of [`core/index.js`](../core/index.js), which has these functions:
 
 | Function | What it does | Used by |
 |---|---|---|
-| `check(zpl, paper)` | `VirtualPrinter.check` on a new printer | `validate_label` |
+| `inspect(zpl, paper)` | `VirtualPrinter.inspect` on a new printer: the findings with their IDs, and what was skipped | `validate_label` |
+| `check(zpl, paper)` | `VirtualPrinter.check` on a new printer: the list of `/api/check` | the fixtures |
 | `listLabels(zpl, paper, { time })` | Finds the labels, with stored formats and graphics filled in. Prints none | `render_label`, `scan_barcodes` |
 | `printLabel(label, paper, { copy, time })` | Prints one copy of one of them on another new printer | `render_label`, `scan_barcodes` |
 
 ```mermaid
 flowchart TD
-    Call["ZPL and paper of one call"] --> Check["check: new printer"]
+    Call["ZPL and paper of one call"] --> Check["inspect: new printer"]
     Call --> List["listLabels: new printer without paper"]
     Check --> Findings["Findings"]
     List -->|"labels that wait"| Print["printLabel: new printer with one copy"]
@@ -25,7 +26,7 @@ flowchart TD
 ```
 
 - **Why not `render()` alone:** it draws one label as it is. It does not know stored formats, graphics, serial numbers, changed prefixes, or what an earlier label has set. The printer fills all of this in first, so the tools use the printer.
-- **Why not one printer for all calls:** `check` works on copies of the media, prefixes and storage, but of those that the printer has at that moment. An earlier print would change the next answer.
+- **Why not one printer for all calls:** `inspect` works on copies of the media, prefixes and storage, but of those that the printer has at that moment. An earlier print would change the next answer.
 - **Why `listLabels` has no paper:** nothing in ZPL can load it, so every label waits and can be counted before one is drawn. A pause would not do, because `~PS` ends it.
 - **What calls share:** only the two WebAssembly modules, the renderer and the barcode reader. They keep nothing about a label.
 - **What is not reachable:** `offline` refuses each setting but the paper. So there is no host, port, folder, fault or Labelary server to set, and `LABELARY_URL` does not count.
@@ -75,6 +76,7 @@ Each result has `structuredContent` as below, and a short text with the same fac
   "verdict": "warnings",
   "findings": [
     {
+      "id": "cut_off",
       "severity": "warning",
       "message": "It does not fit on the label. Cut off: more than 150 dots at the right",
       "command": "^BC",
@@ -86,15 +88,28 @@ Each result has `structuredContent` as below, and a short text with the same fac
   ],
   "counts": { "error": 0, "warning": 1, "info": 0 },
   "omitted": { "error": 0, "warning": 0, "info": 0 },
-  "skipped": []
+  "skipped": [
+    {
+      "check": "scan",
+      "reason": "has_problem",
+      "message": "This barcode has another problem, so it was not read",
+      "command": "^BC",
+      "line": 6,
+      "column": 1,
+      "start": 161,
+      "end": 202
+    }
+  ],
+  "skippedCount": 1
 }
 ```
 
+- `id` names the kind of mistake, and does not change. [All of them](check-findings.md#ids) are listed.
 - `severity` is `error` when something is not printed or not a command, `warning` when it probably prints something else than meant, and `info` for what is good to know.
 - `start` and `end` are offsets in `zpl` as it was sent: `zpl.slice(start, end)` in JavaScript is the part to change. They count UTF-16 code units from 0, so `é` is 1, an emoji is 2, and a CRLF is 2. `end` is not included. `line` and `column` start at 1, and `column` counts the same units. Only a line feed starts a line.
 - `command` is `null` for text that belongs to no command. Do not search for words in `message`, they can change.
-- `counts` has all findings. At most 100 are listed, errors first, and `omitted` has the number of the others. The checker tells this as a last entry with `omitted`, which is not listed as a finding.
-- `skipped` has what was not checked: `{ "check": "layout", "reason": "..." }`. `check` is `layout` or `scan`.
+- `counts` has all findings. At most 100 are listed, errors first, and `omitted` has the number of the others.
+- `skipped` has what was not checked, and where. `check` is `layout` or `scan`, and [the reasons](check-findings.md#what-can-be-skipped) are listed. At most 100 are listed, and `skippedCount` has the number of all.
 
 `verdict` is the first of these that is true:
 
@@ -205,8 +220,7 @@ An unknown tool, or a message that is no valid request, is an error of the proto
 
 The core cannot do these yet. The server must not hide them:
 
-- **The check does not tell what it skips.** It checks no layout and scans nothing when a format or graphic is missing, and only part of it on labels of more than 16 million dots, with more than 40 images to draw, or with placeholders. It also says nothing about a barcode that the reader does not know. `skipped` and the verdict `clean` need this from the checker first ([#380](https://github.com/sshaizkhan/zpl-printer-emulator/issues/380)).
-- **Findings have no ID**, only a message (also #380).
+- **Not everything that is left out is in `skipped`:** whether the data suits a barcode is not checked when it comes from a stored format, a placeholder, `^FC` or `^FE`, nor are the parameters of commands that set up the printer. The verdict `clean` does not cover them.
 - **Messages about missing files and barcodes have no position** in `problems`. `validate_label` has it.
 - **`time` does not reach the check.** It draws `^FC` with the time of the computer, so a date at the edge of a label can fit at one time and not at another. The position in `fields` of a `^FT` without coordinates after a `^FC` has the same problem. The image does not.
 - **Drawing cannot be interrupted**, because the WebAssembly runs in one piece. So the server draws in a thread, and ends the thread to stop a call.

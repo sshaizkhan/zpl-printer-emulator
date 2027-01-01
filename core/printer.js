@@ -1,6 +1,6 @@
 const { EventEmitter } = require('events');
 const { Capacity } = require('./capacity');
-const { check } = require('./check');
+const { check, inspect } = require('./check');
 const { realClock } = require('./clock');
 const { ZplCommands } = require('./commands');
 const { CopyPrinter } = require('./copy-printer');
@@ -356,10 +356,19 @@ class VirtualPrinter extends EventEmitter {
   }
 
   /** Find mistakes in ZPL without printing it, see check(). It can recall what the printer has stored. */
-  check(zpl, { isAlone = false } = {}) {
+  check(zpl, options) {
+    return check(zpl, this._copyForCheck(options));
+  }
+
+  /** The same with stable IDs, totals and what was not checked, see inspect() in check/index.js. */
+  inspect(zpl, options) {
+    return inspect(zpl, this._copyForCheck(options));
+  }
+
+  _copyForCheck({ isAlone = false } = {}) {
     const { media, prefixes } = this.commands;
     const { configs, storage } = this;
-    return check(zpl, { isAlone, configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() });
+    return { isAlone, configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() };
   }
 
   /** A new roll of paper. null is an endless one, and no number the same as before. left: for one that was used. */
