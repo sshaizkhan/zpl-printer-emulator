@@ -16,6 +16,21 @@ export const paper = z
   .prefault({})
   .describe('The size of the label, and the density of the printer');
 
+const PAPER = /^(\d+(?:\.\d+)?) ?x ?(\d+(?:\.\d+)?) ?(in|cm|mm)?(?:[ ,@]+(152|203|300|600) ?dpi)?$/i;
+const DENSITIES = { 152: 6, 203: 8, 300: 12, 600: 24 };
+
+/** The same in one short text, for the tools that are always there */
+export const PAPER_TEXT = z
+  .string()
+  .refine((text) => PAPER.test(text.trim()), 'must be like 4x6in 203dpi')
+  .describe('Such as 4x6in 203dpi');
+
+/** The paper of such a text, as above */
+export function readPaper(text) {
+  const [, width, height, unit = 'in', dpi = 203] = PAPER.exec(text.trim());
+  return { width: Number(width), height: Number(height), unit: unit.toLowerCase(), density: DENSITIES[dpi] };
+}
+
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/;
 
 // 30 February would be a day in March

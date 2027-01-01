@@ -3,21 +3,15 @@
  * again for each of them, and waits for the model after each. benchmark/README.md has numbers.
  */
 import { z } from 'zod';
+import { PAPER_TEXT, readPaper } from '../arguments.mjs';
 import { drawLabel } from '../draw.mjs';
 import { ToolError } from '../errors.mjs';
 import { createLabel, openLabel } from '../files.mjs';
 import { shrink } from '../../../core/preview.js';
 import { judge } from './validate-label.mjs';
 
-const PAPER = /^(\d+(?:\.\d+)?) ?x ?(\d+(?:\.\d+)?) ?(in|cm|mm)?(?:[ ,@]+(152|203|300|600) ?dpi)?$/i;
-const DENSITIES = { 152: 6, 203: 8, 300: 12, 600: 24 };
 const MAX_LEFT = 10; // findings in the answer. The counts have all
 const MAX_SHOWN = 8000; // characters of a file that the answer has. An image can have many more
-
-function readPaper(text) {
-  const [, width, height, unit = 'in', dpi = 203] = PAPER.exec(text.trim());
-  return { width: Number(width), height: Number(height), unit: unit.toLowerCase(), density: DENSITIES[dpi] };
-}
 
 /** The paper for a new label: what its ^PW and ^LL say, if the agent does not tell it, because both are in dots. */
 function guessPaper(zpl) {
@@ -62,7 +56,7 @@ export const fixLabel = {
   name: 'fix_label',
   title: 'Check and correct a label',
   description:
-    'Use this instead of Read and Write for ZPL. With file, it returns the label. With zpl too, it saves a new one. It corrects wrong commands, unreadable barcodes, and what is cut off or covered, so do not calculate sizes. It does not know what was meant, so look for other mistakes. Correct those and what is left with edits.',
+    'Use this instead of Read and Write for ZPL. With file, it returns the label. With zpl too, it saves that. It corrects wrong commands, unreadable barcodes, and what is cut off or covered, so do not calculate sizes. It does not know what was meant, so look for other mistakes. Correct those and what is left with edits.',
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
   input: z
@@ -73,11 +67,7 @@ export const fixLabel = {
         .array(z.strictObject({ old: z.string().min(1), new: z.string() }))
         .optional()
         .describe('Done first'),
-      paper: z
-        .string()
-        .refine((text) => PAPER.test(text.trim()), 'must be like 4x6in 203dpi')
-        .optional()
-        .describe('Such as 4x6in 203dpi'),
+      paper: PAPER_TEXT.optional(),
       save: z.boolean().default(true),
       image: z.boolean().default(false).describe('For the user'),
     })

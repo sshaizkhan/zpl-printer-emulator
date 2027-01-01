@@ -80,6 +80,7 @@ test('a client finds the mistake, corrects it, and proves it with the barcode', 
       tools.map(({ name }) => name),
       [
         'fix_label',
+        'write_labels',
         'validate_label',
         'render_label',
         'scan_barcodes',

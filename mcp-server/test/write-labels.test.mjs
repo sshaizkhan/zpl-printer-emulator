@@ -1,0 +1,72 @@
+/** Tests write_labels with the built server. core/test/compose.test.js tests the labels themselves. */
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { ask, withServer } from './client.mjs';
+
+const BUILT = fileURLToPath(new URL('../dist/index.js', import.meta.url));
+const MAX_DEFINITION = 1100; // characters. The agent pays for them in every request
+const PAPER = '4x2in 203dpi';
+
+const folder = mkdtempSync(path.join(tmpdir(), 'write-labels-'));
+after(() => rmSync(folder, { recursive: true, maxRetries: 5 }));
+const load = (name) => readFileSync(path.join(folder, name), 'utf8');
+
+const toolTest = (title, use) =>
+  test(title, { timeout: 60000 }, async () => {
+    const start = { args: [BUILT], cwd: folder, env: { ZPL_MCP_ALL_TOOLS: '' } };
+    const errors = await withServer(start, (client) => use((args) => ask(client, 'write_labels', args), client));
+    assert.equal(errors, '');
+  });
+
+toolTest('it is small', async (write, client) => {
+  const { tools } = await client.listTools();
+  const { name, description, inputSchema, annotations } = tools.find((tool) => tool.name === 'write_labels');
+  assert.equal(annotations.readOnlyHint, false);
+  const { length } = JSON.stringify({ name, description, input_schema: inputSchema });
+  assert.ok(length <= MAX_DEFINITION, `It has ${length} characters`);
+});
+
+toolTest('the labels are saved, and the answer does not repeat them', async (write) => {
+  const { result, text } = await write({ file: 'two.zpl', paper: PAPER, layout: '# One\n[code128 A-1]\n===\nTwo' });
+  const { contract, ...rest } = result;
+  assert.deepEqual(rest, { saved: true, labels: 2, unchecked: 0, left: [], leftCount: 0 });
+  assert.equal(text, 'two.zpl is saved with 2 labels. The check found no mistakes.');
+  const zpl = load('two.zpl');
+  assert.equal(zpl.match(/\^XA/g).length, 2);
+  assert.match(zpl, /\^PW812\^LL406/);
+
+  const shown = await write({ paper: PAPER, layout: 'One' });
+  assert.equal(shown.result.saved, false);
+  assert.ok(shown.text.endsWith(shown.result.zpl));
+});
+
+toolTest('a table gives a label for each row', async (write) => {
+  const data = 'name;price\n"Tea; green";$3.20\nMilk;$1.10\n';
+  const { result } = await write({ file: 'table.zpl', paper: PAPER, font: 40, layout: '# {name}\n{price}', data });
+  assert.equal(result.labels, 2);
+  for (const text of ['Tea; green', '$3.20', 'Milk']) assert.ok(load('table.zpl').includes(`^FD${text}^FS`));
+});
+
+test('what is wrong is told, and nothing is saved', { timeout: 60000 }, async () => {
+  await withServer({ args: [BUILT], cwd: folder, env: { ZPL_MCP_ALL_TOOLS: '' } }, async (client) => {
+    const full = { file: 'wrong.zpl', paper: PAPER, layout: '{name}' };
+    for (const [changes, problem] of [
+      [{ layout: '[ean13 4006381333932]' }, /invalid_arguments: layout: Line 1: the check digit/],
+      [{ layout: 'Too large', font: 2000 }, /no room/],
+      [{ data: 'name' }, /data: it needs a line/],
+      [{ data: `name\n${'A\n'.repeat(501)}` }, /limit_exceeded: There are 501 labels/],
+      [{ file: '../wrong.zpl' }, /must be in the folder/],
+      [{ paper: '40x40in' }, /paper/],
+      [{ paper: 'large' }, /must be like 4x6in 203dpi/],
+    ]) {
+      const { isError, content } = await client.callTool({ name: 'write_labels', arguments: { ...full, ...changes } });
+      assert.equal(isError, true, JSON.stringify(changes).slice(0, 80));
+      assert.match(content[0].text, problem);
+    }
+  });
+  assert.equal(existsSync(path.join(folder, 'wrong.zpl')), false);
+});
