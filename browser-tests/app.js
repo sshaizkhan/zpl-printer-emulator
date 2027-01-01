@@ -56,6 +56,17 @@ async function beforeReload(page) {
   await page.coverage.startJSCoverage({ resetOnNavigation: false });
 }
 
+/**
+ * Returns a function that waits until the server has answered all requests of a page. WebKit logs an error for a request
+ * that a reload ends, such as the check that follows each change of a label, and a test fails on any error.
+ */
+function trackRequests(page) {
+  const open = new Set();
+  page.on('request', (request) => new URL(request.url()).pathname.startsWith('/api/') && open.add(request));
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => open.delete(request));
+  return () => expect.poll(() => open.size, { message: 'requests before the reload', intervals: [20] }).toBe(0);
+}
+
 const test = base.extend({
   serverOptions: [{}, { option: true }],
   /** { url, folder, printers, printer, port, close }, where printer is the first of the printers. */
@@ -84,13 +95,15 @@ const test = base.extend({
         Object.defineProperty(navigator, 'clipboard', { value: clipboard });
         Object.assign(window, { copied });
       });
+      const reload = page.reload.bind(page);
+      const waitForAnswers = trackRequests(page);
+      page.reload = async () => {
+        await beforeReload(page);
+        await waitForAnswers();
+        await reload();
+      };
       if (COVERAGE) {
         await page.coverage.startJSCoverage({ resetOnNavigation: false });
-        const reload = page.reload.bind(page);
-        page.reload = async () => {
-          await beforeReload(page);
-          await reload();
-        };
         const close = page.close.bind(page);
         page.close = async () => {
           await saveCoverage(page);
