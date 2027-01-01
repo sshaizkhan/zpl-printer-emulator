@@ -1,12 +1,40 @@
 # Benchmark of the MCP server
 
-Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
+Does an agent correct or write a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**The server makes the agent faster on new labels, but does not save tokens there.** In the last trial, with ten labels that were new to it, both sides solved everything. The agent with the server needed 17% less time and 32% more tokens, so it missed the target for all 10 tasks. It saves both only where the tool corrects the mistake by itself, as on the labels for which it was made. The comparison uses up a part of a Claude subscription, so a person starts it.
+**The server makes the agent faster, and new labels more often right, but it does not save tokens.** In the last trial, the agent wrote ten labels from descriptions that were new to it. With the server, all 30 runs were right, and 25 without it. It needed 20% less time and 44% more tokens, and met the target for 4 of 10 tasks. When it only corrected labels, both sides solved all of them. The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trials
 
 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+
+**Sixth trial**, in which the agent writes the label, with the ten descriptions of [`trial-6-tasks.json`](trial-6-tasks.json) and three runs for each task and side. An agent that knew nothing about the server wrote them, and nobody who worked on the server saw them before the trial:
+
+| Task | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|---|
+| `tea-towel-price-tag` | 3 / 3 | 13.7 / 15.6 | 11,393 / 18,423 | missed |
+| `library-asset-tag` | 3 / 3 | 12.6 / 9.1 | 11,222 / 11,350 | missed, not fewer tokens |
+| `warehouse-pick-location` | 0 / 3 | 12.8 / 19.9 | 11,071 / 26,016 | met, only solved with the server |
+| `bakery-tray-label` | 3 / 3 | 16.1 / 11.9 | 12,352 / 12,319 | met |
+| `lab-serum-tube-rack` | 3 / 3 | 21.2 / 16.1 | 13,059 / 19,556 | missed, not fewer tokens |
+| `coffee-carton-label` | 3 / 3 | 20.6 / 14.7 | 13,401 / 13,178 | met |
+| `capacitor-reel-label` | 1 / 3 | 23.2 / 22.5 | 14,124 / 22,220 | met, mostly not solved without the server |
+| `seafood-pallet-label` | 3 / 3 | 36.0 / 30.5 | 18,062 / 28,612 | missed, not fewer tokens |
+| `frozen-lasagne-back-label` | 3 / 3 | 47.5 / 31.8 | 20,205 / 28,201 | missed, not fewer tokens |
+| `solvent-drum-hazard-label` | 3 / 3 | 49.7 / 31.7 | 21,561 / 30,790 | missed, not fewer tokens |
+| Total | 25 / 30 | 253.4 / 203.8 | 146,450 / 210,665 | 4 of 10 |
+
+Seconds and tokens are medians, and the total is their sum.
+
+- **Without the server, two labels failed in 5 of 6 runs.** A large text was too wide for its block, so a printer divides it and prints the rest over it. And a QR code was printed over a line and two texts, because `^BY` moves it down. Labelary prints both in the same wrong way.
+- **With the server, the agent wrote 27% less**, 61,044 tokens of output in place of 84,112. Most of its other tokens were read from the cache. For all runs, Claude Code estimates $2.26 at the prices of the API, and $2.55 without the server.
+- **The image cost the most.** The agent asked for it in 28 of 30 runs, and 47 times in all.
+- **A second call costs about as much as all of the baseline**, because each request has everything before it again. Where one call was enough, both sides needed about the same.
+- **All prints were also judged by eye**, before it was known which side had written them. None of those with the server looked wrong. Two of the baseline counted as solved although the bars run into the digits below them.
+- **All failures are in two of ten tasks**, so with other labels, the difference can be smaller. The server and the grader use the same checks.
+- **The image also caused most second calls.** In 11 of the 17 runs with more than one call, the first label was right already, and the agent changed its look after it had seen it. In the other 6, it had made the same two mistakes as the baseline.
+
+After this trial, the image became smaller, with at most 250,000 dots, and the description tells the agent that it is only for the user. The tool now corrects both of these mistakes by itself. **No trial has measured this yet**, and it needs new descriptions, because these are known now.
 
 **Fifth trial**, with the ten tasks of [`trial-5-tasks.json`](trial-5-tasks.json), again new labels by an agent that knew nothing about the server, and three runs for each task and side. All 60 runs were solved:
 
@@ -31,7 +59,7 @@ Seconds and tokens are medians, and the total is their sum.
 - **In 18 of 30 runs, the agent also read the file**, which the tool had returned already.
 - **For a right label, more than 1,000 tokens are not explained** by the definition of the tool, the label and the thinking. The agent may have asked for the image, which the benchmark did not record then.
 
-After this trial, the description tells the agent to use the tool instead of reading the file, and that the image costs many tokens. The benchmark now records what the agent passes to each tool. **No trial has measured this yet.**
+After this trial, the description told the agent to use the tool instead of reading the file, and the benchmark recorded what the agent passes to each tool.
 
 **Fourth trial**, with the ten tasks of [`new-tasks.json`](new-tasks.json), and three runs for each task and side. The labels were written by an agent that knew nothing about the server, and were not changed after that:
 
@@ -138,7 +166,7 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 
 ## Tasks
 
-`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
+`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` has the descriptions of the sixth. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
 
 | Task | What is wrong |
 |---|---|
@@ -157,6 +185,8 @@ The first five are easy to see in the ZPL. The last five were added after the fi
 
 The prompt does not tell which label is right, and is the same for both sides. For each task, `label` is what the agent gets, and `solution` is one right answer. `mistake` and `solution` are only for the grader and for people.
 
+A task can have a `description` in place of a label. Then the folder is empty, and the agent gets the description after the prompt and writes the label. `paper` is the size that the grader uses, and `leastFont` the smallest height of a font in dots.
+
 ## Grading
 
 [`grade.mjs`](grade.mjs) grades the file after the run. It does not know the side, and ignores what the agent says. A label is solved if all of this is true:
@@ -166,6 +196,15 @@ The prompt does not tell which label is right, and is the same for both sides. F
 - It has exactly the expected texts.
 - The image is the same as that of the solution. If there is more than one good place for the corrected field, this only counts above the line `freeBelow`, in dots from the top.
 - A label that was right has not been changed, except for its line ends.
+
+**A label from a description** can have any layout. It is solved if all of this is true:
+
+- The check finds no errors, and no warnings about what is printed. It also looks for texts that are printed over each other or over lines.
+- One label is printed, and exactly the expected barcodes are read from its image.
+- It has exactly the expected texts. One text can be in several fields, one after the other, and the data of a barcode can be a text too.
+- No font is smaller than `leastFont`.
+
+It does not notice a place or size that differs from the description, or a missing line.
 
 **Limits:** the grader uses the emulator, and so does the server. A mistake that the emulator does not know is missed by both, and the agent with the server can see the same findings as the grader. So a solved task is no proof about a real printer. Below `freeBelow`, an added line or another font size is not noticed.
 

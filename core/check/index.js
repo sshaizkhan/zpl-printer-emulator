@@ -303,7 +303,7 @@ function skipLabel(report, range, hasBarcodes, reason) {
  * What the printer does with a complete label: tokens are its commands from ^XA to ^XZ. formats has the labels that are
  * only stored, by their keys, until another one recalls them.
  */
-async function checkLabel(tokens, sent, { storage, media, configs, isAlone, drawn }, formats, report) {
+async function checkLabel(tokens, sent, { storage, media, configs, isAlone, drawn, withOverlaps }, formats, report) {
   const {
     zpl,
     graphics,
@@ -364,6 +364,7 @@ async function checkLabel(tokens, sent, { storage, media, configs, isAlone, draw
     {
       density: configs.density,
       drawn,
+      withOverlaps,
       ...media.dotsFor(paper),
     }
   );
@@ -410,7 +411,7 @@ function read(sent, prefixes) {
 /**
  * Check ZPL, a text or a Buffer, without printing it. printer is { configs, storage, media, prefixes }: all but configs are changed as
  * if the ZPL were printed, so give it copies. With isAlone, formats can be stored elsewhere, so a missing one is only a
- * warning. drawn: see checkLayout().
+ * warning. drawn and withOverlaps: see checkLayout().
  *
  * Resolves to:
  * - findings: at most 100 problems in the order of the ZPL. Each is { id, severity, message, command, line, column,

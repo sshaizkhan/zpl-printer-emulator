@@ -12,6 +12,7 @@ const RECORDING = new URL('recorded/invented.json', import.meta.url);
 const recording = JSON.parse(readFileSync(RECORDING, 'utf8'));
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const later = ['new-tasks.json', 'trial-5-tasks.json'].map(read);
+const written = read('trial-6-tasks.json');
 const find = (id) => tasks.find((task) => task.id === id);
 
 /** Grades the solution of a task after a change, which must change something */
@@ -35,9 +36,17 @@ test('the solution of every task is solved, and its label is not, unless it was 
   }
 });
 
+test('the solution of every description is solved', async () => {
+  for (const task of written.tasks) {
+    assert.deepEqual(await grade(task, task.solution), { solved: true, problems: [] }, task.id);
+    for (const text of task.texts) assert.ok(task.description.includes(`"${text}"`), text);
+  }
+});
+
 test('the prompt tells the baseline nothing about the emulator, and not which label is wrong', () => {
   for (const file of later) assert.equal(file.prompt, prompt);
-  assert.doesNotMatch(prompt, /emulat|mcp|tool|server|validate|render|scan_/i);
+  for (const text of [prompt, written.prompt])
+    assert.doesNotMatch(text, /emulat|mcp|tool|server|validate|render|scan_/i);
   for (const { id } of tasks) assert.ok(!prompt.includes(id));
 });
 
@@ -86,6 +95,45 @@ test('no label, no ZPL and two labels are not solved', async () => {
 test('other line ends do not count as a change', async () => {
   const task = find('correct-label');
   assert.equal((await grade(task, task.label.trimEnd().replaceAll('\n', '\r\n'))).solved, true);
+});
+
+test('a label from a description is solved with any layout that prints right', async () => {
+  const task = {
+    description: 'A label',
+    paper: { width: '4', height: '2', density: '8', unit: '1' },
+    texts: ['Hello big world', 'Ship to:', 'Acme Ltd'],
+    barcodes: ['code128 AB-123'],
+    leastFont: 24,
+  };
+  const label = [
+    '^XA^PW812^LL406^CF0,30^FO30,30^FDHello big^FS^FO30,70^FDworld^FS', // one text on two lines
+    '^FO30,120^FDShip to:^FS^FO160,120^A0N,40^FDAcme Ltd^FS',
+    '^FO30,180^BY2^BCN,100,N^FDAB-123^FS^FO30,300^FDAB-123^FS^XZ', // the readable line as a text
+  ].join('\n');
+  assert.deepEqual(await grade(task, label), { solved: true, problems: [] });
+  for (const [before, after, problem] of [
+    ['30,70', '30,40', /printed over the text/],
+    ['world', 'World', /texts are missing/],
+    ['^XZ', '^FO500,30^FDextra^FS^XZ', /not in the description: \["extra"\]/],
+    ['30,180', '700,180', /barcodes read from the image/],
+    ['^CF0,30', '^CF0,20', /less than 24 dots high/],
+    ['^FO30,70', '^FO900,70', /starts at x 900/],
+    ['^XZ', '^XZ^XA^FO30,30^FDSecond^FS^XZ', /prints 2 labels/],
+  ]) {
+    const { solved, problems } = await grade(task, label.replace(before, after));
+    assert.equal(solved, false);
+    assert.match(problems.join('\n'), problem);
+  }
+  assert.equal((await grade(task, null)).solved, false);
+
+  // The tasks have the data of a GS1-128 without the brackets that the reader writes
+  const gs1 = { ...task, description: 'With a GS1-128', texts: [], barcodes: ['code128 0195012345678903'] };
+  const withData = (data, mode) => `^XA^PW812^LL406^FO40,40^BY2^BCN,100,Y,N,N${mode}^FD${data}^FS^XZ`;
+  assert.deepEqual(await grade(gs1, withData('(01)95012345678903', ',D')), { solved: true, problems: [] });
+  assert.equal((await grade(gs1, withData('0195012345678903', ''))).solved, false);
+  const itf = { ...task, texts: [], barcodes: ['itf 15400141288763'] };
+  const ITF = '^XA^PW812^LL406^FO40,40^BY3^B2N,100,Y,N,N^FD15400141288763^FS^XZ';
+  assert.deepEqual(await grade(itf, ITF), { solved: true, problems: [] });
 });
 
 test('the median of an even number of values is between the two in the middle', () => {

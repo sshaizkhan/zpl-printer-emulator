@@ -365,10 +365,18 @@ class VirtualPrinter extends EventEmitter {
     return inspect(zpl, this._copyForCheck(options));
   }
 
-  _copyForCheck({ isAlone = false, drawn } = {}) {
+  _copyForCheck({ isAlone = false, drawn, withOverlaps } = {}) {
     const { media, prefixes } = this.commands;
     const { configs, storage } = this;
-    return { isAlone, drawn, configs, storage: storage.clone(), media: media.clone(), prefixes: prefixes.clone() };
+    return {
+      isAlone,
+      drawn,
+      withOverlaps,
+      configs,
+      storage: storage.clone(),
+      media: media.clone(),
+      prefixes: prefixes.clone(),
+    };
   }
 
   /** A new roll of paper. null is an endless one, and no number the same as before. left: for one that was used. */

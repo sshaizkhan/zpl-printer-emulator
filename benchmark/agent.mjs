@@ -59,12 +59,12 @@ function sumUsage(answers) {
  * Resolves to { end, seconds, tokens, answer, requests, calls, inputs, apiPrice, modelUsage, claudeCode }, see README.md. A run that fails
  * because of the agent is recorded. Everything else is a SetupError.
  *
- * claude is the command of Claude Code as a list. The label is in a new folder, which is removed at the end.
+ * claude is the command of Claude Code as a list. The label, if there is one yet, is in a new folder, which is removed at the end.
  */
 export async function runAgent({ claude = ['claude'], model, effort, prompt, file, label, server, limitSeconds }) {
   const folder = mkdtempSync(path.join(tmpdir(), 'label-'));
   const target = path.join(folder, file);
-  writeFileSync(target, label);
+  if (label !== undefined) writeFileSync(target, label);
   const answers = new Map(); // the usage of each answer by its ID, because one answer can come in several events
   const calls = [];
   const inputs = []; // what the agent passed to each of the calls, to see what has cost its tokens

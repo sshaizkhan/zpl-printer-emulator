@@ -5,7 +5,8 @@
 import { z } from 'zod';
 import { drawLabel } from '../draw.mjs';
 import { ToolError } from '../errors.mjs';
-import { openLabel } from '../files.mjs';
+import { createLabel, openLabel } from '../files.mjs';
+import { shrink } from '../../../core/preview.js';
 import { judge } from './validate-label.mjs';
 
 const PAPER = /^(\d+(?:\.\d+)?) ?x ?(\d+(?:\.\d+)?) ?(in|cm|mm)?(?:[ ,@]+(152|203|300|600) ?dpi)?$/i;
@@ -16,6 +17,16 @@ const MAX_SHOWN = 8000; // characters of a file that the answer has. An image ca
 function readPaper(text) {
   const [, width, height, unit = 'in', dpi = 203] = PAPER.exec(text.trim());
   return { width: Number(width), height: Number(height), unit: unit.toLowerCase(), density: DENSITIES[dpi] };
+}
+
+/** The paper for a new label: what its ^PW and ^LL say, if the agent does not tell it, because both are in dots. */
+function guessPaper(zpl) {
+  const [width, height] = ['PW', 'LL'].map((code) =>
+    Math.max(...Array.from(zpl.matchAll(new RegExp(`\\^${code}\\s*(\\d+)`, 'gi')), ([, dots]) => Number(dots)))
+  );
+  const standard = readPaper('4x6in 203dpi');
+  const isPlausible = [width, height].every((dots) => dots >= 100 && dots <= 8000);
+  return isPlausible ? { ...standard, width: width / 203, height: height / 203 } : standard;
 }
 
 /** Changes what the agent asks for. Each text must be in the label once, so that it is clear which one is meant. */
@@ -37,7 +48,8 @@ function describe({ verdict, changes, left, leftCount, zpl }, { name, isSaved })
   const lines = [];
   const state = verdict === 'clean' ? 'has no mistake that the check knows' : 'still has problems';
   if (!changes.length) {
-    lines.push(verdict === 'clean' ? `${name} ${state}. Nothing was corrected.` : `Nothing was corrected.`);
+    const saved = isSaved ? `${name} is saved. ` : '';
+    lines.push(`${saved}${verdict === 'clean' ? `${name} ${state}. ` : ''}Nothing was corrected.`);
   } else lines.push(`${name} is corrected${isSaved ? ' and saved' : ''}. It now ${state}.`);
   for (const { line, before, after, message } of changes)
     lines.push(`Line ${line}: ${before} is now ${after}. ${message}`);
@@ -50,13 +62,13 @@ export const fixLabel = {
   name: 'fix_label',
   title: 'Check and correct a label',
   description:
-    'Use this instead of Read for a ZPL label: it returns the whole file as zpl, after checking it and correcting wrong commands, unreadable barcodes, and anything cut off, hidden or printed over. It does not know what was meant, so look for other mistakes too. Correct them, and what is left, with edits, which are checked and saved.',
+    'Use this instead of Read and Write for ZPL. With file, it returns the label. With zpl too, it saves a new one. It corrects wrong commands, unreadable barcodes, and what is cut off or covered, so do not calculate sizes. It does not know what was meant, so look for other mistakes. Correct those and what is left with edits.',
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
   input: z
     .strictObject({
       file: z.string().optional(),
-      zpl: z.string().optional().describe('Without a file'),
+      zpl: z.string().optional().describe('A new label'),
       edits: z
         .array(z.strictObject({ old: z.string().min(1), new: z.string() }))
         .optional()
@@ -64,11 +76,12 @@ export const fixLabel = {
       paper: z
         .string()
         .refine((text) => PAPER.test(text.trim()), 'must be like 4x6in 203dpi')
-        .default('4x6in 203dpi'),
+        .optional()
+        .describe('Such as 4x6in 203dpi'),
       save: z.boolean().default(true),
-      image: z.boolean().default(false).describe('Many tokens'),
+      image: z.boolean().default(false).describe('For the user'),
     })
-    .refine(({ file, zpl }) => (file === undefined) !== (zpl === undefined), 'Give either file or zpl'),
+    .refine(({ file, zpl }) => file !== undefined || zpl !== undefined, 'Give file, zpl or both'),
   output: z.strictObject({
     verdict: z.enum(['errors', 'warnings', 'incomplete', 'clean']),
     saved: z.boolean(),
@@ -82,14 +95,19 @@ export const fixLabel = {
     zpl: z.string().optional(),
   }),
   async run({ file, zpl: sent, edits = [], paper: text, save, image }, { printer }) {
-    const paper = readPaper(text);
-    const label = file === undefined ? { zpl: sent } : openLabel(file, printer.limits);
+    const paper = text === undefined ? guessPaper(sent ?? '') : readPaper(text);
+    const isWritten = file !== undefined && sent !== undefined;
+    const label = isWritten
+      ? createLabel(file, sent)
+      : file === undefined
+        ? { zpl: sent }
+        : openLabel(file, printer.limits);
     const { zpl, changes, report } = await printer.fix(applyEdits(label.zpl, edits), paper);
-    const isSaved = !!label.save && save && zpl !== label.zpl;
+    const isSaved = !!label.save && save && (isWritten || zpl !== label.zpl);
     if (isSaved) label.save(zpl);
 
     // The agent does not know it yet, or has to save it
-    const isNew = file !== undefined && !edits.length && zpl.length <= MAX_SHOWN;
+    const isNew = file !== undefined && !isWritten && !edits.length && zpl.length <= MAX_SHOWN;
     const hasToSee = isNew || (!isSaved && zpl !== label.zpl);
 
     const { findings, counts, skipped, skippedCount } = report;
@@ -106,6 +124,10 @@ export const fixLabel = {
       ...(hasToSee ? { zpl } : {}),
     };
     const drawn = image && report.labels ? await drawLabel({ zpl, paper, label: 1, copy: 1 }, printer) : {};
-    return { result, text: describe(result, { name: file ?? 'The label', isSaved }), png: drawn.png };
+    return {
+      result,
+      text: describe(result, { name: file ?? 'The label', isSaved }),
+      png: drawn.png && shrink(drawn.png),
+    };
   },
 };
