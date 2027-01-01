@@ -3,7 +3,7 @@
  * the package to test. Without it, one is packed.
  */
 import assert from 'node:assert/strict';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -55,6 +55,19 @@ test('the package has all that it needs, and no source code', () => {
   // Nothing else was installed
   const packages = readdirSync(path.dirname(installed)).filter((name) => !name.startsWith('.'));
   assert.deepEqual(packages, ['zpl-printer-mcp']);
+});
+
+test('the demo of the guide works with the installed package', () => {
+  const demo = fileURLToPath(new URL('../../examples/mcp/demo.mjs', import.meta.url));
+  const server = path.join(installed, 'dist', 'index.js');
+  const output = execFileSync(process.execPath, [demo, process.execPath, server], { cwd: folder, encoding: 'utf8' });
+  assert.match(
+    output,
+    /before\.zpl\n {2}validate_label: warnings\n {4}line 6: It does not fit on the label.*\(cut_off\)/
+  );
+  assert.match(output, /scan_barcodes: failed, 0012345678 is unreadable/);
+  assert.match(output, /after\.zpl\n {2}validate_label: clean\n {2}scan_barcodes: matched/);
+  assert.match(output, /The demo works/);
 });
 
 test('a client finds the mistake, corrects it, and proves it with the barcode', { timeout: 60000 }, async () => {

@@ -2,21 +2,31 @@
 
 Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**In a first trial, the server did not help.** Both sides solved all five labels, and the server used more tokens for each. The comparison uses up a part of a Claude subscription, so a person starts it.
+**The server has lost both trials.** Without it, `claude-opus-5-6` solved every label as well, faster and with fewer tokens. The comparison uses up a part of a Claude subscription, so a person starts it.
 
-## Trial
+## Trials
 
-One run for each task and side, so a difference in time can be chance. 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run:
+One run for each task and side, so a difference in time can be chance. 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
 
-| Task | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
-|---|---|---|---|---|
-| `shipping-broken` | 1 of 1 / 1 of 1 | 7.0 / 10.9 | 14,471 / 37,011 | missed |
-| `wrong-command` | 1 of 1 / 1 of 1 | 5.1 / 8.1 | 13,880 / 27,812 | missed |
-| `missing-format` | 1 of 1 / 1 of 1 | 9.0 / 8.6 | 14,134 / 26,488 | missed, not fewer tokens |
-| `unreadable-barcode` | 1 of 1 / 1 of 1 | 7.4 / 13.0 | 14,344 / 40,637 | missed |
-| `correct-label` | 1 of 1 / 1 of 1 | 7.3 / 9.1 | 9,321 / 28,106 | missed |
+**Second trial**, all ten tasks. Each label was solved by both sides:
 
-The baseline corrected each label right away, in 2 or 3 requests to the model. With the server, each request also has the definitions of the tools, and the agent used 2 to 5 calls to check its work. The emulator has graded the labels, which is no proof about a real printer.
+| Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|
+| `shipping-broken` | 8.7 / 11.0 | 14,387 / 36,921 | missed |
+| `wrong-command` | 5.2 / 7.2 | 13,845 / 26,127 | missed |
+| `missing-format` | 6.0 / 9.2 | 14,073 / 28,231 | missed |
+| `unreadable-barcode` | 7.8 / 11.8 | 14,377 / 39,056 | missed |
+| `correct-label` | 6.5 / 8.5 | 9,326 / 28,086 | missed |
+| `wide-barcode` | 8.8 / 19.1 | 15,553 / 45,354 | missed |
+| `qr-over-text` | 10.5 / 18.6 | 15,426 / 45,588 | missed |
+| `text-block` | 8.6 / 18.2 | 15,162 / 45,770 | missed |
+| `wide-text` | 10.7 / 18.3 | 15,442 / 44,041 | missed |
+| `correct-full` | 10.8 / 15.7 | 10,165 / 30,975 | missed |
+| Total | 83.6 / 137.6 | 137,756 / 370,149 | 0 of 10 |
+
+**First trial**, only the first five tasks. Each label was solved by both sides, in 35.9 / 49.7 seconds with 66,150 / 160,054 tokens. The target was missed for all five.
+
+The baseline read each label and made at most one edit, in 2 or 3 requests to the model. With the server, each request also has the definitions of the tools, and the agent used 2 to 5 calls of the server to check its work. The emulator has graded the labels, which is no proof about a real printer.
 
 ## Run it
 
@@ -69,6 +79,13 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 | `missing-format` | The label recalls a format under another name than it is stored |
 | `unreadable-barcode` | A large text is printed over the barcode |
 | `correct-label` | Nothing. It must stay as it is |
+| `wide-barcode` | One of two barcodes is 26 dots wider than the label |
+| `qr-over-text` | The QR code is larger than its room, and a text is printed over it |
+| `text-block` | A text needs one line more than its `^FB` allows |
+| `wide-text` | A text is wider than the label |
+| `correct-full` | Nothing, but there is little room around its fields |
+
+The first five are easy to see in the ZPL. The last five were added after the first trial, in which both sides solved all of the others, and before any model had seen them. Their mistakes depend on the size of what is printed. The report always has all ten.
 
 The prompt does not tell which label is right, and is the same for both sides. For each task, `label` is what the agent gets, and `solution` is one right answer. `mistake` and `solution` are only for the grader and for people.
 

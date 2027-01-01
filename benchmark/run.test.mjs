@@ -151,7 +151,7 @@ test('the runs make a report, and are saved one by one', async () => {
   );
   const report = await createReport(recording);
   const solved = report.tasks.filter(({ mcp }) => mcp.solved).map(({ id }) => id);
-  assert.deepEqual(solved, ['correct-label']); // nothing has been changed
+  assert.deepEqual(solved, ['correct-label', 'correct-full']); // nothing has been changed
 });
 
 test('the server stays within its limits for the size of its tools and the size and time of its results', async () => {

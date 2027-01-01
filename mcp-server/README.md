@@ -2,7 +2,7 @@
 
 An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw, scan and compare ZPL labels. It uses the printer of this emulator on your machine, and needs no web app, printer, account or internet.
 
-**It is not published yet**, so build it from the source code. See [the plan](https://github.com/sshaizkhan/zpl-printer-emulator/issues/377).
+**[The guide](../docs/mcp.md)** tells how to add it to Claude Code, Codex, VS Code and Cursor, with an example to try. It is not published yet, so build it from the source code.
 
 | Tool | What it does |
 |---|---|
@@ -38,7 +38,7 @@ A client starts it with this command, from any folder:
 node /path/to/zpl-printer-emulator/mcp-server/dist/index.js
 ```
 
-The folder `dist` has all that it needs. They talk over its input and output. It ends when its input ends, and then does not answer calls that still run.
+The folder `dist` has all that it needs. The client and the server talk over its input and output. It ends when its input ends, and then does not answer calls that still run.
 
 ## In Docker
 
