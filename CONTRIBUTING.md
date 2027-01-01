@@ -104,6 +104,12 @@ node fixtures/run.mjs && node --test fixtures/run.test.mjs
 node --test benchmark/benchmark.test.mjs
 ```
 
+This tests its run with a script in place of a model, and the size of the tools of the MCP server. It needs the server:
+
+```bash
+(cd mcp-server && npm ci && npm run build) && (cd benchmark && npm ci) && node --test benchmark/run.test.mjs
+```
+
 ### Coverage
 
 This runs all tests above except the Python and .NET ones, in about a minute, and shows how much of the code they run. `coverage/index.html` marks the lines and branches that no test runs. CI fails below the minimum in `browser-tests/coverage.mjs`.
@@ -200,6 +206,8 @@ The tests start the bundle as a client does. They also build one with the tools 
 ```bash
 cd mcp-server && node --test test/install.test.mjs
 ```
+
+The tools for virtual printers are in `src/printers`, and `test/session.test.mjs` runs them without a server, with a clock that the test moves.
 
 What a tool accepts and returns is in [its contract](docs/mcp-contracts.md), and `src/tools/index.mjs` tells how to add one.
 

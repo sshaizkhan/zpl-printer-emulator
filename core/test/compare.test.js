@@ -84,3 +84,14 @@ test('one shifted field of a label is found', async () => {
   assert.deepEqual([match, differentPixels], [false, 40]); // both edges of the box, 20 dots high
   assert.equal(comparePng(shifted, label, differentPercent).match, true);
 });
+
+test('the fixtures that the HTTP API and the MCP server share have these results', async () => {
+  const { paper, zpl, cases } = require('../../fixtures/compare.json');
+  const { width, height, density } = paper;
+  const label = await render(zpl, { ...defaults, width: `${width}`, height: `${height}`, density: `${density}` });
+  for (const { id, reference, tolerance, result } of cases) {
+    const { diff, ...others } = comparePng(label, Buffer.from(reference, 'base64'), tolerance);
+    assert.deepEqual(others, result, id);
+    assert.equal(diff === null, !result.differentPixels, id);
+  }
+});

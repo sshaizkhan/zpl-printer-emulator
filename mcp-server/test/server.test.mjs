@@ -82,7 +82,14 @@ describe('the built server', DEADLINE, () => {
         const { tools } = await client.listTools();
         assert.deepEqual(
           tools.map(({ name }) => name),
-          ['validate_label', 'render_label', 'scan_barcodes']
+          [
+            'validate_label',
+            'render_label',
+            'scan_barcodes',
+            'inspect_label',
+            'get_command_reference',
+            'compare_labels',
+          ]
         );
         await assert.rejects(call(client, 'test_draw', { zpl: LABEL }), /There is no tool test_draw/);
       },

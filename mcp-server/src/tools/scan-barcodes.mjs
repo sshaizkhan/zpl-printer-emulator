@@ -4,7 +4,7 @@ import { paper, selection, zpl } from '../arguments.mjs';
 import { describeDrawn, drawLabel, drawn } from '../draw.mjs';
 
 const TYPES = [...new Set(Object.values(BARCODES))].sort();
-const RESULTS = ['matched', 'mismatched', 'unreadable', 'unsupported', 'skipped', 'missing'];
+export const RESULTS = ['matched', 'mismatched', 'unreadable', 'unsupported', 'skipped', 'missing'];
 const HAS_CHECK_DIGIT = /^(?:ean8|ean13|upca)$/; // which the ZPL can leave out
 
 /** What a barcode of the ZPL that was not read should be, compared with an expected one. */
@@ -40,14 +40,14 @@ export function compare(expected, { barcodes, unread }) {
   return expected.map((wanted) => ({ ...wanted, result: results.get(wanted) ?? 'missing' }));
 }
 
-function judge(expected) {
+export function judge(expected) {
   if (!expected.length) return 'not_checked';
   const others = expected.filter(({ result }) => result !== 'matched');
   if (!others.length) return 'matched';
   return others.every(({ result }) => result === 'unsupported' || result === 'skipped') ? 'incomplete' : 'failed';
 }
 
-const describeBarcode = ({ type, data }) => `${type ?? 'barcode'} ${JSON.stringify(data)}`;
+export const describeBarcode = ({ type, data }) => `${type ?? 'barcode'} ${JSON.stringify(data)}`;
 
 const describe = ({ verdict, barcodes, unread, expected, ...facts }) =>
   [
@@ -57,7 +57,21 @@ const describe = ({ verdict, barcodes, unread, expected, ...facts }) =>
     ...expected.map((barcode) => `Expected, ${barcode.result}: ${describeBarcode(barcode)}`),
   ].join('\n');
 
-const barcode = z.strictObject({ type: z.string(), data: z.string() });
+export const barcode = z.strictObject({ type: z.string(), data: z.string() });
+
+export const expected = z
+  .array(
+    z.strictObject({
+      type: z
+        .string()
+        .refine((type) => TYPES.includes(type), `must be one of ${TYPES.join(', ')}`)
+        .optional()
+        .describe('Such as code128, qrcode, ean13 or datamatrix'),
+      data: z.string().min(1).describe('What a scanner returns, with check digits. GS1 data is like (00)123'),
+    })
+  )
+  .max(100)
+  .optional();
 
 export const scanBarcodes = {
   name: 'scan_barcodes',
@@ -68,20 +82,7 @@ export const scanBarcodes = {
     zpl,
     paper,
     ...selection,
-    expected: z
-      .array(
-        z.strictObject({
-          type: z
-            .string()
-            .refine((type) => TYPES.includes(type), `must be one of ${TYPES.join(', ')}`)
-            .optional()
-            .describe('Such as code128, qrcode, ean13 or datamatrix'),
-          data: z.string().min(1).describe('What a scanner returns, with check digits. GS1 data is like (00)123'),
-        })
-      )
-      .max(100)
-      .optional()
-      .describe('The barcodes that must be on the label. List one twice if it must be there twice'),
+    expected: expected.describe('The barcodes that must be on the label. List one twice if it must be there twice'),
   }),
   output: z.strictObject({
     verdict: z.enum(['matched', 'failed', 'incomplete', 'not_checked']),

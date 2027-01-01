@@ -1,6 +1,6 @@
 # ZPL Printer MCP server
 
-An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw and scan ZPL labels. It uses the printer of this emulator on your machine, and needs no web app, printer, account or internet.
+An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw, scan and compare ZPL labels. It uses the printer of this emulator on your machine, and needs no web app, printer, account or internet.
 
 **It is not published yet**, so build it from the source code. See [the plan](https://github.com/sshaizkhan/zpl-printer-emulator/issues/377).
 
@@ -9,6 +9,11 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw 
 | `validate_label` | Finds mistakes, with the place in the ZPL and an ID that does not change |
 | `render_label` | Draws a label as a PNG image |
 | `scan_barcodes` | Reads the barcodes from the pixels of the label, and compares them with what you expect |
+| `inspect_label` | Lists the fields of a label, with their data, position and place in the ZPL |
+| `get_command_reference` | Tells what a ZPL command does, its parameters, and whether the emulator carries it out |
+| `compare_labels` | Compares the pixels of a label with other ZPL or a PNG, to show that nothing else has changed |
+
+With [`ZPL_MCP_PRINTERS=true`](#virtual-printers), there are 13 more tools for virtual printers that keep their state.
 
 The agent changes the ZPL itself, and then checks it again. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
 
@@ -28,6 +33,17 @@ node /path/to/zpl-printer-emulator/mcp-server/dist/index.js
 
 The folder `dist` has all that it needs. They talk over its input and output. It ends when its input ends, and then does not answer calls that still run.
 
+## Virtual printers
+
+The tools above forget everything after each call. To test how an application handles a printer, for example when the paper runs out, set `ZPL_MCP_PRINTERS=true` in the configuration of the client. The agent can then create printers, send jobs, set faults, and check that exactly one label came out. It can also record a printer and replay that. [Their contracts](../docs/mcp-printers.md) have an example.
+
+They are off by default, because each tool costs an agent tokens in every conversation.
+
+With `ZPL_MCP_PRINTER_PORTS=true` too, an agent can ask for a printer with a port, so that your application can print to it over TCP. The port is a free one, and only open on this computer (`127.0.0.1`). Any program on it can print there.
+
+- **A printer only exists in memory.** It saves no files, and sends nothing to other printers. It is gone when it is deleted, when the server ends, or 15 minutes after the last call about it. Jobs over TCP do not count as calls.
+- **Each has a thread of its own.** One that does not answer in time is removed, and the others go on.
+
 ## Tested with
 
 CI tests it on Linux with Node.js 20 and 24, and on Windows with Node.js 22. It is not tested on macOS.
@@ -43,17 +59,19 @@ ZPL from an agent can be wrong or expensive. A call that reaches a limit ends wi
 | Dots of an image | 25,000,000 | 250,000,000 | `ZPL_MCP_MAX_PIXELS` |
 | The response as JSON, with its image as Base64 | 5 MiB | 64 MiB | `ZPL_MCP_MAX_RESPONSE_BYTES` |
 | Memory of the whole server | 1.5 GiB | 16 GiB | `ZPL_MCP_MAX_MEMORY_BYTES` |
-| Calls at the same time | 16 | 100 | `ZPL_MCP_MAX_CALLS` |
+| Calls at the same time. Those for virtual printers are counted on their own | 16 | 100 | `ZPL_MCP_MAX_CALLS` |
+| Virtual printers at the same time | 4 | 16 | `ZPL_MCP_MAX_PRINTERS` |
+| Time without a call until a virtual printer is removed, in ms | 900,000 | 86,400,000 | `ZPL_MCP_PRINTER_IDLE_MS` |
 | Time of a call, in ms | 20,000 | 600,000 | `ZPL_MCP_TIMEOUT_MS` |
 
 - **To change one,** set its variable in the configuration of the client. With a value that is not valid, the server does not start, and tells why.
 - **25 million dots** are enough for 4 x 17 inches at 600 dpi, or 15 x 18 inches at 300 dpi. A larger label also needs more memory and time.
-- **One call runs at a time**, and the others wait. The time of a call starts when it runs. The server looks at its memory ten times a second, so it can have more for a moment.
+- **One call runs at a time**, and the others wait, except those for virtual printers. The time of a call starts when it runs. The server looks at its memory ten times a second, so it can have more for a moment.
 - **A single message** can have 6 times the text in the arguments and 1 MiB more, which is 7 MiB. After a larger one, the server ends, because it cannot tell which call to answer.
 - **The code of the error** is `timeout` for the time, and `limit_exceeded` for all others.
 
 ## What it cannot do
 
-- **Calls set nothing but the paper.** There is no parameter for a file, address, port or printer setting, and unknown parameters are refused.
+- **Calls set nothing but the paper**, except those for [virtual printers](#virtual-printers). There is no parameter for a file or an address, and unknown parameters are refused.
 - **It never asks a Labelary server**, also if `LABELARY_URL` is set.
 - **Its error output never has a part of a label.** When a tool fails, it only tells the name of the tool, the kind of the error and the place in the code.

@@ -8,7 +8,7 @@
 const { PNG } = require('pngjs');
 const defaults = require('./defaults');
 const { VirtualPrinter } = require('./printer');
-const { render } = require('./render');
+const { completePositions, render } = require('./render');
 const { parseSettings } = require('./settings');
 const { inchesToDots, labelSize } = require('./units');
 
@@ -33,14 +33,19 @@ function readTime(time) {
   return parsed.getTime();
 }
 
+/** The size of an image with these settings. */
+function dotsOf(size) {
+  const { width, height } = labelSize(size);
+  return { width: inchesToDots(width, size.density), height: inchesToDots(height, size.density) };
+}
+
 /** A new printer that collects its errors. fault: a setting of defaults.js to turn on. beforeRender: see listLabels() */
 function createPrinter(paper, { time, beforeRender, fault, waiting }) {
   const fixed = readTime(time);
   const settings = settingsFor(paper);
   if (fault) settings[fault] = true;
   const renderAt = async (zpl, size, { format, time: now, onOmitted }) => {
-    const { width, height } = labelSize(size);
-    beforeRender?.({ width: inchesToDots(width, size.density), height: inchesToDots(height, size.density) });
+    beforeRender?.(dotsOf(size));
     return render(zpl, size, { format, time: fixed ?? now, onOmitted });
   };
   const printer = new VirtualPrinter(settings, { render: renderAt, waiting });
@@ -97,6 +102,22 @@ async function printLabel(job, paper, { copy = 1, time, beforeRender } = {}) {
   }
 }
 
+/**
+ * The ZPL of a label of listLabels(), for the same paper, without drawing it. Resolves to { zpl, placed }. zpl has the
+ * settings of earlier labels that it needs, but not the files that it recalls. placed is the same with both coordinates
+ * in each ^FT. Where that is not possible, it is the same as zpl. beforeRender: see listLabels()
+ */
+async function completeLabel(job, paper, { beforeRender } = {}) {
+  const { media } = new VirtualPrinter(settingsFor(paper)).commands;
+  const size = media.settingsFor(job.media);
+  const complete = media.complete(job.parts.join('\n'), job.media);
+  beforeRender?.(dotsOf(size)); // texts are measured on paper of this size
+  const [zpl, placed] = [complete, await completePositions(complete, size)].map((text) =>
+    text.slice(Math.max(text.search(/\^XA/i), 0))
+  );
+  return { zpl, placed };
+}
+
 /** Whether the PNG of a label has no dark dot. */
 function isBlank(png) {
   const { data } = PNG.sync.read(png);
@@ -104,4 +125,4 @@ function isBlank(png) {
   return true;
 }
 
-module.exports = { check, inspect, isBlank, listLabels, printLabel };
+module.exports = { check, completeLabel, inspect, isBlank, listLabels, printLabel };

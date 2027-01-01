@@ -2,6 +2,8 @@
 
 Labels with known results, for work on the printer, for tests of a client, and to compare with a real printer. [`manifest.json`](manifest.json) lists them. Most use the labels of [`examples/`](../examples) and [`core/test/labels`](../core/test/labels), and [`labels/`](labels) has the others.
 
+[`tools.json`](tools.json) has the labels for the [tools of the MCP server](../docs/mcp-contracts.md#fixtures), and [`compare.json`](compare.json) has small reference images with the result of comparing a label with them. The tests of the HTTP API and of the MCP server both use the second one, so that they agree.
+
 ## Run them
 
 This prints each case with a new printer in the same process, so nothing has to be started. It needs Node.js 18 or later:

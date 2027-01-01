@@ -72,15 +72,8 @@ function barcodeData(type, data, mode) {
     .replace(/>./g, (code) => (code === '>8' ? GROUP_SEPARATOR : (CHARACTERS[code] ?? '')));
 }
 
-/**
- * List the texts and barcodes of a label, in the order of its ZPL:
- * [{ type: 'text', data: 'Hello', x: 50, y: 50 }, { type: 'code128', data: '123', x: 50, y: 90 }]
- *
- * x and y are the values of ^FO or ^FT in dots, for a printer with this density in dots per mm. data is what the ZPL
- * contains, so a check digit that the printer adds is missing. omitted has the numbers of the barcodes that are not
- * printed, see render().
- */
-function fields(zpl, density = 8, omitted = []) {
+/** The same as fields(), with the tokens of each one, see tokens.js. */
+function readFields(zpl, density = 8, omitted = []) {
   const found = [];
   let unit = DOTS;
   let charset = 0;
@@ -110,9 +103,19 @@ function fields(zpl, density = 8, omitted = []) {
     data = isBarcode(tokens) ? decodeHex(data, hex, charset) : printText(data, tokens, charset);
     if (type !== 'text') data = barcodeData(type, data, mode);
     else if (block) data = readBlockText(data, block === '^TB');
-    found.push({ type, data, x, y });
+    found.push({ type, data, x, y, tokens });
   }
   return found;
 }
 
-module.exports = { BARCODES, fields };
+/**
+ * List the texts and barcodes of a label, in the order of its ZPL:
+ * [{ type: 'text', data: 'Hello', x: 50, y: 50 }, { type: 'code128', data: '123', x: 50, y: 90 }]
+ *
+ * x and y are the values of ^FO or ^FT in dots, for a printer with this density in dots per mm. data is what the ZPL
+ * contains, so a check digit that the printer adds is missing. omitted has the numbers of the barcodes that are not
+ * printed, see render().
+ */
+const fields = (zpl, density, omitted) => readFields(zpl, density, omitted).map(({ tokens, ...field }) => field);
+
+module.exports = { BARCODES, fields, readFields };

@@ -1,0 +1,137 @@
+{
+  "paper": {
+    "width": 0.1,
+    "height": 0.1,
+    "unit": "in",
+    "density": 8
+  },
+  "zpl": "^XA^FO5,5^GB4,1,1^FS^XZ",
+  "cases": [
+    {
+      "id": "same",
+      "proves": "The same image matches",
+      "tolerance": 0,
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAiElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a5wBA8JwACJ4TAMFzAiB4TgBUAAQYAAAqAOZ+AATPCYDgOQEQPCcAgucEQPCcAAieEwDBcwIgeE4ABM8JgOA5ARA8JwCC5wRA8JwA+EcdnwMtSwOAVgAAAABJRU5ErkJggg==",
+      "result": {
+        "match": true,
+        "size": "20x20",
+        "expectedSize": "20x20",
+        "differentPixels": 0,
+        "differentPercent": 0
+      }
+    },
+    {
+      "id": "one-pixel-at-limit",
+      "proves": "As many pixels as the tolerance allows may differ",
+      "tolerance": 0.25,
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAiElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a5wBA8JwACJ4TAMFzAiB4TgBUAARgAAAqAOZ+AATPCYDgOQEQPCcAgucEQPCcAAieEwDBcwIgeE4ABM8JgOA5ARA8JwCC5wRA8JwA+EccoAMtJZBYqgAAAABJRU5ErkJggg==",
+      "result": {
+        "match": true,
+        "size": "20x20",
+        "expectedSize": "20x20",
+        "differentPixels": 1,
+        "differentPercent": 0.25
+      }
+    },
+    {
+      "id": "one-pixel-over-limit",
+      "proves": "One pixel more than the tolerance allows is too much",
+      "tolerance": 0.24,
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAiElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a5wBA8JwACJ4TAMFzAiB4TgBUAARgAAAqAOZ+AATPCYDgOQEQPCcAgucEQPCcAAieEwDBcwIgeE4ABM8JgOA5ARA8JwCC5wRA8JwA+EccoAMtJZBYqgAAAABJRU5ErkJggg==",
+      "result": {
+        "match": false,
+        "size": "20x20",
+        "expectedSize": "20x20",
+        "differentPixels": 1,
+        "differentPercent": 0.25
+      }
+    },
+    {
+      "id": "shifted",
+      "proves": "A field that is shifted by two dots is found",
+      "tolerance": 0,
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAiElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a5wBA8JwACJ4TAMFzAiB4TgBUrhBgAIDKFeYKAILnBEDwnAAInhMAwXMCIHhOAATPCYDgOQEQPCcAgucEQPCcAAieEwDBcwIgeE4A/CMZoQMtLL6Q+wAAAABJRU5ErkJggg==",
+      "result": {
+        "match": false,
+        "size": "20x20",
+        "expectedSize": "20x20",
+        "differentPixels": 4,
+        "differentPercent": 1
+      }
+    },
+    {
+      "id": "other-size",
+      "proves": "Images of different sizes never match",
+      "tolerance": 100,
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAAAAADaLSBnAAAAeklEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+aFwnBi4bgRUPwoiF40VABEGBeGCoA5l9C8KIheNEQvGgIXjQELxqCFw3Bi4bgRUPwoiF40RC8aAheNAQvGv4RGTsDLQsSIPIAAAAASUVORK5CYII=",
+      "result": {
+        "match": false,
+        "size": "20x20",
+        "expectedSize": "40x20",
+        "differentPixels": null,
+        "differentPercent": null
+      }
+    },
+    {
+      "id": "transparent",
+      "proves": "Transparent pixels are seen on white paper",
+      "tolerance": 0,
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAH0lEQVR4AWMYBYMPMDJgB/8ZUAEjwygYBaNgFAwqAACyPwECm1SMjAAAAABJRU5ErkJggg==",
+      "result": {
+        "match": true,
+        "size": "20x20",
+        "expectedSize": "20x20",
+        "differentPixels": 0,
+        "differentPercent": 0
+      }
+    },
+    {
+      "id": "light-gray",
+      "proves": "A brightness that differs by 32 of 255 is the same",
+      "tolerance": 0,
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAR0lEQVR4Aa3BsQ3DQADEMFnwIr//UDdK0qZwYQQir20fQhKTmMQkdvPgnMOvbbx182Ab/5KYxCQmMYlJTGISk5jEJCYxiX0BkzAJZfFOocEAAAAASUVORK5CYII=",
+      "result": {
+        "match": true,
+        "size": "20x20",
+        "expectedSize": "20x20",
+        "differentPixels": 0,
+        "differentPercent": 0
+      }
+    },
+    {
+      "id": "darker-gray",
+      "proves": "A brightness that differs by 33 of 255 is not",
+      "tolerance": 0,
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAR0lEQVR4Aa3BsQ3DQADEMFnwJL//TLdK0qZwYQQir20fQhKTmMQkdvPgnMOvbbx182Ab/5KYxCQmMYlJTGISk5jEJCYxiX0Bc2IJXzf4VvwAAAAASUVORK5CYII=",
+      "result": {
+        "match": false,
+        "size": "20x20",
+        "expectedSize": "20x20",
+        "differentPixels": 396,
+        "differentPercent": 99
+      }
+    }
+  ],
+  "refused": [
+    {
+      "id": "no-png",
+      "reference": "bm90IGEgcG5n",
+      "tolerance": 0
+    },
+    {
+      "id": "damaged",
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAiElEQVR4Ae3AA6AkWZbG8f937o3IzKdy",
+      "tolerance": 0
+    },
+    {
+      "id": "tolerance-below-0",
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAiElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a5wBA8JwACJ4TAMFzAiB4TgBUAAQYAAAqAOZ+AATPCYDgOQEQPCcAgucEQPCcAAieEwDBcwIgeE4ABM8JgOA5ARA8JwCC5wRA8JwA+EcdnwMtSwOAVgAAAABJRU5ErkJggg==",
+      "tolerance": -0.1
+    },
+    {
+      "id": "tolerance-above-100",
+      "reference": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAiElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a5wBA8JwACJ4TAMFzAiB4TgBUAAQYAAAqAOZ+AATPCYDgOQEQPCcAgucEQPCcAAieEwDBcwIgeE4ABM8JgOA5ARA8JwCC5wRA8JwA+EcdnwMtSwOAVgAAAABJRU5ErkJggg==",
+      "tolerance": 100.1
+    }
+  ]
+}

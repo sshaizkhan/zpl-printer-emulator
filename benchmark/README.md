@@ -2,11 +2,38 @@
 
 Does an agent correct a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**There are no results yet.** The server is being built, see [the plan](https://github.com/sshaizkhan/zpl-printer-emulator/issues/377). The command that runs a model comes after it, with [#395](https://github.com/sshaizkhan/zpl-printer-emulator/issues/395). This folder has the tasks, the grader and the report. None of them calls a model.
+**There are no results yet.** A real comparison costs money, so a person starts it.
+
+## Run it
+
+It needs Node.js 20 or later, and the server:
+
+```bash
+(cd core && npm ci) && (cd mcp-server && npm ci && npm run build) && (cd benchmark && npm ci)
+```
+
+This shows a guess of the cost, and calls nothing:
+
+```bash
+node benchmark/run.mjs --runs 5
+```
+
+With `--max-cost` in dollars, it calls the model. It needs a key of the Claude API in `ANTHROPIC_API_KEY`, or a sign-in with `ant auth login`:
+
+```bash
+node benchmark/run.mjs --runs 5 --max-cost 20 --out benchmark-results
+```
+
+The folder then has `runs.json`, `report.json` and `report.md`. It stops before the next run when the others have cost `--max-cost`, so it can cost one run more. Then there is no report, because tasks are missing. `--model`, `--effort` and `--limit-seconds` set the rest.
+
+- **Both sides** have the same model, effort, prompt and time limit, and an editor for the one file. Only the tools of the server differ.
+- **The label is only in memory**, so the agent cannot find this repository or change a file.
+- **The order** is random, and each round has every task once on both sides.
+- **No other model takes over** when this one refuses, because that would be another comparison. Such a run has failed.
 
 ## Try the report
 
-It needs Node.js 18 or later:
+This grades runs that are recorded already. It calls no model, and needs Node.js 18 or later:
 
 ```bash
 npm ci --prefix core
@@ -60,14 +87,18 @@ A file with runs has these:
 | `limitSeconds` | The time limit of each run |
 | `runs` | All runs in the order in which they ran, which should mix tasks and sides |
 
-Other keys, such as the settings of the model, are copied to the JSON report. Each run has:
+Other keys, such as the settings of the model, are copied to the JSON report. Each run has these, and `run.mjs` adds its `cost` in dollars, `requests`, the `calls` of tools, and the `error` if it has failed:
 
 | Key | Meaning |
 |---|---|
 | `task`, `side` | The ID of the task, and `baseline` or `mcp` |
 | `end` | `answered`, `timeout` or `error`. Only `answered` can be solved |
 | `seconds` | From the prompt to the last answer |
-| `tokens` | What the API has reported for all requests of the run. `input` is what did not come from the cache, also if it was written to it. `cachedInput` was read from the cache. `output` is the rest. The total is the sum of the three |
+| `tokens` | What the API has reported for all requests of the run. `input` is what did not come from the cache, also if it was written to it. `cachedInput` was read from the cache. `output` is the rest. The total is the sum of the three. A request that was stopped by the time limit reports none, so those runs have used more |
 | `answer` | The content of `label.zpl` after the run, or `null` if it is gone |
 
 Every task needs the same number of runs on both sides, at least one. Otherwise there is no report, so that no task or failed run is left out.
+
+## Limits without a model
+
+`run.test.mjs` also checks what the server adds to every run, for all labels of [`fixtures/tools.json`](../fixtures/tools.json): the definitions of its six tools have at most 8600 characters, and each result has at most 1000 characters without its image, and takes at most 5 seconds. `compare_labels` compares each label with itself, and `get_command_reference` looks up two commands, because its text grows with each one. CI machines are slow, so the time only finds a call that hangs.
