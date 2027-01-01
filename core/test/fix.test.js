@@ -27,6 +27,25 @@ test('each kind of mistake is corrected with one small change', { concurrency: t
       [['^XFE:BINS.ZPL', '^XFE:BIN.ZPL']],
     ],
     'a barcode that can move': [label('^FO500,120^BY3^BCN,100,Y,N,N^FDTEST-0042^FS'), [['^FO500,120', '^FO370,120']]],
+    'a QR code that ^BY has moved down': [
+      label(
+        '^FO40,120^BY2,3,90^BCN,,N^FDTEST-0042^FS',
+        '^FO500,120^BQN,2,4^FDQA,TEST-0042^FS',
+        '^FO500,270^A0N,30^FDScan me^FS'
+      ),
+      [['^BQN,2,4', '^BY,,10^BQN,2,4']],
+    ],
+    'a word that is too wide for its block': [
+      '^XA^PW812^FO0,40^A0N,200,200^FB812,1,0,C^FDA-14-03^FS^XZ',
+      [
+        ['^A0N,200,200', '^A0N,192,192'],
+        ['^A0N,192,192', '^A0N,176,176'],
+      ],
+    ],
+    'a text over the bars above it': [
+      label('^FO40,120^BY2^BUN,82,N,N,Y^FD41027733158^FS', '^FO40,205^A0N,24,24^FD410277331583^FS'),
+      [['^FO40,205', '^FO40,225']],
+    ],
     'a barcode without room, and another one that keeps its bars': [
       label('^BY3', '^FO40,120^BCN,100^FDTEST-0042-0043-0044-00^FS', '^FO40,300^BCN,100^FDA^FS'),
       [['^BCN,100^FDTEST-0042-0043-0044-00^FS\n^FO40,300^BCN,100', null]],

@@ -121,7 +121,7 @@ toolTest('without a file, or with save: false, the new ZPL comes back', async (f
     const { result, png } = await fix({ ...args, image: true });
     assert.deepEqual([result.verdict, result.saved], ['clean', false]);
     assert.ok(result.zpl.includes(result.changes[0].after));
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [812, 1218]);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [406, 609]); // a half, because a model pays for each dot
   }
   assert.equal(load('kept.zpl'), BROKEN);
 });

@@ -12,6 +12,7 @@ const RECORDING = new URL('recorded/invented.json', import.meta.url);
 const recording = JSON.parse(readFileSync(RECORDING, 'utf8'));
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const later = ['new-tasks.json', 'trial-5-tasks.json'].map(read);
+const written = read('trial-6-tasks.json');
 const find = (id) => tasks.find((task) => task.id === id);
 
 /** Grades the solution of a task after a change, which must change something */
@@ -35,9 +36,17 @@ test('the solution of every task is solved, and its label is not, unless it was 
   }
 });
 
+test('the solution of every description is solved', async () => {
+  for (const task of written.tasks) {
+    assert.deepEqual(await grade(task, task.solution), { solved: true, problems: [] }, task.id);
+    for (const text of task.texts) assert.ok(task.description.includes(`"${text}"`), text);
+  }
+});
+
 test('the prompt tells the baseline nothing about the emulator, and not which label is wrong', () => {
   for (const file of later) assert.equal(file.prompt, prompt);
-  assert.doesNotMatch(prompt, /emulat|mcp|tool|server|validate|render|scan_/i);
+  for (const text of [prompt, written.prompt])
+    assert.doesNotMatch(text, /emulat|mcp|tool|server|validate|render|scan_/i);
   for (const { id } of tasks) assert.ok(!prompt.includes(id));
 });
 

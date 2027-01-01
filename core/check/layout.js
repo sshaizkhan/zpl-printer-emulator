@@ -448,7 +448,7 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
       const png = chosen.length && (await draw(chosen).catch(() => null));
       return png ? look(png, 'list', listDark) : { width: 1, list: [] };
     };
-    const lines = await darkOf(drawable.filter((field) => !isText(field) && !barcodeOf(field)));
+    const lines = await darkOf(drawable.filter((field) => !isText(field)));
     const suspects = await findSuspects(plain, lines, darkOf);
     for (const [i, field] of plain.entries()) {
       if (!suspects.has(i)) continue;
@@ -462,7 +462,7 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
       }
       if (under) report(field, 'text_overlaps', 'warning', `It is printed over the text ${quote(dataOf(under))}`);
       else if (own.list.length && countInside(lines, own) >= SHARED)
-        report(field, 'text_overlaps', 'warning', 'It is printed over a line, a box or an image');
+        report(field, 'text_overlaps', 'warning', 'It is printed over a line, a box, an image or a barcode');
     }
   }
   for (const field of unchecked) skip(field, 'layout', 'too_many_images');

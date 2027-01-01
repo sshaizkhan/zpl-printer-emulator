@@ -1,0 +1,320 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "prompt": "Write the ZPL of the label that is described below into the file label.zpl. Print each text in quotes exactly as it is written, once, and no other text, except for the readable line of a barcode. Everything must fit on the label, nothing may be printed over something else, and a scanner must be able to read each barcode. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "tea-towel-price-tag",
+      "description": "Price tag for a homeware shop, 2 inches wide and 1 inch high, for a 203 dpi printer. At the top left print the product name \"Linen Tea Towel\", and directly under it, smaller, the colour \"Olive stripe\". At the bottom left goes a UPC-A barcode with the data 410277331583 and its readable line under it. To the right of the barcode print the price \"$14.50\", which is the largest text on the tag. No lines or boxes. No text may be smaller than 24 dots high.",
+      "paper": {
+        "width": "2",
+        "height": "1",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "texts": [
+        "Linen Tea Towel",
+        "Olive stripe",
+        "$14.50"
+      ],
+      "barcodes": [
+        "upca 410277331583"
+      ],
+      "solution": "^XA^CI28^PW406^LL203^LH0,0\n^FO20,14^A0N,32,32^FDLinen Tea Towel^FS\n^FO20,50^A0N,24,24^FDOlive stripe^FS\n^FO36,86^BY2^BUN,70,Y,N,Y^FD41027733158^FS\n^FO256,100^A0N,44,44^FD$14.50^FS\n^XZ"
+    },
+    {
+      "id": "library-asset-tag",
+      "description": "Asset tag for the equipment of a public library, 2 inches wide and 1 inch high, for a 300 dpi printer. On the left side, centred in the height, put a Data Matrix code with the data MCL-004417 and no readable line. On the right of it, from top to bottom and all starting at the same left edge: \"Property of\" in small type, \"Marlow County Library\" a bit larger (it may run over two lines), \"Asset 004417\" as the largest text, and \"Do not remove\" small at the bottom. No lines or boxes. The smallest font is 30 dots high.",
+      "paper": {
+        "width": "2",
+        "height": "1",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 30,
+      "texts": [
+        "Property of",
+        "Marlow County Library",
+        "Asset 004417",
+        "Do not remove"
+      ],
+      "barcodes": [
+        "datamatrix MCL-004417"
+      ],
+      "solution": "^XA^CI28^PW600^LL300^LH0,0\n^FO40,80^BXN,10,200^FDMCL-004417^FS\n^FO216,26^A0N,30,30^FDProperty of^FS\n^FO216,64^A0N,38,38^FB370,2,0,L,0^FDMarlow County Library^FS\n^FO216,154^A0N,50,50^FDAsset 004417^FS\n^FO216,226^A0N,32,32^FDDo not remove^FS\n^XZ"
+    },
+    {
+      "id": "warehouse-pick-location",
+      "description": "Shelf label for a warehouse, 4 inches wide and 2 inches high, 203 dpi. People read it from a forklift, so the location \"A-14-03\" must be very large, at least 130 dots high, and centred across the label. Above it, in the top left corner, print \"PICK FACE\" and in the top right corner \"Max 18 cartons\". Along the bottom, centred, print a Code 128 barcode with the data LOC-A-14-03 that is at least 100 dots high, without a readable line. No lines or boxes. No font smaller than 40 dots.",
+      "paper": {
+        "width": "4",
+        "height": "2",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 40,
+      "texts": [
+        "A-14-03",
+        "PICK FACE",
+        "Max 18 cartons"
+      ],
+      "barcodes": [
+        "code128 LOC-A-14-03"
+      ],
+      "solution": "^XA^CI28^PW812^LL406^LH0,0\n^FO20,18^A0N,40,40^FDPICK FACE^FS\n^FO412,18^A0N,40,40^FB380,1,0,R,0^FDMax 18 cartons^FS\n^FO20,72^A0N,150,150^FB772,1,0,C,0^FDA-14-03^FS\n^FO172,246^BY3^BCN,130,N,N,N^FDLOC-A-14-03^FS\n^XZ"
+    },
+    {
+      "id": "bakery-tray-label",
+      "description": "Label for a tray of pastries from a bakery, 3 inches wide and 2 inches high, 203 dpi. At the top left is the name of the bakery, \"Halden Bakery\", and under it the product \"Almond Croissants\" in the largest type on the label. Draw a horizontal line under these two, across nearly the full width. Below the line, over the full width, print \"Contains: wheat, milk, egg, almonds\". The rest is in two parts. In the left part, one under the other: \"Tray of 6\", \"Net weight 480 g\", \"Batch 7C31\", \"Best before\" and, right under that and clearly larger, the date \"14 MAR 2027\". In the right part, at the bottom right of the label, an EAN-13 barcode with the data 9521234107361 and its readable line. At the very bottom left print \"Store at 18 to 22 C\". Smallest font: 22 dots high.",
+      "paper": {
+        "width": "3",
+        "height": "2",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 22,
+      "texts": [
+        "Halden Bakery",
+        "Almond Croissants",
+        "Contains: wheat, milk, egg, almonds",
+        "Tray of 6",
+        "Net weight 480 g",
+        "Batch 7C31",
+        "Best before",
+        "14 MAR 2027",
+        "Store at 18 to 22 C"
+      ],
+      "barcodes": [
+        "ean13 9521234107361"
+      ],
+      "solution": "^XA^CI28^PW609^LL406^LH0,0\n^FO20,14^A0N,30,30^FDHalden Bakery^FS\n^FO20,50^A0N,50,50^FDAlmond Croissants^FS\n^FO20,108^GB569,3,3^FS\n^FO20,120^A0N,26,26^FDContains: wheat, milk, egg, almonds^FS\n^FO20,162^A0N,26,26^FDTray of 6^FS\n^FO20,194^A0N,26,26^FDNet weight 480 g^FS\n^FO20,226^A0N,26,26^FDBatch 7C31^FS\n^FO20,264^A0N,24,24^FDBest before^FS\n^FO20,292^A0N,40,40^FD14 MAR 2027^FS\n^FO20,352^A0N,26,26^FDStore at 18 to 22 C^FS\n^FO385,170^BY2^BEN,170,Y,N^FD952123410736^FS\n^XZ"
+    },
+    {
+      "id": "lab-serum-tube-rack",
+      "description": "Specimen label for a hospital laboratory, 3 inches wide and only 1 inch high, for a 300 dpi printer. First row: the patient name \"OKAFOR, LENA\" at the left in the largest type, and \"Ward 3B\" at the right edge. Second row, side by side: \"DOB 1984-06-17\", \"Sex F\" and \"ID 5520871\". Under that, on the right, comes a Code 128 barcode with the data S26-118-4402 and its readable line below it. To the left of the barcode, one under the other, print \"Serum, gel tube\" and \"Dr. P. Lindqvist\". In the bottom left corner print \"Collected 2026-11-08 07:45\". No lines or boxes. The font may not be smaller than 28 dots.",
+      "paper": {
+        "width": "3",
+        "height": "1",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 28,
+      "texts": [
+        "OKAFOR, LENA",
+        "Ward 3B",
+        "DOB 1984-06-17",
+        "Sex F",
+        "ID 5520871",
+        "Serum, gel tube",
+        "Dr. P. Lindqvist",
+        "Collected 2026-11-08 07:45"
+      ],
+      "barcodes": [
+        "code128 S26-118-4402"
+      ],
+      "solution": "^XA^CI28^PW900^LL300^LH0,0\n^FO20,14^A0N,48,48^FDOKAFOR, LENA^FS\n^FO600,18^A0N,40,40^FB280,1,0,R,0^FDWard 3B^FS\n^FO20,70^A0N,32,32^FDDOB 1984-06-17^FS\n^FO390,70^A0N,32,32^FDSex F^FS\n^FO600,70^A0N,32,32^FB280,1,0,R,0^FDID 5520871^FS\n^FO362,114^BY3^BCN,90,Y,N,N^FDS26-118-4402^FS\n^FO20,126^A0N,30,30^FDSerum, gel tube^FS\n^FO20,168^A0N,30,30^FDDr. P. Lindqvist^FS\n^FO20,258^A0N,30,30^FDCollected 2026-11-08 07:45^FS\n^XZ"
+    },
+    {
+      "id": "coffee-carton-label",
+      "description": "Outer carton label for a coffee roaster, 4 inches wide and 3 inches high, 203 dpi. Draw a box around the whole label, close to the edges, with a line about 3 dots thick. Inside at the top left is \"Brightwater Coffee Roasters\", below it \"Dark Roast Beans\" as the largest text, and below that \"12 bags x 500 g\". On the same height as the bags, at the right, print \"Item 20418\". Then comes a row of three cells with a horizontal line above and below it and vertical lines between the cells. Each cell has a small heading with its value under it: \"Origin\" with \"Colombia, Peru\", \"Roasted\" with \"2026-11-23\", and \"Best by\" with \"2027-11-23\". In the lower part, on the left, is an ITF-14 barcode with the data 19521234204180 and its readable line, about an inch high. To the right of the barcode print \"Gross 6.9 kg\" and under it \"Keep dry\". Smallest font 26 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "3",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 26,
+      "texts": [
+        "Brightwater Coffee Roasters",
+        "Dark Roast Beans",
+        "12 bags x 500 g",
+        "Item 20418",
+        "Origin",
+        "Colombia, Peru",
+        "Roasted",
+        "2026-11-23",
+        "Best by",
+        "2027-11-23",
+        "Gross 6.9 kg",
+        "Keep dry"
+      ],
+      "barcodes": [
+        "itf 19521234204180"
+      ],
+      "solution": "^XA^CI28^PW812^LL609^LH0,0\n^FO8,8^GB796,593,3^FS\n^FO28,24^A0N,36,36^FDBrightwater Coffee Roasters^FS\n^FO28,68^A0N,66,66^FDDark Roast Beans^FS\n^FO28,142^A0N,40,40^FD12 bags x 500 g^FS\n^FO480,146^A0N,34,34^FB300,1,0,R,0^FDItem 20418^FS\n^FO8,194^GB796,3,3^FS\n^FO8,278^GB796,3,3^FS\n^FO290,194^GB3,86,3^FS\n^FO550,194^GB3,86,3^FS\n^FO28,204^A0N,26,26^FDOrigin^FS\n^FO28,236^A0N,34,34^FDColombia, Peru^FS\n^FO308,204^A0N,26,26^FDRoasted^FS\n^FO308,236^A0N,34,34^FD2026-11-23^FS\n^FO568,204^A0N,26,26^FDBest by^FS\n^FO568,236^A0N,34,34^FD2027-11-23^FS\n^FO60,310^BY3,3^B2N,205,Y,N,N^FD19521234204180^FS\n^FO520,330^A0N,42,42^FDGross 6.9 kg^FS\n^FO520,390^A0N,42,42^FDKeep dry^FS\n^XZ"
+    },
+    {
+      "id": "capacitor-reel-label",
+      "description": "Label for a reel of electronic parts, 4 inches wide and 2 inches high, 203 dpi. Top line: the maker \"Corvane Components\" at the left and \"RoHS compliant\" at the right. Under it the description \"Ceramic capacitor 10 uF 25 V\", somewhat larger. Then a horizontal line across the label. Below the line at the left is the small heading \"Part number\", and under it a Code 39 barcode with the data CC10-25V-0805 and its readable line (without a check digit). To the right of this barcode is a QR code with the data CVN;CC10-25V-0805;4000;L2638 and no readable line. A second horizontal line goes across the label under the two codes. In the area at the bottom, on the left, print \"Quantity\" small with \"4000 pcs\" under it, which is the largest text on the label. In the middle, one under the other: \"Lot L2638\", \"Date code 2638\" and \"Made in Malaysia\". At the right, one under the other: \"Package 0805\" and \"MSL 1\". No font smaller than 24 dots.",
+      "paper": {
+        "width": "4",
+        "height": "2",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "texts": [
+        "Corvane Components",
+        "RoHS compliant",
+        "Ceramic capacitor 10 uF 25 V",
+        "Part number",
+        "Quantity",
+        "4000 pcs",
+        "Lot L2638",
+        "Date code 2638",
+        "Made in Malaysia",
+        "Package 0805",
+        "MSL 1"
+      ],
+      "barcodes": [
+        "code39 CC10-25V-0805",
+        "qrcode CVN;CC10-25V-0805;4000;L2638"
+      ],
+      "solution": "^XA^CI28^PW812^LL406^LH0,0\n^FO20,14^A0N,30,30^FDCorvane Components^FS\n^FO500,14^A0N,28,28^FB292,1,0,R,0^FDRoHS compliant^FS\n^FO20,50^A0N,38,38^FDCeramic capacitor 10 uF 25 V^FS\n^FO12,96^GB788,3,3^FS\n^FO20,106^A0N,24,24^FDPart number^FS\n^FO40,138^BY2,3^B3N,N,90,Y,N^FDCC10-25V-0805^FS\n^FO620,120^BQN,2,4^FDMA,CVN;CC10-25V-0805;4000;L2638^FS\n^FO12,272^GB788,3,3^FS\n^FO20,284^A0N,24,24^FDQuantity^FS\n^FO20,316^A0N,64,64^FD4000 pcs^FS\n^FO330,284^A0N,28,28^FDLot L2638^FS\n^FO330,322^A0N,28,28^FDDate code 2638^FS\n^FO330,360^A0N,28,28^FDMade in Malaysia^FS\n^FO600,284^A0N,28,28^FDPackage 0805^FS\n^FO600,322^A0N,28,28^FDMSL 1^FS\n^XZ"
+    },
+    {
+      "id": "seafood-pallet-label",
+      "description": "Pallet label for frozen fish, 4 inches wide and 6 inches high, 203 dpi. It is a full label, divided by horizontal lines over the full width into sections from top to bottom.\nSection 1, two halves with a vertical line between them. Left half: small heading \"Ship from\", then \"Norrvik Seafood AB\", \"Hamngatan 12\" and \"456 32 Kungshamn, Sweden\", each on its own line. Right half: small heading \"Ship to\", then \"Delmare Distribution GmbH\", \"Tor 7, Lagerstrasse 88\" and \"20457 Hamburg, Germany\", each on its own line.\nSection 2: small heading \"Product\", and under it in large type \"Frozen cod fillets, skinless, 5 kg cartons\", which may run over two lines.\nSection 3, three cells side by side with vertical lines between them, each a small heading with the value under it: \"Purchase order\" with \"PO 88-20417\", \"Gross weight\" with \"612.5 kg\", \"Net weight\" with \"480.0 kg\".\nSection 4, a table with four columns, vertical lines between the columns and a line under the header. Header: \"Batch\", \"Catch area\", \"Quantity\", \"Best before\". First row: \"NS-4471\", \"FAO 27.4.a\", \"60 cartons\", \"2027-09-30\". Second row: \"NS-4472\", \"FAO 27.3.a\", \"36 cartons\", \"2027-10-14\".\nSection 5: one centred line, \"Store and ship at -18 C or colder\", larger than the table.\nSection 6, two GS1-128 barcodes, one under the other and centred. The upper one has the data 0219521234004414152709303796 (application identifiers 02, 15 and 37) without a readable line of its own; print the text \"(02) 19521234004414 (15) 270930 (37) 96\" under it instead. The lower one is the SSCC with the data 00395212340000044186 (application identifier 00), is the taller of the two, at least 200 dots high, and has its readable line under it; brackets in that line are optional.\nSmallest font: 24 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "texts": [
+        "Ship from",
+        "Norrvik Seafood AB",
+        "Hamngatan 12",
+        "456 32 Kungshamn, Sweden",
+        "Ship to",
+        "Delmare Distribution GmbH",
+        "Tor 7, Lagerstrasse 88",
+        "20457 Hamburg, Germany",
+        "Product",
+        "Frozen cod fillets, skinless, 5 kg cartons",
+        "Purchase order",
+        "PO 88-20417",
+        "Gross weight",
+        "612.5 kg",
+        "Net weight",
+        "480.0 kg",
+        "Batch",
+        "Catch area",
+        "Quantity",
+        "Best before",
+        "NS-4471",
+        "FAO 27.4.a",
+        "60 cartons",
+        "2027-09-30",
+        "NS-4472",
+        "FAO 27.3.a",
+        "36 cartons",
+        "2027-10-14",
+        "Store and ship at -18 C or colder",
+        "(02) 19521234004414 (15) 270930 (37) 96"
+      ],
+      "barcodes": [
+        "code128 0219521234004414152709303796",
+        "code128 00395212340000044186"
+      ],
+      "solution": "^XA^CI28^PW812^LL1218^LH0,0\n^FO400,10^GB3,172,3^FS\n^FO20,16^A0N,24,24^FDShip from^FS\n^FO20,48^A0N,28,28^FDNorrvik Seafood AB^FS\n^FO20,90^A0N,28,28^FDHamngatan 12^FS\n^FO20,130^A0N,28,28^FD456 32 Kungshamn, Sweden^FS\n^FO414,16^A0N,24,24^FDShip to^FS\n^FO414,48^A0N,28,28^FDDelmare Distribution GmbH^FS\n^FO414,90^A0N,28,28^FDTor 7, Lagerstrasse 88^FS\n^FO414,130^A0N,28,28^FD20457 Hamburg, Germany^FS\n^FO10,180^GB792,3,3^FS\n^FO20,190^A0N,24,24^FDProduct^FS\n^FO20,220^A0N,46,46^FB772,2,0,L,0^FDFrozen cod fillets, skinless, 5 kg cartons^FS\n^FO10,320^GB792,3,3^FS\n^FO20,330^A0N,24,24^FDPurchase order^FS\n^FO20,360^A0N,36,36^FDPO 88-20417^FS\n^FO314,330^A0N,24,24^FDGross weight^FS\n^FO314,360^A0N,36,36^FD612.5 kg^FS\n^FO574,330^A0N,24,24^FDNet weight^FS\n^FO574,360^A0N,36,36^FD480.0 kg^FS\n^FO300,320^GB3,84,3^FS\n^FO560,320^GB3,84,3^FS\n^FO10,402^GB792,3,3^FS\n^FO20,412^A0N,24,24^FDBatch^FS\n^FO204,412^A0N,24,24^FDCatch area^FS\n^FO404,412^A0N,24,24^FDQuantity^FS\n^FO604,412^A0N,24,24^FDBest before^FS\n^FO20,450^A0N,30,30^FDNS-4471^FS\n^FO204,450^A0N,30,30^FDFAO 27.4.a^FS\n^FO404,450^A0N,30,30^FD60 cartons^FS\n^FO604,450^A0N,30,30^FD2027-09-30^FS\n^FO20,488^A0N,30,30^FDNS-4472^FS\n^FO204,488^A0N,30,30^FDFAO 27.3.a^FS\n^FO404,488^A0N,30,30^FD36 cartons^FS\n^FO604,488^A0N,30,30^FD2027-10-14^FS\n^FO10,441^GB792,3,3^FS\n^FO190,402^GB3,124,3^FS\n^FO390,402^GB3,124,3^FS\n^FO590,402^GB3,124,3^FS\n^FO10,524^GB792,3,3^FS\n^FO20,538^A0N,38,38^FB772,1,0,C,0^FDStore and ship at -18 C or colder^FS\n^FO10,586^GB792,3,3^FS\n^FO106,606^BY3^BCN,170,N,N,N^FD>;>80219521234004414152709303796^FS\n^FO20,788^A0N,32,32^FB772,1,0,C,0^FD(02) 19521234004414 (15) 270930 (37) 96^FS\n^FO94,850^BY4^BCN,270,Y,N,N^FD>;>800395212340000044186^FS\n^XZ"
+    },
+    {
+      "id": "frozen-lasagne-back-label",
+      "description": "Back label for a frozen ready meal, 4 by 4 inches, 203 dpi, with very little free room. At the top left the brand \"Tavola Nord\", at the top right \"Net weight 400 g\". Under them the product name \"Vegetable Lasagne\" in the largest type.\nNext, on the left, comes a nutrition table with an outer box, vertical lines between its three columns and a horizontal line under the header row. Header: \"Typical values\", \"per 100 g\", \"per pack\". Rows, from top to bottom: \"Energy\", \"512 kJ\", \"2048 kJ\"; \"Fat\", \"4.8 g\", \"19.2 g\"; \"of which saturates\", \"2.1 g\", \"8.4 g\"; \"Carbohydrate\", \"14.5 g\", \"58.0 g\"; \"of which sugars\", \"3.9 g\", \"15.6 g\"; \"Protein\", \"5.2 g\", \"20.8 g\"; \"Salt\", \"0.65 g\", \"2.6 g\".\nTo the right of the table, one under the other: an EAN-13 barcode with the data 9521234522072 and its readable line, then \"Best before end\" small with \"AUG 2027\" under it clearly larger, and then \"Batch V2207\".\nBelow the table, in a box over the full width, the long text \"Ingredients: cooked pasta (water, durum wheat semolina, egg), tomatoes, courgette, milk, red pepper, carrot, cheese (milk), onion, rapeseed oil, wheat flour, salt, basil, garlic.\" on as many lines as it needs.\nUnder that box, over the full width, the text \"To cook from frozen: heat the oven to 200 C, pierce the film and bake on the middle shelf for 45 minutes. Stand for 2 minutes before serving.\" on several lines, then \"Store at -18 C or below. Do not refreeze once thawed.\" and at the very bottom \"Packed by Tavola Nord Foods, 4 Quay Road, Ferrow\".\nNo font may be smaller than 24 dots.",
+      "paper": {
+        "width": "4",
+        "height": "4",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "texts": [
+        "Tavola Nord",
+        "Net weight 400 g",
+        "Vegetable Lasagne",
+        "Typical values",
+        "per 100 g",
+        "per pack",
+        "Energy",
+        "512 kJ",
+        "2048 kJ",
+        "Fat",
+        "4.8 g",
+        "19.2 g",
+        "of which saturates",
+        "2.1 g",
+        "8.4 g",
+        "Carbohydrate",
+        "14.5 g",
+        "58.0 g",
+        "of which sugars",
+        "3.9 g",
+        "15.6 g",
+        "Protein",
+        "5.2 g",
+        "20.8 g",
+        "Salt",
+        "0.65 g",
+        "2.6 g",
+        "Best before end",
+        "AUG 2027",
+        "Batch V2207",
+        "Ingredients: cooked pasta (water, durum wheat semolina, egg), tomatoes, courgette, milk, red pepper, carrot, cheese (milk), onion, rapeseed oil, wheat flour, salt, basil, garlic.",
+        "To cook from frozen: heat the oven to 200 C, pierce the film and bake on the middle shelf for 45 minutes. Stand for 2 minutes before serving.",
+        "Store at -18 C or below. Do not refreeze once thawed.",
+        "Packed by Tavola Nord Foods, 4 Quay Road, Ferrow"
+      ],
+      "barcodes": [
+        "ean13 9521234522072"
+      ],
+      "solution": "^XA^CI28^PW812^LL812^LH0,0\n^FO20,14^A0N,34,34^FDTavola Nord^FS\n^FO440,14^A0N,34,34^FB352,1,0,R,0^FDNet weight 400 g^FS\n^FO20,54^A0N,64,64^FDVegetable Lasagne^FS\n^FO16,128^GB500,300,3^FS\n^FO16,164^GB500,3,3^FS\n^FO254,128^GB3,300,3^FS\n^FO386,128^GB3,300,3^FS\n^FO26,136^A0N,24,24^FDTypical values^FS\n^FO266,136^A0N,24,24^FDper 100 g^FS\n^FO398,136^A0N,24,24^FDper pack^FS\n^FO26,175^A0N,24,24^FDEnergy^FS\n^FO266,175^A0N,24,24^FD512 kJ^FS\n^FO398,175^A0N,24,24^FD2048 kJ^FS\n^FO26,210^A0N,24,24^FDFat^FS\n^FO266,210^A0N,24,24^FD4.8 g^FS\n^FO398,210^A0N,24,24^FD19.2 g^FS\n^FO26,245^A0N,24,24^FDof which saturates^FS\n^FO266,245^A0N,24,24^FD2.1 g^FS\n^FO398,245^A0N,24,24^FD8.4 g^FS\n^FO26,280^A0N,24,24^FDCarbohydrate^FS\n^FO266,280^A0N,24,24^FD14.5 g^FS\n^FO398,280^A0N,24,24^FD58.0 g^FS\n^FO26,315^A0N,24,24^FDof which sugars^FS\n^FO266,315^A0N,24,24^FD3.9 g^FS\n^FO398,315^A0N,24,24^FD15.6 g^FS\n^FO26,350^A0N,24,24^FDProtein^FS\n^FO266,350^A0N,24,24^FD5.2 g^FS\n^FO398,350^A0N,24,24^FD20.8 g^FS\n^FO26,385^A0N,24,24^FDSalt^FS\n^FO266,385^A0N,24,24^FD0.65 g^FS\n^FO398,385^A0N,24,24^FD2.6 g^FS\n^FO572,134^BY2^BEN,120,Y,N^FD952123452207^FS\n^FO540,302^A0N,24,24^FDBest before end^FS\n^FO540,330^A0N,46,46^FDAUG 2027^FS\n^FO540,390^A0N,30,30^FDBatch V2207^FS\n^FO16,438^GB780,122,3^FS\n^FO28,448^A0N,25,25^FB756,3,0,L,0^FDIngredients: cooked pasta (water, durum wheat semolina, egg), tomatoes, courgette, milk, red pepper, carrot, cheese (milk), onion, rapeseed oil, wheat flour, salt, basil, garlic.^FS\n^FO20,574^A0N,28,28^FB772,3,0,L,0^FDTo cook from frozen: heat the oven to 200 C, pierce the film and bake on the middle shelf for 45 minutes. Stand for 2 minutes before serving.^FS\n^FO20,700^A0N,30,30^FB772,1,0,L,0^FDStore at -18 C or below. Do not refreeze once thawed.^FS\n^FO20,764^A0N,26,26^FDPacked by Tavola Nord Foods, 4 Quay Road, Ferrow^FS\n^XZ"
+    },
+    {
+      "id": "solvent-drum-hazard-label",
+      "description": "Hazard label for a 200 litre drum of cleaning solvent, 4 inches wide and 6 inches high, for a 300 dpi printer. The hazard symbols are already printed on the drum, so the label needs only texts, lines and codes. It is densely filled.\nAt the top: the maker \"Kestrel Industrial Chemicals\", under it the address \"Unit 9, Foundry Lane, Easterby\", then the product name \"CLEANER SOLVENT KC-40\" in large type over the width of the label, and \"Contains: propan-2-ol, 1-methoxy-2-propanol\" under it. Close this part with a thick horizontal line.\nThen the signal word \"DANGER\", the largest text on the label, in its own box at the left. To the right of this box, one under the other, the three hazard statements \"Highly flammable liquid and vapour.\", \"Causes serious eye irritation.\" and \"May cause drowsiness or dizziness.\".\nUnder that, over the full width, three paragraphs, each on as many lines as it needs: \"Keep away from heat, hot surfaces, sparks, open flames and other ignition sources. No smoking. Keep container tightly closed. Wear protective gloves and eye protection.\", then \"IF IN EYES: Rinse cautiously with water for several minutes. Remove contact lenses, if present and easy to do. Continue rinsing.\", then \"Store in a well-ventilated place. Keep cool.\".\nNext a transport table with an outer box, four columns with vertical lines and a horizontal line between its two rows. Header row: \"UN number\", \"Hazard class\", \"Packing group\", \"Volume\". Value row, larger: \"UN 1987\", \"Class 3\", \"PG II\", \"200 L\". Right under the table the text \"ALCOHOLS, N.O.S. (propan-2-ol, 1-methoxy-2-propanol)\".\nBelow that, on the left, three lines: \"Batch K27-0618\", \"Filled 2026-10-19\" and \"Retest 2028-10-19\", then the small heading \"Emergency phone\" with \"+44 1632 960 184\" under it in larger type. On the right, next to these, a QR code with the data https://example.com/sds/kc-40 and no readable line, with the caption \"Scan for safety data sheet\" under it.\nAt the bottom, centred, a Code 128 barcode with the data KC40-200-K270618 and its readable line under it, at least 150 dots high.\nSmallest font: 32 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 32,
+      "texts": [
+        "Kestrel Industrial Chemicals",
+        "Unit 9, Foundry Lane, Easterby",
+        "CLEANER SOLVENT KC-40",
+        "Contains: propan-2-ol, 1-methoxy-2-propanol",
+        "DANGER",
+        "Highly flammable liquid and vapour.",
+        "Causes serious eye irritation.",
+        "May cause drowsiness or dizziness.",
+        "Keep away from heat, hot surfaces, sparks, open flames and other ignition sources. No smoking. Keep container tightly closed. Wear protective gloves and eye protection.",
+        "IF IN EYES: Rinse cautiously with water for several minutes. Remove contact lenses, if present and easy to do. Continue rinsing.",
+        "Store in a well-ventilated place. Keep cool.",
+        "UN number",
+        "Hazard class",
+        "Packing group",
+        "Volume",
+        "UN 1987",
+        "Class 3",
+        "PG II",
+        "200 L",
+        "ALCOHOLS, N.O.S. (propan-2-ol, 1-methoxy-2-propanol)",
+        "Batch K27-0618",
+        "Filled 2026-10-19",
+        "Retest 2028-10-19",
+        "Emergency phone",
+        "+44 1632 960 184",
+        "Scan for safety data sheet"
+      ],
+      "barcodes": [
+        "qrcode https://example.com/sds/kc-40",
+        "code128 KC40-200-K270618"
+      ],
+      "solution": "^XA^CI28^PW1200^LL1800^LH0,0\n^FO36,28^A0N,50,50^FDKestrel Industrial Chemicals^FS\n^FO36,86^A0N,36,36^FDUnit 9, Foundry Lane, Easterby^FS\n^FO36,134^A0N,82,82^FDCLEANER SOLVENT KC-40^FS\n^FO36,226^A0N,42,42^FDContains: propan-2-ol, 1-methoxy-2-propanol^FS\n^FO30,284^GB1140,8,8^FS\n^FO36,312^GB490,150,6^FS\n^FO46,336^A0N,106,106^FB470,1,0,C,0^FDDANGER^FS\n^FO556,318^A0N,36,36^FDHighly flammable liquid and vapour.^FS\n^FO556,370^A0N,36,36^FDCauses serious eye irritation.^FS\n^FO556,422^A0N,36,36^FDMay cause drowsiness or dizziness.^FS\n^FO36,486^A0N,38,38^FB1128,3,0,L,0^FDKeep away from heat, hot surfaces, sparks, open flames and other ignition sources. No smoking. Keep container tightly closed. Wear protective gloves and eye protection.^FS\n^FO36,616^A0N,38,38^FB1128,3,0,L,0^FDIF IN EYES: Rinse cautiously with water for several minutes. Remove contact lenses, if present and easy to do. Continue rinsing.^FS\n^FO36,746^A0N,38,38^FB1128,1,0,L,0^FDStore in a well-ventilated place. Keep cool.^FS\n^FO36,804^GB1128,132,4^FS\n^FO36,856^GB1128,4,4^FS\n^FO54,816^A0N,34,34^FDUN number^FS\n^FO54,872^A0N,52,52^FDUN 1987^FS\n^FO318,804^GB4,132,4^FS\n^FO336,816^A0N,34,34^FDHazard class^FS\n^FO336,872^A0N,52,52^FDClass 3^FS\n^FO600,804^GB4,132,4^FS\n^FO618,816^A0N,34,34^FDPacking group^FS\n^FO618,872^A0N,52,52^FDPG II^FS\n^FO882,804^GB4,132,4^FS\n^FO900,816^A0N,34,34^FDVolume^FS\n^FO900,872^A0N,52,52^FD200 L^FS\n^FO36,952^A0N,36,36^FB1128,1,0,L,0^FDALCOHOLS, N.O.S. (propan-2-ol, 1-methoxy-2-propanol)^FS\n^FO36,1020^A0N,44,44^FDBatch K27-0618^FS\n^FO36,1080^A0N,44,44^FDFilled 2026-10-19^FS\n^FO36,1140^A0N,44,44^FDRetest 2028-10-19^FS\n^FO36,1222^A0N,34,34^FDEmergency phone^FS\n^FO36,1264^A0N,60,60^FD+44 1632 960 184^FS\n^FO800,1030^BQN,2,8^FDMA,https://example.com/sds/kc-40^FS\n^FO660,1318^A0N,34,34^FB504,1,0,C,0^FDScan for safety data sheet^FS\n^FO178,1420^BY4^BCN,260,Y,N,N^FDKC40-200-K270618^FS\n^XZ"
+    }
+  ]
+}

@@ -88,7 +88,7 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `datamatrix_fnc1` | `_1` in a Data Matrix without an escape character |
 | `pdf417_too_much_data` | The data does not fit in the PDF417 |
 | `text_hidden` | A text cannot be seen on what is printed there, such as black on a black box |
-| `text_overlaps` | A text is printed over another text, a line or an image. Only `fix_label` looks for this, because it takes time and can be meant |
+| `text_overlaps` | A text is printed over another text, a line, an image or a barcode. Only `fix_label` looks for this, because it takes time and can be meant |
 | `outside_label` | A field starts outside the label |
 | `cut_off` | A field reaches over the edge of the label |
 | `not_printable` | The renderer cannot print the field |

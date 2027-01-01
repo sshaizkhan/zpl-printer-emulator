@@ -25,6 +25,7 @@ const PLACES =
 const DATA = /^F[DV]$/;
 const BARCODE = /^B[^Y]$/;
 const LOOKALIKES = { 0: 'O', O: '0', 1: 'I', I: '1', 5: 'S', S: '5', 8: 'B', B: '8', 2: 'Z', Z: '2' };
+const QR_SHIFT = 10; // dots
 const MODULE = { BQ: 2, BX: 1, BO: 1, B0: 1 }; // the parameter with the size of the squares
 
 const valuesOf = ({ parameters }) => parameters.trim().split(',');
@@ -165,6 +166,24 @@ function* shrinkText({ zpl, field, fits }) {
   }
 }
 
+/** A QR code is printed lower by the height of ^BY, which is 10 without one. Few know this, so it is rarely meant. */
+function* raiseQrCode({ zpl, fields, field }) {
+  const barcode = field.find(/^BQ$/);
+  if (!barcode) return;
+  const heightOf = (token) => parseInt(valuesOf(token)[2], 10);
+  const height = tokenize(zpl)
+    .filter(({ code, start }) => code === 'BY' && start < barcode.start)
+    .map(heightOf)
+    .findLast((value) => value > 0);
+  if (!(height > QR_SHIFT)) return;
+  const next = fields.find(({ index, find }) => index > field.index && find(BARCODE) && !find(/^BQ$/));
+  const restore = next && !(heightOf(next.find(/^BY$/) ?? { parameters: '' }) > 0);
+  yield [
+    insert(barcode.start, `^BY,,${QR_SHIFT}`),
+    ...(restore ? [insert(next.find(BARCODE).start, `^BY,,${height}`)] : []),
+  ];
+}
+
 const moveTo = (field, { x, y }) => {
   const origin = field.find(/^FO$/);
   const [left = '0', top = '0', ...rest] = valuesOf(origin);
@@ -191,17 +210,26 @@ function findPlaces(field, fields, { right, bottom, margin }, xs, gap = GAP) {
   return places.filter(isFree).sort((a, b) => distance(a) - distance(b));
 }
 
+/** A smaller font for a text in one line of a ^FB. Its width tells nothing, because the block has cut it. */
+function* shrinkInBlock(zpl, field) {
+  yield* shrinkText({ zpl, field, fits: (scale) => Math.round(scale * 100) % 4 === 0 });
+}
+
 function* fixBlock({ zpl, finding }) {
-  const block = listFields(zpl)
-    .find(({ tokens }) => tokens.some((token) => isAt(token, finding)))
-    ?.find(/^FB$/);
+  const field = listFields(zpl).find(({ tokens }) => tokens.some((token) => isAt(token, finding)));
+  const block = field?.find(/^FB$/);
   if (!block) return;
   const lines = parseInt(valuesOf(block)[1], 10) || 1;
+  const words = field.find(DATA).parameters.trim().split(/\s/);
+  if (lines === 1 && words.length === 1) yield* shrinkInBlock(zpl, field); // it would be divided in the word
   for (let more = 1; more <= MAX_LINES; more++) yield [replace(block, withValue(block, 1, lines + more))];
 }
 
 async function* fixLayout(context) {
   const { zpl, finding, paper, drawn } = context;
+  const all = listFields(zpl);
+  const found = all.find(({ tokens }) => tokens.some((token) => isAt(token, finding)));
+  if (found) yield* raiseQrCode({ zpl, fields: all, field: found });
   const fields = await measure(zpl, paper, drawn);
   const field = fields?.find(({ tokens }) => tokens.some((token) => isAt(token, finding)));
   if (!field?.find(/^FO$/)) return;
@@ -219,7 +247,9 @@ async function* fixLayout(context) {
       if (move) yield move;
     }
     const isBarcode = !!field.find(BARCODE);
-    if (!isBarcode && (!field.find(DATA) || field.find(/^(?:FB|TB)$/))) return;
+    const block = field.find(/^FB$/);
+    if (block && !isBarcode && (parseInt(valuesOf(block)[1], 10) || 1) === 1) yield* shrinkInBlock(zpl, field);
+    if (!isBarcode && (!field.find(DATA) || block || field.find(/^TB$/))) return;
     // A barcode needs its margin, and a text may use a part of it
     const edge = isBarcode ? area.right : paper.width - MIN_MARGIN;
     const fits = (scale) => box.left + width * scale <= edge;
@@ -229,12 +259,15 @@ async function* fixLayout(context) {
   if (finding.id === 'text_overlaps') {
     const under = fields.filter((other) => other !== field && other.index < field.index && hasInkIn(other, box));
     const texts = under.filter((other) => other.find(DATA) && !other.find(BARCODE));
-    const isBelow = texts.length > 0 && texts.every((other) => box.top - other.box.top > (box.bottom - box.top) / 2);
+    const isUnder = (other) =>
+      other.find(BARCODE) ? box.bottom > other.box.bottom : box.top - other.box.top > (box.bottom - box.top) / 2;
+    const isBelow = under.length > 0 && under.every((other) => other.find(DATA) && isUnder(other));
     const moves = findPlaces(field, fields, area, [box.left], GAP / 2 + 1)
       .filter(({ y }) => Math.abs(y - box.top) <= NEAR)
       .map((place) => moveTo(field, place))
       .filter(Boolean);
     if (isBelow) yield* moves;
+    if (fields.some((other) => other !== field && other.find(BARCODE) && hasInkIn(other, box))) return;
     // In the same line, or in a box, its place is right and one of them is too wide
     for (const each of [field, ...texts]) {
       if (each.find(/^(?:FB|TB)$/)) continue;

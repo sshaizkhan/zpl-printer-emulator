@@ -87,7 +87,7 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 | `edits` | list of `{ old, new }` | | What the agent itself wants to change, before the check. Each `old` must be in the label once. They are saved also if mistakes are left |
 | `paper` | text | `4x6in 203dpi` | Width x height in `in`, `cm` or `mm`, and 152, 203, 300 or 600 dpi. If it is left out with `zpl`, the `^PW` and `^LL` of the ZPL count |
 | `save` | `true`, `false` | `true` | Whether to save the corrected file. With `false`, the new ZPL is in the result |
-| `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections. It costs the agent many tokens |
+| `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections. It has at most 250,000 dots, so a large label is drawn in a half or a third of its size. `render_label` has all dots. An agent should only ask for it if the user wants to see it |
 
 ```json
 {
@@ -127,7 +127,9 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 | No `^XZ` or `^FS`, or UTF-8 without `^CI28` | Adds it |
 | A barcode or text that is cut off | Moves it if there is room. Otherwise it gets smaller, a text to 60% at most |
 | A text over a barcode, or too close to it | Moves the text to the nearest free place |
-| A text over another text or a line | Moves it down a little if it is below the other one. Otherwise one of them gets smaller, to 60% at most |
+| A QR code that is printed lower by the height of an earlier `^BY`, onto something else | Sets that height to 10 before it |
+| A word that is too wide for the one line of its `^FB` | Makes it smaller, to 60% at most |
+| A text over another text, a line or a barcode | Moves it down a little if it is below the other one. Otherwise one of them gets smaller, to 60% at most |
 | A text with more lines than its `^FB` | Allows more lines |
 
 - **Texts and data are printed as they were written.** What has no mistake stays as it is.

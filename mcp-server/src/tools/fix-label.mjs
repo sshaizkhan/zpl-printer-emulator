@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { drawLabel } from '../draw.mjs';
 import { ToolError } from '../errors.mjs';
 import { createLabel, openLabel } from '../files.mjs';
+import { shrink } from '../preview.mjs';
 import { judge } from './validate-label.mjs';
 
 const PAPER = /^(\d+(?:\.\d+)?) ?x ?(\d+(?:\.\d+)?) ?(in|cm|mm)?(?:[ ,@]+(152|203|300|600) ?dpi)?$/i;
@@ -78,7 +79,7 @@ export const fixLabel = {
         .optional()
         .describe('Such as 4x6in 203dpi'),
       save: z.boolean().default(true),
-      image: z.boolean().default(false).describe('Many tokens'),
+      image: z.boolean().default(false).describe('Only for the user'),
     })
     .refine(({ file, zpl }) => file !== undefined || zpl !== undefined, 'Give file, zpl or both'),
   output: z.strictObject({
@@ -123,6 +124,10 @@ export const fixLabel = {
       ...(hasToSee ? { zpl } : {}),
     };
     const drawn = image && report.labels ? await drawLabel({ zpl, paper, label: 1, copy: 1 }, printer) : {};
-    return { result, text: describe(result, { name: file ?? 'The label', isSaved }), png: drawn.png };
+    return {
+      result,
+      text: describe(result, { name: file ?? 'The label', isSaved }),
+      png: drawn.png && shrink(drawn.png),
+    };
   },
 };
