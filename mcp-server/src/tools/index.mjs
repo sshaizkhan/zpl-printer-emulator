@@ -1,3 +1,7 @@
+import { renderLabel } from './render-label.mjs';
+import { scanBarcodes } from './scan-barcodes.mjs';
+import { validateLabel } from './validate-label.mjs';
+
 /**
  * The tools that the server offers. Each has a file of its own here, and is added to this list:
  *
@@ -12,8 +16,8 @@
  *     },
  *   };
  *
- * printer has check(), listLabels() and printLabel() within the limits, see ../printer.mjs, and readLabel() of core.
+ * printer has the functions of core within the limits, see ../printer.mjs. ../draw.mjs draws a label with them.
  * run() can throw a ToolError, whose message the agent reads. Any other error is an internal_error without details.
  * All tools only read: one that does not needs annotations of its own.
  */
-export const tools = [];
+export const tools = [validateLabel, renderLabel, scanBarcodes];

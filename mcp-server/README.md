@@ -1,8 +1,16 @@
 # ZPL Printer MCP server
 
-An [MCP](https://modelcontextprotocol.io) server that will let an agent check, draw and scan ZPL labels. It uses the printer of this emulator on your machine, and needs no web app, printer, account or internet.
+An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw and scan ZPL labels. It uses the printer of this emulator on your machine, and needs no web app, printer, account or internet.
 
-**It has no tools yet, and is not published.** See [the plan](https://github.com/sshaizkhan/zpl-printer-emulator/issues/377), and [what the tools will accept and return](../docs/mcp-contracts.md).
+**It is not published yet**, so build it from the source code. See [the plan](https://github.com/sshaizkhan/zpl-printer-emulator/issues/377).
+
+| Tool | What it does |
+|---|---|
+| `validate_label` | Finds mistakes, with the place in the ZPL and an ID that does not change |
+| `render_label` | Draws a label as a PNG image |
+| `scan_barcodes` | Reads the barcodes from the pixels of the label, and compares them with what you expect |
+
+The agent changes the ZPL itself, and then checks it again. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
 
 ## Build and start
 
@@ -18,7 +26,11 @@ A client starts it with this command, from any folder:
 node /path/to/zpl-printer-emulator/mcp-server/dist/index.js
 ```
 
-They talk over its input and output. It ends when its input ends, and then does not answer calls that still run.
+The folder `dist` has all that it needs. They talk over its input and output. It ends when its input ends, and then does not answer calls that still run.
+
+## Tested with
+
+CI tests it on Linux with Node.js 20 and 24, and on Windows with Node.js 22. It is not tested on macOS.
 
 ## Limits
 

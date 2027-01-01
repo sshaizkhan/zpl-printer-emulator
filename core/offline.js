@@ -5,6 +5,7 @@
  *
  * paper is { density, width, height, unit } as in defaults.js. What is left out has the value there.
  */
+const { PNG } = require('pngjs');
 const defaults = require('./defaults');
 const { VirtualPrinter } = require('./printer');
 const { render } = require('./render');
@@ -96,4 +97,11 @@ async function printLabel(job, paper, { copy = 1, time, beforeRender } = {}) {
   }
 }
 
-module.exports = { check, inspect, listLabels, printLabel };
+/** Whether the PNG of a label has no dark dot. */
+function isBlank(png) {
+  const { data } = PNG.sync.read(png);
+  for (let i = 0; i < data.length; i += 4) if (data[i] < 128 && data[i + 3] >= 128) return false;
+  return true;
+}
+
+module.exports = { check, inspect, isBlank, listLabels, printLabel };

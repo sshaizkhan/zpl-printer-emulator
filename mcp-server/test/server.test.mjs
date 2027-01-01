@@ -9,9 +9,8 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
-import { Client } from '@modelcontextprotocol/client';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { bundle } from '../build.mjs';
+import { withServer as connect } from './client.mjs';
 
 const BUILT = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 const LABEL = '^XA^FO40,40^A0N,40,40^FDx^FS^XZ';
@@ -28,26 +27,7 @@ before(async () => {
 });
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 
-/** Runs use(client) with a server of its own. Resolves to what the server has written to its error output. */
-async function withServer(use, { env = {}, entry = withTestTools, options } = {}) {
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [entry],
-    cwd: tmpdir(),
-    env: { ...process.env, ...env },
-    stderr: 'pipe',
-  });
-  let errors = '';
-  transport.stderr.on('data', (chunk) => (errors += chunk));
-  const client = new Client({ name: 'test', version: '1.0.0' }, options);
-  await client.connect(transport);
-  try {
-    await use(client);
-  } finally {
-    await client.close();
-  }
-  return errors;
-}
+const withServer = (use, { entry = withTestTools, ...others } = {}) => connect({ args: [entry], ...others }, use);
 
 const call = (client, name, args = {}, options) => client.callTool({ name, arguments: args }, options);
 
@@ -94,12 +74,16 @@ const INITIALIZE = toLine({
 });
 
 describe('the built server', DEADLINE, () => {
-  test('starts, and has no tools yet', () =>
+  test('starts, and has its tools', () =>
     withServer(
       async (client) => {
         const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
         assert.deepEqual(client.getServerVersion(), { name: 'zpl-printer', version });
-        assert.deepEqual((await client.listTools()).tools, []);
+        const { tools } = await client.listTools();
+        assert.deepEqual(
+          tools.map(({ name }) => name),
+          ['validate_label', 'render_label', 'scan_barcodes']
+        );
         await assert.rejects(call(client, 'test_draw', { zpl: LABEL }), /There is no tool test_draw/);
       },
       { entry: BUILT }

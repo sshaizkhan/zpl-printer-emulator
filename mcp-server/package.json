@@ -20,14 +20,13 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "prepack": "npm run build",
     "test": "node --test test/*.test.mjs"
-  },
-  "dependencies": {
-    "@modelcontextprotocol/server": "2.6.0",
-    "zod": "^4.2.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.6.0",
-    "esbuild": "^0.28.2"
+    "@modelcontextprotocol/server": "2.6.0",
+    "esbuild": "^0.28.2",
+    "zod": "^4.2.0"
   }
 }

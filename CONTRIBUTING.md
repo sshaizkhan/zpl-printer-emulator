@@ -189,7 +189,13 @@ It has its own packages, and bundles the printer of `core/` into `mcp-server/dis
 (cd core && npm ci) && (cd mcp-server && npm ci && npm run build && npm test)
 ```
 
-The tests start the bundle as a client does. They also build one with the tools of `test/tools.mjs`, to reach each limit. What a tool accepts and returns is in [its contract](docs/mcp-contracts.md), and `src/tools/index.mjs` tells how to add one.
+The tests start the bundle as a client does. They also build one with the tools of `test/tools.mjs`, to reach each limit. `test/install.test.mjs` packs the npm package, installs it outside of the repository without a registry, and corrects a broken label with it while the network is refused. This runs only that test:
+
+```bash
+cd mcp-server && node --test test/install.test.mjs
+```
+
+What a tool accepts and returns is in [its contract](docs/mcp-contracts.md), and `src/tools/index.mjs` tells how to add one.
 
 ## Examples
 

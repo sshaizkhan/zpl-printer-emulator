@@ -1,6 +1,6 @@
 # Contracts of the MCP tools
 
-The MCP server lets an agent check, draw and scan ZPL. This page decides what its first three tools accept and return, and how they use `core/`. The [server](../mcp-server/README.md) starts and keeps its limits, but has no tools yet, see [the plan](https://github.com/sshaizkhan/zpl-printer-emulator/issues/377).
+The MCP server lets an agent check, draw and scan ZPL. This page tells what its tools accept and return, and how they use `core/`. [The server](../mcp-server/README.md) has the limits and how to start it.
 
 This is version 1. Each result has it as `contract: 1`. New optional parameters, keys and error codes do not change it. Everything else does, such as another meaning or default.
 
@@ -66,7 +66,7 @@ Unknown parameters are refused. [The limits](../mcp-server/README.md#limits) bou
 
 ## Results
 
-Each result has `structuredContent` as below, and a short text with the same facts.
+Each result has `structuredContent` as below, and a short text with the same facts. The text has at most 20 findings, and tells how many it leaves out.
 
 ### `validate_label`
 
@@ -74,6 +74,7 @@ Each result has `structuredContent` as below, and a short text with the same fac
 {
   "contract": 1,
   "verdict": "warnings",
+  "labels": 1,
   "findings": [
     {
       "id": "cut_off",
@@ -104,6 +105,7 @@ Each result has `structuredContent` as below, and a short text with the same fac
 }
 ```
 
+- `labels` is the number of labels in the ZPL. ZPL without one can be `clean` too, for example if it only has settings.
 - `id` names the kind of mistake, and does not change. [All of them](check-findings.md#ids) are listed.
 - `severity` is `error` when something is not printed or not a command, `warning` when it probably prints something else than meant, and `info` for what is good to know.
 - `start` and `end` are offsets in `zpl` as it was sent: `zpl.slice(start, end)` in JavaScript is the part to change. They count UTF-16 code units from 0, so `é` is 1, an emoji is 2, and a CRLF is 2. `end` is not included. `line` and `column` start at 1, and `column` counts the same units. Only a line feed starts a line.
@@ -140,7 +142,7 @@ A label with warnings does not pass: a text that is cut off is only a warning.
 }
 ```
 
-The PNG is the image content of the result, and is not repeated as text. `labels` is the number of labels in the ZPL, so an agent sees when there are others. `width` and `height` are the dots of the image. `blank` tells that no dot is black. `problems` are messages about what is missing, such as a graphic that is not stored.
+The PNG is the image content of the result, and is not repeated as text. `labels` is the number of labels in the ZPL, so an agent sees when there are others. `width` and `height` are the dots of the image. `blank` tells that no dot is black. `problems` are messages about what is missing, such as a graphic that is not stored. Those about stored files can belong to another label of the same ZPL. At most 20 are listed. Without an image, `width`, `height` and `blank` are `null`, and `copies` is `null` if there is no such label.
 
 | `status` | Meaning | Image |
 |---|---|---|
@@ -151,7 +153,7 @@ The PNG is the image content of the result, and is not repeated as text. `labels
 
 ### `scan_barcodes`
 
-It draws the label in the same way, and reads the image. It also accepts `expected`: `[{ "type": "code128", "data": "0012345678" }]`. `type` can be left out. For a barcode that must be there twice, list it twice.
+It draws the label in the same way, and reads the image. The image is not in the result. It also accepts `expected`: `[{ "type": "code128", "data": "0012345678" }]`. `type` is one of [those of `fields`](api.md#labels), and can be left out. For a barcode that must be there twice, list it twice.
 
 ```json
 {
@@ -161,6 +163,10 @@ It draws the label in the same way, and reads the image. It also accepts `expect
   "label": 1,
   "copies": 1,
   "copy": 1,
+  "width": 812,
+  "height": 1218,
+  "density": 8,
+  "blank": false,
   "verdict": "failed",
   "barcodes": [],
   "unread": [{ "type": "code128", "data": "0012345678", "reason": "unreadable" }],
@@ -204,7 +210,7 @@ An unknown tool, or a message that is no valid request, is an error of the proto
 
 ## Fixtures
 
-[`fixtures/tools.json`](../fixtures/tools.json) has labels with what the core finds, prints and reads for them. `core/test/offline.test.js` runs them, and the tests of the server will use the same ones. `shipping-broken` and `shipping-fixed` are for the demo: the barcode is cut off, and the corrected label differs only in its position.
+[`fixtures/tools.json`](../fixtures/tools.json) has labels with what the core finds, prints and reads for them. `core/test/offline.test.js` runs them, and the tests of the server use the same ones. `shipping-broken` and `shipping-fixed` are for the demo: the barcode is cut off, and the corrected label differs only in its position.
 
 `source` of a finding is the part of the ZPL that its offsets select. The image of a label is not compared there, because [other fixtures](../fixtures/README.md) do that.
 

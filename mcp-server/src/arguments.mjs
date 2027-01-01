@@ -15,3 +15,22 @@ export const paper = z
   })
   .prefault({})
   .describe('The size of the label, and the density of the printer');
+
+const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/;
+
+// 30 February would be a day in March
+function isTime(text) {
+  const time = new Date(`${text}Z`);
+  return TIME.test(text) && !Number.isNaN(time.getTime()) && time.toISOString().startsWith(text);
+}
+
+/** Which label of the ZPL is drawn, and when. */
+export const selection = {
+  label: z.int().min(1).default(1).describe('Which label of the ZPL, from 1'),
+  copy: z.int().min(1).default(1).describe('Which copy of it, from 1. Only serial numbers differ'),
+  time: z
+    .string()
+    .refine(isTime, 'must be a date and time such as 2026-01-31T14:30:00')
+    .optional()
+    .describe('What the clock fields (^FC) print, such as 2026-01-31T14:30:00. Without it, now'),
+};

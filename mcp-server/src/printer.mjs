@@ -78,6 +78,12 @@ export function createPrinter(limits) {
       return offline.check(zpl, toPaper(paper), options);
     },
 
+    /** With labels: how many the ZPL prints. */
+    async inspect(zpl, paper, options) {
+      const { labels } = await listLabels(zpl, paper);
+      return { ...(await offline.inspect(zpl, toPaper(paper), options)), labels: labels.length };
+    },
+
     async printLabel(label, paper, options) {
       const converted = toPaper(paper);
       const printed = await withinPixels((beforeRender) =>
@@ -89,5 +95,6 @@ export function createPrinter(limits) {
     },
 
     readLabel,
+    isBlank: offline.isBlank,
   };
 }

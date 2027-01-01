@@ -9,7 +9,8 @@ const ROOT = path.join(__dirname, '..');
 const OUTPUT = path.join(ROOT, 'licenses', 'THIRD_PARTY.txt');
 const RUST_LIBRARIES = path.join(ROOT, 'licenses', 'labelize', 'RUST_LIBRARIES.txt');
 const FOLDERS = ['.', 'core', 'web/server', 'web/client', 'mcp-server'];
-const EXTRA = { 'web/client': ['tailwindcss'] }; // a development dependency, but its CSS is in the web app
+// Development dependencies that are distributed: the CSS of the web app has one, and the bundle of the MCP server the others
+const EXTRA = { 'web/client': ['tailwindcss'], 'mcp-server': ['@modelcontextprotocol/server', 'zod'] };
 const RENDERER = '@goodboy008/labelize-wasm'; // its licences are in licenses/labelize
 // Ask whether another licence allows what the project does with the package before adding it
 const ALLOWED = ['0BSD', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'MIT', 'OFL-1.1'];

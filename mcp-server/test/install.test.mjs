@@ -1,0 +1,93 @@
+/** Installs the packed server outside of the repository, and lets a client correct a broken label with it. */
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { ask, withServer } from './client.mjs';
+
+const { cases } = JSON.parse(readFileSync(new URL('../../fixtures/tools.json', import.meta.url), 'utf8'));
+const { zpl: BROKEN } = cases.find(({ id }) => id === 'shipping-broken');
+const EXPECTED = { type: 'code128', data: '0012345678' };
+
+let folder;
+let installed;
+let command;
+
+before(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'zpl-mcp-install-'));
+  const packed = path.join(folder, 'packed');
+  const project = path.join(folder, 'project with a space');
+  mkdirSync(packed);
+  mkdirSync(project);
+  const run = (line, cwd) => execSync(line, { cwd, stdio: 'pipe' });
+  run(`npm pack --pack-destination "${packed}"`, fileURLToPath(new URL('..', import.meta.url)));
+  const [tarball] = readdirSync(packed);
+  writeFileSync(path.join(project, 'package.json'), '{ "private": true }');
+  // The bundle has everything, so this needs no registry
+  run(`npm install --offline --no-audit --no-fund "${path.join(packed, tarball)}"`, project);
+  installed = path.join(project, 'node_modules', 'zpl-printer-mcp');
+  command = path.join(project, 'node_modules', '.bin', `zpl-printer-mcp${process.platform === 'win32' ? '.cmd' : ''}`);
+  cpSync(fileURLToPath(new URL('no-network.cjs', import.meta.url)), path.join(folder, 'no-network.cjs'));
+});
+after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+
+test('the package has all that it needs, and no source code', () => {
+  for (const file of [
+    'README.md',
+    'dist/index.js',
+    'dist/worker.js',
+    'dist/labelize.wasm',
+    'dist/zxing.wasm',
+    'dist/LICENSE',
+    'dist/licenses/THIRD_PARTY.txt',
+    'dist/licenses/labelize/LICENSE',
+  ]) {
+    assert.ok(existsSync(path.join(installed, file)), file);
+  }
+  assert.deepEqual(readdirSync(installed).sort(), ['README.md', 'dist', 'package.json']);
+  // Nothing else was installed
+  const packages = readdirSync(path.dirname(installed)).filter((name) => !name.startsWith('.'));
+  assert.deepEqual(packages, ['zpl-printer-mcp']);
+});
+
+test('a client finds the mistake, corrects it, and proves it with the barcode', { timeout: 60000 }, async () => {
+  const env = { NODE_OPTIONS: `--require "${path.join(folder, 'no-network.cjs').replaceAll('\\', '/')}"` };
+  const errors = await withServer({ command, env }, async (client) => {
+    const { tools } = await client.listTools();
+    assert.deepEqual(
+      tools.map(({ name }) => name),
+      ['validate_label', 'render_label', 'scan_barcodes']
+    );
+    const scan = (zpl, data) => ask(client, 'scan_barcodes', { zpl, expected: [{ ...EXPECTED, data }] });
+
+    // Broken, for the reason that is meant
+    const { result: broken } = await ask(client, 'validate_label', { zpl: BROKEN });
+    assert.equal(broken.verdict, 'warnings');
+    assert.deepEqual(
+      broken.findings.map(({ id, command: about }) => [id, about]),
+      [['cut_off', '^BC']]
+    );
+    const before = await ask(client, 'render_label', { zpl: BROKEN });
+    assert.equal(before.result.status, 'rendered');
+    const unread = await scan(BROKEN, EXPECTED.data);
+    assert.deepEqual([unread.result.verdict, unread.result.expected[0].result], ['failed', 'unreadable']);
+
+    // The client only changes the part that the finding is about
+    const [{ start, end }] = broken.findings;
+    const field = BROKEN.slice(start, end);
+    const moved = field.replace(/^\^FO\d+,/, '^FO120,');
+    assert.notEqual(moved, field);
+    const fixed = BROKEN.slice(0, start) + moved + BROKEN.slice(end);
+
+    const { result: checked } = await ask(client, 'validate_label', { zpl: fixed });
+    assert.deepEqual([checked.verdict, checked.findings, checked.skippedCount], ['clean', [], 0]);
+    const corrected = await ask(client, 'render_label', { zpl: fixed });
+    assert.ok(!corrected.png.equals(before.png));
+    assert.equal((await scan(fixed, EXPECTED.data)).result.verdict, 'matched');
+    assert.equal((await scan(fixed, '0012345679')).result.verdict, 'failed');
+  });
+  assert.equal(errors, ''); // no label, and no use of the network
+});
