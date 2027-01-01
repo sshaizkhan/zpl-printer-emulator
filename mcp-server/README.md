@@ -17,6 +17,13 @@ With [`ZPL_MCP_PRINTERS=true`](#virtual-printers), there are 13 more tools for v
 
 The agent changes the ZPL itself, and then checks it again. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
 
+## Resources and prompts
+
+Clients that support them can also use these. The tools do not need them.
+
+- **Resources** are `zpl://commands` and `zpl://commands/FO`, which say the same as `get_command_reference`, `zpl://profiles` with the printer profiles, and example labels such as `zpl://examples/shipping-broken`.
+- **The prompt `correct_label`** tells the agent how to correct a label and prove it. `test_paper_out` does the same for a printer without paper, and needs [virtual printers](#virtual-printers).
+
 ## Build and start
 
 It needs Node.js 20 or later:
@@ -95,5 +102,6 @@ ZPL from an agent can be wrong or expensive. A call that reaches a limit ends wi
 ## What it cannot do
 
 - **Calls set nothing but the paper**, except those for [virtual printers](#virtual-printers). There is no parameter for a file or an address, and unknown parameters are refused.
+- **It cannot be used over a network.** [The decision](../docs/mcp-remote.md) tells why, and what that would need.
 - **It never asks a Labelary server**, also if `LABELARY_URL` is set.
 - **Its error output never has a part of a label.** When a tool fails, it only tells the name of the tool, the kind of the error and the place in the code.

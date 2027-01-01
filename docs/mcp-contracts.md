@@ -327,6 +327,29 @@ It needs exactly one reference. Nothing is read from a file or saved, so it cann
 - **Look at `problems` of both.** If a graphic is missing on both labels, they still match.
 - **A PNG is checked before it is unpacked:** it has to be as small as [the limits](../mcp-server/README.md#limits) allow for an image, and must not be interlaced. Otherwise, or if it is damaged, the call is an error.
 
+## Resources
+
+They only have fixed text of the server. Nothing of a label, a printer or the computer can be read.
+
+| URI | Content |
+|---|---|
+| `zpl://commands` | `commands`: the name of each command, and what it is for |
+| `zpl://commands/{code}` | `commands`: what `get_command_reference` returns for them. The code has no `^` or `~`, so `PS` has both `^PS` and `~PS` |
+| `zpl://profiles` | `profiles`: the `id` and `name` of each |
+| `zpl://profiles/{id}` | `profile`, as in [`core/profiles.json`](../core/profiles.json) |
+| `zpl://examples/{id}` | The ZPL of a label, as plain text. All are in the list |
+
+All but the examples are JSON, with `contract` and the `version` of the server. A URI has to be exactly one of these, with capital letters in the code. Any other is an error of the protocol with the code -32602.
+
+## Prompts
+
+| Prompt | Arguments | What it tells the agent to do |
+|---|---|---|
+| `correct_label` | `zpl`, and if you like `problem` and `barcode` | Correct the label, and prove it with the check, the barcodes and a comparison |
+| `test_paper_out` | `zpl`, and if you like `barcode` | Check that the label comes out once after paper out. Without `ZPL_MCP_PRINTERS=true`, it only tells how to turn on the tools that it needs |
+
+Getting a prompt calls no tool. The ZPL is a message of its own, which the instructions call data. An argument that is missing or not known is an error of the protocol with the code -32602.
+
 ## Errors
 
 A label with mistakes is a successful call with findings. An error means that there is no answer. It has `isError: true`, so that the agent sees it and can correct the call:
