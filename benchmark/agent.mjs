@@ -1,147 +1,129 @@
-/** Lets a model work on one label, and records what the report needs. The label is only in memory. */
-const MAX_TOKENS = 16000; // of one answer of the model
-const EDITOR = { type: 'text_editor_20250728', name: 'str_replace_based_edit_tool' };
+/** Lets Claude Code work on one label in a folder of its own, and records what the report needs. */
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
 
-// Dollars for a million tokens: input, written to the cache, read from it, and output.
-// From https://platform.claude.com/docs/en/about-claude/pricing in December 2026
-const PRICES = {
-  'claude-opus-5-6': { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
-  'claude-sonnet-5-6': { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
-};
+const TOOLS = ['Edit', 'Read', 'Write'];
+const SERVER_NAME = 'labels';
+const COUNTS = ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens'];
 
-export function findPrices(model) {
-  if (!Object.hasOwn(PRICES, model)) {
-    throw new Error(
-      `No prices are known for ${model}, only for ${Object.keys(PRICES).join(', ')}. Add them to agent.mjs`
-    );
-  }
-  return PRICES[model];
+/** A problem that is not the fault of the agent, such as a missing sign-in. The benchmark must stop. */
+export class SetupError extends Error {}
+
+/** server is the command of the MCP server as a list, or undefined for the baseline */
+function argumentsFor({ model, effort, prompt, server }) {
+  const servers = server ? { [SERVER_NAME]: { type: 'stdio', command: server[0], args: server.slice(1) } } : {};
+  return [
+    ...['-p', prompt, '--model', model, '--effort', effort],
+    ...['--output-format', 'stream-json', '--verbose', '--no-session-persistence'],
+    // Nothing of the person who runs it: no settings, CLAUDE.md, skills or other servers
+    ...['--restricted', '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config'],
+    ...['--mcp-config', JSON.stringify({ mcpServers: servers })],
+    // No shell, so that the agent can only read and change the files of its folder
+    ...['--tools', TOOLS.join(','), '--permission-mode', 'dontAsk'],
+    ...['--allowedTools', [...TOOLS, ...(server ? [`mcp__${SERVER_NAME}`] : [])].join(',')],
+  ];
 }
 
-/** The dollars for tokens, as { input, cacheWrite, cacheRead, output } */
-export const costOf = (prices, tokens) =>
-  Object.keys(prices).reduce((sum, key) => sum + (prices[key] * tokens[key]) / 1e6, 0);
+/** The environment without keys of the API, so that the sign-in counts, and without traces of another session */
+function cleanEnvironment() {
+  const isKept = (name) => name === 'CLAUDE_CODE_OAUTH_TOKEN' || !/^(?:ANTHROPIC_|CLAUDE_CODE_|CLAUDECODE$)/.test(name);
+  const kept = Object.entries(process.env).filter(([name]) => isKept(name));
+  // All tools are in the first request. Otherwise the agent would have to search for those of the server
+  return { ...Object.fromEntries(kept), ENABLE_TOOL_SEARCH: 'false', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
+}
 
-/** The text editor that both sides have, for a folder with one file. Returns a function that runs its commands. */
-export function createEditor(files) {
-  const read = (path) => {
-    if (!files.has(path)) throw new Error(`There is no file ${path}. The only file is ${[...files.keys()].join(', ')}`);
-    return files.get(path);
-  };
-  const commands = {
-    view({ path, view_range: [first, last] = [1, -1] }) {
-      if (path === '') return [...files.keys()].join('\n');
-      const lines = read(path)
-        .split('\n')
-        .map((line, i) => `${i + 1}\t${line}`);
-      return lines.slice(first - 1, last === -1 ? undefined : last).join('\n');
-    },
-    create({ path, file_text: text }) {
-      if (typeof text !== 'string') throw new Error('file_text is missing');
-      files.set(path, text);
-      return 'The file is written';
-    },
-    str_replace({ path, old_str: before, new_str: after = '' }) {
-      if (typeof before !== 'string' || !before) throw new Error('old_str is missing');
-      const parts = read(path).split(before);
-      if (parts.length !== 2)
-        throw new Error(`old_str is in the file ${parts.length - 1} times, and must be there once`);
-      files.set(path, parts.join(after));
-      return 'The file is changed';
-    },
-    insert({ path, insert_line: line, insert_text: text }) {
-      const lines = read(path).split('\n');
-      if (!Number.isInteger(line) || line < 0 || line > lines.length) throw new Error('There is no such line');
-      if (typeof text !== 'string') throw new Error('insert_text is missing');
-      lines.splice(line, 0, text.replace(/\n$/, ''));
-      files.set(path, lines.join('\n'));
-      return 'The file is changed';
-    },
-  };
-  return ({ command, path, ...input }) => {
-    if (!Object.hasOwn(commands, command)) throw new Error(`There is no command ${command}`);
-    // Agents like to start with a folder, such as /repo/label.zpl or ./label.zpl. There is only one
-    const name = String(path ?? '')
-      .split('/')
-      .pop();
-    return commands[command]({ ...input, path: files.has(name) ? name : command === 'view' ? '' : name });
-  };
+/** Throws if the session is not what the comparison needs */
+function checkSession({ apiKeySource, mcp_servers: servers, tools }, server) {
+  if (apiKeySource !== 'none')
+    throw new SetupError(`Claude Code uses an API key (${apiKeySource}), not a subscription`);
+  if (server && !servers.some(({ name, status }) => name === SERVER_NAME && status === 'connected')) {
+    throw new SetupError('The MCP server has not started');
+  }
+  const own = tools.filter((name) => !name.startsWith(`mcp__${SERVER_NAME}__`));
+  if (own.sort().join() !== TOOLS.join() || (!server && servers.length)) {
+    throw new SetupError(`The agent has other tools than planned: ${tools.join(', ')}`);
+  }
+}
+
+/** The tokens of all requests whose answers have arrived, for a run without a result */
+function sumUsage(answers) {
+  const sum = Object.fromEntries(COUNTS.map((key) => [key, 0]));
+  for (const usage of answers.values()) for (const key of COUNTS) sum[key] += usage[key] ?? 0;
+  return sum;
 }
 
 /**
- * Resolves to { end, seconds, tokens, answer, cost, requests, calls }, see README.md. It does not throw when the run
- * fails, because that counts too.
+ * Resolves to { end, seconds, tokens, answer, requests, calls, apiPrice, modelUsage, claudeCode }, see README.md. A run that fails
+ * because of the agent is recorded. Everything else is a SetupError.
  *
- * messages is that of the client of the Anthropic SDK. tools are those of the MCP server, as mcpTools() of the SDK makes
- * them, and none for the baseline. The model has no others but the editor. There are no fallbacks to another model,
- * because the report is about this one.
+ * claude is the command of Claude Code as a list. The label is in a new folder, which is removed at the end.
  */
-export async function runAgent({ messages, model, effort, prompt, file, label, tools = [], limitSeconds }) {
-  const files = new Map([[file, label]]);
-  const edit = createEditor(files);
-  const prices = findPrices(model);
-  const used = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+export async function runAgent({ claude = ['claude'], model, effort, prompt, file, label, server, limitSeconds }) {
+  const folder = mkdtempSync(path.join(tmpdir(), 'label-'));
+  const target = path.join(folder, file);
+  writeFileSync(target, label);
+  const answers = new Map(); // the usage of each answer by its ID, because one answer can come in several events
   const calls = [];
-  let requests = 0;
-
-  const call = async ({ id, name, input }) => {
-    calls.push(name);
-    const result = { type: 'tool_result', tool_use_id: id };
+  let session;
+  let result;
+  let errors = '';
+  let isLate = false;
+  try {
+    const started = performance.now();
+    const args = [...claude.slice(1), ...argumentsFor({ model, effort, prompt, server })];
+    const child = spawn(claude[0], args, { cwd: folder, env: cleanEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
+    const closed = new Promise((resolve, reject) => {
+      child.on('error', (err) => reject(new SetupError(`Claude Code does not start: ${err.message}`)));
+      child.on('close', resolve);
+    });
+    closed.catch(() => {}); // it is awaited below
+    child.stderr.on('data', (chunk) => (errors += chunk));
+    const timer = setTimeout(() => {
+      isLate = true;
+      child.kill();
+    }, limitSeconds * 1000);
     try {
-      const tool = tools.find((each) => each.name === name);
-      if (!tool && name !== EDITOR.name) throw new Error(`There is no tool ${name}`);
-      return { ...result, content: tool ? await tool.run(input) : edit(input) };
-    } catch (err) {
-      return { ...result, content: err.content ?? err.message, is_error: true }; // a ToolError of the SDK has content
+      for await (const line of createInterface({ input: child.stdout })) {
+        const event = JSON.parse(line);
+        if (event.type === 'system' && event.subtype === 'init') {
+          session = event;
+          checkSession(event, server);
+        } else if (event.type === 'assistant') {
+          answers.set(event.message.id, event.message.usage ?? {});
+          for (const { type, name } of event.message.content) if (type === 'tool_use') calls.push(name);
+        } else if (event.type === 'rate_limit_event' && event.rate_limit_info?.isUsingOverage) {
+          throw new SetupError('The limit of the plan is reached, and more would cost extra');
+        } else if (event.type === 'result') result = event;
+      }
+      await closed;
+    } finally {
+      clearTimeout(timer);
+      child.kill();
     }
-  };
+    // A refused sign-in, a limit of the plan or a failed connection. None says something about the agent
+    if (result?.terminal_reason === 'api_error') throw new SetupError(`Claude Code has stopped: ${result.result}`);
+    if (!session || (!result && !isLate)) throw new SetupError(`Claude Code has ended without a result. ${errors}`);
 
-  const conversation = [{ role: 'user', content: prompt }];
-  const work = async (signal) => {
-    for (;;) {
-      const response = await messages.create(
-        {
-          model,
-          max_tokens: MAX_TOKENS,
-          output_config: { effort },
-          cache_control: { type: 'ephemeral' },
-          tools: [EDITOR, ...tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }))],
-          messages: conversation,
-        },
-        { signal }
-      );
-      requests++;
-      const { usage, content, stop_reason: reason } = response;
-      used.input += usage.input_tokens;
-      used.cacheWrite += usage.cache_creation_input_tokens ?? 0;
-      used.cacheRead += usage.cache_read_input_tokens ?? 0;
-      used.output += usage.output_tokens;
-      if (reason === 'end_turn') return 'answered';
-      if (reason !== 'tool_use') throw new Error(`The model has stopped: ${reason}`);
-      conversation.push({ role: 'assistant', content });
-      const results = [];
-      for (const block of content) if (block.type === 'tool_use') results.push(await call(block));
-      signal.throwIfAborted();
-      conversation.push({ role: 'user', content: results });
-    }
-  };
-
-  const started = performance.now();
-  const signal = AbortSignal.timeout(limitSeconds * 1000);
-  let error;
-  const end = await work(signal).catch((err) => {
-    error = err.message;
-    return signal.aborted ? 'timeout' : 'error';
-  });
-  const seconds = Math.round(performance.now() - started) / 1000;
-  return {
-    end,
-    ...(error && { error }),
-    seconds,
-    tokens: { input: used.input + used.cacheWrite, cachedInput: used.cacheRead, output: used.output },
-    answer: files.get(file) ?? null,
-    cost: costOf(prices, used),
-    requests,
-    calls,
-  };
+    const usage = result?.usage ?? sumUsage(answers);
+    return {
+      end: isLate ? 'timeout' : result.is_error ? 'error' : 'answered',
+      seconds: Math.round(result && !isLate ? result.duration_ms : performance.now() - started) / 1000,
+      tokens: {
+        input: usage.input_tokens + usage.cache_creation_input_tokens,
+        cachedInput: usage.cache_read_input_tokens,
+        output: usage.output_tokens,
+      },
+      answer: existsSync(target) ? readFileSync(target, 'utf8') : null,
+      requests: answers.size,
+      calls,
+      apiPrice: result?.total_cost_usd ?? null,
+      modelUsage: result?.modelUsage ?? null,
+      claudeCode: session.claude_code_version,
+    };
+  } finally {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  }
 }

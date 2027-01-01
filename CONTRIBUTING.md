@@ -104,7 +104,7 @@ node fixtures/run.mjs && node --test fixtures/run.test.mjs
 node --test benchmark/benchmark.test.mjs
 ```
 
-This tests its run with a script in place of a model, and the size of the tools of the MCP server. It needs the server:
+This tests its run with a script in place of Claude Code, and the size of the tools of the MCP server. It needs the server:
 
 ```bash
 (cd mcp-server && npm ci && npm run build) && (cd benchmark && npm ci) && node --test benchmark/run.test.mjs
