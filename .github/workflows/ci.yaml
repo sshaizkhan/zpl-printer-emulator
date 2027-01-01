@@ -88,6 +88,8 @@ jobs:
       - run: node --test action/test/action.test.js
       - name: Print the fixtures
         run: node fixtures/run.mjs && node --test fixtures/run.test.mjs
+      - name: Test the grader and the report of the benchmark, without a model
+        run: node --test benchmark/benchmark.test.mjs
 
   action:
     name: GitHub Action and examples (${{ matrix.name }})

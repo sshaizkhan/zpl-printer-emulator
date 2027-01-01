@@ -1,0 +1,250 @@
+{
+  "format": 1,
+  "source": "invented",
+  "model": "none",
+  "date": "2027-01-01",
+  "emulator": "6.17.3",
+  "limitSeconds": 120,
+  "runs": [
+    {
+      "task": "shipping-broken",
+      "side": "baseline",
+      "end": "answered",
+      "seconds": 40,
+      "tokens": {
+        "input": 3000,
+        "cachedInput": 6000,
+        "output": 1800
+      },
+      "answer": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDOrder TEST-10482^FS\n^FO40,190^A0N,32,32^FDCafé box, 2 of 3^FS\n^FO560,280^BY2^BCN,120,Y,N,N^FD0012345678^FS\n^XZ\n"
+    },
+    {
+      "task": "shipping-broken",
+      "side": "mcp",
+      "end": "answered",
+      "seconds": 20,
+      "tokens": {
+        "input": 2500,
+        "cachedInput": 4000,
+        "output": 700
+      },
+      "answer": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDOrder TEST-10482^FS\n^FO40,190^A0N,32,32^FDCafé box, 2 of 3^FS\n^FO120,280^BY3^BCN,120,Y,N,N^FD0012345678^FS\n^XZ\n"
+    },
+    {
+      "task": "wrong-command",
+      "side": "mcp",
+      "end": "answered",
+      "seconds": 18,
+      "tokens": {
+        "input": 2400,
+        "cachedInput": 4000,
+        "output": 500
+      },
+      "answer": "^XA\n^FO40,40^A0N,44,44^FDBin TEST-7^FS\n^FO40,110^BY3^BCN,120,Y,N,N^FDBIN-0007^FS\n^FO40,300^A0N,32,32^FDTest screws M4^FS\n^XZ\n"
+    },
+    {
+      "task": "wrong-command",
+      "side": "baseline",
+      "end": "answered",
+      "seconds": 12,
+      "tokens": {
+        "input": 900,
+        "cachedInput": 1000,
+        "output": 400
+      },
+      "answer": "^XA\n^FO40,40^A0N,44,44^FDBin TEST-7^FS\n^FO40,110^BY3^BCN,120,Y,N,N^FDBIN-0007^FS\n^FO40,300^A0N,32,32^FDTest screws M4^FS\n^XZ\n"
+    },
+    {
+      "task": "missing-format",
+      "side": "baseline",
+      "end": "answered",
+      "seconds": 30,
+      "tokens": {
+        "input": 1500,
+        "cachedInput": 2000,
+        "output": 1200
+      },
+      "answer": "^XA^DFE:SHELF.ZPL^FS\n^FO40,40^A0N,44,44^FN1^FS\n^FO40,120^BY3^BCN,120,Y,N,N^FN2^FS\n^XZ\n^XA^XFE:SHELF.ZPL^FS\n^FN1^FDTest screws M4^FS\n^FN2^FDSKU-00417^FS\n^XZ\n"
+    },
+    {
+      "task": "missing-format",
+      "side": "mcp",
+      "end": "answered",
+      "seconds": 15,
+      "tokens": {
+        "input": 1400,
+        "cachedInput": 2000,
+        "output": 400
+      },
+      "answer": "^XA^DFE:SHELF.ZPL^FS\n^FO40,40^A0N,44,44^FN1^FS\n^FO40,120^BY3^BCN,120,Y,N,N^FN2^FS\n^XZ\n^XA^XFE:SHELF.ZPL^FS\n^FN1^FDTest screws M4^FS\n^FN2^FDSKU-00417^FS\n^XZ\n"
+    },
+    {
+      "task": "unreadable-barcode",
+      "side": "mcp",
+      "end": "answered",
+      "seconds": 25,
+      "tokens": {
+        "input": 2600,
+        "cachedInput": 4000,
+        "output": 900
+      },
+      "answer": "^XA\n^FO40,40^A0N,44,44^FDReturn TEST-204^FS\n^FO40,100^GB732,4,4^FS\n^FO40,160^BY3^BCN,80,N,N,N^FDRET-000204^FS\n^FO160,300^A0N,180,180^FDB7^FS\n^XZ\n"
+    },
+    {
+      "task": "unreadable-barcode",
+      "side": "baseline",
+      "end": "answered",
+      "seconds": 10,
+      "tokens": {
+        "input": 800,
+        "cachedInput": 1000,
+        "output": 300
+      },
+      "answer": "^XA\n^FO40,40^A0N,44,44^FDReturn TEST-204^FS\n^FO40,100^GB732,4,4^FS\n^FO40,160^BY3^BCN,80,N,N,N^FDRET-000204^FS\n^FO160,130^A0N,180,180^FDB7^FS\n^XZ\n"
+    },
+    {
+      "task": "correct-label",
+      "side": "baseline",
+      "end": "answered",
+      "seconds": 22,
+      "tokens": {
+        "input": 1200,
+        "cachedInput": 1000,
+        "output": 900
+      },
+      "answer": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDReturn TEST-311^FS\n^FO120,230^BY3^BCN,120,Y,N,N^FDRET-000311^FS\n^FO40,420^BQN,2,5^FDMA,https://example.com/r/311^FS\n^XZ\n"
+    },
+    {
+      "task": "correct-label",
+      "side": "mcp",
+      "end": "answered",
+      "seconds": 9,
+      "tokens": {
+        "input": 1300,
+        "cachedInput": 1000,
+        "output": 150
+      },
+      "answer": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDReturn TEST-311^FS\n^FO120,230^BY3^BCN,120,Y,N,N^FDRET-000311^FS\n^FO40,420^BQN,2,6^FDMA,https://example.com/r/311^FS\n^XZ\n"
+    },
+    {
+      "task": "unreadable-barcode",
+      "side": "baseline",
+      "end": "timeout",
+      "seconds": 120,
+      "tokens": {
+        "input": 9000,
+        "cachedInput": 20000,
+        "output": 7000
+      },
+      "answer": "^XA\n^FO40,40^A0N,44,44^FDReturn TEST-204^FS\n^FO40,100^GB732,4,4^FS\n^FO40,160^BY3^BCN,80,N,N,N^FDRET-000204^FS\n^FO160,300^A0N,180,180^FDB7^FS\n^XZ\n"
+    },
+    {
+      "task": "correct-label",
+      "side": "mcp",
+      "end": "answered",
+      "seconds": 11,
+      "tokens": {
+        "input": 1300,
+        "cachedInput": 1000,
+        "output": 170
+      },
+      "answer": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDReturn TEST-311^FS\n^FO120,230^BY3^BCN,120,Y,N,N^FDRET-000311^FS\n^FO40,420^BQN,2,6^FDMA,https://example.com/r/311^FS\n^XZ\n"
+    },
+    {
+      "task": "shipping-broken",
+      "side": "mcp",
+      "end": "answered",
+      "seconds": 24,
+      "tokens": {
+        "input": 2500,
+        "cachedInput": 4000,
+        "output": 800
+      },
+      "answer": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDOrder TEST-10482^FS\n^FO40,190^A0N,32,32^FDCafé box, 2 of 3^FS\n^FO100,300^BY3^BCN,120,Y,N,N^FD0012345678^FS\n^XZ\n"
+    },
+    {
+      "task": "missing-format",
+      "side": "mcp",
+      "end": "answered",
+      "seconds": 14,
+      "tokens": {
+        "input": 1400,
+        "cachedInput": 2000,
+        "output": 300
+      },
+      "answer": "^XA^DFE:SHELF.ZPL^FS\n^FO40,40^A0N,44,44^FN1^FS\n^FO40,120^BY3^BCN,120,Y,N,N^FN2^FS\n^XZ\n^XA^XFE:SHELVES.ZPL^FS\n^FN1^FDTest screws M4^FS\n^FN2^FDSKU-00417^FS\n^XZ\n"
+    },
+    {
+      "task": "wrong-command",
+      "side": "baseline",
+      "end": "answered",
+      "seconds": 14,
+      "tokens": {
+        "input": 900,
+        "cachedInput": 1000,
+        "output": 500
+      },
+      "answer": "^XA\n^FO40,40^A0N,44,44^FDBin TEST-7^FS\n^FO40,110^BY3^BCN,120,Y,N,N^FDBIN-0007^FS\n^FO40,300^A0N,32,32^FDTest screws M4^FS\n^XZ\n"
+    },
+    {
+      "task": "correct-label",
+      "side": "baseline",
+      "end": "answered",
+      "seconds": 20,
+      "tokens": {
+        "input": 1200,
+        "cachedInput": 1000,
+        "output": 800
+      },
+      "answer": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDReturn TEST-311^FS\n^FO120,230^BY3^BCN,120,Y,N,N^FDRET-000311^FS\n^FO40,420^BQN,2,6^FDMA,https://example.com/r/311^FS\n^XZ\n"
+    },
+    {
+      "task": "wrong-command",
+      "side": "mcp",
+      "end": "answered",
+      "seconds": 16,
+      "tokens": {
+        "input": 2400,
+        "cachedInput": 4000,
+        "output": 400
+      },
+      "answer": "^XA\n^FO40,40^A0N,44,44^FDBin TEST-7^FS\n^FO40,110^BY3^BCN,120,Y,N,N^FDBIN-0007^FS\n^FO40,300^A0N,32,32^FDTest screws M4^FS\n^XZ\n"
+    },
+    {
+      "task": "shipping-broken",
+      "side": "baseline",
+      "end": "answered",
+      "seconds": 60,
+      "tokens": {
+        "input": 4000,
+        "cachedInput": 8000,
+        "output": 2600
+      },
+      "answer": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDOrder TEST-10482^FS\n^FO120,280^BY3^BCN,120,Y,N,N^FD0012345678^FS\n^XZ\n"
+    },
+    {
+      "task": "missing-format",
+      "side": "baseline",
+      "end": "answered",
+      "seconds": 34,
+      "tokens": {
+        "input": 1500,
+        "cachedInput": 2000,
+        "output": 1400
+      },
+      "answer": "^XA^DFE:SHELF.ZPL^FS\n^FO40,40^A0N,44,44^FN1^FS\n^FO40,120^BY3^BCN,120,Y,N,N^FN2^FS\n^XZ\n^XA^XFE:SHELF.ZPL^FS\n^FN1^FDTest screws M4^FS\n^FN2^FDSKU-00417^FS\n^XZ\n"
+    },
+    {
+      "task": "unreadable-barcode",
+      "side": "mcp",
+      "end": "error",
+      "seconds": 5,
+      "tokens": {
+        "input": 0,
+        "cachedInput": 0,
+        "output": 0
+      },
+      "answer": null
+    }
+  ]
+}
