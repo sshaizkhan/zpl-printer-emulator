@@ -1,0 +1,351 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "prompt": "Write the ZPL of the label that is described below into the file label.zpl. Print each text in quotes exactly as it is written, once, and no other text, except for the readable line of a barcode. Everything must fit on the label, nothing may be printed over something else, and a scanner must be able to read each barcode. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "jeweller-ring-tag",
+      "description": "Price tag for a ring in a jeweller's window, 1.25 inches wide and 1 inch high, for a 600 dpi printer. At the top, centred across the tag, is the name of the shop, \"Halden & Voss\", with a thin line under it from side to side. Under the line, on the left, put a Data Matrix code with the data RG-7731-N and no readable line. To the right of the code, one under the other and starting at the same left edge, print \"18ct Gold\", then \"Size N\" in the smallest type, and then the price \"$1,450\" as the largest text on the tag. The smallest font is 60 dots high.",
+      "paper": {
+        "width": "1.25",
+        "height": "1",
+        "unit": "1",
+        "density": "24"
+      },
+      "leastFont": 60,
+      "texts": [
+        "Halden & Voss",
+        "18ct Gold",
+        "Size N",
+        "$1,450"
+      ],
+      "barcodes": [
+        "datamatrix RG-7731-N"
+      ],
+      "solution": "^XA^CI28^PW750^LL600^LH0,0\n^FO40,44^A0N,72,72^FB670,1,0,C,0^FDHalden & Voss^FS\n^FO40,134^GB670,4,4^FS\n^FO56,250^BXN,14,200^FDRG-7731-N^FS\n^FO330,176^A0N,70,70^FD18ct Gold^FS\n^FO330,272^A0N,60,60^FDSize N^FS\n^FO330,380^A0N,110,110^FD$1,450^FS\n^XZ"
+    },
+    {
+      "id": "theatre-costume-tag",
+      "description": "Hanging tag for a costume in the wardrobe of a theatre, 2.5 inches wide and 1.5 inches high, 203 dpi. Centred at the top in the smallest type is \"The Larkspur Playhouse\". Centred below it, as the largest text, is the name of the costume, \"Captain's Red Coat\". On the next row print \"Act 2\" at the left and \"Chest 42 in\" at the right edge, both in the same medium size. Draw a thin horizontal line under that row. Below the line, centred, is a Code 39 barcode with the data LP-0386 and its readable line underneath. The smallest font is 28 dots high.",
+      "paper": {
+        "width": "2.5",
+        "height": "1.5",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 28,
+      "texts": [
+        "The Larkspur Playhouse",
+        "Captain's Red Coat",
+        "Act 2",
+        "Chest 42 in"
+      ],
+      "barcodes": [
+        "code39 LP-0386"
+      ],
+      "solution": "^XA^CI28^PW507^LL304^LH0,0\n^FO16,16^A0N,28,28^FB475,1,0,C,0^FDThe Larkspur Playhouse^FS\n^FO16,52^A0N,44,44^FB475,1,0,C,0^FDCaptain's Red Coat^FS\n^FO20,106^A0N,32,32^FDAct 2^FS\n^FO250,106^A0N,32,32^FB237,1,0,R,0^FDChest 42 in^FS\n^FO16,146^GB475,2,2^FS\n^FO110,162^BY2,3^B3N,N,80,Y,N^FDLP-0386^FS\n^XZ"
+    },
+    {
+      "id": "optician-job-ticket",
+      "description": "Job ticket that travels with a pair of glasses through an optician's workshop, 4 inches wide and 3 inches high, 300 dpi. The top row has \"Pinehurst Opticians\" at the left and \"Job 58213\" at the right edge, in the same size, with a horizontal line below. Under the line are two items side by side, each with a small heading and its value in larger type under it: \"Patient\" with \"R. Okonjo-Bell\" on the left, and \"Collect after\" with \"14 May 2027\" on the right half. Then comes a table over the full width, with lines around all cells, five equal columns and three rows. The heading row reads \"Eye\", \"Sphere\", \"Cylinder\", \"Axis\", \"Add\". The second row reads \"Right\", \"-2.25\", \"-0.75\", \"85\", \"+1.50\". The third row reads \"Left\", \"-2.50\", \"-0.50\", \"95\", \"+1.75\". Below the table are two lines, each with a small heading at the left and its value beside it: \"Lens\" with \"Varifocal 1.67, anti-glare coating\", and \"Frame\" with \"Corvane 1184, matt black\". Draw a horizontal line under them. At the bottom left is a Code 128 barcode with the data PHO58213 and its readable line. To the right of it, at the right edge, print \"Tray 27\" as the largest text of the ticket. The smallest font is 32 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "3",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 32,
+      "texts": [
+        "Pinehurst Opticians",
+        "Job 58213",
+        "Patient",
+        "R. Okonjo-Bell",
+        "Collect after",
+        "14 May 2027",
+        "Eye",
+        "Sphere",
+        "Cylinder",
+        "Axis",
+        "Add",
+        "Right",
+        "-2.25",
+        "-0.75",
+        "85",
+        "+1.50",
+        "Left",
+        "-2.50",
+        "-0.50",
+        "95",
+        "+1.75",
+        "Lens",
+        "Varifocal 1.67, anti-glare coating",
+        "Frame",
+        "Corvane 1184, matt black",
+        "Tray 27"
+      ],
+      "barcodes": [
+        "code128 PHO58213"
+      ],
+      "solution": "^XA^CI28^PW1200^LL900^LH0,0\n^FO36,36^A0N,52,52^FDPinehurst Opticians^FS\n^FO700,36^A0N,52,52^FB464,1,0,R,0^FDJob 58213^FS\n^FO36,100^GB1128,3,3^FS\n^FO36,114^A0N,32,32^FDPatient^FS\n^FO36,150^A0N,46,46^FDR. Okonjo-Bell^FS\n^FO620,114^A0N,32,32^FDCollect after^FS\n^FO620,150^A0N,46,46^FD14 May 2027^FS\n^FO36,214^GB1128,213,3^FS\n^FO36,284^GB1128,3,3^FS\n^FO36,354^GB1128,3,3^FS\n^FO261,214^GB3,213,3^FS\n^FO486,214^GB3,213,3^FS\n^FO711,214^GB3,213,3^FS\n^FO936,214^GB3,213,3^FS\n^FO54,232^A0N,40,40^FDEye^FS\n^FO279,232^A0N,40,40^FDSphere^FS\n^FO504,232^A0N,40,40^FDCylinder^FS\n^FO729,232^A0N,40,40^FDAxis^FS\n^FO954,232^A0N,40,40^FDAdd^FS\n^FO54,302^A0N,40,40^FDRight^FS\n^FO279,302^A0N,40,40^FD-2.25^FS\n^FO504,302^A0N,40,40^FD-0.75^FS\n^FO729,302^A0N,40,40^FD85^FS\n^FO954,302^A0N,40,40^FD+1.50^FS\n^FO54,372^A0N,40,40^FDLeft^FS\n^FO279,372^A0N,40,40^FD-2.50^FS\n^FO504,372^A0N,40,40^FD-0.50^FS\n^FO729,372^A0N,40,40^FD95^FS\n^FO954,372^A0N,40,40^FD+1.75^FS\n^FO36,452^A0N,32,32^FDLens^FS\n^FO170,446^A0N,40,40^FDVarifocal 1.67, anti-glare coating^FS\n^FO36,508^A0N,32,32^FDFrame^FS\n^FO170,502^A0N,40,40^FDCorvane 1184, matt black^FS\n^FO36,562^GB1128,3,3^FS\n^FO90,590^BY4,3^BCN,180,Y,N,N^FDPHO58213^FS\n^FO660,630^A0N,110,110^FB504,1,0,R,0^FDTray 27^FS\n^XZ"
+    },
+    {
+      "id": "tyre-rack-sticker",
+      "description": "Sticker for the tread of a new car tyre in a tyre shop, 4 inches wide and 2.5 inches high, 203 dpi. The top row has the brand \"Norvane Tyres\" at the left and \"Summer\" at the right edge, in the same size. Below it, as the largest text, is the tyre size \"205/55 R16 91V\", and below that the model \"RoadGrip Eco 4\" in medium type. Then follow three boxes of equal size side by side over the full width. In each box is a small heading with its value, larger, under it: \"Fuel\" with \"B\", \"Wet grip\" with \"A\", and \"Noise\" with \"70 dB\". At the bottom left is an EAN-13 barcode with the data 4047193005623 and its readable line. To the right of the barcode, one under the other, print \"DOT week 1826\", \"Rack C14\" and the price \"$96.50\". The price is clearly larger than the two lines above it. The smallest font is 26 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "2.5",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 26,
+      "texts": [
+        "Norvane Tyres",
+        "Summer",
+        "205/55 R16 91V",
+        "RoadGrip Eco 4",
+        "Fuel",
+        "B",
+        "Wet grip",
+        "A",
+        "Noise",
+        "70 dB",
+        "DOT week 1826",
+        "Rack C14",
+        "$96.50"
+      ],
+      "barcodes": [
+        "ean13 4047193005623"
+      ],
+      "solution": "^XA^CI28^PW812^LL507^LH0,0\n^FO24,18^A0N,40,40^FDNorvane Tyres^FS\n^FO500,18^A0N,40,40^FB288,1,0,R,0^FDSummer^FS\n^FO24,64^A0N,90,90^FD205/55 R16 91V^FS\n^FO24,160^A0N,42,42^FDRoadGrip Eco 4^FS\n^FO24,212^GB244,86,3^FS\n^FO40,222^A0N,26,26^FDFuel^FS\n^FO40,254^A0N,38,38^FDB^FS\n^FO284,212^GB244,86,3^FS\n^FO300,222^A0N,26,26^FDWet grip^FS\n^FO300,254^A0N,38,38^FDA^FS\n^FO544,212^GB244,86,3^FS\n^FO560,222^A0N,26,26^FDNoise^FS\n^FO560,254^A0N,38,38^FD70 dB^FS\n^FO80,318^BY3,3^BEN,110,Y,N^FD404719300562^FS\n^FO460,318^A0N,34,34^FDDOT week 1826^FS\n^FO460,360^A0N,34,34^FDRack C14^FS\n^FO460,408^A0N,70,70^FD$96.50^FS\n^XZ"
+    },
+    {
+      "id": "museum-loan-crate",
+      "description": "Label for a transport crate with a museum loan, 6 inches wide and 4 inches high, 203 dpi. The top row has \"Ellerby Museum of Craft\" at the left and \"Crate 3 of 7\" at the right edge, in the same large type, with a horizontal line under it over the full width. Below are two address blocks side by side with a vertical line between them. The left block has the small heading \"From\" and under it three lines: \"Loans Office, Dock B\", \"18 Tannery Lane\" and \"Ellerby, VT 05999\". The right block has the small heading \"To\" and under it three lines: \"Kestrel Gallery\", \"402 Harbor Street\" and \"Port Amsel, ME 04999\". Under the addresses is a grid of two rows with three cells each, with lines above, between and below the rows and vertical lines between the cells. Each cell has a small heading and its value, a bit larger, under it. First row: \"Object\" with \"Stoneware vase\", \"Loan number\" with \"L-2027-061\", \"Insured for\" with \"$12,500\". Second row: \"Weight\" with \"48 kg\", \"Temperature\" with \"18 to 22 C\", \"Humidity\" with \"45 to 55 %\". Under the grid on the left is the small heading \"Handling\", and under it this text over several lines: \"Keep the crate upright at all times. Let it rest for 24 hours in the gallery before you open it. Two people are needed to lift it. Wear nitrile gloves.\" To the right of the handling text is a QR code with the link https://example.com/loans/L061 as its data and no readable line, and centred under the QR code in small type \"Scan for condition report\". At the bottom left is a Code 128 barcode with the data EMC-L061-C3 and its readable line. At the bottom right, at the right edge, print \"Do not stack\" in the largest type of the label. The smallest font is 26 dots high.",
+      "paper": {
+        "width": "6",
+        "height": "4",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 26,
+      "texts": [
+        "Ellerby Museum of Craft",
+        "Crate 3 of 7",
+        "From",
+        "Loans Office, Dock B",
+        "18 Tannery Lane",
+        "Ellerby, VT 05999",
+        "To",
+        "Kestrel Gallery",
+        "402 Harbor Street",
+        "Port Amsel, ME 04999",
+        "Object",
+        "Stoneware vase",
+        "Loan number",
+        "L-2027-061",
+        "Insured for",
+        "$12,500",
+        "Weight",
+        "48 kg",
+        "Temperature",
+        "18 to 22 C",
+        "Humidity",
+        "45 to 55 %",
+        "Handling",
+        "Keep the crate upright at all times. Let it rest for 24 hours in the gallery before you open it. Two people are needed to lift it. Wear nitrile gloves.",
+        "Scan for condition report",
+        "Do not stack"
+      ],
+      "barcodes": [
+        "qrcode https://example.com/loans/L061",
+        "code128 EMC-L061-C3"
+      ],
+      "solution": "^XA^CI28^PW1218^LL812^LH0,0\n^FO24,24^A0N,50,50^FDEllerby Museum of Craft^FS\n^FO780,24^A0N,50,50^FB414,1,0,R,0^FDCrate 3 of 7^FS\n^FO24,84^GB1170,3,3^FS\n^FO24,96^A0N,26,26^FDFrom^FS\n^FO24,128^A0N,34,34^FDLoans Office, Dock B^FS\n^FO24,168^A0N,34,34^FD18 Tannery Lane^FS\n^FO24,208^A0N,34,34^FDEllerby, VT 05999^FS\n^FO628,96^A0N,26,26^FDTo^FS\n^FO628,128^A0N,34,34^FDKestrel Gallery^FS\n^FO628,168^A0N,34,34^FD402 Harbor Street^FS\n^FO628,208^A0N,34,34^FDPort Amsel, ME 04999^FS\n^FO608,84^GB3,170,3^FS\n^FO24,254^GB1170,3,3^FS\n^FO24,338^GB1170,3,3^FS\n^FO24,422^GB1170,3,3^FS\n^FO414,254^GB3,170,3^FS\n^FO804,254^GB3,170,3^FS\n^FO24,264^A0N,26,26^FDObject^FS\n^FO24,294^A0N,34,34^FDStoneware vase^FS\n^FO430,264^A0N,26,26^FDLoan number^FS\n^FO430,294^A0N,34,34^FDL-2027-061^FS\n^FO820,264^A0N,26,26^FDInsured for^FS\n^FO820,294^A0N,34,34^FD$12,500^FS\n^FO24,348^A0N,26,26^FDWeight^FS\n^FO24,378^A0N,34,34^FD48 kg^FS\n^FO430,348^A0N,26,26^FDTemperature^FS\n^FO430,378^A0N,34,34^FD18 to 22 C^FS\n^FO820,348^A0N,26,26^FDHumidity^FS\n^FO820,378^A0N,34,34^FD45 to 55 %^FS\n^FO24,436^A0N,26,26^FDHandling^FS\n^FO24,468^A0N,32,32^FB740,4,4,L,0^FDKeep the crate upright at all times. Let it rest for 24 hours in the gallery before you open it. Two people are needed to lift it. Wear nitrile gloves.^FS\n^FO912,452^BQN,2,6^FDMA,https://example.com/loans/L061^FS\n^FO804,672^A0N,26,26^FB390,1,0,C,0^FDScan for condition report^FS\n^FO60,634^BY3,3^BCN,110,Y,N,N^FDEMC-L061-C3^FS\n^FO640,718^A0N,64,64^FB554,1,0,R,0^FDDo not stack^FS\n^XZ"
+    },
+    {
+      "id": "fabric-roll-label",
+      "description": "Label for the end of a fabric roll from a weaving mill, 4 inches wide and 4 inches high, 300 dpi. Three centred lines are at the top: \"Tessaly Weaving Mill\" in medium type, \"Linen Twill\" below it as the largest text, and \"Colour: Sage 214\" in medium type. Below is a table with two columns and five rows, with lines around all cells. The left column has the names and is narrower than the right column, which has the values. The rows are \"Width\" with \"150 cm\", \"Length\" with \"52.5 m\", \"Weight\" with \"310 g/m2\", \"Lot\" with \"604182\", and \"Roll\" with \"17 of 40\". Under the table, at the left, is the small heading \"Care\", and under it this text over several lines: \"Wash at 40 C with similar colours. Do not bleach. Iron on the reverse side while damp. Shrinks by up to 3 % in the first wash.\" Below it, centred, is a GS1-128 barcode with the data 0109503176400120311100052510604182 and its readable line: GTIN 09503176400120 after identifier 01, the length of 52.5 m after identifier 3111, and the lot after identifier 10. At the very bottom, centred, print \"Woven in Portugal\". The smallest font is 36 dots high.",
+      "paper": {
+        "width": "4",
+        "height": "4",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 36,
+      "texts": [
+        "Tessaly Weaving Mill",
+        "Linen Twill",
+        "Colour: Sage 214",
+        "Width",
+        "150 cm",
+        "Length",
+        "52.5 m",
+        "Weight",
+        "310 g/m2",
+        "Lot",
+        "604182",
+        "Roll",
+        "17 of 40",
+        "Care",
+        "Wash at 40 C with similar colours. Do not bleach. Iron on the reverse side while damp. Shrinks by up to 3 % in the first wash.",
+        "Woven in Portugal"
+      ],
+      "barcodes": [
+        "code128 0109503176400120311100052510604182"
+      ],
+      "solution": "^XA^CI28^PW1200^LL1200^LH0,0\n^FO50,36^A0N,60,60^FB1100,1,0,C,0^FDTessaly Weaving Mill^FS\n^FO50,104^A0N,110,110^FB1100,1,0,C,0^FDLinen Twill^FS\n^FO50,222^A0N,54,54^FB1100,1,0,C,0^FDColour: Sage 214^FS\n^FO60,296^GB1080,353,3^FS\n^FO60,366^GB1080,3,3^FS\n^FO60,436^GB1080,3,3^FS\n^FO60,506^GB1080,3,3^FS\n^FO60,576^GB1080,3,3^FS\n^FO420,296^GB3,353,3^FS\n^FO80,312^A0N,44,44^FDWidth^FS\n^FO445,312^A0N,44,44^FD150 cm^FS\n^FO80,382^A0N,44,44^FDLength^FS\n^FO445,382^A0N,44,44^FD52.5 m^FS\n^FO80,452^A0N,44,44^FDWeight^FS\n^FO445,452^A0N,44,44^FD310 g/m2^FS\n^FO80,522^A0N,44,44^FDLot^FS\n^FO445,522^A0N,44,44^FD604182^FS\n^FO80,592^A0N,44,44^FDRoll^FS\n^FO445,592^A0N,44,44^FD17 of 40^FS\n^FO60,666^A0N,36,36^FDCare^FS\n^FO60,708^A0N,40,40^FB1080,3,4,L,0^FDWash at 40 C with similar colours. Do not bleach. Iron on the reverse side while damp. Shrinks by up to 3 % in the first wash.^FS\n^FO134,870^BY4,3^BCN,170,Y,N,N^FD>;>80109503176400120311100052510604182^FS\n^FO50,1116^A0N,40,40^FB1100,1,0,C,0^FDWoven in Portugal^FS\n^XZ"
+    },
+    {
+      "id": "hand-cream-back-label",
+      "description": "Back label for a tube of hand cream from a cosmetics maker, 2 inches wide and 3 inches high, 600 dpi. At the top, centred, is the brand \"Velmora\" as the largest text, and centred below it \"Hand Cream with Shea Butter\" in medium type. A horizontal line follows. Then come three paragraphs over the full width, each with a heading that is a little larger than its text. First \"Directions\" with the text \"Massage a small amount into clean, dry hands. Repeat as often as needed, above all after washing.\" Then \"Ingredients\" with the text \"Aqua, Glycerin, Butyrospermum Parkii Butter, Cetearyl Alcohol, Caprylic/Capric Triglyceride, Glyceryl Stearate, Panthenol, Tocopherol, Xanthan Gum, Phenoxyethanol, Citric Acid, Parfum, Linalool.\" Then \"Warning\" with the text \"For external use only. Avoid contact with the eyes. Stop using the cream if a rash appears.\" Another horizontal line follows. Below it on the left is a UPC-A barcode with the data 850419002733 and its readable line. To the right of the barcode print \"75 ml\" in large type and under it \"2.5 fl oz\" smaller. At the very bottom, centred over one or two lines, is \"Velmora Care Ltd, 9 Quill Street, Ashcombe\". The smallest font is 50 dots high.",
+      "paper": {
+        "width": "2",
+        "height": "3",
+        "unit": "1",
+        "density": "24"
+      },
+      "leastFont": 50,
+      "texts": [
+        "Velmora",
+        "Hand Cream with Shea Butter",
+        "Directions",
+        "Massage a small amount into clean, dry hands. Repeat as often as needed, above all after washing.",
+        "Ingredients",
+        "Aqua, Glycerin, Butyrospermum Parkii Butter, Cetearyl Alcohol, Caprylic/Capric Triglyceride, Glyceryl Stearate, Panthenol, Tocopherol, Xanthan Gum, Phenoxyethanol, Citric Acid, Parfum, Linalool.",
+        "Warning",
+        "For external use only. Avoid contact with the eyes. Stop using the cream if a rash appears.",
+        "75 ml",
+        "2.5 fl oz",
+        "Velmora Care Ltd, 9 Quill Street, Ashcombe"
+      ],
+      "barcodes": [
+        "upca 850419002733"
+      ],
+      "solution": "^XA^CI28^PW1200^LL1800^LH0,0\n^FO60,48^A0N,120,120^FB1080,1,0,C,0^FDVelmora^FS\n^FO60,178^A0N,64,64^FB1080,1,0,C,0^FDHand Cream with Shea Butter^FS\n^FO60,262^GB1080,5,5^FS\n^FO60,286^A0N,58,58^FDDirections^FS\n^FO60,354^A0N,50,50^FB1080,3,6,L,0^FDMassage a small amount into clean, dry hands. Repeat as often as needed, above all after washing.^FS\n^FO60,540^A0N,58,58^FDIngredients^FS\n^FO60,608^A0N,50,50^FB1080,6,6,L,0^FDAqua, Glycerin, Butyrospermum Parkii Butter, Cetearyl Alcohol, Caprylic/Capric Triglyceride, Glyceryl Stearate, Panthenol, Tocopherol, Xanthan Gum, Phenoxyethanol, Citric Acid, Parfum, Linalool.^FS\n^FO60,964^A0N,58,58^FDWarning^FS\n^FO60,1032^A0N,50,50^FB1080,3,6,L,0^FDFor external use only. Avoid contact with the eyes. Stop using the cream if a rash appears.^FS\n^FO60,1220^GB1080,5,5^FS\n^FO130,1260^BY6,3^BUN,240,Y,N,Y^FD85041900273^FS\n^FO820,1300^A0N,96,96^FD75 ml^FS\n^FO820,1410^A0N,60,60^FD2.5 fl oz^FS\n^FO60,1640^A0N,50,50^FB1080,2,6,C,0^FDVelmora Care Ltd, 9 Quill Street, Ashcombe^FS\n^XZ"
+    },
+    {
+      "id": "bicycle-repair-ticket",
+      "description": "Repair ticket that hangs on a bicycle in a cycle workshop, 3 inches wide and 5 inches high, 203 dpi. Centred at the top is \"Spoke & Sprocket Cycles\" as the largest text, and centred below it \"Repair ticket 3096\" a bit smaller, with a horizontal line under it. Then four lines follow, each with a small heading at the left and its value beside it, and all values start at the same left edge: \"Customer\" with \"Ines Dahlberg\", \"Phone\" with \"555-0148\", \"Bike\" with \"Ridgeline Tourer, blue\", and \"Ready by\" with \"Friday 12 March\". Below is a table with lines around all cells, a wide left column and a narrow right column whose texts are aligned to the right. The heading row reads \"Work\" and \"Price\". The rows are \"New chain and cassette\" with \"$64.00\", \"Brake pads, front and rear\" with \"$28.50\", \"True the rear wheel\" with \"$22.00\", \"Replace gear cable\" with \"$14.75\", and as the last row \"Total\" with \"$129.25\". Under the table at the left is the small heading \"Note\", and under it this text over several lines: \"The left pedal is worn and may need replacing soon. Please call before you do any work that is not on this list.\" Below the note on the left is a QR code with the link https://example.com/ok/3096 as its data and no readable line. To the right of the QR code print \"Scan to approve extra work\", which may run over two lines, and under it \"Mechanic: Tobi\". Then comes a horizontal line, and at the bottom, centred, a Code 39 barcode with the data SSC3096 and its readable line. The smallest font is 26 dots high.",
+      "paper": {
+        "width": "3",
+        "height": "5",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 26,
+      "texts": [
+        "Spoke & Sprocket Cycles",
+        "Repair ticket 3096",
+        "Customer",
+        "Ines Dahlberg",
+        "Phone",
+        "555-0148",
+        "Bike",
+        "Ridgeline Tourer, blue",
+        "Ready by",
+        "Friday 12 March",
+        "Work",
+        "Price",
+        "New chain and cassette",
+        "$64.00",
+        "Brake pads, front and rear",
+        "$28.50",
+        "True the rear wheel",
+        "$22.00",
+        "Replace gear cable",
+        "$14.75",
+        "Total",
+        "$129.25",
+        "Note",
+        "The left pedal is worn and may need replacing soon. Please call before you do any work that is not on this list.",
+        "Scan to approve extra work",
+        "Mechanic: Tobi"
+      ],
+      "barcodes": [
+        "qrcode https://example.com/ok/3096",
+        "code39 SSC3096"
+      ],
+      "solution": "^XA^CI28^PW609^LL1015^LH0,0\n^FO20,20^A0N,42,42^FB569,1,0,C,0^FDSpoke & Sprocket Cycles^FS\n^FO20,68^A0N,36,36^FB569,1,0,C,0^FDRepair ticket 3096^FS\n^FO24,110^GB561,3,3^FS\n^FO24,124^A0N,26,26^FDCustomer^FS\n^FO170,121^A0N,30,30^FDInes Dahlberg^FS\n^FO24,160^A0N,26,26^FDPhone^FS\n^FO170,157^A0N,30,30^FD555-0148^FS\n^FO24,196^A0N,26,26^FDBike^FS\n^FO170,193^A0N,30,30^FDRidgeline Tourer, blue^FS\n^FO24,232^A0N,26,26^FDReady by^FS\n^FO170,229^A0N,30,30^FDFriday 12 March^FS\n^FO24,272^GB561,243,3^FS\n^FO24,312^GB561,3,3^FS\n^FO24,352^GB561,3,3^FS\n^FO24,392^GB561,3,3^FS\n^FO24,432^GB561,3,3^FS\n^FO24,472^GB561,3,3^FS\n^FO430,272^GB3,243,3^FS\n^FO36,280^A0N,28,28^FDWork^FS\n^FO440,280^A0N,28,28^FB133,1,0,R,0^FDPrice^FS\n^FO36,320^A0N,28,28^FDNew chain and cassette^FS\n^FO440,320^A0N,28,28^FB133,1,0,R,0^FD$64.00^FS\n^FO36,360^A0N,28,28^FDBrake pads, front and rear^FS\n^FO440,360^A0N,28,28^FB133,1,0,R,0^FD$28.50^FS\n^FO36,400^A0N,28,28^FDTrue the rear wheel^FS\n^FO440,400^A0N,28,28^FB133,1,0,R,0^FD$22.00^FS\n^FO36,440^A0N,28,28^FDReplace gear cable^FS\n^FO440,440^A0N,28,28^FB133,1,0,R,0^FD$14.75^FS\n^FO36,480^A0N,28,28^FDTotal^FS\n^FO440,480^A0N,28,28^FB133,1,0,R,0^FD$129.25^FS\n^FO24,526^A0N,26,26^FDNote^FS\n^FO24,556^A0N,26,26^FB561,4,3,L,0^FDThe left pedal is worn and may need replacing soon. Please call before you do any work that is not on this list.^FS\n^FO48,684^BQN,2,5^FDMA,https://example.com/ok/3096^FS\n^FO230,690^A0N,32,32^FB355,2,4,L,0^FDScan to approve extra work^FS\n^FO230,776^A0N,32,32^FDMechanic: Tobi^FS\n^FO24,862^GB561,3,3^FS\n^FO88,876^BY3,3^B3N,N,90,Y,N^FDSSC3096^FS\n^XZ"
+    },
+    {
+      "id": "steel-plate-heat-tag",
+      "description": "Tag for a steel plate in the yard of a steel service centre, 5 inches wide and 3 inches high, 300 dpi. The top row has \"Ostmark Steel Service\" at the left and \"Heat 7K4419\" at the right edge, in the same size and as the largest texts. Below is a grid with lines around all cells, two rows of three equal cells. Each cell has a small heading and its value, larger, under it. First row: \"Grade\" with \"S355J2\", \"Product\" with \"Hot rolled plate\", \"Size\" with \"12 x 1500 x 3000 mm\". Second row: \"Mass\" with \"424 kg\", \"Plate\" with \"3 of 6\", \"Order\" with \"PO 88137\". Under the grid on the left is the line \"Chemical analysis, % by mass\", and below that line a small table with lines around all cells, five columns and two rows. The first row has the elements \"C\", \"Mn\", \"Si\", \"P\", \"S\" and the second row their values in the same order: \"0.17\", \"1.42\", \"0.31\", \"0.014\", \"0.006\". To the right of this table are three lines without a box, each with a name at the left and its value aligned to the right edge: \"Yield\" with \"382 MPa\", \"Tensile\" with \"521 MPa\", and \"Elongation\" with \"26 %\". Below all that, over the full width and on one or two lines, is \"Lift with a magnet or a vacuum lifter only. Store dry and flat, on timber.\" with a horizontal line under it. At the bottom left is a Code 128 barcode with the data 7K4419-03 and its readable line. In the middle, to the right of the barcode, print \"EN 10204 type 3.1\". At the bottom right is a Data Matrix code with the data 7K4419-03-S355J2 and no readable line. The smallest font is 34 dots high.",
+      "paper": {
+        "width": "5",
+        "height": "3",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 34,
+      "texts": [
+        "Ostmark Steel Service",
+        "Heat 7K4419",
+        "Grade",
+        "S355J2",
+        "Product",
+        "Hot rolled plate",
+        "Size",
+        "12 x 1500 x 3000 mm",
+        "Mass",
+        "424 kg",
+        "Plate",
+        "3 of 6",
+        "Order",
+        "PO 88137",
+        "Chemical analysis, % by mass",
+        "C",
+        "Mn",
+        "Si",
+        "P",
+        "S",
+        "0.17",
+        "1.42",
+        "0.31",
+        "0.014",
+        "0.006",
+        "Yield",
+        "382 MPa",
+        "Tensile",
+        "521 MPa",
+        "Elongation",
+        "26 %",
+        "Lift with a magnet or a vacuum lifter only. Store dry and flat, on timber.",
+        "EN 10204 type 3.1"
+      ],
+      "barcodes": [
+        "code128 7K4419-03",
+        "datamatrix 7K4419-03-S355J2"
+      ],
+      "solution": "^XA^CI28^PW1500^LL900^LH0,0\n^FO40,36^A0N,60,60^FDOstmark Steel Service^FS\n^FO900,36^A0N,60,60^FB560,1,0,R,0^FDHeat 7K4419^FS\n^FO40,108^GB1420,203,3^FS\n^FO40,208^GB1420,3,3^FS\n^FO513,108^GB3,203,3^FS\n^FO986,108^GB3,203,3^FS\n^FO56,118^A0N,34,34^FDGrade^FS\n^FO56,156^A0N,44,44^FDS355J2^FS\n^FO529,118^A0N,34,34^FDProduct^FS\n^FO529,156^A0N,44,44^FDHot rolled plate^FS\n^FO1002,118^A0N,34,34^FDSize^FS\n^FO1002,156^A0N,44,44^FD12 x 1500 x 3000 mm^FS\n^FO56,218^A0N,34,34^FDMass^FS\n^FO56,256^A0N,44,44^FD424 kg^FS\n^FO529,218^A0N,34,34^FDPlate^FS\n^FO529,256^A0N,44,44^FD3 of 6^FS\n^FO1002,218^A0N,34,34^FDOrder^FS\n^FO1002,256^A0N,44,44^FDPO 88137^FS\n^FO40,328^A0N,36,36^FDChemical analysis, % by mass^FS\n^FO40,374^GB863,123,3^FS\n^FO40,434^GB863,3,3^FS\n^FO212,374^GB3,123,3^FS\n^FO384,374^GB3,123,3^FS\n^FO556,374^GB3,123,3^FS\n^FO728,374^GB3,123,3^FS\n^FO56,386^A0N,40,40^FDC^FS\n^FO228,386^A0N,40,40^FDMn^FS\n^FO400,386^A0N,40,40^FDSi^FS\n^FO572,386^A0N,40,40^FDP^FS\n^FO744,386^A0N,40,40^FDS^FS\n^FO56,446^A0N,40,40^FD0.17^FS\n^FO228,446^A0N,40,40^FD1.42^FS\n^FO400,446^A0N,40,40^FD0.31^FS\n^FO572,446^A0N,40,40^FD0.014^FS\n^FO744,446^A0N,40,40^FD0.006^FS\n^FO960,330^A0N,38,38^FDYield^FS\n^FO1200,330^A0N,38,38^FB260,1,0,R,0^FD382 MPa^FS\n^FO960,386^A0N,38,38^FDTensile^FS\n^FO1200,386^A0N,38,38^FB260,1,0,R,0^FD521 MPa^FS\n^FO960,442^A0N,38,38^FDElongation^FS\n^FO1200,442^A0N,38,38^FB260,1,0,R,0^FD26 %^FS\n^FO40,516^A0N,40,40^FB1420,2,4,L,0^FDLift with a magnet or a vacuum lifter only. Store dry and flat, on timber.^FS\n^FO40,612^GB1420,3,3^FS\n^FO90,640^BY4,3^BCN,160,Y,N,N^FD7K4419-03^FS\n^FO720,710^A0N,48,48^FDEN 10204 type 3.1^FS\n^FO1260,660^BXN,9,200^FD7K4419-03-S355J2^FS\n^XZ"
+    },
+    {
+      "id": "laminate-flooring-pack",
+      "description": "Label for the long side of a pack of laminate flooring, 6 inches wide and 2 inches high, 203 dpi. A vertical line divides the label into a left part, a bit more than half of the width, and a right part. In the left part, from top to bottom and starting at the left edge: the brand \"Fjordell Floors\", then \"Natural Oak 8 mm\" as the largest text, then \"Click laminate, class 32\". Below is a row of three boxes of equal size that touch each other or stand close together. Each box has a small heading and its value, larger, under it: \"Planks\" with \"9\", \"Covers\" with \"2.22 m2\", and \"Weight\" with \"15.4 kg\". Under the boxes, on two lines, is \"Let the packs lie flat in the room for 48 hours before you lay the floor.\" In the right part, \"Batch 2709-A\" is at the top and aligned to the right edge. Below it is an ITF-14 barcode with the data 19503176200482 and its readable line, about an inch high. Under the barcode, centred in the right part, print \"www.example.com/fit\". The smallest font is 26 dots high.",
+      "paper": {
+        "width": "6",
+        "height": "2",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 26,
+      "texts": [
+        "Fjordell Floors",
+        "Natural Oak 8 mm",
+        "Click laminate, class 32",
+        "Planks",
+        "9",
+        "Covers",
+        "2.22 m2",
+        "Weight",
+        "15.4 kg",
+        "Let the packs lie flat in the room for 48 hours before you lay the floor.",
+        "Batch 2709-A",
+        "www.example.com/fit"
+      ],
+      "barcodes": [
+        "itf 19503176200482"
+      ],
+      "solution": "^XA^CI28^PW1218^LL406^LH0,0\n^FO716,20^GB3,366,3^FS\n^FO24,20^A0N,36,36^FDFjordell Floors^FS\n^FO24,62^A0N,70,70^FDNatural Oak 8 mm^FS\n^FO24,138^A0N,34,34^FDClick laminate, class 32^FS\n^FO24,184^GB216,84,3^FS\n^FO38,193^A0N,26,26^FDPlanks^FS\n^FO38,224^A0N,36,36^FD9^FS\n^FO250,184^GB216,84,3^FS\n^FO264,193^A0N,26,26^FDCovers^FS\n^FO264,224^A0N,36,36^FD2.22 m2^FS\n^FO476,184^GB216,84,3^FS\n^FO490,193^A0N,26,26^FDWeight^FS\n^FO490,224^A0N,36,36^FD15.4 kg^FS\n^FO24,284^A0N,32,32^FB670,3,4,L,0^FDLet the packs lie flat in the room for 48 hours before you lay the floor.^FS\n^FO740,20^A0N,40,40^FB454,1,0,R,0^FDBatch 2709-A^FS\n^FO764,76^BY3,3^B2N,200,Y,N,N^FD19503176200482^FS\n^FO740,344^A0N,30,30^FB454,1,0,C,0^FDwww.example.com/fit^FS\n^XZ"
+    }
+  ]
+}

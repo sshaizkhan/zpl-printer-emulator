@@ -2,11 +2,39 @@
 
 Does an agent correct or write a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**The server makes the agent faster, and new labels more often right, but it does not save tokens.** In the last trial, the agent wrote ten labels from descriptions that were new to it. With the server, all 30 runs were right, and 25 without it. It needed 20% less time and 44% more tokens, and met the target for 4 of 10 tasks. When it only corrected labels, both sides solved all of them. The comparison uses up a part of a Claude subscription, so a person starts it.
+**In the last trial, the agent with the server was faster and used fewer tokens for all ten labels.** It wrote them from descriptions that were new to it, in 37% less time and with 10% fewer tokens. Both sides solved all 30 runs. In the trial before, with other labels and an older version of the server, it needed 44% more tokens, but solved 30 of 30 runs, and 25 without the server. So each was measured once, and no trial has shown both. When the agent only corrects labels, the last trial of that, the fifth, needed more tokens with the server.
+
+The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trials
 
 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+
+**Seventh trial**, in which the agent writes the label again, with the ten descriptions of [`trial-7-tasks.json`](trial-7-tasks.json), three runs for each task and side, and the server of commit ee02806. An agent that was told nothing about the server wrote them, and nobody who worked on the server saw them before the trial. All 60 runs were solved:
+
+| Task | Seconds, baseline / mcp | Tokens, baseline / mcp | Target |
+|---|---|---|---|
+| `jeweller-ring-tag` | 14.2 / 9.9 | 11,261 / 11,197 | met |
+| `theatre-costume-tag` | 16.8 / 10.3 | 12,260 / 11,463 | met |
+| `optician-job-ticket` | 23.4 / 18.0 | 14,555 / 13,802 | met |
+| `tyre-rack-sticker` | 16.2 / 11.5 | 12,511 / 12,175 | met |
+| `museum-loan-crate` | 33.1 / 20.9 | 16,793 / 14,894 | met |
+| `fabric-roll-label` | 29.1 / 17.3 | 15,426 / 13,645 | met |
+| `hand-cream-back-label` | 29.1 / 14.1 | 15,843 / 13,033 | met |
+| `bicycle-repair-ticket` | 29.2 / 19.6 | 15,920 / 14,554 | met |
+| `steel-plate-heat-tag` | 44.5 / 26.5 | 19,451 / 15,979 | met |
+| `laminate-flooring-pack` | 28.0 / 16.9 | 15,013 / 13,206 | met |
+| Total | 263.6 / 165.0 | 149,033 / 133,948 | 10 of 10 |
+
+Seconds and tokens are medians, and the total is their sum.
+
+- **One call was enough in every run**, and the agent never asked for the image. So both sides needed 60 requests. In the sixth trial, the server needed 86.
+- **The tool corrected nothing.** All 30 labels were right as the agent had sent them, so the saving does not come from corrections.
+- **The agent wrote 40% less**, 52,564 tokens of output in place of 88,007. The likely reason is that the description of the tool says not to calculate sizes. No trial has tested if the same sentence in the prompt, without the server, saves as much.
+- **For three tasks, the difference in tokens is small**: for `jeweller-ring-tag`, `theatre-costume-tag` and `tyre-rack-sticker`, the lowest run without the server is below the highest with it.
+- For all runs, Claude Code estimates $1.70 at the prices of the API, and $2.67 without the server.
+- **All prints were also judged by eye**, before it was known which side had written them. None looked wrong. In one with the server, a text almost touches its box.
+- The author of the descriptions got two tasks of the sixth trial as an example of the format, and the names of all older tasks, to choose other ones.
 
 **Sixth trial**, in which the agent writes the label, with the ten descriptions of [`trial-6-tasks.json`](trial-6-tasks.json) and three runs for each task and side. An agent that knew nothing about the server wrote them, and nobody who worked on the server saw them before the trial:
 
@@ -34,7 +62,7 @@ Seconds and tokens are medians, and the total is their sum.
 - **All failures are in two of ten tasks**, so with other labels, the difference can be smaller. The server and the grader use the same checks.
 - **The image also caused most second calls.** In 11 of the 17 runs with more than one call, the first label was right already, and the agent changed its look after it had seen it. In the other 6, it had made the same two mistakes as the baseline.
 
-After this trial, the image became smaller, with at most 250,000 dots, and the description tells the agent that it is only for the user. The tool now corrects both of these mistakes by itself. **No trial has measured this yet**, and it needs new descriptions, because these are known now.
+After this trial, the image became smaller, with at most 250,000 dots, and the description tells the agent that it is only for the user. The tool now corrects both of these mistakes by itself. In the seventh trial, the agent no longer asked for the image. The corrections are not measured, because its labels had no mistakes.
 
 **Fifth trial**, with the ten tasks of [`trial-5-tasks.json`](trial-5-tasks.json), again new labels by an agent that knew nothing about the server, and three runs for each task and side. All 60 runs were solved:
 
@@ -166,7 +194,7 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 
 ## Tasks
 
-`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` has the descriptions of the sixth. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
+`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` and `trial-7-tasks.json` have the descriptions of the sixth and seventh. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
 
 | Task | What is wrong |
 |---|---|
