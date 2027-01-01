@@ -1,0 +1,88 @@
+/**
+ * Checks and prints ZPL for callers that only want an answer, such as the MCP server. Each call has a printer of its
+ * own, which opens no port, saves nothing and is gone afterwards, so no call can see what another one has set, stored
+ * or queued. It never asks a Labelary server. docs/mcp-contracts.md tells what is built on this.
+ *
+ * paper is { density, width, height, unit } as in defaults.js. What is left out has the value there.
+ */
+const defaults = require('./defaults');
+const { VirtualPrinter } = require('./printer');
+const { render } = require('./render');
+const { parseSettings } = require('./settings');
+
+const PAPER = ['density', 'width', 'height', 'unit'];
+const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/;
+
+/** The settings of a new printer. Other settings than the paper are refused. */
+function settingsFor(paper = {}) {
+  const other = Object.keys(paper).find((key) => !PAPER.includes(key));
+  if (other) throw new Error(`There is no paper setting ${other}`);
+  return { ...defaults, ...parseSettings(paper, defaults) };
+}
+
+/** What a clock on the wall shows, such as 2026-01-31T14:30:00, as render() needs it. It has no time zone. */
+function readTime(time) {
+  if (time === undefined) return undefined;
+  const parsed = TIME.test(time) ? new Date(`${time}Z`) : null;
+  // 30 February would be a day in March
+  if (!parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 19) !== time) {
+    throw new Error(`time must be a date and time such as 2026-01-31T14:30:00, not ${JSON.stringify(time)}`);
+  }
+  return parsed.getTime();
+}
+
+/** A new printer that collects its errors. fault: a setting of defaults.js to turn on */
+function createPrinter(paper, { time, fault, waiting }) {
+  const fixed = readTime(time);
+  const settings = settingsFor(paper);
+  if (fault) settings[fault] = true;
+  const renderAt = (zpl, size, { format, time: now, onOmitted }) =>
+    render(zpl, size, { format, time: fixed ?? now, onOmitted });
+  const printer = new VirtualPrinter(settings, { render: renderAt, waiting });
+  const errors = [];
+  printer.on('render-error', ({ message }) => errors.push(message));
+  return { printer, errors };
+}
+
+/** Find mistakes, see check() of VirtualPrinter. */
+const check = async (zpl, paper, { isAlone } = {}) => new VirtualPrinter(settingsFor(paper)).check(zpl, { isAlone });
+
+/**
+ * Find the labels that ZPL prints, without printing them. Stored formats and graphics are filled in, if the same ZPL
+ * stores them before. Resolves to { labels, errors }. Each label has its copies, at most 1000, and what
+ * printLabel() needs. errors are messages about what is not printed.
+ */
+async function listLabels(zpl, paper, { time } = {}) {
+  // Without paper, all labels wait. ZPL can end a pause with ~PS, but it cannot load paper
+  const { printer, errors } = createPrinter(paper, { time, fault: 'zplPaperOut' });
+  try {
+    await printer.receive(zpl);
+    return { labels: printer.waitingLabels, errors };
+  } finally {
+    printer.remove();
+  }
+}
+
+/**
+ * Print one copy of a label of listLabels(), for the same paper. copy counts from 1, and matters for serial numbers.
+ * Resolves to { label, errors }. label is that of the event of VirtualPrinter, with its image as PNG and its fields, or
+ * null if it cannot be printed. With a label, errors are about barcodes that are missing on it.
+ */
+async function printLabel(job, paper, { copy = 1, time } = {}) {
+  if (!Number.isInteger(copy) || copy < 1 || copy > job.copies) {
+    throw new Error(`copy must be a whole number between 1 and ${job.copies}, not ${JSON.stringify(copy)}`);
+  }
+  const waiting = [{ ...job, copies: copy, printed: copy - 1 }];
+  const { printer, errors } = createPrinter(paper, { time, waiting });
+  let label = null;
+  printer.on('label', (printed) => (label = printed));
+  try {
+    printer.update();
+    await printer.printing;
+    return { label, errors };
+  } finally {
+    printer.remove();
+  }
+}
+
+module.exports = { check, listLabels, printLabel };

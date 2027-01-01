@@ -40,6 +40,7 @@ flowchart TD
 | `settings.js` | Checks all settings that come from outside: the HTTP API and environment variables |
 | `units.js` | The size of a label in inches and dots, also for the web app |
 | `compare.js` | Compares two PNG files, for the HTTP API |
+| `offline.js` | Checks and prints ZPL with a new printer for each call, see [the contracts of the MCP tools](mcp-contracts.md) |
 | `trace.js` | Lists the trace events, which diagnostics and recordings consist of |
 
 ## From a connection to the dispatcher
