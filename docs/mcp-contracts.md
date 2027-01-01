@@ -1,6 +1,6 @@
 # Contracts of the MCP tools
 
-The MCP server lets an agent check, draw and scan ZPL. This page decides what its first three tools accept and return, and how they use `core/`. The server itself is being built, see [the plan](https://github.com/sshaizkhan/zpl-printer-emulator/issues/377).
+The MCP server lets an agent check, draw and scan ZPL. This page decides what its first three tools accept and return, and how they use `core/`. The [server](../mcp-server/README.md) starts and keeps its limits, but has no tools yet, see [the plan](https://github.com/sshaizkhan/zpl-printer-emulator/issues/377).
 
 This is version 1. Each result has it as `contract: 1`. New optional parameters, keys and error codes do not change it. Everything else does, such as another meaning or default.
 
@@ -41,7 +41,7 @@ flowchart TD
 
 `offline` has the units as `1`, `2` and `3`, see [the settings](api.md#settings). Its unit `4` is left out, because its pixels are 1/96 inch and not dots.
 
-Unknown parameters are refused. A limit for the size of a request and its image comes with the server.
+Unknown parameters are refused. [The limits](../mcp-server/README.md#limits) bound the size of a request and its image.
 
 `render_label` and `scan_barcodes` also accept:
 
@@ -195,11 +195,11 @@ An unknown tool, or a message that is no valid request, is an error of the proto
 
 ## The package
 
-`core/` is private, so the npm package cannot depend on it. The server will be one bundle, like the VS Code extension (`vscode/build.mjs`):
+`core/` is private, so the npm package cannot depend on it. The server is one bundle, like the VS Code extension. `mcp-server/build.mjs` makes it:
 
 - **Code:** esbuild puts `core/` and its packages into the bundle. `core/labelize.js` and `core/zxing.js` look for their WebAssembly in `node_modules`, so files that read it from the folder of the bundle replace them.
 - **WebAssembly:** `labelize_wasm_bg.wasm` of `@goodboy008/labelize-wasm` and `zxing_reader.wasm` of `zxing-wasm` are copied beside it.
-- **Licences:** `LICENSE` and the folder `licenses/` are copied too. What the server adds, such as the MCP SDK, must be added to `licenses/THIRD_PARTY.txt`.
+- **Licences:** `LICENSE` and the folder `licenses/` are copied too. `licenses/THIRD_PARTY.txt` has the packages of the server too, such as the MCP SDK.
 
 ## Known limits
 
@@ -209,5 +209,5 @@ The core cannot do these yet. The server must not hide them:
 - **Findings have no ID**, only a message (also #380).
 - **Messages about missing files and barcodes have no position** in `problems`. `validate_label` has it.
 - **`time` does not reach the check.** It draws `^FC` with the time of the computer, so a date at the edge of a label can fit at one time and not at another. The position in `fields` of a `^FT` without coordinates after a `^FC` has the same problem. The image does not.
-- **Drawing cannot be interrupted**, because the WebAssembly runs in one piece. The server needs a worker or process that it can stop ([#379](https://github.com/sshaizkhan/zpl-printer-emulator/issues/379)).
-- **A failure while printing is written to the error output** by `core/copy-printer.js`. It is the message of an exception, which the server must keep free of labels (also #379).
+- **Drawing cannot be interrupted**, because the WebAssembly runs in one piece. So the server draws in a thread, and ends the thread to stop a call.
+- **A failure while printing is written to the error output** by `core/copy-printer.js`. It is the message of an exception, which can have a part of the label. The server discards what its thread writes, and answers with `internal_error`.

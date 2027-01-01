@@ -181,6 +181,16 @@ code --extensionDevelopmentPath="$PWD/vscode" examples/node/labels
 
 Every release has the `.vsix` file. It is also published on the Visual Studio Marketplace and on Open VSX. Both are used while they trust the workflow `release.yaml` of this repository, and the repository variables `PUBLISH_VSCODE` and `PUBLISH_OPEN_VSX` are `true`. No token is needed. The trust is set there under "Trusted publishing" of the publisher, and under "Trusted publishers" of the user settings. Open VSX accepts that only after the first version, which is uploaded by hand on its website, and only from a verified owner of the namespace, see [its documentation](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing).
 
+## MCP server (`mcp-server/`)
+
+It has its own packages, and bundles the printer of `core/` into `mcp-server/dist`:
+
+```bash
+(cd core && npm ci) && (cd mcp-server && npm ci && npm run build && npm test)
+```
+
+The tests start the bundle as a client does. They also build one with the tools of `test/tools.mjs`, to reach each limit. What a tool accepts and returns is in [its contract](docs/mcp-contracts.md), and `src/tools/index.mjs` tells how to add one.
+
 ## Examples
 
 The examples of the web app are in `web/client/src/examples`. This writes `docs/examples.md` and `docs/examples/` from them:
@@ -267,6 +277,7 @@ yarn package && node scripts/smoke-desktop.js
 | `desktop-server.js` | Headless mode |
 | `js-client/`, `python-client/`, `java-client/`, `dotnet-client/` | JavaScript, Python, Java and .NET client for automated tests |
 | `vscode/` | The VS Code extension. `src/language.mjs` knows the commands, `src/print.mjs` prints in a worker, and `media/` is the preview |
+| `mcp-server/` | The MCP server. `src/server.mjs` checks each call, `src/runner.mjs` runs it in a thread that can be stopped, and each tool has a file in `src/tools/` |
 | `action.yml`, `action/` | The GitHub Action. `gitlab.js` is the check for GitLab CI, which the Docker image of the web app has |
 | `templates/` | The templates for GitLab CI |
 | `site/` | The guides and the accuracy page |
@@ -287,7 +298,7 @@ node scripts/renderer-licenses.js <folder of the Labelize source>
 
 ## Licences
 
-Every package that is distributed must have a permissive licence, and its text must be included. After you add, update or remove a package, install the packages of the main folder, `core`, `web/server` and `web/client`, and update `licenses/THIRD_PARTY.txt`:
+Every package that is distributed must have a permissive licence, and its text must be included. After you add, update or remove a package, install the packages of the main folder, `core`, `web/server`, `web/client` and `mcp-server`, and update `licenses/THIRD_PARTY.txt`:
 
 ```bash
 yarn run licenses

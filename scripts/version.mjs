@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = new URL('../', import.meta.url);
 const CHANGELOG = 'CHANGELOG.md';
-const PACKAGES = ['', 'core/', 'web/', 'web/server/', 'web/client/', 'js-client/', 'vscode/'];
+const PACKAGES = ['', 'core/', 'web/', 'web/server/', 'web/client/', 'js-client/', 'vscode/', 'mcp-server/'];
 const OTHER_PACKAGES = ['python-client/pyproject.toml', 'dotnet-client/src/ZplPrinterClient.csproj'];
 // The package itself, and where the documentation and the example ask for it
 const MAVEN_FILES = ['java-client/pom.xml', 'java-client/README.md', 'examples/java/pom.xml'];
-const LOCK_FILES = ['core/', 'web/', 'web/server/', 'web/client/', 'vscode/'];
+const LOCK_FILES = ['core/', 'web/', 'web/server/', 'web/client/', 'vscode/', 'mcp-server/'];
 const REPOSITORY = 'https://github.com/sshaizkhan/zpl-printer-emulator';
 
 const read = (file) => readFileSync(new URL(file, ROOT), 'utf8');

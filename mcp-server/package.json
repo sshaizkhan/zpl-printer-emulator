@@ -1,0 +1,33 @@
+{
+  "name": "zpl-printer-mcp",
+  "version": "6.17.3",
+  "description": "MCP server that lets an agent check, draw and scan ZPL labels offline",
+  "license": "ISC",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sshaizkhan/zpl-printer-emulator.git",
+    "directory": "mcp-server"
+  },
+  "bin": {
+    "zpl-printer-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "esbuild": "^0.28.2"
+  }
+}

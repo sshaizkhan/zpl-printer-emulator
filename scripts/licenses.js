@@ -1,5 +1,5 @@
 // Collects the licences of the npm packages that are distributed with the web app, the
-// Docker images and the desktop app into licenses/THIRD_PARTY.txt.
+// Docker images, the desktop app and the MCP server into licenses/THIRD_PARTY.txt.
 // Install the packages of every folder in FOLDERS first.
 // Usage: node scripts/licenses.js [--check]
 const fs = require('node:fs');
@@ -8,7 +8,7 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const OUTPUT = path.join(ROOT, 'licenses', 'THIRD_PARTY.txt');
 const RUST_LIBRARIES = path.join(ROOT, 'licenses', 'labelize', 'RUST_LIBRARIES.txt');
-const FOLDERS = ['.', 'core', 'web/server', 'web/client'];
+const FOLDERS = ['.', 'core', 'web/server', 'web/client', 'mcp-server'];
 const EXTRA = { 'web/client': ['tailwindcss'] }; // a development dependency, but its CSS is in the web app
 const RENDERER = '@goodboy008/labelize-wasm'; // its licences are in licenses/labelize
 // Ask whether another licence allows what the project does with the package before adding it
