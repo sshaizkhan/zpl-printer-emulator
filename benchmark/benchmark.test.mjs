@@ -48,6 +48,9 @@ test('shipping-broken is the same label as in the fixtures of the tools', () => 
 test('another good place for the corrected field is solved too', async () => {
   assert.equal((await gradeChanged('shipping-broken', '^FO120,280', '^FO60,400')).solved, true);
   assert.equal((await gradeChanged('unreadable-barcode', '^FO160,300', '^FO400,500')).solved, true);
+  assert.equal((await gradeChanged('qr-over-text', '^BQN,2,7', '^BQN,2,5')).solved, true);
+  assert.equal((await gradeChanged('text-block', '^FB732,4', '^FB732,6')).solved, true);
+  assert.equal((await gradeChanged('wide-text', '^A0N,40,40', '^A0N,48,40')).solved, true);
 });
 
 test('a label without mistakes is not solved if something else has changed', async () => {
@@ -115,6 +118,11 @@ test('the report of the recorded runs has every run, also those that are not sol
     ['missing-format', 2, 1, ['solved less often', 'not solved in most runs']],
     ['unreadable-barcode', 0, 1, ['not solved in most runs']],
     ['correct-label', 1, 2, []],
+    ['wide-barcode', 0, 2, []],
+    ['qr-over-text', 0, 2, []],
+    ['text-block', 0, 2, []],
+    ['wide-text', 0, 2, []],
+    ['correct-full', 2, 2, []],
   ]);
   const { seconds, tokens } = report.tasks[0].baseline;
   assert.deepEqual(seconds, { median: 50, min: 40, max: 60 });
@@ -127,7 +135,7 @@ test('the report of the recorded runs has every run, also those that are not sol
 
   const text = formatReport(report);
   assert.match(text, /^\*\*These runs are invented/);
-  assert.match(text, /The target is met for 2 of 5 tasks/);
+  assert.match(text, /The target is met for 7 of 10 tasks/);
   assert.match(text, /\| wrong-command \| mcp \| 2 of 2 \| .* \| missed: not faster, not fewer tokens \|/);
   assert.doesNotMatch(formatReport({ ...report, source: 'measured' }), /invented/);
 });

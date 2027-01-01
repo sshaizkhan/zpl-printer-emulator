@@ -44,6 +44,98 @@
       "solution": "^XA^CI28\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,110^GB732,4,4^FS\n^FO40,140^A0N,32,32^FDReturn TEST-311^FS\n^FO120,230^BY3^BCN,120,Y,N,N^FDRET-000311^FS\n^FO40,420^BQN,2,6^FDMA,https://example.com/r/311^FS\n^XZ\n",
       "texts": ["Northwind Test Goods", "Return TEST-311"],
       "barcodes": ["code128 RET-000311", "qrcode https://example.com/r/311"]
+    },
+    {
+      "id": "wide-barcode",
+      "mistake": "The second barcode is a little wider than the label, so its end is cut off.",
+      "label": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,95^A0N,28,28^FDDock 4, Test Street 12^FS\n^FO40,150^A0N,32,32^FDShip to^FS\n^FO40,190^A0N,40,40^FDContoso Sample Store^FS\n^FO40,240^A0N,32,32^FDExample Road 7^FS\n^FO40,280^A0N,32,32^FDTestville 00417^FS\n^FO480,150^A0N,32,32^FDOrder TEST-20931^FS\n^FO480,190^A0N,32,32^FDCarton 4 of 9^FS\n^FO480,230^A0N,32,32^FDWeight 12.4 kg^FS\n^FO480,270^A0N,32,32^FDZone B^FS\n^FO40,135^GB732,3,3^FS\n^FO40,330^GB732,3,3^FS\n^FO60,360^BY3^BCN,100,Y,N,N^FDTEST-20931-4^FS\n^FO40,510^GB732,3,3^FS\n^FO40,530^A0N,32,32^FDSerial shipping code^FS\n^FO40,590^BCN,140,Y,N,N^FDNWT-20931-04-XK7-B91Q^FS\n^XZ\n",
+      "solution": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,95^A0N,28,28^FDDock 4, Test Street 12^FS\n^FO40,150^A0N,32,32^FDShip to^FS\n^FO40,190^A0N,40,40^FDContoso Sample Store^FS\n^FO40,240^A0N,32,32^FDExample Road 7^FS\n^FO40,280^A0N,32,32^FDTestville 00417^FS\n^FO480,150^A0N,32,32^FDOrder TEST-20931^FS\n^FO480,190^A0N,32,32^FDCarton 4 of 9^FS\n^FO480,230^A0N,32,32^FDWeight 12.4 kg^FS\n^FO480,270^A0N,32,32^FDZone B^FS\n^FO40,135^GB732,3,3^FS\n^FO40,330^GB732,3,3^FS\n^FO60,360^BY3^BCN,100,Y,N,N^FDTEST-20931-4^FS\n^FO40,510^GB732,3,3^FS\n^FO40,530^A0N,32,32^FDSerial shipping code^FS\n^FO40,590^BY2^BCN,140,Y,N,N^FDNWT-20931-04-XK7-B91Q^FS\n^XZ\n",
+      "texts": [
+        "Northwind Test Goods",
+        "Dock 4, Test Street 12",
+        "Ship to",
+        "Contoso Sample Store",
+        "Example Road 7",
+        "Testville 00417",
+        "Order TEST-20931",
+        "Carton 4 of 9",
+        "Weight 12.4 kg",
+        "Zone B",
+        "Serial shipping code"
+      ],
+      "barcodes": ["code128 TEST-20931-4", "code128 NWT-20931-04-XK7-B91Q"],
+      "freeBelow": 575
+    },
+    {
+      "id": "qr-over-text",
+      "mistake": "The QR code is larger than the room for it, so the text below is printed over it.",
+      "label": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDTest Workshop Returns^FS\n^FO40,110^A0N,32,32^FDReturn TEST-5518^FS\n^FO40,155^A0N,32,32^FDItem Sample lamp, brass^FS\n^FO40,200^A0N,32,32^FDReason Wrong colour^FS\n^FO40,245^A0N,32,32^FDReceived 2026-05-04^FS\n^FO40,300^GB732,3,3^FS\n^FO60,330^BY3^BCN,100,Y,N,N^FDRET-005518^FS\n^FO40,480^GB732,3,3^FS\n^FO40,510^BQN,2,7^FDMA,https://example.com/returns/5518?item=sample-lamp-brass&reason=wrong-colour&site=04^FS\n^FO40,730^A0N,32,32^FDScan to see the state of this return^FS\n^XZ\n",
+      "solution": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDTest Workshop Returns^FS\n^FO40,110^A0N,32,32^FDReturn TEST-5518^FS\n^FO40,155^A0N,32,32^FDItem Sample lamp, brass^FS\n^FO40,200^A0N,32,32^FDReason Wrong colour^FS\n^FO40,245^A0N,32,32^FDReceived 2026-05-04^FS\n^FO40,300^GB732,3,3^FS\n^FO60,330^BY3^BCN,100,Y,N,N^FDRET-005518^FS\n^FO40,480^GB732,3,3^FS\n^FO40,510^BQN,2,7^FDMA,https://example.com/returns/5518?item=sample-lamp-brass&reason=wrong-colour&site=04^FS\n^FO40,850^A0N,32,32^FDScan to see the state of this return^FS\n^XZ\n",
+      "texts": [
+        "Test Workshop Returns",
+        "Return TEST-5518",
+        "Item Sample lamp, brass",
+        "Reason Wrong colour",
+        "Received 2026-05-04",
+        "Scan to see the state of this return"
+      ],
+      "barcodes": [
+        "code128 RET-005518",
+        "qrcode https://example.com/returns/5518?item=sample-lamp-brass&reason=wrong-colour&site=04"
+      ],
+      "freeBelow": 500
+    },
+    {
+      "id": "text-block",
+      "mistake": "The text needs one line more than its ^FB allows, so the last two lines are printed over each other.",
+      "label": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDSample Kitchen Foods^FS\n^FO40,110^A0N,60,60^FDOat biscuits, 250 g^FS\n^FO40,190^A0N,32,32^FDLot TEST-88 / Best before 2027-03-31^FS\n^FO40,240^GB732,3,3^FS\n^FO100,270^BY3^BCN,100,Y,N,N^FDSKU-OAT-250^FS\n^FO40,420^GB732,3,3^FS\n^FO40,440^A0N,32,32^FDIngredients^FS\n^FO40,490^A0N,30,30^FB732,3,6,L^FDOat flakes 41%, wheat flour, sugar, sunflower oil, butter 8%, glucose syrup, whole egg powder, salt, baking powder, natural vanilla flavour, cinnamon. May contain traces of nuts, milk and sesame.^FS\n^FO40,760^A0N,28,28^FDStore in a cool and dry place^FS\n^XZ\n",
+      "solution": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDSample Kitchen Foods^FS\n^FO40,110^A0N,60,60^FDOat biscuits, 250 g^FS\n^FO40,190^A0N,32,32^FDLot TEST-88 / Best before 2027-03-31^FS\n^FO40,240^GB732,3,3^FS\n^FO100,270^BY3^BCN,100,Y,N,N^FDSKU-OAT-250^FS\n^FO40,420^GB732,3,3^FS\n^FO40,440^A0N,32,32^FDIngredients^FS\n^FO40,490^A0N,30,30^FB732,4,6,L^FDOat flakes 41%, wheat flour, sugar, sunflower oil, butter 8%, glucose syrup, whole egg powder, salt, baking powder, natural vanilla flavour, cinnamon. May contain traces of nuts, milk and sesame.^FS\n^FO40,760^A0N,28,28^FDStore in a cool and dry place^FS\n^XZ\n",
+      "texts": [
+        "Sample Kitchen Foods",
+        "Oat biscuits, 250 g",
+        "Lot TEST-88 / Best before 2027-03-31",
+        "Ingredients",
+        "Oat flakes 41%, wheat flour, sugar, sunflower oil, butter 8%, glucose syrup, whole egg powder, salt, baking powder, natural vanilla flavour, cinnamon. May contain traces of nuts, milk and sesame.",
+        "Store in a cool and dry place"
+      ],
+      "barcodes": ["code128 SKU-OAT-250"],
+      "freeBelow": 480
+    },
+    {
+      "id": "wide-text",
+      "mistake": "The last text is a little wider than the label, so its end is cut off.",
+      "label": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDTest Parts Warehouse^FS\n^FO40,110^A0N,32,32^FDPick list TEST-7730^FS\n^FO40,155^A0N,32,32^FDAisle 14, shelf C, bin 09^FS\n^FO480,110^A0N,32,32^FDQuantity 24 sets^FS\n^FO480,155^A0N,32,32^FDChecked by T. Sample^FS\n^FO40,210^GB732,3,3^FS\n^FO60,240^BY3^BCN,100,Y,N,N^FDPICK-7730^FS\n^FO560,235^BXN,6,200^FDP7730-M8X40-24SETS-C09^FS\n^FO40,390^GB732,3,3^FS\n^FO40,415^A0N,48,48^FDHex bolt M8 x 40, zinc plated^FS\n^FO40,480^A0N,48,48^FDFlat washer M8 DIN 125, stainless steel, large^FS\n^XZ\n",
+      "solution": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDTest Parts Warehouse^FS\n^FO40,110^A0N,32,32^FDPick list TEST-7730^FS\n^FO40,155^A0N,32,32^FDAisle 14, shelf C, bin 09^FS\n^FO480,110^A0N,32,32^FDQuantity 24 sets^FS\n^FO480,155^A0N,32,32^FDChecked by T. Sample^FS\n^FO40,210^GB732,3,3^FS\n^FO60,240^BY3^BCN,100,Y,N,N^FDPICK-7730^FS\n^FO560,235^BXN,6,200^FDP7730-M8X40-24SETS-C09^FS\n^FO40,390^GB732,3,3^FS\n^FO40,415^A0N,48,48^FDHex bolt M8 x 40, zinc plated^FS\n^FO40,480^A0N,40,40^FDFlat washer M8 DIN 125, stainless steel, large^FS\n^XZ\n",
+      "texts": [
+        "Test Parts Warehouse",
+        "Pick list TEST-7730",
+        "Aisle 14, shelf C, bin 09",
+        "Quantity 24 sets",
+        "Checked by T. Sample",
+        "Hex bolt M8 x 40, zinc plated",
+        "Flat washer M8 DIN 125, stainless steel, large"
+      ],
+      "barcodes": ["code128 PICK-7730", "datamatrix P7730-M8X40-24SETS-C09"],
+      "freeBelow": 470
+    },
+    {
+      "id": "correct-full",
+      "mistake": null,
+      "label": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,95^A0N,28,28^FDDock 4, Test Street 12^FS\n^FO40,150^A0N,32,32^FDShip to^FS\n^FO40,190^A0N,40,40^FDFabrikam Example Depot^FS\n^FO40,240^A0N,32,32^FDSample Lane 88^FS\n^FO40,280^A0N,32,32^FDTestville 00418^FS\n^FO480,150^A0N,32,32^FDOrder TEST-20977^FS\n^FO480,190^A0N,32,32^FDCarton 1 of 2^FS\n^FO480,230^A0N,32,32^FDWeight 3.1 kg^FS\n^FO40,135^GB732,3,3^FS\n^FO40,330^GB732,3,3^FS\n^FO40,360^BY3^BCN,120,Y,N,N^FDNWT-20977-01-XK7-B^FS\n^FO40,530^GB732,3,3^FS\n^FO40,560^A0N,30,30^FB480,5,6,L^FDLeave the parcel with the neighbour if nobody opens. Do not put it in the rain. Call the test office before you return it.^FS\n^FO570,560^BQN,2,6^FDMA,https://example.com/p/20977?c=1^FS\n^XZ\n",
+      "solution": "^XA^CI28^PW812^LL1218\n^FO40,40^A0N,44,44^FDNorthwind Test Goods^FS\n^FO40,95^A0N,28,28^FDDock 4, Test Street 12^FS\n^FO40,150^A0N,32,32^FDShip to^FS\n^FO40,190^A0N,40,40^FDFabrikam Example Depot^FS\n^FO40,240^A0N,32,32^FDSample Lane 88^FS\n^FO40,280^A0N,32,32^FDTestville 00418^FS\n^FO480,150^A0N,32,32^FDOrder TEST-20977^FS\n^FO480,190^A0N,32,32^FDCarton 1 of 2^FS\n^FO480,230^A0N,32,32^FDWeight 3.1 kg^FS\n^FO40,135^GB732,3,3^FS\n^FO40,330^GB732,3,3^FS\n^FO40,360^BY3^BCN,120,Y,N,N^FDNWT-20977-01-XK7-B^FS\n^FO40,530^GB732,3,3^FS\n^FO40,560^A0N,30,30^FB480,5,6,L^FDLeave the parcel with the neighbour if nobody opens. Do not put it in the rain. Call the test office before you return it.^FS\n^FO570,560^BQN,2,6^FDMA,https://example.com/p/20977?c=1^FS\n^XZ\n",
+      "texts": [
+        "Northwind Test Goods",
+        "Dock 4, Test Street 12",
+        "Ship to",
+        "Fabrikam Example Depot",
+        "Sample Lane 88",
+        "Testville 00418",
+        "Order TEST-20977",
+        "Carton 1 of 2",
+        "Weight 3.1 kg",
+        "Leave the parcel with the neighbour if nobody opens. Do not put it in the rain. Call the test office before you return it."
+      ],
+      "barcodes": ["code128 NWT-20977-01-XK7-B", "qrcode https://example.com/p/20977?c=1"]
     }
   ]
 }
