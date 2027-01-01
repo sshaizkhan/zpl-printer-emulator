@@ -14,11 +14,15 @@ const replaceLoaders = ({ onLoad }) =>
     resolveDir: file('src'),
   }));
 
-/** outdir: where to. tools: the file to use in place of src/tools/index.mjs, for the tests. */
+/**
+ * outdir: where to. tools: the file to use in place of src/tools/index.mjs, for the tests.
+ * Resolves to the files that are in the bundle.
+ */
 export async function bundle(outdir, tools = file('src/tools/index.mjs')) {
   if (!existsSync(PACKAGES)) throw new Error('Run "npm ci" in ../core first');
   const replaceTools = ({ onResolve }) => onResolve({ filter: /^\.\/tools\/index\.mjs$/ }, () => ({ path: tools }));
-  await build({
+  const { metafile } = await build({
+    metafile: true,
     entryPoints: [file('src/index.mjs'), file('src/worker.mjs')],
     outdir,
     bundle: true,
@@ -39,6 +43,7 @@ export async function bundle(outdir, tools = file('src/tools/index.mjs')) {
   ]) {
     cpSync(from, path.join(outdir, to));
   }
+  return Object.keys(metafile.inputs).map((name) => path.resolve(name));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

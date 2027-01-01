@@ -66,6 +66,20 @@ clientTest('every command and profile can be read, and says the same as the tool
   assert.equal(profiles.length, core.profiles.length);
 });
 
+clientTest('the samples are the labels of the fixtures, and nothing else of these is there', async (client) => {
+  const { cases } = JSON.parse(readFileSync(new URL('../../fixtures/tools.json', import.meta.url), 'utf8'));
+  const { resources } = await client.listResources();
+  const samples = resources.filter(({ uri }) => uri.startsWith('zpl://examples/'));
+  assert.deepEqual(
+    samples.map(({ name }) => name),
+    ['shipping-broken', 'shipping-fixed', 'stored-format', 'several-labels']
+  );
+  for (const { uri, name } of samples) {
+    const { contents } = await client.readResource({ uri });
+    assert.equal(contents[0].text, cases.find(({ id }) => id === name).zpl, name);
+  }
+});
+
 clientTest('only what is in the catalog can be read', async (client) => {
   for (const uri of [
     'zpl://commands/',

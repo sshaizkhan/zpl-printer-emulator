@@ -1,4 +1,4 @@
-import { ABOVE, label, LINE, ORIENTATION } from './label.js';
+import { ABOVE, label, LINE, ORIENTATION } from './label.mjs';
 
 const barcode = (command, data) => label('^FO60,80^BY3', command, `^FD${data}^FS`);
 const HEIGHT = { name: 'h', text: 'Height of the long bars in dots.' };

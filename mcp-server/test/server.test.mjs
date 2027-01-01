@@ -128,6 +128,13 @@ describe('the built server', DEADLINE, () => {
   });
 });
 
+test('the bundle is only made of core/ and mcp-server/', async () => {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const inputs = await bundle(path.join(folder, 'inputs'));
+  const folders = new Set(inputs.map((file) => path.relative(root, file).split(path.sep)[0]));
+  assert.deepEqual([...folders].sort(), ['core', 'mcp-server']);
+});
+
 describe('calls', { ...DEADLINE, concurrency: 2 }, () => {
   for (const mode of ['legacy', 'auto']) {
     test(`list the tools, draw a label and refuse wrong arguments (protocol: ${mode})`, () =>

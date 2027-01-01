@@ -1,4 +1,4 @@
-import { ABOVE, HEIGHT, label, LINE, ORIENTATION } from './label.js';
+import { ABOVE, HEIGHT, label, LINE, ORIENTATION } from './label.mjs';
 
 // One barcode. command is its ZPL, such as ^B3N,N,120
 const barcode = (command, data, width = 3) => label(`^FO60,60^BY${width}`, command, `^FD${data}^FS`);

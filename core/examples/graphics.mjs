@@ -1,4 +1,4 @@
-import { HEART_GRAPHIC, HEART_ROWS, label } from './label.js';
+import { HEART_GRAPHIC, HEART_ROWS, label } from './label.mjs';
 
 const withHeart = (...lines) => `${HEART_GRAPHIC}\n${label(...lines)}`;
 const heart = (size) => label('^FO50,50', `^XGR:HEART.GRF,${size},${size}^FS`);

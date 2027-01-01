@@ -17,14 +17,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { EXAMPLES, GROUPS } from '../web/client/src/examples/index.js';
+import { EXAMPLES, GROUPS } from '../core/examples/index.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const VIDEOS = path.join(ROOT, 'docs/images/examples');
 const RECORDERS = 4; // printers that are recorded at the same time
 const VIEWPORT = { width: 920, height: 894 };
 
-const NOTE = '<!-- Written by scripts/examples.mjs from web/client/src/examples. Do not edit it here. -->';
+const NOTE = '<!-- Written by scripts/examples.mjs from core/examples. Do not edit it here. -->';
 
 /** The pages of the documentation: { path: content } */
 function pages() {

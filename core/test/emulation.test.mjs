@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { EXAMPLES } from '../../web/client/src/examples/index.js';
+import { EXAMPLES } from '../examples/index.mjs';
 import commands from '../check/commands.js';
 import emulation from '../check/emulation.js';
 

@@ -1,4 +1,4 @@
-import { label, ORIENTATION } from './label.js';
+import { label, ORIENTATION } from './label.mjs';
 
 const TEXT = 'ZPL Printer Emulator';
 const barcode = (command, data = TEXT) => label('^FO60,50', command, `^FD${data}^FS`);

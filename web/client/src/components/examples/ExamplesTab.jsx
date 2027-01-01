@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { EXAMPLES, GROUPS } from '../../examples';
+import { EXAMPLES, GROUPS } from '@core/examples/index.mjs';
 import { useStore } from '../../store';
 import Example from './Example';
 

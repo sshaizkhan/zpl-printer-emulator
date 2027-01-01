@@ -1,4 +1,4 @@
-import { label } from './label.js';
+import { label } from './label.mjs';
 
 const FONT_FILE = 'E:TT0003M_.TTF';
 const LONG_TEXT = 'Handle with care. Keep dry and store below 25 degrees.';

@@ -1,4 +1,4 @@
-<!-- Written by scripts/examples.mjs from web/client/src/examples. Do not edit it here. -->
+<!-- Written by scripts/examples.mjs from core/examples. Do not edit it here. -->
 # Printer commands
 
 [All examples](../examples.md)

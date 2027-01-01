@@ -6,7 +6,7 @@ import { compare, compareBarcodes } from '../accuracy/compare.mjs';
 import { NOTES } from '../accuracy/notes.mjs';
 import { judgeCommand } from '../accuracy/page.mjs';
 import { variantsOf } from '../accuracy/variants.mjs';
-import { GROUPS } from '../../web/client/src/examples/index.js';
+import { GROUPS } from '../../core/examples/index.mjs';
 
 const require = createRequire(new URL('../../core/index.js', import.meta.url));
 const { PNG } = require('pngjs');
