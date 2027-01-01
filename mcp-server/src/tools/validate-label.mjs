@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { paper, zpl } from '../arguments.mjs';
 
 const MAX_LINES = 20; // of the text. The structured result has all
-const SEVERITY = z.enum(['error', 'warning', 'info']);
-const COUNTS = z.strictObject({ error: z.int(), warning: z.int(), info: z.int() });
-const place = {
+export const SEVERITY = z.enum(['error', 'warning', 'info']);
+export const COUNTS = z.strictObject({ error: z.int(), warning: z.int(), info: z.int() });
+export const place = {
   message: z.string(),
   command: z.string().nullable(),
   line: z.int(),
@@ -13,14 +13,14 @@ const place = {
   end: z.int().describe('The offset after the last one'),
 };
 
-function judge({ counts, skippedCount }) {
+export function judge({ counts, skippedCount }) {
   if (counts.error) return 'errors';
   if (counts.warning) return 'warnings';
   return skippedCount ? 'incomplete' : 'clean';
 }
 
 const plural = (count, name) => `${count} ${name}${count === 1 ? '' : 's'}`;
-const describePlace = ({ command, line, column, start, end, message }) =>
+export const describePlace = ({ command, line, column, start, end, message }) =>
   `line ${line}, column ${column}, offsets ${start}-${end}${command ? `, ${command}` : ''}: ${message}`;
 
 function describe({ verdict, labels, findings, counts, skipped, skippedCount }) {

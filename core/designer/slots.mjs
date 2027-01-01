@@ -123,8 +123,8 @@ const pathOf = (label, code) => {
 /** Where the printer stores a label, or null for one that it prints. */
 export const formatOf = (label) => pathOf(label, 'DF');
 
-// The formats that no label in the same ZPL prints
-const waitingFormats = (labels) =>
+/** The formats that no label in the same ZPL prints. */
+export const waitingFormats = (labels) =>
   labels.filter((label) => {
     const path = formatOf(label);
     return path && !labels.some((other) => pathOf(other, 'XF') === path);

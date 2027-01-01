@@ -2,7 +2,7 @@
 
 The MCP server lets an agent check, draw, scan and compare ZPL. This page tells what its tools accept and return, and how they use `core/`. [The server](../mcp-server/README.md) has the limits and how to start it.
 
-The tools for virtual printers are on [a page of their own](mcp-printers.md), because the server only has them when they are turned on.
+The tools for [virtual printers](mcp-printers.md), and those that [fill in templates and change fields](mcp-editing.md), are on pages of their own, because the server only has them when they are turned on.
 
 This is version 1. Each result has it as `contract: 1`. New optional parameters, keys and error codes do not change it. Everything else does, such as another meaning or default.
 
@@ -207,6 +207,7 @@ It lists the texts, barcodes and graphics of one label in the order in which the
   "labels": 1,
   "label": 1,
   "density": 8,
+  "revision": "138218ddeca9d715",
   "fields": [
     {
       "ref": "1.2",
@@ -225,6 +226,7 @@ It lists the texts, barcodes and graphics of one label in the order in which the
 ```
 
 - `status` is `listed`, `nothing_to_print` or `label_not_found`, as for `render_label`. `fieldCount` is the number of all fields of the label.
+- `revision` is a short name for exactly this `zpl`. [`patch_label_field`](mcp-editing.md#patch_label_field) needs it.
 - `ref` has the number of the label and of the field in it, from 1. It stays the same for the same `zpl`. After a change, other fields can have it.
 - `type` is `text`, one of [the barcodes of `fields`](api.md#labels), `box`, `circle`, `ellipse`, `diagonal`, `image`, `symbol` or `other`.
 - `data` is what the ZPL asks for, as in [`fields`](api.md#labels). It is `null` for graphics, and empty for a field without data. It does not tell whether the field is visible, or whether a barcode can be read.
@@ -326,6 +328,29 @@ It needs exactly one reference. Nothing is read from a file or saved, so it cann
 - **A pixel differs** if its brightness does by more than 32 of 255. Transparent pixels are seen on white paper.
 - **Look at `problems` of both.** If a graphic is missing on both labels, they still match.
 - **A PNG is checked before it is unpacked:** it has to be as small as [the limits](../mcp-server/README.md#limits) allow for an image, and must not be interlaced. Otherwise, or if it is damaged, the call is an error.
+
+## Resources
+
+They only have fixed text of the server. Nothing of a label, a printer or the computer can be read.
+
+| URI | Content |
+|---|---|
+| `zpl://commands` | `commands`: the name of each command, and what it is for |
+| `zpl://commands/{code}` | `commands`: what `get_command_reference` returns for them. The code has no `^` or `~`, so `PS` has both `^PS` and `~PS` |
+| `zpl://profiles` | `profiles`: the `id` and `name` of each |
+| `zpl://profiles/{id}` | `profile`, as in [`core/profiles.json`](../core/profiles.json) |
+| `zpl://examples/{id}` | The ZPL of a label, as plain text. All are in the list |
+
+All but the examples are JSON, with `contract` and the `version` of the server. A URI has to be exactly one of these, with capital letters in the code. Any other is an error of the protocol with the code -32602.
+
+## Prompts
+
+| Prompt | Arguments | What it tells the agent to do |
+|---|---|---|
+| `correct_label` | `zpl`, and if you like `problem` and `barcode` | Correct the label, and prove it with the check, the barcodes and a comparison |
+| `test_paper_out` | `zpl`, and if you like `barcode` | Check that the label comes out once after paper out. Without `ZPL_MCP_PRINTERS=true`, it only tells how to turn on the tools that it needs |
+
+Getting a prompt calls no tool. The ZPL is a message of its own, which the instructions call data. An argument that is missing or not known is an error of the protocol with the code -32602.
 
 ## Errors
 

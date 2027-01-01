@@ -13,9 +13,16 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw,
 | `get_command_reference` | Tells what a ZPL command does, its parameters, and whether the emulator carries it out |
 | `compare_labels` | Compares the pixels of a label with other ZPL or a PNG, to show that nothing else has changed |
 
-With [`ZPL_MCP_PRINTERS=true`](#virtual-printers), there are 13 more tools for virtual printers that keep their state.
+With [`ZPL_MCP_PRINTERS=true`](#virtual-printers), there are 13 more tools for virtual printers that keep their state. With [`ZPL_MCP_EDITING=true`](#templates-and-fields), there are 4 more that fill in templates and change a field.
 
 The agent changes the ZPL itself, and then checks it again. [The contracts](../docs/mcp-contracts.md) tell what each tool accepts and returns. A barcode that can be read in the image is no proof that it can be read on paper.
+
+## Resources and prompts
+
+Clients that support them can also use these. The tools do not need them.
+
+- **Resources** are `zpl://commands` and `zpl://commands/FO`, which say the same as `get_command_reference`, `zpl://profiles` with the printer profiles, and example labels such as `zpl://examples/shipping-broken`.
+- **The prompt `correct_label`** tells the agent how to correct a label and prove it. `test_paper_out` does the same for a printer without paper, and needs [virtual printers](#virtual-printers).
 
 ## Build and start
 
@@ -33,6 +40,28 @@ node /path/to/zpl-printer-emulator/mcp-server/dist/index.js
 
 The folder `dist` has all that it needs. They talk over its input and output. It ends when its input ends, and then does not answer calls that still run.
 
+## In Docker
+
+Only Docker is needed to run it. The image is not published yet, and building it from the source code still needs Node.js:
+
+```bash
+(cd core && npm ci) && (cd mcp-server && npm ci && npm pack)
+```
+
+```bash
+docker build --build-arg VERSION=6.17.3 -t zpl-printer-mcp mcp-server
+```
+
+`VERSION` is that of `package.json`. A client starts it with this command:
+
+```bash
+docker run --rm -i --network none zpl-printer-mcp
+```
+
+It needs `-i`, and no `-t`, port, volume or network. The container is removed when the client closes the input. CI compares its answers and images with those of the package, on Intel and ARM. Once it is published, its name is `ghcr.io/sshaizkhan/zpl-printer-emulator:mcp`.
+
+Virtual printers work too, with `-e ZPL_MCP_PRINTERS=true`. Their ports can only be reached inside of the container.
+
 ## Virtual printers
 
 The tools above forget everything after each call. To test how an application handles a printer, for example when the paper runs out, set `ZPL_MCP_PRINTERS=true` in the configuration of the client. The agent can then create printers, send jobs, set faults, and check that exactly one label came out. It can also record a printer and replay that. [Their contracts](../docs/mcp-printers.md) have an example.
@@ -43,6 +72,19 @@ With `ZPL_MCP_PRINTER_PORTS=true` too, an agent can ask for a printer with a por
 
 - **A printer only exists in memory.** It saves no files, and sends nothing to other printers. It is gone when it is deleted, when the server ends, or 15 minutes after the last call about it. Jobs over TCP do not count as calls.
 - **Each has a thread of its own.** One that does not answer in time is removed, and the others go on.
+
+## Templates and fields
+
+With `ZPL_MCP_EDITING=true` in the configuration of the client, the server also has these. They are off by default for the same reason as the printers. [Their contracts](../docs/mcp-editing.md) tell more.
+
+| Tool | What it does |
+|---|---|
+| `inspect_template` | Lists the variables of a template: placeholders such as `{{name}}`, and the numbered fields (`^FN`) of a stored format |
+| `populate_template` | Returns the ZPL with the values of one label. A value cannot start a command |
+| `validate_template_batch` | Checks a template with up to 100 rows of values, and tells which rows break the label |
+| `patch_label_field` | Moves a field or replaces its data, and returns the new ZPL with its findings. All other ZPL stays as it is |
+
+They save nothing: the agent gets the new ZPL, and changes the file itself.
 
 ## Tested with
 
@@ -73,5 +115,6 @@ ZPL from an agent can be wrong or expensive. A call that reaches a limit ends wi
 ## What it cannot do
 
 - **Calls set nothing but the paper**, except those for [virtual printers](#virtual-printers). There is no parameter for a file or an address, and unknown parameters are refused.
+- **It cannot be used over a network.** [The decision](../docs/mcp-remote.md) tells why, and what that would need.
 - **It never asks a Labelary server**, also if `LABELARY_URL` is set.
 - **Its error output never has a part of a label.** When a tool fails, it only tells the name of the tool, the kind of the error and the place in the code.
