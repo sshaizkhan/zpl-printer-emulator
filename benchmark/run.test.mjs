@@ -14,7 +14,7 @@ import { SERVER, plan, runAll } from './run.mjs';
 
 const CLAUDE = [process.execPath, fileURLToPath(new URL('test/claude.mjs', import.meta.url))];
 const MODEL = 'claude-opus-5-6';
-const LIMITS = { definitions: 8600, text: 1000, ms: 5000 }; // characters, and the time of one call
+const LIMITS = { definitions: 900, text: 1000, ms: 5000 }; // characters, and the time of one call
 // What a tool gets for a label, if that is more or something else than the ZPL
 const ARGUMENTS = {
   get_command_reference: () => ({ names: ['^BC', '^FO'] }),

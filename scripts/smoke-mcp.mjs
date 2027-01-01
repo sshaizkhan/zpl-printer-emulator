@@ -41,7 +41,7 @@ assert.ok(!config.ExposedPorts && !config.Volumes);
 docker('run', '--rm', '--network', 'none', '--entrypoint', 'ls', image, '/app/package/dist/licenses/THIRD_PARTY.txt');
 
 const name = `zpl-mcp-smoke-${process.pid}`;
-const options = ['--rm', '-i', '--network', 'none', '--read-only', '--name', name];
+const options = ['--rm', '-i', '-e', 'ZPL_MCP_ALL_TOOLS=true', '--network', 'none', '--read-only', '--name', name];
 const [local, contained] = await Promise.all([
   collect({ args: [path.resolve(server)] }),
   collect({ command: 'docker', args: ['run', ...options, image] }),

@@ -24,19 +24,30 @@ const CORRECT = {
     problem: z.string().min(1).max(2000).optional().describe('What is wrong with it, if you know'),
     barcode,
   }),
-  write: ({ problem, barcode: data }) =>
+  write: ({ problem, barcode: data }, { hasAll }) =>
     [
       'Correct this label, and prove that it is right.',
       ...(problem === undefined ? [] : [`The user says what is wrong: ${JSON.stringify(problem)}`]),
-      toSteps([
-        'Call validate_label. Each finding has the offsets of the part to change. What is in skipped was not checked.',
-        'Call get_command_reference for commands that you are not sure about.',
-        'Change only what has to be changed, and keep the rest as it is.',
-        'Call validate_label again, until the verdict is "clean". If it cannot be, tell the user what is left.',
-        `Call scan_barcodes ${expect(data)}. Only the verdict "matched" counts.`,
-        'Call compare_labels with the ZPL before and after, to see that nothing else has changed.',
-        'Call render_label, and look at the image.',
-      ]),
+      toSteps(
+        hasAll
+          ? [
+              'Call validate_label. Each finding has the offsets of the part to change. What is in skipped was not checked.',
+              'Call get_command_reference for commands that you are not sure about.',
+              'Change only what has to be changed, and keep the rest as it is.',
+              'Call validate_label again, until the verdict is "clean". If it cannot be, tell the user what is left.',
+              `Call scan_barcodes ${expect(data)}. Only the verdict "matched" counts.`,
+              'Call compare_labels with the ZPL before and after, to see that nothing else has changed.',
+              'Call render_label, and look at the image.',
+            ]
+          : [
+              'Call fix_label with the ZPL as zpl, and with image: true. It changes neither texts nor the data of barcodes.',
+              'Look at the image, and at changes. Only the verdict "clean" means that all checks ran and found no mistake.',
+              'Correct what is in left yourself, change nothing else, and call fix_label again. If something cannot be corrected, tell the user.',
+              ...(data === undefined
+                ? []
+                : [`See that the label has a barcode with the data ${JSON.stringify(data)}.`]),
+            ]
+      ),
       'Then return the corrected ZPL with these results. They are about the image of the emulator, not about a print on paper.',
       DATA,
     ].join('\n\n'),
@@ -89,8 +100,8 @@ const toPrompt = ({ name, title, description, input, ...others }) => ({
 export const prompts = [CORRECT, PAPER_OUT].map(toPrompt);
 
 /** args: checked ones. The ZPL is a message of its own, so that it cannot be taken for a part of the instructions. */
-export function getPrompt({ listed: { description }, needsPrinters, write }, args, { hasPrinters }) {
+export function getPrompt({ listed: { description }, needsPrinters, write }, args, { hasPrinters, hasAll }) {
   const toMessage = (text) => ({ role: 'user', content: { type: 'text', text } });
   if (needsPrinters && !hasPrinters) return { description, messages: [toMessage(OFF)] };
-  return { description, messages: [toMessage(write(args)), toMessage(args.zpl)] };
+  return { description, messages: [toMessage(write(args, { hasAll })), toMessage(args.zpl)] };
 }

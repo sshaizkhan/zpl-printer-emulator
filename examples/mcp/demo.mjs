@@ -18,7 +18,10 @@ if (!command.length) {
 }
 const read = (name) => readFileSync(new URL(`labels/${name}.zpl`, import.meta.url), 'utf8');
 
-const server = spawn(command[0], command.slice(1), { stdio: ['pipe', 'pipe', 'inherit'] });
+const server = spawn(command[0], command.slice(1), {
+  stdio: ['pipe', 'pipe', 'inherit'],
+  env: { ...process.env, ZPL_MCP_ALL_TOOLS: 'true' },
+});
 const waiting = new Map();
 function fail(message) {
   console.error(message);

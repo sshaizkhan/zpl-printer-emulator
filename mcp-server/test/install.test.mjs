@@ -76,7 +76,15 @@ test('a client finds the mistake, corrects it, and proves it with the barcode', 
     const { tools } = await client.listTools();
     assert.deepEqual(
       tools.map(({ name }) => name),
-      ['validate_label', 'render_label', 'scan_barcodes', 'inspect_label', 'get_command_reference', 'compare_labels']
+      [
+        'fix_label',
+        'validate_label',
+        'render_label',
+        'scan_barcodes',
+        'inspect_label',
+        'get_command_reference',
+        'compare_labels',
+      ]
     );
     const scan = (zpl, data) => ask(client, 'scan_barcodes', { zpl, expected: [{ ...EXPECTED, data }] });
 

@@ -83,6 +83,7 @@ describe('the built server', DEADLINE, () => {
         assert.deepEqual(
           tools.map(({ name }) => name),
           [
+            'fix_label',
             'validate_label',
             'render_label',
             'scan_barcodes',

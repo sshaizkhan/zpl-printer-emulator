@@ -1,6 +1,6 @@
 # Findings of the check
 
-`VirtualPrinter.inspect(zpl)` of `core/` finds the same mistakes as [`/api/check`](api.md#check-zpl). It also gives each one a stable ID, and tells what it did not check. `/api/check` has neither. [`validate_label`](mcp-contracts.md#validate_label) is built on this.
+`VirtualPrinter.inspect(zpl)` of `core/` finds the same mistakes as [`/api/check`](api.md#check-zpl). It also gives each one a stable ID, and tells what it did not check. `/api/check` has neither. [`validate_label`](mcp-contracts.md#validate_label) is built on this, and [`fix_label`](mcp-contracts.md#fix_label) corrects some of them.
 
 ```json
 {

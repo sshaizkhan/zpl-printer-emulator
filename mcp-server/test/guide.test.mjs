@@ -24,8 +24,11 @@ test('the server starts with each configuration', { timeout: 60000 }, async () =
   ];
   servers[2] = { command: JSON.parse(servers[2].command), args: JSON.parse(servers[2].args) };
   for (const { command, args } of servers) {
-    const errors = await withServer({ command, args }, async (client) => {
-      assert.equal((await client.listTools()).tools.length, 6);
+    const errors = await withServer({ command, args, env: { ZPL_MCP_ALL_TOOLS: '' } }, async (client) => {
+      assert.deepEqual(
+        (await client.listTools()).tools.map(({ name }) => name),
+        ['fix_label']
+      );
     });
     assert.equal(errors, '');
   }

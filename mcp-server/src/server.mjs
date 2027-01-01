@@ -89,7 +89,7 @@ export function createServer(runner, limits, { printers, hasEditing, hasAll }) {
     const prompt = prompts.find((each) => each.listed.name === name);
     if (!prompt) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `There is no prompt ${name.slice(0, 100)}`);
     try {
-      return getPrompt(prompt, parseArguments(prompt, args, limits), { hasPrinters: !!printers });
+      return getPrompt(prompt, parseArguments(prompt, args, limits), { hasPrinters: !!printers, hasAll });
     } catch (err) {
       if (err instanceof ToolError) throw new ProtocolError(ProtocolErrorCode.InvalidParams, err.message); // it has no codes
       throw err;
