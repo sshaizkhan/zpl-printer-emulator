@@ -11,7 +11,7 @@ const at = (field) => `^FO50,50${field}^FS`;
 const inLabel = (...fields) => `^XA${fields.join('')}^XZ`;
 const skippedOf = ({ skipped }) => skipped.map(({ check, reason }) => `${check} ${reason}`);
 
-const docs = fs.readFileSync(path.join(__dirname, '../../docs/check-findings.md'), 'utf8');
+const docs = fs.readFileSync(path.join(__dirname, '../../docs/check-findings.md'), 'utf8').replaceAll('\r\n', '\n');
 // What the first column of a table has, after a heading
 const documented = (heading) =>
   Array.from(
