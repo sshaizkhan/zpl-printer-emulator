@@ -23,6 +23,11 @@ const ANSWERS = [
   ],
   ['open-vsx.org/api/sshaizkhan/zpl-printer/6.15.0', () => json({ version: VERSION })],
   ['zpl-printer-client/6.15.0/zpl-printer-client-6.15.0.pom', () => new Response()],
+  ['registry.npmjs.org/zpl-printer-mcp/6.15.0', () => json({ version: VERSION })],
+  [
+    'registry.modelcontextprotocol.io/v0.1/servers/io.github.sshaizkhan%2Fzpl-printer-emulator/versions/6.15.0',
+    () => json({ server: { version: VERSION } }),
+  ],
   ['api.nuget.org', () => json({ versions: ['6.14.0', VERSION] })],
 ];
 const everything = async (url) => (ANSWERS.find(([part]) => url.includes(part))?.[1] ?? notFound)();

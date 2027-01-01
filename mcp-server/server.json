@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sshaizkhan/zpl-printer-emulator",
+  "title": "ZPL Printer Emulator",
+  "description": "Check, draw, scan and compare ZPL labels offline, without a printer",
+  "version": "6.17.3",
+  "repository": {
+    "url": "https://github.com/sshaizkhan/zpl-printer-emulator",
+    "source": "github",
+    "subfolder": "mcp-server"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "zpl-printer-mcp",
+      "version": "6.17.3",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

@@ -32,6 +32,7 @@ jobs:
           versions=$(for f in package.json core/package.json web/package.json web/server/package.json web/client/package.json js-client/package.json vscode/package.json mcp-server/package.json; do
             node -p "require('./$f').version"
           done; sed -n 's/^version = "\(.*\)"/\1/p' python-client/pyproject.toml
+          sed -n 's/.*"version": "\(.*\)".*/\1/p' mcp-server/server.json
           sed -n 's/^  <version>\(.*\)<.*/\1/p' java-client/pom.xml
           sed -n 's/.*<Version>\(.*\)<.*/\1/p' dotnet-client/src/ZplPrinterClient.csproj)
           versions=$(echo "$versions" | sort -u)
@@ -46,7 +47,7 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - name: Test the version script, and the parts of the desktop app that need no window
-        run: node --test scripts/version.test.mjs scripts/merge-changes.test.mjs scripts/release-report.test.mjs desktop/*.test.js
+        run: node --test scripts/version.test.mjs scripts/merge-changes.test.mjs scripts/release-report.test.mjs scripts/mcp-release.test.mjs desktop/*.test.js
       - name: Lint
         run: yarn lint
       - name: Check the formatting
@@ -415,6 +416,16 @@ jobs:
         run: docker build --build-arg APP_MODE=desktop -t zpl-printer-headless .
       - name: Start both images and print a label
         run: node scripts/smoke-docker.js zpl-printer-web zpl-printer-headless
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Pack the MCP server, and build its image
+        run: |
+          (cd core && npm ci)
+          (cd mcp-server && npm ci && npm pack)
+          docker build --build-arg "VERSION=$(node -p "require('./mcp-server/package.json').version")" -t zpl-printer-mcp mcp-server
+      - name: Compare the MCP server in its image with the one in the package
+        run: node scripts/smoke-mcp.mjs zpl-printer-mcp mcp-server/dist/index.js
       - name: Run the templates for GitLab CI
         if: matrix.os == 'ubuntu-latest'
         run: node scripts/smoke-gitlab.js zpl-printer-web

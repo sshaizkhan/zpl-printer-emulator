@@ -11,6 +11,8 @@ const PACKAGES = ['', 'core/', 'web/', 'web/server/', 'web/client/', 'js-client/
 const OTHER_PACKAGES = ['python-client/pyproject.toml', 'dotnet-client/src/ZplPrinterClient.csproj'];
 // The package itself, and where the documentation and the example ask for it
 const MAVEN_FILES = ['java-client/pom.xml', 'java-client/README.md', 'examples/java/pom.xml'];
+// With the version of the server and of its package
+const MCP_MANIFEST = 'mcp-server/server.json';
 const LOCK_FILES = ['core/', 'web/', 'web/server/', 'web/client/', 'vscode/', 'mcp-server/'];
 const REPOSITORY = 'https://github.com/sshaizkhan/zpl-printer-emulator';
 
@@ -65,6 +67,7 @@ function bump() {
     const file = `${folder}package-lock.json`;
     write(file, setVersion(read(file), version, next, 2));
   }
+  write(MCP_MANIFEST, setVersion(read(MCP_MANIFEST), version, next, 2));
   write(CHANGELOG, changelog.replace(/^## Unreleased$/m, `## ${next}`));
   console.log(next);
 }

@@ -33,6 +33,28 @@ node /path/to/zpl-printer-emulator/mcp-server/dist/index.js
 
 The folder `dist` has all that it needs. They talk over its input and output. It ends when its input ends, and then does not answer calls that still run.
 
+## In Docker
+
+Only Docker is needed to run it. The image is not published yet, and building it from the source code still needs Node.js:
+
+```bash
+(cd core && npm ci) && (cd mcp-server && npm ci && npm pack)
+```
+
+```bash
+docker build --build-arg VERSION=6.17.3 -t zpl-printer-mcp mcp-server
+```
+
+`VERSION` is that of `package.json`. A client starts it with this command:
+
+```bash
+docker run --rm -i --network none zpl-printer-mcp
+```
+
+It needs `-i`, and no `-t`, port, volume or network. The container is removed when the client closes the input. CI compares its answers and images with those of the package, on Intel and ARM. Once it is published, its name is `ghcr.io/sshaizkhan/zpl-printer-emulator:mcp`.
+
+Virtual printers work too, with `-e ZPL_MCP_PRINTERS=true`. Their ports can only be reached inside of the container.
+
 ## Virtual printers
 
 The tools above forget everything after each call. To test how an application handles a printer, for example when the paper runs out, set `ZPL_MCP_PRINTERS=true` in the configuration of the client. The agent can then create printers, send jobs, set faults, and check that exactly one label came out. It can also record a printer and replay that. [Their contracts](../docs/mcp-printers.md) have an example.

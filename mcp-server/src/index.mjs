@@ -34,6 +34,9 @@ function start() {
   };
 }
 
+// In a container it is process 1, which ignores these signals unless it handles them
+if (process.pid === 1) for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit());
+
 try {
   start();
 } catch (err) {

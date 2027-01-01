@@ -3,7 +3,7 @@
   "version": "6.17.3",
   "description": "MCP server that lets an agent check, draw and scan ZPL labels offline",
   "license": "ISC",
-  "private": true,
+  "mcpName": "io.github.sshaizkhan/zpl-printer-emulator",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sshaizkhan/zpl-printer-emulator.git",
