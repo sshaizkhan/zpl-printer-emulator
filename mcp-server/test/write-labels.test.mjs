@@ -1,6 +1,6 @@
 /** Tests write_labels with the built server. core/test/compose.test.js tests the labels themselves. */
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -33,7 +33,15 @@ toolTest('it is small', async (write, client) => {
 toolTest('the labels are saved, and the answer does not repeat them', async (write) => {
   const { result, text } = await write({ file: 'two.zpl', paper: PAPER, layout: '# One\n[code128 A-1]\n===\nTwo' });
   const { contract, ...rest } = result;
-  assert.deepEqual(rest, { saved: true, labels: 2, unchecked: 0, left: [], leftCount: 0 });
+  assert.deepEqual(rest, {
+    saved: true,
+    labels: 2,
+    unchecked: 0,
+    skipped: [],
+    skippedCount: 0,
+    left: [],
+    leftCount: 0,
+  });
   assert.equal(
     text,
     'two.zpl is saved with 2 labels. Everything fits, and each barcode can be read, so nothing is left to do.'
@@ -58,6 +66,7 @@ toolTest('a table gives a label for each row', async (write) => {
 });
 
 test('what is wrong is told, and nothing is saved', { timeout: 60000 }, async () => {
+  writeFileSync(path.join(folder, 'wrong.zpl'), 'as it was');
   await withServer({ args: [BUILT], cwd: folder, env: { ZPL_MCP_ALL_TOOLS: '' } }, async (client) => {
     const full = { file: 'wrong.zpl', paper: PAPER, layout: '{name}' };
     for (const [changes, problem] of [
@@ -65,6 +74,13 @@ test('what is wrong is told, and nothing is saved', { timeout: 60000 }, async ()
       [{ layout: 'Too large', font: 2000 }, /no room/],
       [{ data: 'name' }, /data: it needs a line/],
       [{ data: `name\n${'A\n'.repeat(501)}` }, /limit_exceeded: There are 501 labels/],
+      [{ layout: '{id}\n===\n{id}', data: `id\n${'A\n'.repeat(251)}` }, /limit_exceeded: There are 502 labels/],
+      [{ data: 'name,lot\nApple,12\n,13\nPear,14' }, /data: row 2: its label would be empty/],
+      [{ data: 'name,lot\n,' }, /data: it needs a line/],
+      [{ data: 'id,name\n1,Bob\n2,"May\n3,Jill' }, /data: row 2: a quote is not closed/],
+      [{ data: 'id,name\n1,May,discarded' }, /data: row 1: it has 3 values for 2 columns/],
+      [{ data: 'name,name\nA-1,B-2' }, /data: columns 1 and 2 have the same name/],
+      [{ data: 'Name, name \nA-1,B-2' }, /data: columns 1 and 2 have the same name/],
       [{ file: '../wrong.zpl' }, /must be in the folder/],
       [{ paper: '40x40in' }, /paper/],
       [{ paper: 'large' }, /must be like 4x6in 203dpi/],
@@ -74,5 +90,27 @@ test('what is wrong is told, and nothing is saved', { timeout: 60000 }, async ()
       assert.match(content[0].text, problem);
     }
   });
-  assert.equal(existsSync(path.join(folder, 'wrong.zpl')), false);
+  assert.equal(load('wrong.zpl'), 'as it was');
 });
+
+toolTest(
+  'a label that is too large to check is saved, and the answer does not say that it can be read',
+  async (write) => {
+    const layout = '[qr PRODUCT123]';
+    const { result, text } = await write({ file: 'large.zpl', paper: '7x7in 600dpi', layout });
+    const skipped = ['layout', 'scan'].map((check) => ({ label: 1, check, reason: 'too_large' }));
+    assert.deepEqual(
+      result.skipped.map(({ message, ...part }) => part),
+      skipped
+    );
+    assert.deepEqual([result.saved, result.skippedCount, result.unchecked, result.leftCount], [true, 2, 0, 0]);
+    assert.match(
+      text,
+      /Not checked, 2 in all:\nLabel 1: whether all of it fits\. The label is too large\nLabel 1: whether/
+    );
+    assert.doesNotMatch(text, /can be read, so|no time/);
+
+    const small = await write({ paper: PAPER, layout });
+    assert.match(small.text, /each barcode can be read/);
+  }
+);

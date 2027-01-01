@@ -91,6 +91,7 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `text_overlaps` | A text is printed over another text, a line, an image or a barcode. Only `fix_label`, and `validate_label` with `overlaps: true`, look for this, because it takes time and can be meant |
 | `outside_label` | A field starts outside the label |
 | `cut_off` | A field reaches over the edge of the label |
+| `print_width_narrow` | The `^PW` is narrower than the paper and cuts off two or more fields at the right. Those have their own `cut_off` or `outside_label` too. Either the `^PW` is wrong, or the fields are |
 | `not_printable` | The renderer cannot print the field |
 | `barcode_inverted` | A barcode is white on black |
 | `barcode_covered` | Something is printed over a barcode |

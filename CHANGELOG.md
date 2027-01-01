@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- The check tells of a `^PW` that is narrower than the paper and cuts off several fields.
+
+### Changed
+- MCP server: `write_labels` refuses a table that is ambiguous or damaged, and tells the row: two columns with the same name, a quote that is not closed, more values than columns, or a label with nothing on it. Nothing is saved then. Before, it could print a wrong value or leave out a label.
+- MCP server: the limit of 500 labels in a call of `write_labels` counts the labels, not the rows of the table.
+
+### Fixed
+- MCP server: a value of a table is only printed, whatever it looks like. `[qr {name}]` left out the `bare` of `bare hands`, and the value `[qr A]` became a barcode. A PDF417 keeps its `\`, and barcodes and texts keep the line breaks of a value.
+- MCP server: `write_labels` tells which labels it could not check, and why, such as those that are too large. It said that their barcodes can be read.
+- MCP server: `fix_label` is much faster for a label with a `^PW` that cuts off many fields, and only moves fields to where the `^PW` prints them.
+
 ## 6.18.0
 
 ### Added

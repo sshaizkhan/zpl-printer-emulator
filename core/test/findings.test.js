@@ -72,6 +72,7 @@ const EXAMPLES = {
   text_overlaps: inLabel(at('^A0N,60^FDTitle'), '^FO60,70^A0N,40^FDUnder it^FS'),
   outside_label: inLabel('^FO900,50^GB20,20,2^FS'),
   cut_off: inLabel('^FO800,50^GB40,20,2^FS'),
+  print_width_narrow: inLabel('^PW400', '^FO390,50^GB40,20,2^FS', '^FO390,90^GB40,20,2^FS'),
   not_printable: inLabel(at('^BEN,50^FDabc')),
   barcode_inverted: inLabel('^FO160,60^GB400,200,200^FS', CODE_128.replace('^FD', '^FR^FD')),
   barcode_covered: inLabel(CODE_128, '^FO260,90^GB20,100,20^FS'),
@@ -254,4 +255,19 @@ test('the barcode of the broken shipping label is cut off and not read, and that
   );
   const fixed = await inspectCase('shipping-fixed');
   assert.deepEqual([fixed.findings, fixed.skipped], [[], []]);
+});
+
+test('a print width that cuts off several fields is told once, and only if the paper is wider', async () => {
+  const cut = ['^FO390,50^GB40,20,2^FS', '^FO420,90^GB40,20,2^FS'];
+  const find = async (zpl, settings) =>
+    (await inspect(zpl, settings)).findings.filter(({ id }) => id === 'print_width_narrow');
+  const [{ command, message }, ...others] = await find(inLabel('^PW400', ...cut));
+  assert.equal(command, '^PW');
+  assert.match(message, /only 400 of the 812 dots of the paper, which cuts off 2 fields .* \^PW812/);
+  assert.deepEqual(others, []);
+  assert.deepEqual(await find(inLabel('^PW400', cut[0])), []);
+  assert.deepEqual(await find(inLabel('^PW400', '^FO20,20^GB40,20,2^FS')), []);
+  assert.deepEqual(await find(inLabel('^PW812', ...cut.map((field) => field.replace('^FO', '^FO4')))), []);
+  const wide = inLabel('^PW900', '^FO800,50^GB40,20,2^FS', '^FO800,90^GB40,20,2^FS');
+  assert.deepEqual(await find(wide), []);
 });

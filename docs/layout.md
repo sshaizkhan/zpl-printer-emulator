@@ -96,10 +96,17 @@ Apple juice,4006381333931,$3.20
 Pear juice,5901234123457,$3.40
 ```
 
-The normal texts of these labels have the same size. Titles and barcodes use the room that each label has left. A value is printed as it is, also if it has a `#` or a `|`.
+The normal texts of these labels have the same size. Titles and barcodes use the room that each label has left.
+
+- **A value is only printed.** What a part is depends on the layout alone. So a value such as `[qr A]`, `# A` or `a | b` is a text, and `[qr {code}]` has all of the value, also if it starts with `bare`. A value cannot choose the kind of a barcode.
+- A value with several lines has them in a text too. A barcode has the line breaks in its data.
+- A `{column}` can be written with other capital letters than in the table. Two columns whose names only differ in that are refused.
+- **A table that would lose a value is refused**, with the number of the row: a quote that is not closed, or more values than columns. Row 1 is the one after the names. Rows that are empty are left out.
+- A value can be missing in a cell. A barcode without data is refused, and so is a label with nothing on it, because the labels after it would stand for the wrong rows.
 
 ## Limits
 
 - All labels of a call have the same paper.
+- There are at most 500 labels in a call, with all rows of the table for each layout that has a `{column}`.
 - There are no images, no rotated texts, and no fonts to choose. Write the ZPL for those.
-- The check uses the emulator. It is no proof about a real printer.
+- The check uses the emulator. It is no proof about a real printer. Labels of more than 16 million dots are not checked, and the answer tells that.

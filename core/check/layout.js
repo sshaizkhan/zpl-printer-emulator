@@ -189,7 +189,7 @@ function shiftOf(tokens) {
   return [x, y];
 }
 
-/** Why a field that starts outside the label is not printed, or null. */
+/** Why a field that starts outside the label is not printed, as { message, isRight }, or null. */
 function startsOutside(field, { width, height }, shift) {
   const parts = originOfParts(field.tokens);
   const origin = field.tokens.find(({ code }) => (parts ? code === 'FM' : /^F[OT]$/.test(code)));
@@ -198,8 +198,10 @@ function startsOutside(field, { width, height }, shift) {
   // ^FT places the bottom of the field, and a field aligned to the right ends at x
   const isRight = (origin.parameters.split(',')[2]?.trim() || field.justification) === '1';
   const isEdge = origin.code === 'FT' || (!parts && isRight);
-  if (isEdge ? x > width : x >= width) return `It starts at x ${x}, but the label is ${width} dots wide`;
-  if (y >= height && origin.code !== 'FT') return `It starts at y ${y}, but the label is ${height} dots long`;
+  if (isEdge ? x > width : x >= width)
+    return { message: `It starts at x ${x}, but the label is ${width} dots wide`, isRight: true };
+  if (y >= height && origin.code !== 'FT')
+    return { message: `It starts at y ${y}, but the label is ${height} dots long`, isRight: false };
   return null;
 }
 
@@ -238,7 +240,8 @@ function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
 /**
  * Check a label. zpl is what is left after the stored formats and graphics are filled in, and size
  * is that of the paper in dots. Resolves to:
- * - problems: [{ index, id, severity, message }], where index tells which field of the label it is about
+ * - problems: [{ index, id, severity, message, isRight }], where index tells which field of the label it is about, and
+ *   isRight whether it reaches over the right edge
  * - skipped: [{ index, check, reason }] for what was not checked, see SKIPPED in index.js. index is undefined for all
  *   of the label
  * - fieldCount: the number of its fields
@@ -262,8 +265,8 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   const paper = { density, width: inches(width), height: inches(height), unit: '1' };
   const problems = [];
   const severities = new Map(); // of the last problem of each field
-  const report = (field, id, severity, message) => {
-    problems.push({ index: field.index, id, severity, message });
+  const report = (field, id, severity, message, isRight = false) => {
+    problems.push({ index: field.index, id, severity, message, isRight });
     severities.set(field, severity);
   };
   const skipped = [];
@@ -286,7 +289,7 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   let visible = [];
   for (const field of fields) {
     const outside = startsOutside(field, { width, height }, shift);
-    if (outside) report(field, 'outside_label', 'warning', outside);
+    if (outside) report(field, 'outside_label', 'warning', outside.message, outside.isRight);
     else if (field.hasContent && !field.tokens.some(({ code }) => code === 'IL')) visible.push(field); // ^IL fills the label
   }
 
@@ -320,7 +323,7 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
     try {
       const png = await draw(chosen);
       const over = isTooLarge ? {} : look(png, `overhang ${width} ${height}`, () => overhang(png, { width, height }));
-      return SIDES.some((side) => over[side]) && ['cut_off', 'warning', describeOverhang(over)];
+      return SIDES.some((side) => over[side]) && ['cut_off', 'warning', describeOverhang(over), over.right > 0];
     } catch (err) {
       if (err.message === PRINTS_NOTHING) return null;
       const reason = err.message

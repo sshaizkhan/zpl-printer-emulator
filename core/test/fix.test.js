@@ -153,3 +153,27 @@ test('the data of a barcode stays as it is, because a code in it can be meant', 
     );
   }
 });
+
+test('a narrow print width stays, and no places are tried that are outside it', async () => {
+  const file = path.join(__dirname, '../../benchmark/trial-5-tasks.json');
+  const { label: zpl } = JSON.parse(fs.readFileSync(file, 'utf8')).tasks.find(({ id }) => id === 'spare-parts-parcel');
+  const seen = [];
+  const inspect = (text, options) => {
+    seen.push(text);
+    return offline.inspect(text, {}, options);
+  };
+  const { zpl: same, changes, report } = await offline.fix(zpl, {}, { inspect });
+  assert.deepEqual([same, changes], [zpl, []]);
+  assert.ok(seen.length <= 3, `${seen.length} checks`); // 39 before
+  assert.equal(report.findings[0].id, 'print_width_narrow');
+  assert.ok(report.findings.filter(({ id }) => id === 'cut_off').length > 5);
+});
+
+test('on a label that is narrower than the paper, fields move into its print width', async () => {
+  const zpl =
+    '^XA\n^PW406\n^FO20,20^A0N,30,30^FDBolts^FS\n^FO300,80^BY2^BCN,80,N^FDA-42^FS\n^FO330,200^A0N,30,30^FDShelf 12^FS\n^XZ';
+  const changes = await corrects(zpl);
+  assert.equal(changes.length, 2);
+  const places = changes.map(([, after]) => Number(/^\^FO(\d+),/.exec(after)[1]));
+  assert.ok(places[0] < 300 && places[1] < 330, String(places));
+});
