@@ -27,7 +27,7 @@ test('the server starts with each configuration', { timeout: 60000 }, async () =
     const errors = await withServer({ command, args, env: { ZPL_MCP_ALL_TOOLS: '' } }, async (client) => {
       assert.deepEqual(
         (await client.listTools()).tools.map(({ name }) => name),
-        ['fix_label']
+        ['fix_label', 'write_labels']
       );
     });
     assert.equal(errors, '');

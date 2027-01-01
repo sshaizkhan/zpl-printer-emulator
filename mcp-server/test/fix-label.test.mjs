@@ -28,11 +28,11 @@ const toolTest = (title, use, { env, cwd = folder } = {}) =>
     assert.equal(errors, '');
   });
 
-toolTest('it is the only tool unless others are turned on, and is small', async (fix, client) => {
+toolTest('only it and write_labels are there unless others are turned on, and it is small', async (fix, client) => {
   const { tools } = await client.listTools();
   assert.deepEqual(
     tools.map(({ name }) => name),
-    ['fix_label']
+    ['fix_label', 'write_labels']
   );
   const [{ name, description, inputSchema, annotations }] = tools;
   assert.equal(annotations.readOnlyHint, false);

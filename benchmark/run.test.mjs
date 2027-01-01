@@ -14,7 +14,8 @@ import { SERVER, plan, runAll } from './run.mjs';
 
 const CLAUDE = [process.execPath, fileURLToPath(new URL('test/claude.mjs', import.meta.url))];
 const MODEL = 'claude-opus-5-6';
-const LIMITS = { definitions: 900, text: 1000, ms: 5000 }; // characters, and the time of one call
+const LIMITS = { definitions: 2000, text: 1000, ms: 5000 }; // characters, and the time of one call
+const LAYOUT = '# Blue Widget | > Lot 42\n---\n| Width | 40 mm |\n| Weight | 120 g |\n[code128 WID-42]';
 const broken = tasks.find(({ id }) => id === 'shipping-broken');
 const { cases } = JSON.parse(readFileSync(new URL('../fixtures/tools.json', import.meta.url), 'utf8'));
 
@@ -172,7 +173,8 @@ test('the server stays within its limits for the size of its tools and the size 
     for (const { id, zpl } of cases) {
       for (const { name } of tools) {
         const started = performance.now();
-        const { content } = await client.callTool({ name, arguments: { zpl } });
+        const input = name === 'write_labels' ? { layout: LAYOUT, paper: '4x6in 203dpi' } : { zpl };
+        const { content } = await client.callTool({ name, arguments: input });
         const ms = performance.now() - started;
         const text = content.map((part) => part.text ?? '').join('');
         assert.ok(text.length <= LIMITS.text, `${name} answers ${id} with ${text.length} characters`);

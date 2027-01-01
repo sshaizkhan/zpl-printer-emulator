@@ -1,0 +1,145 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { LayoutError, compose } = require('../compose');
+const offline = require('../offline');
+const { readLabel } = require('../check/reader');
+
+const PAPER = { width: '4', height: '3', unit: '1', density: '8' };
+
+/** Composes, and prints what comes out. Returns each label with its texts and barcodes. */
+async function print(layout, { paper = PAPER, ...options } = {}) {
+  const { zpl, ...result } = await compose(layout, paper, options);
+  const { findings } = await offline.inspect(zpl, paper, { withOverlaps: true });
+  const labels = [];
+  for (const job of (await offline.listLabels(zpl, paper)).labels) {
+    const { label } = await offline.printLabel(job, paper);
+    labels.push({
+      texts: label.fields.filter(({ type }) => type === 'text').map(({ data }) => data),
+      barcodes: (await readLabel(label.image, label.fields)).barcodes.map(({ type, data }) => `${type} ${data}`),
+    });
+  }
+  return { ...result, zpl, labels, findings: findings.filter(({ severity }) => severity !== 'info') };
+}
+
+/** The x and height of the field with this text */
+function placeOf(zpl, text) {
+  const line = zpl.split('\n').find((each) => each.includes(`^FD${text}^FS`));
+  const [, x, y, height] = /\^FO(\d+),(\d+)\^A0N,(\d+)/.exec(line).map(Number);
+  return { x, y, height };
+}
+
+const FULL = `# Blue Widget | > ## Lot 42
+---
+| Width | Height |
+|----|--:|
+| 40 mm | 25 mm |
+{
+From<br>### 18 Tannery Lane
+||
+To
+402 Harbor Street
+}
+Keep this side up. Store it in a dry place, and do not put anything heavy on top of it.
+[code128 WID-42] | [qr bare https://example.com/42]`;
+
+test('a label has all texts and barcodes, and the check finds no mistake', async () => {
+  const { zpl, labels, findings } = await print(FULL);
+  assert.deepEqual(findings, []);
+  assert.equal(labels.length, 1);
+  const [{ texts, barcodes }] = labels;
+  for (const text of ['Blue Widget', 'Lot 42', 'Width', '25 mm', '18 Tannery Lane', 'To'])
+    assert.ok(texts.includes(text));
+  assert.deepEqual(barcodes.sort(), ['code128 WID-42', 'qrcode https://example.com/42']);
+
+  const [title, lot, width, from, to] = ['Blue Widget', 'Lot 42', 'Width', 'From', 'To'].map((t) => placeOf(zpl, t));
+  assert.ok(title.height > lot.height && lot.height > width.height);
+  assert.ok(title.y < width.y && width.y < from.y);
+  assert.ok(to.x > from.x + 300);
+});
+
+test('each kind of barcode can be read', async () => {
+  const kinds = {
+    'code128 A-1': 'code128 A-1',
+    'gs1-128 (01)09501101530003(10)AB1': 'code128 (01)09501101530003(10)AB1',
+    'code39 abc-1': 'code39 ABC-1',
+    'code93 ABC-1': 'code93 ABC-1',
+    'ean13 400638133393': 'ean13 4006381333931',
+    'ean8 9638507': 'ean8 96385074',
+    'itf 123456': 'interleaved2of5 123456',
+    'qr bare A^B~C': 'qrcode A^B~C',
+    'datamatrix A-1': 'datamatrix A-1',
+    'aztec A-1': 'aztec A-1',
+    'pdf417 A-1': 'pdf417 A-1',
+  };
+  const layout = Object.keys(kinds)
+    .map((code) => `[${code}]`)
+    .join('\n===\n');
+  const { labels, findings } = await print(layout);
+  assert.deepEqual(findings, []);
+  assert.deepEqual(
+    labels.map(({ barcodes }) => barcodes),
+    Object.values(kinds).map((text) => [text])
+  );
+});
+
+test('a table gives a label for each row, with values that are only texts', async () => {
+  const rows = [
+    { Name: '# 1 | "A" ^ ~', ean: '4006381333931' },
+    { Name: 'A name that is much longer than the first one', ean: '5901234123457' },
+  ];
+  const { labels, findings } = await print('## {name}\n[ean13 {EAN}]\n===\nEnd', { rows });
+  assert.deepEqual(findings, []);
+  assert.deepEqual(
+    labels.map(({ texts }) => texts.filter((text) => !/^\d+$/.test(text))),
+    [['# 1 | "A" ^ ~'], ['A name that is much longer than the first one'], ['End']]
+  );
+  assert.deepEqual(labels[1].barcodes, ['ean13 5901234123457']);
+});
+
+test('labels of a table have the same sizes', async () => {
+  const rows = [{ name: 'Tea' }, { name: 'A lot of green tea from a very far place' }, { name: 'Milk' }];
+  const { zpl } = await print('{name}\nFixed text', { rows });
+  const heights = zpl.match(/\^A0N,\d+,\d+(?=\S*\^FDFixed)/g);
+  assert.equal(heights.length, 3);
+  assert.equal(new Set(heights).size, 1);
+});
+
+test('no text is smaller than asked, and what has no room is refused', async () => {
+  const text = 'Some words that need a lot of room. '.repeat(8).trim();
+  const { zpl, findings } = await print(text, { least: 40 });
+  assert.deepEqual(findings, []);
+  for (const [, height] of zpl.matchAll(/\^A0N,(\d+)/g)) assert.ok(height >= 40);
+  await assert.rejects(compose(text, PAPER, { least: 120 }), /Label 1: there is no room/);
+});
+
+test('mistakes in a layout are told with their line', async () => {
+  for (const [layout, message, rows] of [
+    ['', /The layout is empty/],
+    ['A\n[ean13 4006381333932]', /Line 2: the check digit of 4006381333932 is wrong. 4006381333931 would be right/],
+    ['[qrcode A]', /Line 1: there is no barcode qrcode/],
+    ['[gs1-128 0195]', /identifiers in brackets/],
+    ['{\nA\n|\nB', /Line 1: the { has no }/],
+    ['A\n}', /Line 2: this } does not belong/],
+    ['{price}', /There is no column for {price}/, [{ name: 'A' }]],
+    ['A', /no {column}/, [{ name: 'A' }]],
+  ]) {
+    await assert.rejects(
+      compose(layout, PAPER, { rows }),
+      (err) => err instanceof LayoutError && message.test(err.message)
+    );
+  }
+});
+
+test('the check tries smaller sizes, and stops when the time is over', async () => {
+  const finding = { severity: 'warning', id: 'cut_off', message: 'x' };
+  let calls = 0;
+  const inspect = async () => (calls++ ? [] : [finding]);
+  const sizes = async (options) => (await compose('# A', PAPER, options)).zpl;
+  assert.notEqual(await sizes({ inspect }), await sizes());
+  assert.equal(calls, 2);
+  assert.deepEqual((await compose('A', PAPER, { inspect: async () => [finding] })).findings, [
+    { label: 1, ...finding },
+  ]);
+  const { unchecked, labels } = await compose('A\n===\nB', PAPER, { inspect, seconds: 0 });
+  assert.deepEqual([unchecked, labels, calls], [2, 2, 2]);
+});

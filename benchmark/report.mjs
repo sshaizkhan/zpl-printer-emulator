@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { emulator, grade, tasks } from './grade.mjs';
+import { emulator, grade, target, tasks } from './grade.mjs';
 
 const SIDES = ['baseline', 'mcp'];
 const ENDS = ['answered', 'timeout', 'error'];
@@ -61,6 +61,7 @@ function summarizeSide(runs) {
     solved: runs.filter(({ solved }) => solved).length,
     seconds: summarize(runs.map(({ seconds }) => seconds)),
     tokens,
+    price: runs.every(({ apiPrice }) => Number.isFinite(apiPrice)) ? summarize(runs.map((run) => run.apiPrice)) : null,
   };
 }
 
@@ -68,17 +69,28 @@ function summarizeSide(runs) {
  * What keeps the server from its target for a task, as a list. The target is a lower median of time and tokens, with at
  * least as many runs solved. An unsolved run counts as slower and larger than all others here, on both sides. Otherwise
  * a fast wrong answer, or a run that fails at the start, would lower the median.
+ *
+ * share: how much of the tokens and the price of the baseline is allowed, such as 0.5. Without it, the price does not count.
  */
-export function findMisses(baseline, mcp) {
+export function findMisses(baseline, mcp, share) {
   const solved = [baseline, mcp].map((runs) => runs.filter((run) => run.solved).length);
   const medians = (key) =>
-    [baseline, mcp].map((runs) => summarize(runs.map((run) => (run.solved ? run[key] : Infinity))).median);
+    [baseline, mcp].map(
+      (runs) => summarize(runs.map((run) => (run.solved ? (run[key] ?? Infinity) : Infinity))).median
+    );
   const isLower = ([before, now]) => now < before;
   const misses = [];
   if (solved[1] < solved[0]) misses.push('solved less often');
   if (solved[1] <= mcp.length / 2) return [...misses, 'not solved in most runs'];
   if (!isLower(medians('seconds'))) misses.push('not faster');
-  if (!isLower(medians('totalTokens'))) misses.push('not fewer tokens');
+  if (share === undefined) {
+    if (!isLower(medians('totalTokens'))) misses.push('not fewer tokens');
+    return misses;
+  }
+  const isWithin = ([before, now]) => now < Infinity && now <= before * share;
+  const allowed = `${Math.round(share * 100)}%`;
+  if (!isWithin(medians('totalTokens'))) misses.push(`more than ${allowed} of the tokens`);
+  if (!isWithin(medians('apiPrice'))) misses.push(`more than ${allowed} of the price`);
   return misses;
 }
 
@@ -97,15 +109,16 @@ export async function createReport(recording) {
   }
   const compared = tasks.map(({ id }) => {
     const sides = SIDES.map((side) => runs.filter((run) => run.task === id && run.side === side));
-    const misses = findMisses(...sides);
+    const misses = findMisses(...sides, target);
     const [baseline, mcp] = sides.map(summarizeSide);
     return { id, isMet: !misses.length, misses, baseline, mcp };
   });
-  return { format, ...about, grader: emulator, tasks: compared, runs };
+  return { format, ...about, target, grader: emulator, tasks: compared, runs };
 }
 
 const number = (value) => value.toLocaleString('en-US', { maximumFractionDigits: 1 });
 const spread = ({ median, min, max }) => `${number(median)} (${number(min)} to ${number(max)})`;
+const dollars = (price) => (price ? `$${price.median.toFixed(3)}` : '');
 const row = (cells) => `| ${cells.map((cell) => String(cell).replace(/[|\\]/g, '\\$&')).join(' | ')} |`;
 const table = (head, rows) => [row(head), row(head.map(() => '---')), ...rows.map(row)];
 
@@ -113,9 +126,9 @@ const table = (head, rows) => [row(head), row(head.map(() => '---')), ...rows.ma
 export function formatReport({ source, model, date, emulator: used, grader, limitSeconds, tasks: compared, runs }) {
   const summary = compared.flatMap(({ id, isMet, misses, ...sides }) =>
     SIDES.map((side) => {
-      const { runs: count, solved, seconds, tokens } = sides[side];
-      const target = side === 'baseline' ? '' : isMet ? 'met' : `missed: ${misses.join(', ')}`;
-      return [id, side, `${solved} of ${count}`, spread(seconds), spread(tokens.total), target];
+      const { runs: count, solved, seconds, tokens, price } = sides[side];
+      const outcome = side === 'baseline' ? '' : isMet ? 'met' : `missed: ${misses.join(', ')}`;
+      return [id, side, `${solved} of ${count}`, spread(seconds), spread(tokens.total), dollars(price), outcome];
     })
   );
   const each = runs.map(({ task, side, seconds, tokens, problems }, i) => [
@@ -131,7 +144,7 @@ export function formatReport({ source, model, date, emulator: used, grader, limi
     `Model ${model}, ${date}, emulator ${used}, graded with ${grader}, at most ${number(limitSeconds)} seconds per run.`,
     `The target is met for ${compared.filter(({ isMet }) => isMet).length} of ${compared.length} tasks.`,
     '',
-    ...table(['Task', 'Side', 'Solved', 'Seconds, median', 'Tokens, median', 'Target'], summary),
+    ...table(['Task', 'Side', 'Solved', 'Seconds, median', 'Tokens, median', 'Price, median', 'Target'], summary),
     '',
     ...table(['Run', 'Task', 'Side', 'Seconds', 'Input', 'Cached input', 'Output', 'Result'], each),
     '',

@@ -2,7 +2,7 @@
 
 The MCP server lets an agent check, draw, scan and compare ZPL. This page tells what its tools accept and return, and how they use `core/`. [The server](../mcp-server/README.md) has the limits and how to start it.
 
-**The server only has [`fix_label`](#fix_label), unless `ZPL_MCP_ALL_TOOLS=true` adds the other tools of this page.** An agent gets the definition of each tool in every request, and pays for it with tokens and time.
+**The server only has [`fix_label`](#fix_label) and [`write_labels`](#write_labels), unless `ZPL_MCP_ALL_TOOLS=true` adds the other tools of this page.** An agent gets the definition of each tool in every request, and pays for it with tokens and time.
 
 The tools for [virtual printers](mcp-printers.md), and those that [fill in templates and change fields](mcp-editing.md), are on pages of their own, because the server only has them when they are turned on.
 
@@ -39,7 +39,7 @@ flowchart TD
 
 ## What the tools accept
 
-`get_command_reference` is not about a label, so it has [parameters of its own](#get_command_reference), and so does [`fix_label`](#fix_label), to be small. All others accept:
+`get_command_reference` is not about a label, so it has [parameters of its own](#get_command_reference), and so do [`fix_label`](#fix_label) and [`write_labels`](#write_labels), to be small. All others accept:
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
@@ -138,6 +138,33 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 - **It leaves alone what is not certain**, such as a wrong check digit, or two formats that could be meant. It moves nothing on labels that are turned or mirrored, or that use `^FT`, `^FR`, `^MU`, stored formats, serial numbers or the clock.
 
 **What it can reach:** files that end with `.zpl`, `.zpl2`, `.zplii`, `.prn`, `.lbl` or `.txt`, are UTF-8, and are in that folder or below it. Links that lead out of it are refused. It saves the whole file at once. A server that was started in the root of a drive, as some clients do, reads no files.
+
+### `write_labels`
+
+Writes one or many new labels from a layout, which tells what is where, but no sizes and positions. [The layout](layout.md) has its own page. The tool takes the largest texts and barcodes that fit, and checks each label as `fix_label` does, except for texts that are printed over each other.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `layout` | text | | The labels, with `===` between them |
+| `paper` | text | | As in `fix_label`. It is the same for all labels of a call |
+| `file` | text | | Where the ZPL is saved, in place of what the file had. Without it, the ZPL is in the result |
+| `font` | number | 2 mm | The smallest height of a text, in dots |
+| `data` | text | | CSV with the names of the columns in the first row. There is one label for each other row, at most 500, with its values in place of `{column}` |
+
+```json
+{
+  "contract": 1,
+  "saved": true,
+  "labels": 3,
+  "unchecked": 0,
+  "left": [],
+  "leftCount": 0
+}
+```
+
+- **`left`** has at most 10 mistakes that the check found, each with the number of its `label`, an `id` and a `message`. `leftCount` has all.
+- **`unchecked`** is how many labels at the end were not checked, because the check stops after 10 seconds. They are saved too.
+- **A layout that cannot be printed** is an `invalid_arguments` that tells why, for example a wrong check digit or too little room. Nothing is saved then.
 
 ### `validate_label`
 

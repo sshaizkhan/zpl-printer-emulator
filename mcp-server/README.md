@@ -7,8 +7,9 @@ An [MCP](https://modelcontextprotocol.io) server that lets an agent check, draw,
 | Tool | What it does |
 |---|---|
 | `fix_label` | Checks a label file, corrects what it can, checks it again, and returns it, in one call. It can also write a new label to a file and check it in the same call. It takes the edits of the agent, and can return the image |
+| `write_labels` | Writes one or many new labels from a [short layout](../docs/layout.md) or a layout and a table, and checks them. It chooses all sizes and positions |
 
-**This is the only tool by default**, because an agent pays for each one with tokens and time in every request. With `ZPL_MCP_ALL_TOOLS=true` in the configuration of the client, there are these too:
+**These are the only tools by default**, because an agent pays for each one with tokens and time in every request. With `ZPL_MCP_ALL_TOOLS=true` in the configuration of the client, there are these too:
 
 | Tool | What it does |
 |---|---|
@@ -64,7 +65,7 @@ docker build --build-arg VERSION=6.17.3 -t zpl-printer-mcp mcp-server
 docker run --rm -i --network none zpl-printer-mcp
 ```
 
-It needs `-i`, and no `-t`, port, volume or network. The server in the container cannot see your files, so `fix_label` only takes `zpl` there, and returns the corrected label. The container is removed when the client closes the input. CI compares its answers and images with those of the package, on Intel and ARM. Once it is published, its name is `ghcr.io/sshaizkhan/zpl-printer-emulator:mcp`.
+It needs `-i`, and no `-t`, port, volume or network. The server in the container cannot see your files, so leave out `file` there. Then both tools return the ZPL. The container is removed when the client closes the input. CI compares its answers and images with those of the package, on Intel and ARM. Once it is published, its name is `ghcr.io/sshaizkhan/zpl-printer-emulator:mcp`.
 
 Virtual printers work too, with `-e ZPL_MCP_PRINTERS=true`. Their ports can only be reached inside of the container.
 
@@ -120,7 +121,7 @@ ZPL from an agent can be wrong or expensive. A call that reaches a limit ends wi
 
 ## What it cannot do
 
-- **Calls set nothing but the paper**, except those for [virtual printers](#virtual-printers). Only `fix_label` has a parameter for a file, which must be a label in the folder where the server was started. There is none for an address, and unknown parameters are refused.
+- **Calls set nothing but the paper**, except those for [virtual printers](#virtual-printers). Only `fix_label` and `write_labels` have a parameter for a file, which must be a label in the folder where the server was started. There is none for an address, and unknown parameters are refused.
 - **It cannot be used over a network.** [The decision](../docs/mcp-remote.md) tells why, and what that would need.
 - **It never asks a Labelary server**, also if `LABELARY_URL` is set.
 - **Its error output never has a part of a label.** When a tool fails, it only tells the name of the tool, the kind of the error and the place in the code.

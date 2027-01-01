@@ -4,6 +4,8 @@ Does an agent correct or write a label faster and with fewer tokens when it has 
 
 **In the last trial, the agent with the server was faster and used fewer tokens for all ten labels.** It wrote them from descriptions that were new to it, in 37% less time and with 10% fewer tokens. Both sides solved all 30 runs. In the trial before, with other labels and an older version of the server, it needed 44% more tokens, but solved 30 of 30 runs, and 25 without the server. So each was measured once, and no trial has shown both. When the agent only corrects labels, the last trial of that, the fifth, needed more tokens with the server.
 
+**The target is now half of the tokens and half of the price**, for jobs of several labels, and no trial has measured that yet. Every trial below was before the tool [`write_labels`](../docs/layout.md), and had the target of less time and fewer tokens. With one label for each run, half of the tokens is out of reach: about 9,000 of the 15,000 tokens of a run are there whatever the agent writes.
+
 The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trials
@@ -214,6 +216,8 @@ The first five are easy to see in the ZPL. The last five were added after the fi
 The prompt does not tell which label is right, and is the same for both sides. For each task, `label` is what the agent gets, and `solution` is one right answer. `mistake` and `solution` are only for the grader and for people.
 
 A task can have a `description` in place of a label. Then the folder is empty, and the agent gets the description after the prompt and writes the label. `paper` is the size that the grader uses, and `leastFont` the smallest height of a font in dots.
+
+A description can also be about several labels in one file. Then `labels` has the `texts` and `barcodes` of each one, in the order in which they must be printed, and the data of a GS1-128 with its brackets. With `"target": 0.5` beside `tasks`, the server meets the target if it needs at most half of the tokens and half of the price of the baseline, and less time. The price is what Claude Code estimates for the API.
 
 ## Grading
 

@@ -136,6 +136,39 @@ test('a label from a description is solved with any layout that prints right', a
   assert.deepEqual(await grade(itf, ITF), { solved: true, problems: [] });
 });
 
+test('a job of several labels is solved if all of them are right, and in the right order', async () => {
+  const task = {
+    description: 'Two labels, one with a GS1-128',
+    paper: { width: '4', height: '2', density: '8', unit: '1' },
+    labels: [
+      { texts: ['First'], barcodes: ['code128 (01)95012345678903'] },
+      { texts: ['Second'], barcodes: ['code128 AB-123'] },
+    ],
+  };
+  const first = '^XA^PW812^LL406^FO30,30^A0N,40^FDFirst^FS^FO40,100^BY2^BCN,100,Y,N,N,D^FD(01)95012345678903^FS^XZ';
+  const second = '^XA^PW812^LL406^FO30,30^A0N,40^FDSecond^FS^FO40,100^BY2^BCN,100^FDAB-123^FS^XZ';
+  assert.deepEqual(await grade(task, `${first}\n${second}`), { solved: true, problems: [] });
+  const plain = first.replace('N,N,D^FD(01)', 'N,N^FD01'); // the same digits without the kind of GS1
+  for (const [answer, problem] of [
+    [first, /prints 1 labels, not 2/],
+    [second + first, /Label 1: These texts are missing: \["First"\]/],
+    [plain + second, /Label 1: The barcodes read from the image/],
+  ]) {
+    const { solved, problems } = await grade(task, answer);
+    assert.equal(solved, false);
+    assert.match(problems.join('\n'), problem);
+  }
+});
+
+test('with a share as the target, the tokens and the price must be within it', () => {
+  const run = (seconds, totalTokens, apiPrice) => [{ seconds, totalTokens, apiPrice, solved: true }];
+  const baseline = run(20, 200, 0.2);
+  assert.deepEqual(findMisses(baseline, run(10, 100, 0.1), 0.5), []);
+  assert.deepEqual(findMisses(baseline, run(10, 101, 0.1), 0.5), ['more than 50% of the tokens']);
+  assert.deepEqual(findMisses(baseline, run(10, 100, 0.11), 0.5), ['more than 50% of the price']);
+  assert.deepEqual(findMisses(baseline, run(10, 100, null), 0.5), ['more than 50% of the price']);
+});
+
 test('the median of an even number of values is between the two in the middle', () => {
   assert.deepEqual(summarize([30, 1, 2]), { median: 2, min: 1, max: 30 });
   assert.deepEqual(summarize([10, 9, 100, 2]), { median: 9.5, min: 2, max: 100 });

@@ -111,7 +111,7 @@ In `.cursor/mcp.json` of your project, or in `~/.cursor/mcp.json` for all projec
 
 ### More tools
 
-The server has one tool, `fix_label`. [Six more](../mcp-server/README.md) that only check, draw, scan and compare, [virtual printers](../mcp-server/README.md#virtual-printers) and [tools for templates](../mcp-server/README.md#templates-and-fields) have to be turned on, because an agent pays for each tool with tokens in every request. Set a variable for that:
+The server has two tools: `fix_label` checks and corrects a label file, and `write_labels` writes new labels from a [short layout](layout.md). [Six more](../mcp-server/README.md) that only check, draw, scan and compare, [virtual printers](../mcp-server/README.md#virtual-printers) and [tools for templates](../mcp-server/README.md#templates-and-fields) have to be turned on, because an agent pays for each tool with tokens in every request. Set a variable for that:
 
 ```bash
 claude mcp add zpl-printer --env ZPL_MCP_ALL_TOOLS=true -- node /path/to/zpl-printer-emulator/mcp-server/dist/index.js

@@ -1,10 +1,12 @@
 /** The offline printer of core for the tools, which does no more work than the limits allow. */
 import { inflateSync } from 'node:zlib';
 import { offline, parseSettings, defaults, readLabel, render } from '../../core/index.js';
+import { LayoutError, compose } from '../../core/compose/index.js';
 import { inchesToDots, labelSize } from '../../core/units.js';
 import { ToolError } from './errors.mjs';
 import { checkLimit } from './limits.mjs';
 
+const CHECK_SECONDS = 10; // for the labels of a layout, which is less than a call may take
 const UNITS = { in: '1', cm: '2', mm: '3' }; // of core/defaults.js
 const COMPRESSED = /:Z64:([A-Z\d+/=\s]*)/gi;
 
@@ -111,6 +113,20 @@ export function createPrinter(limits) {
     /** As in core/offline.js. Each ZPL that it tries has to stay within the limits. */
     fix: (zpl, paper) =>
       offline.fix(zpl, toPaper(paper), { inspect: (text, options) => inspect(text, paper, options) }),
+
+    /** As in core/compose, with { least, rows }. What is wrong with the layout is told to the agent. */
+    async compose(layout, paper, options) {
+      const converted = toPaper(paper);
+      const { width, height } = labelSize(converted);
+      checkPixels(limits, { width: inchesToDots(width, paper.density), height: inchesToDots(height, paper.density) });
+      const check = async (zpl) => (await inspect(zpl, paper)).findings;
+      try {
+        return await compose(layout, converted, { ...options, inspect: check, seconds: CHECK_SECONDS });
+      } catch (err) {
+        if (err instanceof LayoutError) throw new ToolError('invalid_arguments', `layout: ${err.message}`);
+        throw err;
+      }
+    },
 
     async printLabel(label, paper, options) {
       const converted = toPaper(paper);
