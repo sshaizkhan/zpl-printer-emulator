@@ -227,6 +227,7 @@ Settings such as `^LH`, `^PW`, `^FW` or `^BY` count for the labels after them to
 - **`^PQ` prints at most 1000 copies.**
 - **A barcode with data that it cannot have is [left out](docs/api.md#data-that-a-barcode-cannot-have)**, and an error tells why. A real printer can print it with other data, and `^CVY` prints no reason in its place.
 - **Two barcodes are drawn in another mode, which scanners read the same:** a MaxiCode (`^BD`) in the modes 5 and 6 as mode 4, and a MicroPDF417 (`^BF`) in mode 0 with 6 to 8 digits as mode 1, which is a little higher.
+- **A MaxiCode in mode 2 or 3 needs a message that starts with `[)>`**, as on UPS labels. Others are left out, although a printer can print them.
 - **A PDF417 is one symbol.** Of the positions in `^FM`, only the first one is used: data that is too long for one symbol is not divided over several.
 - **Text has to be sent as UTF-8 with `^CI28`, or as [codes](docs/examples/fields.md#field-hex) of `^FH`.** UTF-8 without `^CI28` is printed as [other characters](docs/api.md#utf-8), as on a printer. Bytes of other encodings are not read.
 

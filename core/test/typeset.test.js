@@ -621,3 +621,26 @@ test('^FM places a PDF417, and no other field', async () => {
   await assertSame('^FO9,9^FM50,60,50,300^GB9,9,9^FS', '^FO9,9^GB9,9,9^FS');
   await assertSame('^FO9,9^GB9,9,9^FS^FMe,e,50,300^B7N,3^FDabc^FS', '^FO9,9^GB9,9,9^FS');
 });
+
+test('\\& in codes of ^FH counts for a centred block too', async () => {
+  for (const turn of ['N', 'R', 'I', 'B']) {
+    const block = (data) => `^FO90,90^A0${turn},30^FB200,2,0,C${data}^FS`;
+    for (const [codes, text] of [
+      ['ab ff_5C&', 'ab ff\\&'],
+      ['ab ff\\_26', 'ab ff\\&'],
+      ['ab_5c_26c d', 'ab\\&c d'],
+    ]) {
+      await assertSame(block(`^FH^FD${codes}`), block(`^FD${text}`));
+    }
+    await assertSame(block('^FH#^FDab ff#5C#26'), block('^FDab ff\\&'));
+  }
+});
+
+test('a text block prints although ^CF names no font', async () => {
+  for (const name of '*([+)\\') {
+    for (const align of ['C', 'J']) {
+      const block = `^CF${name},30^FO50,50^FB300,2,0,${align}^FDHello  you^FS`;
+      await assert.doesNotReject(draw(block), block);
+    }
+  }
+});
