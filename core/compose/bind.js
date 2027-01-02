@@ -50,15 +50,27 @@ const linesOf = (blocks) =>
 
 const templateOf = ({ text, barcode }) => text ?? barcode.data;
 
-/** The blocks with what is printed. value(name) is the value of a {column}, or there is none to fill in. */
-function fill(blocks, value, row) {
+/**
+ * The blocks with what is printed. value(name) is the value of a {column}, or there is none to fill in. twins has the texts
+ * and barcodes of all labels at the place of a line, by its template, so that all can have the same sizes and places.
+ */
+function fill(blocks, value, row, twins = new Map()) {
+  const join = (line, name, each) => {
+    if (!value) return { ...line, [name]: each };
+    if (!twins.has(line)) twins.set(line, []);
+    twins.get(line).push(each);
+    return { ...line, [name]: each, twins: twins.get(line) };
+  };
   return mapLines(blocks, (line) => {
     const template = templateOf(line);
     const isFilled = value && namesIn(template).length > 0;
     const data = isFilled ? template.replace(PLACEHOLDER, (_, name) => value(name)) : template;
-    if (!line.barcode) return data.split(/\r\n?|\n/).map((text) => ({ ...line, text })); // a value can have several lines
+    if (!line.barcode) {
+      const texts = data.split(/\r\n?|\n/); // a value can have several lines
+      return texts.length > 1 ? texts.map((text) => ({ ...line, text })) : join(line, 'text', data);
+    }
     try {
-      return { ...line, barcode: readBarcode(line.barcode.kind, data, line.barcode) };
+      return join(line, 'barcode', readBarcode(line.barcode.kind, data, line.barcode));
     } catch (err) {
       if (isFilled) throw new DataError(`row ${row}: ${err.message} (line ${line.at} of the layout)`);
       throw new LayoutError(`Line ${line.at}: ${err.message}`);
@@ -132,13 +144,14 @@ function bindLayout(layout, rows, { most = Infinity, readRows } = {}) {
   const labels = parts.flatMap((part, group) => {
     if (!part.rows.length) return [{ blocks: fill(part.blocks), group }];
     const columns = findColumns(part.names, part.rows);
+    const twins = new Map();
     return part.rows.map((values, i) => {
       const value = (name) => String(values[columns.get(plain(name))] ?? '');
-      return { blocks: fill(part.blocks, value, i + 1), group, row: i + 1 };
+      return { blocks: fill(part.blocks, value, i + 1, twins), group, row: i + 1 };
     });
   });
   for (const [i, label] of labels.entries()) if (isBlank(label.blocks)) refuseBlank(label, i + 1);
   return labels;
 }
 
-module.exports = { DataError, TooManyLabels, bindLayout, checkColumns, linesOf, refuse, refuseBlank };
+module.exports = { DataError, TooManyLabels, bindLayout, checkColumns, linesOf, mapLines, refuse, refuseBlank };

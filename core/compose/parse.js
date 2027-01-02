@@ -22,6 +22,7 @@ const SMALL = 4; // the level of a text with ~
 // The marks before a text can be in any order. The space after ^ can be missing, and after > before a mark or barcode
 const MARKS = /^\s*((?:(?:[><~]|#{1,3})\s+|>(?=[[^#])|\^\s*)*)(.*?)\s*$/s;
 const BAR = /^((?:(?:[>^<~]|#{1,3})\s+)*)!\s+(?=\S)/; // the ! can stand after the other marks
+const WIDTHS = /^\{\s+(\d+(?:\s*[:|\s]\s*\d+)+)$/; // { 2:1 for columns of which the first is twice as wide
 const CLOSING = { '{': '}', '[': ']', '[[': ']]' };
 
 /** What is wrong with a layout, for the person or agent that wrote it */
@@ -49,11 +50,18 @@ function readLine(text, at) {
 
 const readCell = (text, at) => text.split(/<br ?\/?>/i).map((line) => readLine(line, at));
 
+/** A name and its larger value on one line, such as > Total weight ## 804 kg. Both are at the side of the name. */
+function splitName(cell) {
+  const [, side = '', name, value] =
+    /^(\s*[>^]\s*)?([^[<]*?[^\s>^~#[<][^[<]*?)\s+(#{2,3}\s+[^\s#].*)$/s.exec(cell) ?? [];
+  return name ? [side + name, side + value] : [cell];
+}
+
 /** The cells of a row without lines around them. A > after a text starts a cell of its own, also without a | before it. */
 const splitCells = (line) =>
   line.split(/\s\|\s|(?<=_{3})\s+(?=[^\s_|])/).flatMap((cell) => {
     const [, before, after] = /^([^[]*?[^\s>^#][^[]*?)\s+(>\s.*)$/s.exec(cell) ?? [];
-    return before ? [before, after] : [cell];
+    return (before ? [before, after] : [cell]).flatMap(splitName);
   });
 
 /** The cells of a table row, without the | at both ends */
@@ -68,11 +76,28 @@ function styleBar({ blocks }) {
   if (blocks.length === 1 && cells.length === 1 && cells[0].length === 1) cells[0][0].level ||= 2;
 }
 
+/** What a row with one text or barcode has, or undefined */
+const onlyOf = ({ type, rows }) =>
+  type === 'row' && rows.length === 1 && rows[0].length === 1 ? rows[0][0][0] : undefined;
+
+/** What a row takes from the one above it: a value is centred as its name is, and next to a barcode, _ is only a gap */
+function joinRows(blocks) {
+  blocks.forEach((block, i) => {
+    const [before, after] = [blocks[i - 1], blocks[i + 1]].map((each) => each && onlyOf(each));
+    if (block.type === 'space') block.isGap = !!before?.barcode || !!after?.barcode;
+    const own = onlyOf(block);
+    if (own && !own.align && before?.align === 'C' && before.level === SMALL && own.level > 0 && own.level < SMALL)
+      own.align = 'C';
+  });
+}
+
 /** lines: [{ text, at }]. Returns the blocks of a label or a column. */
 function readBlocks(lines, depth = 0) {
   const blocks = [];
   for (let i = 0; i < lines.length; i++) {
-    const { text, at } = lines[i];
+    const { at } = lines[i];
+    const [, widths] = WIDTHS.exec(lines[i].text) ?? [];
+    const text = widths ? '{' : lines[i].text;
     const last = blocks.at(-1);
     if (!text) continue;
     if (text === '---' || text === '***') blocks.push({ type: 'rule', isThick: text === '***' });
@@ -91,17 +116,25 @@ function readBlocks(lines, depth = 0) {
       while (open) {
         const next = lines[++i];
         if (!next) throw new LayoutError(`Line ${at}: the ${text} has no ${CLOSING[text]}`);
-        if (next.text === text) open++;
+        if (next.text === text || (text === '{' && WIDTHS.test(next.text))) open++;
         if (next.text === CLOSING[text]) open--;
         if (text === '{' && open === 1 && /^\|\|?$/.test(next.text)) {
           divided.push(next.text === '||');
           parts.push([]);
         } else if (open) parts.at(-1).push(next);
       }
+      const weights = widths?.match(/\d+/g).map(Number);
+      if (weights && (weights.length !== parts.length || weights.includes(0))) {
+        throw new LayoutError(`Line ${at}: there are ${parts.length} columns, but other widths than that`);
+      }
       const inside = parts.map((part) => readBlocks(part, depth + 1));
+      // A QR code alone in the last column stands at the edge of the label
+      const [lowest, ...more] = inside.at(-1);
+      const line = !more.length && lowest && onlyOf(lowest);
+      if (line?.barcode && KINDS[line.barcode.kind].isSquare) line.align ??= 'R';
       blocks.push(
         text === '{'
-          ? { type: 'columns', divided, parts: inside }
+          ? { type: 'columns', divided, weights, parts: inside }
           : { type: 'box', isThick: text === '[[', blocks: inside[0] }
       );
     } else if (/^\|.*\|$/.test(text) && text.length > 2) {
@@ -124,6 +157,7 @@ function readBlocks(lines, depth = 0) {
       else blocks.push({ type: 'row', rows: [cells] });
     }
   }
+  joinRows(blocks);
   for (const block of blocks) {
     if (block.type === 'bar') styleBar(block);
     if (block.type !== 'table') continue;
