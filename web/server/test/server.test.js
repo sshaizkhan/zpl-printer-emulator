@@ -676,7 +676,13 @@ test('ZPL can be checked without printing it', async () => {
     body.problems.map(({ command, line, start, end }) => [command, line, zpl.slice(start, end)]),
     [['^QQ', 1, '^QQ']]
   );
-  assert.deepEqual((await check('^XA^FO9,9^FDx^FS^XZ')).body, { problems: [] });
+  assert.deepEqual((await check('^XA^FO9,9^FDx^FS^XZ')).body, { problems: [], skipped: [] });
+  const template = '^XA\n^FO50,50^BCN,80^FD{{code}}^FS^XZ';
+  const { problems, skipped } = (await check(template)).body;
+  assert.deepEqual(
+    [problems, skipped.map((part) => [part.check, part.reason, part.command, part.line])],
+    [[], [['scan', 'placeholder', '^BC', 2]]]
+  );
   assert.equal((await check(' ')).status, 400);
   assert.deepEqual(await printed(), []);
 });

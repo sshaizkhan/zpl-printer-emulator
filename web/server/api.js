@@ -1,5 +1,13 @@
 const express = require('express');
-const { comparePng, describeCommands, findRecordingProblem, profiles, readLabel, replay } = require('../../core');
+const {
+  comparePng,
+  describeCommands,
+  findRecordingProblem,
+  listProblems,
+  profiles,
+  readLabel,
+  replay,
+} = require('../../core');
 const { MAX_LABELS } = require('./hosted-printer');
 const { HttpError } = require('./http-error');
 const { dataUrl, renderPreview } = require('./preview');
@@ -269,9 +277,10 @@ function createApi(printers, { labelaryUrl, login }) {
     return { success: true, response, ...printer.printStatus };
   });
 
-  route('post', '/check', async (printer, { body, query }) => ({
-    problems: await printer.check(requireZpl(body), escapesOf(query)),
-  }));
+  route('post', '/check', async (printer, { body, query }) => {
+    const result = await printer.inspect(requireZpl(body), escapesOf(query));
+    return { problems: listProblems(result), skipped: result.skipped };
+  });
 
   route('get', '/files', (printer) => printer.files);
 

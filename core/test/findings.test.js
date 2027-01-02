@@ -48,6 +48,7 @@ const EXAMPLES = {
   serial_increment: inLabel(at('^A0N,30^FD001^SFddd,A')),
   text_block_without_width: inLabel(at('^A0N,30^FB0^FDText')),
   text_too_long: inLabel(at('^A0N,30^FB100,1^FDSome words that need lines')),
+  text_block_too_low: inLabel(at('^A0N,30^TBN,100,30^FDSome words that need lines')),
   image_foreign_data: inLabel(at('^GFA,2,2,1,FF.F0')),
   image_size_missing: inLabel(at('^GFA,,,,FF')),
   image_rows_uneven: inLabel(at('^GFA,3,3,2,FFFFFF')),
@@ -77,6 +78,7 @@ const EXAMPLES = {
   barcode_inverted: inLabel('^FO160,60^GB400,200,200^FS', CODE_128.replace('^FD', '^FR^FD')),
   barcode_covered: inLabel(CODE_128, '^FO260,90^GB20,100,20^FS'),
   barcode_too_close: inLabel(CODE_128, '^FO193,90^GB3,100,3^FS'),
+  barcode_near_edge: inLabel('^FO10,50^BY2^B2N,80,N^FD12345678^FS'),
   barcode_too_thin: inLabel(at('^BY1^BCN,80^FDPACK-42')),
 };
 

@@ -28,6 +28,14 @@
 - MCP server: `write_labels` tells which labels it could not check, and why, such as those that are too large. It said that their barcodes can be read.
 - MCP server: `write_labels` can write 500 labels with two barcodes each in one call. It took longer than the 20 seconds of a call.
 - MCP server: `fix_label` is much faster for a label with a `^PW` that cuts off many fields, and only moves fields to where the `^PW` prints them.
+- MCP server: `fix_label` uses the `^PW` and `^LL` of a file when they are larger than 4 x 6 inches at 203 dpi, and tells which paper it has checked. It moved the fields of a right label for 300 dpi, and saved it.
+- MCP server: `fix_label` no longer calls an empty file `clean`, and the GitHub Action and GitLab CI warn about one.
+- The check finds a covered barcode also when another one is read twice, or when an image has a barcode.
+- The check reads barcodes with JSON or XML, and checks their data. It took them for templates.
+- `/api/check`, the GitHub Action and GitLab CI tell what was not checked, such as a barcode with a placeholder.
+- The check tells what Code 128 (`^BC`) leaves out: codes that do not exist, such as the `>y` of `x->y`, what is no pair of digits in subset C, and parts of GS1 with a wrong length.
+- The check finds an Interleaved 2 of 5 that is too close to the edge of the label, and a text that is cut off by `^TB`.
+- Values of templates are printed as they are in a Data Matrix with an escape character, and in subset C of Code 128. `A_1B` and `12345` lost a character.
 
 ## 6.18.0
 

@@ -370,3 +370,24 @@ test('GitLab knows a problem again when it moves, and tells two equal ones apart
   assert.notEqual(first.fingerprint, second.fingerprint);
   assert.equal(codeQuality([{ ...problem, line: 5 }])[0].fingerprint, first.fingerprint);
 });
+
+test('an empty file gets a warning, and what was not checked is told without failing', async () => {
+  const zpl = '^XA^FO50,50^BCN,80^FD{{code}}^FS^XZ';
+  fs.writeFileSync(path.join(folder, 'empty.zpl'), ' \n');
+  fs.writeFileSync(path.join(folder, 'template.zpl'), zpl);
+  const { code, log, outputs, summary } = await runAction({ files: 'empty.zpl', fail_on: 'warning' });
+  assert.equal(code, 1);
+  assert.match(log, /^::warning file=empty\.zpl,line=1,col=1,title=ZPL::The file is empty/m);
+  assert.match(summary, /\| warning \| `empty\.zpl:1` \|/);
+  assert.equal(outputs.warnings, '1');
+
+  const template = await runAction({ files: 'template.zpl', fail_on: 'warning' });
+  assert.equal(template.code, 0);
+  assert.match(template.log, /^barcode not read: template\.zpl:1:\d+: \^BC: The data has a placeholder/m);
+  assert.match(template.summary, /\| barcode not read \| `template\.zpl:1` \|/);
+  const { code: status, log: job } = await runGitLab({ files: 'template.zpl', fail_on: 'warning' });
+  assert.equal(status, 0);
+  for (const text of [template.log, job])
+    assert.match(text, /^1 file checked: 0 errors, 0 warnings\. Not checked: 1 part$/m);
+  assert.deepEqual(readReport(), []);
+});

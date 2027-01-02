@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const { PNG } = require('pngjs');
 const { VirtualPrinter, defaults, render } = require('..');
 
 async function scan(zpl, settings) {
@@ -94,4 +95,45 @@ test('the reader can be loaded again after that has failed', async (t) => {
 test('barcodes with placeholders or other problems are not read', async () => {
   await assertFound(`${CODE_128.replace('PACK-42', '{{number}}')}^FO260,90^GB20,100,20^FS`);
   await assertFound('^FO760,100^BY2^BCN,80,N^FDPACK-42^FS^FO770,90^GB20,100,20^FS', /Cut off/);
+});
+
+test('a covered barcode is found when as many barcodes are read as there should be', async () => {
+  // A part of the Code 39 is read above the Code 128, and another one below it
+  const split = '^FO301,230^BY1^B3N,N,94,N^FD0153^FS^FO307,241^BY3^BCN,78,Y^FDAB61392692^FS';
+  const found = await scan(split);
+  assert.ok(
+    found.some((problem) => /^warning \^BC A scanner cannot read it/.test(problem)),
+    found.join('\n')
+  );
+
+  // The image has the QR code that is covered
+  const [width, height] = [800, 200];
+  const size = { width: width / 203, height: height / 203, unit: '1', density: '8' };
+  const { data, width: row } = PNG.sync.read(await render(`^XA^FO0,0^BQN,2,4^FDQA,https://example.com^FS^XZ`, size));
+  const bytes = Buffer.alloc(20 * 160);
+  for (let y = 0; y < 160; y++)
+    for (let x = 0; x < 160; x++) if (data[(y * row + x) * 4] < 128) bytes[y * 20 + (x >> 3)] |= 128 >> (x & 7);
+  const image = `^FO500,50^GFA,3200,3200,20,${bytes.toString('hex')}^FS`;
+  await assertFound(`${QR_CODE}${image}`);
+  await assertFound(`${QR_CODE}^FO220,120^GB50,50,50^FS${image}`, /^warning \^BQ .* printed over it$/);
+});
+
+test('equal barcodes are no problem', async () => {
+  await assertFound(`${CODE_128}^FO200,300^BCN,80,N^FDPACK-42^FS`);
+});
+
+test('a barcode too close to the edge of the label is found', async () => {
+  const at = (x) => `^FO${x},50^BY3^B2N,80,N^FD12345678^FS`;
+  await assertFound(at(40));
+  await assertFound(at(22), /^warning \^B2 .* too close to the edge of the label\. Leave 30 dots free beside it$/);
+  await assertFound('^FO0,50^BY2^BCN,80,N^FDPACK-42^FS'); // the reader needs less for the others
+});
+
+test('JSON and XML in a barcode are read, and only templates are not', async () => {
+  const over = '^FO70,80^GB60,60,60^FS';
+  for (const data of ['{"id":42}', '[{"a":{}}]', '<a id="7"/>', '<a><b>7</b></a>'])
+    await assertFound(`^FO50,50^BQN,2,5^FDQA,${data}^FS${over}`, /^warning \^BQ .* printed over it$/);
+  for (const data of ['{{id}}', '{id}', 'No {}', '{}', '${id}', '<id>', '<Order No>', '<%= id %>', '{"id":"{{id}}"}'])
+    await assertFound(`^FO50,50^BQN,2,5^FDQA,${data}^FS${over}`);
+  await assertFound('^FO50,50^BQN,2,5^FD{"id":42}^FS', /^warning \^FD The data of a QR code must start with/);
 });

@@ -1,5 +1,5 @@
 const { VirtualPrinter } = require('./printer');
-const { describeCommands } = require('./check');
+const { describeCommands, listProblems } = require('./check');
 const { readLabel } = require('./check/reader');
 const { comparePng } = require('./compare');
 const { UNITS, readEnvironment } = require('./environment');
@@ -44,6 +44,7 @@ module.exports = {
   errorStatus,
   fields,
   isTruthy,
+  listProblems,
   newPrinter,
   offline,
   parseSettings,

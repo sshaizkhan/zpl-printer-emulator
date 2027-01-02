@@ -35,6 +35,14 @@ test('each kind of mistake is corrected with one small change', { concurrency: t
       ),
       [['^BQN,2,4', '^BY,,10^BQN,2,4']],
     ],
+    'a barcode too close to the edge of the label': [
+      label('^FO10,120^BY2^B2N,100,N^FD12345678^FS'),
+      [['^FO10,120', '^FO20,120']],
+    ],
+    'a text that is cut off by the height of its block': [
+      label('^FO40,120^A0N,30^TBN,250,40^FDKeep refrigerated at all times^FS'),
+      [['^TBN,250,40', '^TBN,250,63']],
+    ],
     'a word that is too wide for its block': [
       '^XA^PW812^FO0,40^A0N,200,200^FB812,1,0,C^FDA-14-03^FS^XZ',
       [['^A0N,200,200', '^A0N,184,184']],
@@ -176,4 +184,18 @@ test('on a label that is narrower than the paper, fields move into its print wid
   assert.equal(changes.length, 2);
   const places = changes.map(([, after]) => Number(/^\^FO(\d+),/.exec(after)[1]));
   assert.ok(places[0] < 300 && places[1] < 330, String(places));
+});
+
+test('a block or barcode that cannot be corrected does not undo the other corrections', async () => {
+  // There is no room for more height, and the barcode cannot move past the other edge
+  const field = '^FO40,1150^A0N,40^TBN,250,40^FDKeep refrigerated at all times and do not freeze^FS';
+  const { changes, report } = await offline.fix(label('^F040,120^A0N,30^FDText^FS', field));
+  assert.deepEqual(
+    changes.map(({ before }) => before),
+    ['^F040,120']
+  );
+  assert.deepEqual(
+    report.findings.map(({ id }) => id),
+    ['text_block_too_low']
+  );
 });

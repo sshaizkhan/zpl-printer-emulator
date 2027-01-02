@@ -85,7 +85,7 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 | `file` | text | | A label file in the folder in which the client has started the server |
 | `zpl` | text | | The ZPL itself. With `file`, the corrected label is saved there, in place of what the file had. Without it, it is in the result |
 | `edits` | list of `{ old, new }` | | What the agent itself wants to change, before the check. Each `old` must fit at one place of the label only: `AA` fits twice in `AAA`. They are saved also if mistakes are left |
-| `paper` | text | `4x6in 203dpi` | Width x height in `in`, `cm` or `mm`, and 152, 203, 300 or 600 dpi. If it is left out with `zpl`, the `^PW` and `^LL` of the ZPL count, after the edits |
+| `paper` | text | `4x6in 203dpi` | Width x height in `in`, `cm` or `mm`, and 152, 203, 300 or 600 dpi. If it is left out, the `^PW` and `^LL` of the ZPL count, after the edits. For a `file`, they only make the default larger, because a small `^PW` can be a mistake |
 | `save` | `true`, `false` | `true` | Whether to save the corrected file. With `false`, the new ZPL is in the result |
 | `image` | `true`, `false` | `false` | Whether to add the image of the first label, after the corrections. It has at most 250,000 dots, so a large label is drawn in a half or a third of its size. `render_label` has all dots. Only a server with `ZPL_MCP_ALL_TOOLS=true` has this parameter, because agents look at each label otherwise, which costs more than it helps |
 
@@ -105,6 +105,7 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
   ],
   "left": [],
   "leftCount": 0,
+  "paper": "4x6in 203dpi",
   "zpl": "^XA^CI28..."
 }
 ```
@@ -113,6 +114,8 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 - `changes` has what was corrected, with its [ID](check-findings.md#ids), and the commands before and after.
 - `left` has what is not corrected or was not checked, at most 10, and `leftCount` counts all. The agent or the user has to look at it.
 - `zpl` is the label as it is now, so that the agent can look for mistakes that no check knows. It is left out if the agent has sent it or its edits, unless there is a change to save, and for files of more than 8000 characters.
+- `paper` is the paper that was guessed, such as `4x8in 203dpi`. It is left out if the call has one. A label for 300 dpi gets one with as many dots at 203 dpi, and a label that would be too large then gets 300 or 600 dpi.
+- An empty file is not `clean`: `left` has a `no_label`.
 - **`clean` is no proof that the label is right.** It only means that the check knows no mistake in it.
 
 **What it corrects:**
@@ -130,7 +133,8 @@ Checks a label, corrects what it can, and checks it again, in one call. It needs
 | A QR code that is printed lower by the height of an earlier `^BY`, onto something else | Sets that height to 10 before it |
 | A word that is too wide for the one line of its `^FB` | Makes it smaller, to 60% at most |
 | A text over another text, a line or a barcode | Moves it down a little if it is below the other one. Otherwise one of them gets smaller, to 60% at most |
-| A text with more lines than its `^FB` | Allows more lines |
+| A text with more lines than its `^FB`, or that the height of its `^TB` cuts off | Allows more lines, or more height |
+| A barcode too close to the edge of the label | Moves it away from the edge |
 
 - **Texts and data are printed as they were written.** What has no mistake stays as it is.
 - **Each change is checked.** It only counts if there are fewer mistakes than before and no new kind, and if the field covers no other one that it did not cover before.
