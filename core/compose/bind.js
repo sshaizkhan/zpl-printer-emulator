@@ -145,7 +145,7 @@ function findColumns(names, rows) {
  * The labels of a layout, filled in with the rows of a table, which are [{ column: value }]. They are those after the
  * @data of a label, which readRows(csv) reads, or rows for the labels without it. Labels without a {column} are there
  * once. findTableEnd tells where such a table ends, see parse.js. most is how many there may be. Returns
- * [{ blocks, group, row }]. Those of a group only differ in their data, and row is the number of theirs.
+ * [{ blocks, group, isSideways, row }]. Those of a group only differ in their data, and row is the number of theirs.
  */
 function bindLayout(layout, rows, { most = Infinity, readRows, findTableEnd } = {}) {
   if (rows?.length) checkColumns(Object.keys(rows[0]));
@@ -155,19 +155,20 @@ function bindLayout(layout, rows, { most = Infinity, readRows, findTableEnd } = 
     const names = linesOf(part.blocks).map(templateOf).flatMap(namesIn);
     const own = rowsOf(part, rows, readRows, isOne);
     if (part.data !== undefined && !names.length) throw new LayoutError(NOT_USED);
-    return { blocks: part.blocks, names, rows: names.length ? own : [] };
+    return { ...part, names, rows: names.length ? own : [] };
   });
   if (rows?.length && parts.every((part) => !part.rows.length)) throw new LayoutError(NOT_USED);
   const count = parts.reduce((total, part) => total + (part.rows.length || 1), 0);
   if (count > most) throw new TooManyLabels(`There are ${count} labels, and at most ${most} are allowed in one call`);
 
   const labels = parts.flatMap((part, group) => {
-    if (!part.rows.length) return [{ blocks: fill(part.blocks), group }];
+    const { isSideways } = part;
+    if (!part.rows.length) return [{ blocks: fill(part.blocks), group, isSideways }];
     const columns = findColumns(part.names, part.rows);
     const twins = new Map();
     return part.rows.map((values, i) => {
       const value = (name) => String(values[columns.get(plain(name))] ?? '');
-      return { blocks: fill(part.blocks, value, i + 1, twins), group, row: i + 1 };
+      return { blocks: fill(part.blocks, value, i + 1, twins), group, isSideways, row: i + 1 };
     });
   });
   for (const [i, label] of labels.entries()) if (isBlank(label.blocks)) refuseBlank(label, i + 1);

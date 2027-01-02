@@ -57,15 +57,15 @@ export const writeLabels = {
   description: `Use this for new labels, with all labels of a file in one call. Do not write ZPL. It chooses sizes and places, and checks each barcode. If nothing is left to do, the file is ready: do not read or change it. Each line is a row:
 # largest text, then ##, ###, no mark, ~ small
 a | > b: cells, > right, ^ centered, <br> new line in a cell
-| a | b |: table with lines. Empty cells: to write in. | ! a |: black cell
-Name ____: a line to write on
-[ ] text: a box to tick
+| a | b |: table. Empty cells: to write in. | ! a |: black cell
+Name ____: line to write on
+[ ] text: box to tick
 ! text: white on a black bar
 ---: line, ***: thick line, _: free space
-[code128 A1]: barcode, also gs1-128 (with brackets), code39, code93, ean13, ean8, upca, itf14, itf, qr, datamatrix, aztec, pdf417. [code128 bare A1] has no text below
+[code128 A1]: barcode, or gs1-128 (with brackets), code39, code93, ean13, ean8, upca, itf14, itf, qr, datamatrix, aztec, pdf417. [code128 bare A1]: no text below
 {, | and } on own lines: rows side by side, || with a line, { 2:1 sets widths
-[ and ] likewise: a box, [[ and ]] a thick one
-===: next label
+[ and ] likewise: a box, [[ ]] thick
+===: next label. @sideways as first line turns it
 @data: CSV below it gives a label per row, {column} is its value. A box without one is left out`,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request

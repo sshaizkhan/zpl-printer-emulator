@@ -104,6 +104,12 @@ node fixtures/run.mjs && node --test fixtures/run.test.mjs
 node --test benchmark/benchmark.test.mjs
 ```
 
+This grades the solutions of all jobs, which takes a few minutes:
+
+```bash
+node --test benchmark/solutions.test.mjs
+```
+
 This tests its run with a script in place of Claude Code, and the size of the tools of the MCP server. It needs the server:
 
 ```bash
