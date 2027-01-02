@@ -2,7 +2,6 @@
  * Reads the labels in ZPL for the designer. The ZPL itself is the design: a field knows where it stands in the
  * text, so that a change only touches the commands that it is about.
  */
-import { escapeOf } from '../data-matrix.js';
 import { UTF_8 } from '../hex.js';
 import { CONTENT, endsAtPosition, groupFields, SETUP, tokenize as readTokens } from '../tokens.js';
 import { BARCODES } from './barcodes.mjs';
@@ -113,7 +112,8 @@ export function escapeValue(tokens, value) {
   const barcode = tokens.findLast(({ code }) => BARCODE.test(code));
   if (barcode?.code === 'BC') return isPlain128(tokens) ? value : value.replaceAll('>', '>0');
   if (barcode?.code === 'BX') {
-    const escape = parametersOf([barcode], 'BX')[2]?.trim() === '200' && escapeOf(barcode.parameters);
+    const values = parametersOf([barcode], 'BX');
+    const escape = values[2] === '200' && values[6]?.[0];
     return escape ? value.replaceAll(escape, () => escape + escape) : value;
   }
   if (barcode) return value;
