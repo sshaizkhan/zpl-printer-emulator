@@ -1,11 +1,18 @@
 /** Checks ZPL files, for the GitHub Action and for GitLab CI. */
 const fs = require('fs');
 const path = require('path');
-const { UNITS, VirtualPrinter, defaults, parseSettings } = require('../core');
+const { UNITS, VirtualPrinter, defaults, listProblems, parseSettings } = require('../core');
 const { findFiles } = require('./find-files');
 const { countProblems } = require('./report');
 
 const { env } = process;
+const EMPTY = {
+  severity: 'warning',
+  message: 'The file is empty, so it prints nothing',
+  command: null,
+  line: 1,
+  column: 1,
+};
 
 function readInput(name, isValid, expected) {
   const value = (env[`INPUT_${name.toUpperCase().replace(/-/g, '_')}`] ?? '').trim();
@@ -31,17 +38,23 @@ function readCheckInputs() {
   };
 }
 
-/** The files below a folder that match the patterns, and the problems in them. */
+/** The files below a folder that match the patterns, the problems in them, and what was not checked. */
 async function checkFiles(folder, patterns, paper) {
   const files = findFiles(folder, patterns);
   const problems = [];
+  const skipped = [];
   for (const file of files) {
     // Each file gets a new printer, without what other files have stored or set
     const printer = new VirtualPrinter({ ...defaults, ...paper });
-    const found = await printer.check(fs.readFileSync(path.join(folder, file)), { isAlone: true });
-    problems.push(...found.map((problem) => ({ file, ...problem })));
+    const zpl = fs.readFileSync(path.join(folder, file));
+    if (!zpl.toString().trim()) problems.push({ file, ...EMPTY });
+    const result = await printer.inspect(zpl, { isAlone: true });
+    problems.push(...listProblems(result).map((problem) => ({ file, ...problem })));
+    // A barcode with another problem is in the list already
+    const left = result.skipped.filter(({ reason }) => reason !== 'has_problem');
+    skipped.push(...left.map((part) => ({ file, ...part })));
   }
-  return { files, problems };
+  return { files, problems, skipped };
 }
 
 function isFailure(problems, failOn) {

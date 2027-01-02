@@ -454,6 +454,20 @@ test('a label with far too many copies is printed as fast as others', async () =
   }
 });
 
+test('formats that recall each other many times do not stop the printer', async () => {
+  const twice = (i) => `^XA^DFR:F${i + 1}.ZPL^FS^XFR:F${i}.ZPL^FS^XFR:F${i}.ZPL^FS^XZ`;
+  const formats = `^XA^DFR:F0.ZPL^FS^FO9,9^GB9,9,9^FS^XZ${Array.from({ length: 40 }, (_, i) => twice(i)).join('')}`;
+  const printer = createPrinter({});
+  const started = performance.now();
+  await printer.receive(`${formats}^XA^XFR:F40.ZPL^FS^XZ^XA^XFR:F3.ZPL^FS^XZ`);
+  assert.ok(performance.now() - started < 5000); // it doubled the time for each of them
+  const told = printer.log
+    .map(([, { message }]) => message)
+    .filter((message) => /recalls more than 1000/.test(message));
+  assert.equal(told.length, 1);
+  assert.equal(printed(printer).at(-1).match(/\^GB/g).length, 8);
+});
+
 test('the data of a PDF417 is what a scanner reads', () => {
   for (const [data, read] of Object.entries({
     'a\\&b': 'a\r\nb',

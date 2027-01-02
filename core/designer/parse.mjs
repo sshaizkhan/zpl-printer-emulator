@@ -16,6 +16,7 @@ const FONT = /^(?:A@|CW)$/;
 const DATA = /^(?:F[DV]|SN)$/;
 const BLOCK = /^[FT]B$/;
 const CODE_2D = /^B[07DFOQX]$/;
+const MAX_RECALLED = 100_000; // commands of formats that recall each other. A printer stops earlier, see storage.js
 /** What stands before and after the name of a variable. */
 export const DELIMITERS = { open: '{{', close: '}}' };
 
@@ -97,17 +98,30 @@ export function lineBreakOf(tokens) {
 }
 
 const CODE_128_START = /^>[9:;]/;
+const modeOf = (tokens) => parametersOf(tokens, 'BC')[5]?.[0]?.toUpperCase() ?? 'N';
+// Whether a ^BC prints > as it is
+function isPlain128(tokens) {
+  const data = tokens.findLast(({ code }) => DATA.test(code))?.parameters ?? '';
+  return /[AU]/.test(modeOf(tokens)) && !CODE_128_START.test(data.trimStart());
+}
+
+// The character that starts a code in a ^BX, if any
+function escapeOfDataMatrix(tokens) {
+  const values = parametersOf(tokens, 'BX');
+  return values[2] === '200' ? values[6]?.[0] : undefined;
+}
 
 /**
  * A value as the data of a field, so that it is printed as it is: > starts a code in Code 128, \\ does in ^FB and
- * PDF417, and < in ^TB. In the modes A and U of Code 128, that is only so in data with a start code.
+ * PDF417, < in ^TB, and ^BX names its own character for that. In the modes A and U of Code 128, that is only so in data
+ * with a start code.
  */
 export function escapeValue(tokens, value) {
   const barcode = tokens.findLast(({ code }) => BARCODE.test(code));
-  if (barcode?.code === 'BC') {
-    const data = tokens.findLast(({ code }) => DATA.test(code))?.parameters ?? '';
-    const isPlain = /^[AU]/i.test(parametersOf([barcode], 'BC')[5] ?? '') && !CODE_128_START.test(data.trimStart());
-    return isPlain ? value : value.replaceAll('>', '>0');
+  if (barcode?.code === 'BC') return isPlain128(tokens) ? value : value.replaceAll('>', '>0');
+  if (barcode?.code === 'BX') {
+    const escape = escapeOfDataMatrix(tokens);
+    return escape ? value.replaceAll(escape, () => escape + escape) : value;
   }
   if (barcode?.code === 'B7') return value.replaceAll('\\', '\\\\');
   if (barcode) return value;
@@ -120,7 +134,9 @@ export function unescapeValue(tokens, text) {
   const barcode = tokens.findLast(({ code }) => BARCODE.test(code))?.code;
   const has = (block) => !barcode && tokens.some(({ code }) => code === block);
   if (barcode === 'B7') return text.replace(/\\([^])/g, (_, next) => (next === '&' ? '\n' : next));
-  if (barcode === 'BC' && escapeValue(tokens, '>') !== '>') return text.replaceAll('>0', '>');
+  if (barcode === 'BC' && !isPlain128(tokens)) return text.replaceAll('>0', '>');
+  const escape = barcode === 'BX' && escapeOfDataMatrix(tokens);
+  if (escape) return text.replaceAll(escape + escape, () => escape);
   if (has('FB')) return text.replaceAll('\\\\', '\\');
   return has('TB') ? text.replaceAll('<<>', '<') : text;
 }
@@ -170,6 +186,14 @@ const recalledBy = (tokens, formats) => [
       .flatMap((label) => [...label.recalled, label])
   ),
 ];
+
+// Gives a ^XF the commands of its formats as sets, but not if there are too many with those that they recall
+function recallSettings(token, recalled) {
+  const sets = recalled.flatMap((format) => format.tokens);
+  const count = sets.reduce((sum, { setCount = 1 }) => sum + setCount, 1);
+  const isTooMuch = count > MAX_RECALLED;
+  Object.assign(token, isTooMuch ? { sets: [], setCount: 1 } : { sets, setCount: count });
+}
 
 // The commands that a stored format has for what comes after it, also those of the formats that it recalls
 const settingsIn = (tokens) =>
@@ -371,7 +395,7 @@ export function parse(zpl, { density = 8 } = {}) {
     group.push(token);
     token.unit = unitOf(settings);
     token.settings = settings;
-    if (code === 'XF') token.sets = (formats.get(nameIn([token], 'XF')) ?? []).flatMap((format) => format.tokens);
+    if (code === 'XF') recallSettings(token, formats.get(nameIn([token], 'XF')) ?? []);
     settings = follow(settings, token);
     if (code === 'FS') closeField();
   }
@@ -483,23 +507,76 @@ export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
   return replaceWithOffsets(zpl, edits);
 }
 
+/**
+ * Subset C of Code 128 only has pairs of digits. For values that are something else, the part of the data between two
+ * codes is written in subset B, or only its last digit if the number of digits is odd. Returns the edits of the codes,
+ * and changes the texts of the variables. Those without a value are left as they are.
+ */
+function leaveSubsetC(token, variables) {
+  const edits = [];
+  const at = token.end - token.parameters.length;
+  const inside = ({ start, end }) => variables.some((variable) => start < variable.end && variable.start < end);
+  const codes = Array.from(token.parameters.matchAll(/>./g), ({ 0: code, index }) => ({
+    code,
+    start: at + index,
+    end: at + index + 2,
+  })).filter((code) => !inside(code));
+  const first = at + token.parameters.search(/\S|$/);
+  const isSwitch = ({ code, start }) => (start === first ? /[579:;]/ : /[567]/).test(code[1]);
+  let subset = 'B';
+  for (const [i, { code, start, end }] of codes.entries()) {
+    if (!isSwitch({ code, start })) continue;
+    const before = subset;
+    subset = { ';': 'C', 5: 'C', 9: 'A', 7: 'A' }[code[1]] ?? 'B';
+    if (subset !== 'C') continue;
+    const next = codes.slice(i + 1).find((other) => isSwitch(other));
+    const own = variables.filter((variable) => variable.start >= end && variable.end <= (next?.start ?? token.end));
+    if (!own.length || own.some(({ hasValue }) => !hasValue)) continue;
+    const parts = []; // what is printed between the codes, and the numbers of digits that are there
+    let from = end;
+    for (const variable of own) {
+      parts.push(token.text.slice(from - token.start, variable.start - token.start), variable.text);
+      from = variable.end;
+    }
+    const rest = token.text.slice(from - token.start, (next?.start ?? token.end) - token.start).trimEnd();
+    const data = [...parts, rest].join('');
+    const last = own.at(-1);
+    const runs = data.split(/>[0-9:;<=]/).map((run) => run.replace(/\s/g, ''));
+    const isEven = runs.every((run) => /^(?:\d\d)*$/.test(run));
+    const isLost = own.some(({ text }) => /[\s>]/.test(text)); // subset C leaves these out
+    if (isEven && !isLost) continue;
+    if (!next && !rest && /^(?:\d\d)*\d$/.test(data) && last.text) {
+      last.text = `${last.text.slice(0, -1)}>6${last.text.slice(-1)}`;
+      continue;
+    }
+    // In subset B, >6 stands for something else
+    const toB = { '>;': '>:', '>5': before === 'A' ? '>6' : '' };
+    edits.push({ start, end, text: toB[code] });
+    subset = 'B';
+    if (next?.code === '>6') edits.push({ start: next.start, end: next.end, text: '' });
+  }
+  return edits;
+}
+
 // The edits that put texts into a command of a field with these tokens: [{ start, end, text }]
 function fillToken(token, found, hex, tokens) {
   const lineBreak = lineBreakOf(tokens);
   const isData = DATA.test(token.code);
-  const variables = found.map(({ hasValue, ...variable }) => {
-    const text = hasValue && isData ? escapeValue(tokens, variable.text) : variable.text;
+  const variables = found.map((variable) => {
+    const text = variable.hasValue && isData ? escapeValue(tokens, variable.text) : variable.text;
     return { ...variable, text: breakLines(text, lineBreak) };
   });
+  const isCode128 = isData && tokens.findLast(({ code }) => BARCODE.test(code))?.code === 'BC';
+  const codes = isCode128 && !isPlain128(tokens) && modeOf(tokens) !== 'D' ? leaveSubsetC(token, variables) : [];
   const edit = (write) => variables.map((variable) => ({ ...variable, text: write(variable.text) }));
   if (!isData) return edit((text) => text.replace(/[\^~]/g, ' '));
   const write = (ownHex) => edit((text) => writeData(text, { hex: ownHex, code: token.code, lineBreak }).data);
-  if (hex || !variables.some(({ text }) => needsHex(text, token.code))) return write(hex);
+  if (hex || !variables.some(({ text }) => needsHex(text, token.code))) return [...codes, ...write(hex)];
   // With a ^FH, the underlines that are there would start codes too
   const marks = Array.from(token.text.matchAll(/_/g), ({ index }) => token.start + index)
     .filter((at) => !variables.some(({ start, end }) => at >= start && at < end))
     .map((at) => ({ start: at, end: at + 1, text: '_5F' }));
-  return [{ start: token.start, end: token.start, text: '^FH' }, ...marks, ...write(DEFAULT_HEX)];
+  return [{ start: token.start, end: token.start, text: '^FH' }, ...marks, ...codes, ...write(DEFAULT_HEX)];
 }
 
 export const fillIn = (zpl, values, delimiters) => fillInWithOffsets(zpl, values, delimiters).text;

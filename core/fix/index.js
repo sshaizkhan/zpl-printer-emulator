@@ -14,6 +14,8 @@ const MAX_CHANGES = 10; // for one text
 const MAX_TRIES = 40; // checks for one text
 const MAX_FAILED = 6; // places or sizes for one finding. If the nearest do not help, the others rarely do
 const MAX_LINES = 20; // that a ^FB gets in addition
+const MAX_HEIGHTS = 10; // for a ^TB, each a quarter more than the one before
+const QUIET_BARS = 10; // free beside a barcode
 const GAP = 20; // dots between a field that is moved and the others
 const NEAR = 80; // dots. A text that overlaps another one is not moved further, because it would lose its context
 const SMALLEST = 0.6; // of its size, for a text that is too wide
@@ -21,7 +23,8 @@ const MIN_MARGIN = 10;
 const ENDS_FIELD = /^(?:missing_fs|duplicate_data)$/; // what the fields have changes then
 const CHANGES_DATA = /^(?:qr_header_missing|hex_replaces_text)$/; // on purpose, so that it is printed as it was written
 const PLACES =
-  /^(?:cut_off|outside_label|text_too_long|text_(?:hidden|overlaps)|barcode_(?:covered|too_close|inverted))$/;
+  /^(?:cut_off|outside_label|text_(?:too_long|block_too_low|hidden|overlaps)|barcode_(?:covered|too_close|near_edge|inverted))$/;
+const SAYS_NOTHING = /^(?:text_(?:overlaps|block_too_low)|barcode_near_edge)$/; // about the other corrections
 const EDGE = /^(?:cut_off|outside_label)$/; // corrected by changing only the field itself
 const CAUSE = 'print_width_narrow'; // tells of the same mistakes as EDGE
 const DATA = /^F[DV]$/;
@@ -228,6 +231,30 @@ function* fixBlock({ zpl, finding }) {
   for (let more = 1; more <= MAX_LINES; more++) yield [replace(block, withValue(block, 1, lines + more))];
 }
 
+/** More height for a ^TB. */
+function* fixHeight({ zpl, finding }) {
+  const field = listFields(zpl).find(({ tokens }) => tokens.some((token) => isAt(token, finding)));
+  const block = field?.find(/^TB$/);
+  const height = parseInt(valuesOf(block ?? { parameters: '' })[2], 10);
+  if (!(height > 0)) return;
+  for (let i = 1; i <= MAX_HEIGHTS; i++) yield [replace(block, withValue(block, 2, Math.ceil(height * 1.25 ** i)))];
+}
+
+/** Away from the edge of the label, as far as its bars need. */
+function* leaveEdge(zpl, field, paper) {
+  const free = QUIET_BARS * barsOf(zpl, field).size;
+  const { left, top, right, bottom } = field.box;
+  const x = Math.max(Math.min(left, paper.width - free - (right - left) - 1), free);
+  const y = Math.max(Math.min(top, paper.height - free - (bottom - top) - 1), free);
+  for (const place of [
+    { x, y: top },
+    { x: left, y }, // it is turned
+  ]) {
+    const move = moveTo(field, place);
+    if (move) yield move;
+  }
+}
+
 /** How wide the label of a token is printed, in dots. Its ^PW can be narrower than the paper, and that of an earlier label counts. */
 function widthAt(zpl, { start }, paper) {
   const tokens = tokenize(zpl);
@@ -268,6 +295,10 @@ async function* fixLayout(context) {
     const edge = isBarcode ? area.right : paper.width - MIN_MARGIN;
     const fits = (scale) => box.left + width * scale <= edge;
     yield* (isBarcode ? shrinkBarcode : shrinkText)({ zpl, fields, field, fits });
+    return;
+  }
+  if (finding.id === 'barcode_near_edge') {
+    yield* leaveEdge(zpl, field, paper);
     return;
   }
   if (finding.id === 'text_overlaps') {
@@ -338,11 +369,13 @@ const FIXES = {
   hex_replaces_text: fixData,
   text_hidden: fixData,
   text_too_long: fixBlock,
+  text_block_too_low: fixHeight,
   text_overlaps: fixLayout,
   cut_off: fixLayout,
   outside_label: fixLayout,
   barcode_covered: fixLayout,
   barcode_too_close: fixLayout,
+  barcode_near_edge: fixLayout,
 };
 
 const keyOf = ({ id, command }) => `${id} ${command}`;
@@ -443,8 +476,8 @@ async function fix(sent, size, inspectWith) {
     withOverlaps = true;
     report = await inspect(zpl);
   }
-  // A text over another one can be meant, and says nothing about the other corrections
-  const isPlaced = ({ id, severity }) => severity === 'info' || id === 'text_overlaps' || !PLACES.test(id);
+  // Such as a text over another one, which can be meant
+  const isPlaced = ({ id, severity }) => severity === 'info' || SAYS_NOTHING.test(id) || !PLACES.test(id);
   if (!report.findings.every(isPlaced))
     return { zpl: sent, changes: [], report: changes.length ? await inspect(sent) : report };
   return { zpl, changes, report };

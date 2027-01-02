@@ -830,6 +830,15 @@ test('values of a stored format are read as they are typed, and shown as they ar
   assert.deepEqual(dataIn(checkable(both, values).text).slice(1), [printed]);
 });
 
+test('formats that recall each other many times are read in no time', () => {
+  const twice = (i) => `^XA^DFR:F${i + 1}^FS^XFR:F${i}^FS^XFR:F${i}^FS^XZ`;
+  const zpl = `^XA^DFR:F0^FS^CF0,40^FO9,9^FDa^FS^XZ${Array.from({ length: 40 }, (_, i) => twice(i)).join('')}`;
+  const started = performance.now();
+  const labels = parse(`${zpl}^XA^XFR:F40^FS^XZ^XA^XFR:F3^FS^FO9,99^FDb^FS^XZ`);
+  assert.ok(performance.now() - started < 5000);
+  assert.deepEqual(labels.at(-1).fields[1].settings.CF.slice(0, 2), ['0', 40]);
+});
+
 test('a field prints the same when it is filled in later, and when it no longer is', async () => {
   for (const commands of [
     '^BY2^B7N,6^FDC:\\\\new\\&b^FS',
@@ -837,6 +846,7 @@ test('a field prints the same when it is filled in later, and when it no longer 
     '^A0N,30^FB500,3^FDa\\\\b\\&c^FS',
     '^A0N,30^TBN,500,90^FDa<<>b^FS',
     '^BY2^BXN,6,200^FDa\\b^FS',
+    '^BY2^BXN,6,200,,,,_^FDa__1b^FS',
   ]) {
     const [zpl, field] = only(commands);
     const value = edit.readValue(field);
@@ -1412,4 +1422,33 @@ test('a strict table refuses what would lose a value, and others stay as they we
     ['', ''],
     ['4', ' y '],
   ]);
+});
+
+test('a value is printed as it is in subset C of Code 128, and with the escape character of Data Matrix', () => {
+  for (const [data, n, filled] of [
+    ['>;{{n}}', '1234', '>;1234'],
+    ['>;{{n}}', '12345', '>;1234>65'],
+    ['>;{{n}}', 'AB', '>:AB'],
+    ['>;{{n}}', '>', '>:>0'],
+    ['>;{{n}}', '12 34', '>:12 34'], // subset C leaves out the space
+    ['>;0{{n}}', '123', '>;0123'],
+    ['>;{{n}}99', '123', '>:12399'],
+    ['>;12{{n}}>6X', '345', '>:12345X'],
+    ['>:AB>5{{n}}', '345', '>:AB>534>65'],
+    ['>:AB>5{{n}}>7{{n}}', '3', '>:AB3>73'],
+    ['>:AB>5{{n}}>6X', '345', '>:AB345X'],
+    ['>901>5{{n}}', 'CD', '>901>6CD'],
+    ['>:{{n}}', '12345', '>:12345'],
+    ['{{n}}', '12345', '12345'],
+    ['>;{{other}}{{n}}', '123', '>;{{other}}123'],
+  ]) {
+    assert.equal(fillIn(`^BCN,80^FD${data}^FS`, { n }), `^BCN,80^FD${filled}^FS`, data);
+  }
+  assert.equal(fillIn('^BCN,80,,,,A^FD{{n}}^FS', { n: '>;123' }), '^BCN,80,,,,A^FD>;123^FS');
+  assert.equal(fillIn('^BCN,80^FD>;{{n}}^FS', { n: 'A^_' }), '^BCN,80^FH^FD>:A_5E_5F^FS');
+  assert.equal(fillIn('^BXN,5,200,,,,_^FD_1{{n}}^FS', { n: 'A_1' }), '^BXN,5,200,,,,_^FD_1A__1^FS');
+  assert.equal(fillIn('^BXN,5,200,,,,$^FD{{n}}^FS', { n: 'A$1' }), '^BXN,5,200,,,,$^FDA$$1^FS');
+  const sscc = (n) => `^BCN,80,,,,D^FD>;>8(00)${n}^FS`;
+  assert.equal(fillIn(sscc('{{n}}'), { n: '340123450000010010' }), sscc('340123450000010010'));
+  assert.equal(fillIn('^BXN,5,200^FD{{n}}^FS', { n: 'A_1' }), '^BXN,5,200^FDA_1^FS');
 });

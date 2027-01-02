@@ -21,13 +21,23 @@ const SIDES = ['left', 'top', 'right', 'bottom'];
 const WHOLE_LABEL = /^(?:LL|PM|PO|PQ|PW)$/; // what moves or mirrors all of it is left out
 const SHIFT = /^L[ST]$/; // moves all of it too, wherever it stands
 
+const CUT = 10; // dots of a text that can be missing, on a printer with 8 dots per mm
 const SOLID = 10; // dots. Nothing disappears on a thinner line
 const HIDDEN = 0.8; // how much of a text, so that it cannot be read
 const SPACE = 24; // dots between two words, where a line can go through a text
 const SHARED = 5; // dots that two fields have in common. Fewer only touch
 const THICKNESS = { GB: 2, GC: 1, GD: 2, GE: 2 }; // the parameter with the thickness of a line
 
-const PLACEHOLDER = /\{[^}]*\}|<[^>]*>/; // of a template, such as {{name}}: its length says nothing about the text
+// Of a template, such as {{name}}, {name}, {} or <name>: its length says nothing about the text. JSON and XML are data
+const PLACEHOLDER = new RegExp(
+  [
+    '\\{\\{[^{}]*\\}\\}',
+    '<%[^>]*%>',
+    '\\{\\s*[^{}\\s"\'][^{}]*\\}',
+    '(?<!["\'\\]]\\s*:\\s*|\\[\\s*|\\}\\s*,\\s*)\\{\\s*\\}',
+    '<([^<>="/?!][^<>="/]*)>(?![^]*</\\1\\s*>)',
+  ].join('|')
+);
 
 const hasData = ({ code, parameters }) => /^(?:F[DV]|SN)$/.test(code) && parameters !== '';
 const isTemplate = ({ tokens }) => tokens.some((token) => hasData(token) && PLACEHOLDER.test(token.parameters));
@@ -215,6 +225,13 @@ function withMoreLines(block, count) {
   return `^FB${values}`;
 }
 
+// Room for at least a part of one more line
+const withMoreHeight = (block) => {
+  const values = block.parameters.split(',');
+  values[2] = (parseFloat(values[2]) || 0) + MARGIN / block.dots;
+  return `^TB${values}`;
+};
+
 // How far one more line can move the others of this field, as { x, y } in dots, or null if it cannot. That is the case if the
 // text is turned or at ^FT. label has the tokens of all fields, because ^CF and ^FW can stand in another one
 function pitchOf({ tokens }, label) {
@@ -246,7 +263,7 @@ function pitchOf({ tokens }, label) {
 }
 
 // The label with only some of its fields, moved to the middle of the larger paper. extraLines are added to
-// each text block, and more is how much wider the margins are.
+// each text block, and height to those of ^TB. more is how much wider the margins are.
 function onLargerPaper(prefix, fields, chosen, { extraLines = 0, more = NO_MORE } = {}) {
   const margins = [MARGIN + more.x, MARGIN + more.y];
   const parts = [prefix, `^XA^LH${margins}`];
@@ -263,7 +280,8 @@ function onLargerPaper(prefix, fields, chosen, { extraLines = 0, more = NO_MORE 
         SETUP.test(token.code) ||
         (chosen.has(field) && !WHOLE_LABEL.test(token.code))
       ) {
-        parts.push(extraLines && token.code === 'FB' ? withMoreLines(token, extraLines) : token.text);
+        if (extraLines && token.code === 'FB') parts.push(withMoreLines(token, extraLines));
+        else parts.push(extraLines && token.code === 'TB' ? withMoreHeight(token) : token.text);
       }
     }
   }
@@ -396,6 +414,15 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
     return ['text_too_long', 'warning', message];
   };
 
+  // ^TB cuts off what is below it. A few dots of a letter make no difference
+  const findCutText = async (chosen) => {
+    const images = await Promise.all([draw(chosen), draw(chosen, { extraLines: 1 })]).catch(() => null);
+    if (!images) return null; // there is no text to compare
+    const [as, higher] = images.map((png) => look(png, 'dark', countDark));
+    if (higher - as <= (CUT * dpmm) / 8) return null;
+    return ['text_block_too_low', 'warning', 'The text does not fit in the height of ^TB, so the rest is not printed'];
+  };
+
   // Most barcodes cannot have the characters of a placeholder. Then a digit stands for its data
   const isBarcodeTemplate = ({ tokens }) => tokens.some(({ code }) => /^B[^Y]$/.test(code)) && isTemplate({ tokens });
   const templates = visible.filter(isBarcodeTemplate);
@@ -451,6 +478,8 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   const isBlock = ({ tokens }) =>
     tokens.some(({ code, parameters }) => code === 'FB' && parseFloat(parameters) > 0) &&
     !tokens.some(({ code }) => /^(?:B[^Y]|TB)$/.test(code));
+  const isFixedBlock = ({ tokens }) =>
+    tokens.some(({ code }) => code === 'TB') && !tokens.some(({ code }) => /^(?:B[^Y]|FB)$/.test(code));
   const hasPlaceholder = ({ tokens }) => tokens.some(({ code, text }) => code === 'FD' && PLACEHOLDER.test(text));
   const isBroken = (field) => severities.get(field) === 'error';
   const whyNotScanned = (field) => {
@@ -461,12 +490,17 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   };
   if (isTooLarge) skip(null, 'layout', 'too_large');
   else {
-    const blocks = visible.filter((field) => isBlock(field) && !isBroken(field));
-    for (const field of blocks.filter(hasPlaceholder)) skip(field, 'layout', 'placeholder');
-    await search(
-      blocks.filter((field) => !hasPlaceholder(field)),
-      findLongText
-    );
+    for (const [isOne, find] of [
+      [isBlock, findLongText],
+      [isFixedBlock, findCutText],
+    ]) {
+      const blocks = visible.filter((field) => isOne(field) && !isBroken(field));
+      for (const field of blocks.filter(hasPlaceholder)) skip(field, 'layout', 'placeholder');
+      await search(
+        blocks.filter((field) => !hasPlaceholder(field)),
+        find
+      );
+    }
   }
   const drawable = visible.filter((field) => !isBroken(field));
   const texts = drawable.filter((field) => isText(field));
@@ -530,6 +564,7 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
       visible: drawable,
       canScan,
       draw: tryDraw,
+      paper: { left: MARGIN, top: MARGIN, right: MARGIN + width - 1, bottom: MARGIN + height - 1 },
       dpmm: isLarge ? dpmm / 2 : dpmm,
       report,
       skip: (field, reason) => skip(field, 'scan', reason),

@@ -215,4 +215,4 @@ async function readLabel(png, fields) {
   };
 }
 
-module.exports = { FORMATS, enlarge, grow, isDark, read, readLabel };
+module.exports = { FORMATS, boxAround, enlarge, grow, isDark, overlap, read, readLabel };

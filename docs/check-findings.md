@@ -67,18 +67,20 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `serial_increment` | The increment of `^SF` does not suit its mask |
 | `text_block_without_width` | A `^FB` without a width |
 | `text_too_long` | A text needs more lines than its `^FB` allows |
+| `text_block_too_low` | The height of a `^TB` cuts off a part of its text |
 | `image_foreign_data` | The data of an image has characters that are no part of it |
 | `image_size_missing` | An image without its number of bytes |
 | `image_rows_uneven` | The bytes of an image do not fill its rows |
 | `image_size_mismatch` | An image has more or fewer bytes than it says |
 | `format_missing` | A recalled format is not stored |
+| `formats_too_large` | A label recalls more than 1000 formats, or too much of them. The rest is left out |
 | `graphic_missing` | A recalled graphic is not stored |
 | `file_damaged` | A download is not stored, because its data is damaged |
 | `storage_full` | There is no room to store a file |
 | `label_length_unused` | The `^LL` does not count on this paper |
 | `label_length_late` | The `^LL` only counts from the next label |
-| `barcode_data_length` | The data is too long or too short for the barcode |
-| `barcode_invalid_character` | The barcode cannot have a character of its data |
+| `barcode_data_length` | The data is too long or too short for the barcode, or for an identifier of GS1 with a fixed length in mode `D` of `^BC` |
+| `barcode_invalid_character` | The barcode cannot have a character of its data. In `^BC`, also a code that does not exist, such as the `>y` of `x->y`, and what is no pair of digits in subset C |
 | `barcode_check_digit` | The check digit is wrong |
 | `barcode_digit_added` | The printer adds a 0 to the data |
 | `upce_product` | The UPC-E is that of another product |
@@ -96,6 +98,7 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `barcode_inverted` | A barcode is white on black |
 | `barcode_covered` | Something is printed over a barcode |
 | `barcode_too_close` | Something is too close to a barcode |
+| `barcode_near_edge` | The edge of the label is too close to a barcode |
 | `barcode_too_thin` | Bars or squares of less than 0.15 mm |
 
 ## What can be skipped
@@ -108,7 +111,7 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `format_only` | both | The label is only stored with `^DF`, and nothing after it in the same ZPL recalls it |
 | `missing_xz` | both | The label has no end |
 | `too_large` | both | The label has more than 16 million dots. The layout is still checked for where fields start, and for what cannot be printed |
-| `placeholder` | both | The data has a placeholder such as `{{name}}`. The layout is only skipped for a text in a `^FB`, and for a barcode that cannot have these characters |
+| `placeholder` | both | The data has a placeholder such as `{{name}}`, `{name}` or `<name>`. JSON and XML are none. The layout is only skipped for a text in a `^FB` or `^TB`, and for a barcode that cannot have these characters |
 | `too_many_images` | `layout` | More than 40 images would be needed to find out which fields have a problem |
 | `unsupported` | `scan` | ZXing does not know this kind of barcode. An old Data Matrix, without quality 200, counts as one |
 | `has_problem` | `scan` | The barcode is cut off or has another problem of the layout |
