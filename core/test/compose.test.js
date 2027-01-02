@@ -30,7 +30,7 @@ const readRows = (csv) => {
 /** The x and height of the field with this text */
 function placeOf(zpl, text) {
   const line = zpl.split('\n').find((each) => /\^FD(.*?)(?:\\&)?\^FS/.exec(each)?.[1] === text);
-  const [, x, y, height] = /\^FO(\d+),(\d+)\^A0N,(\d+)/.exec(line).map(Number);
+  const [, x, y, height] = /\^FO(\d+),(\d+)(?:\^FR)?\^A0N,(\d+)/.exec(line).map(Number);
   return { x, y, height };
 }
 
@@ -573,4 +573,103 @@ test('a sideways label can have empty rows, and a text that fits at 600 dpi', as
   assert.deepEqual((await print('@sideways\n| DATE DUE | NAME |\n| | |\n| | |', { paper })).findings, []);
   const large = { width: '4', height: '6', unit: '1', density: '24' };
   assert.deepEqual((await print('@sideways\n# ^ DOCK\n## ^ Gate 12', { paper: large })).findings, []);
+});
+
+/** The boxes of a label with their numbers, such as { x, y, width, height, line } */
+const boxesOf = (zpl) =>
+  Array.from(zpl.matchAll(/\^FO(\d+),(\d+)(?:\^FR)?\^GB(\d+),(\d+),(\d+)/g), (match) => {
+    const [x, y, width, height, line] = match.slice(1).map(Number);
+    return { x, y, width, height, line };
+  });
+
+test('a black bar that is higher than wide is not printed wider than it is', async () => {
+  const { zpl, findings } = await print(
+    '{ 1:4\n! # HOT<br>BOX\n|\n## Steam burns your hands\nOpen it away from you\n}'
+  );
+  const [{ width, height, line }] = boxesOf(zpl);
+  assert.ok(height > width);
+  assert.equal(line, width); // ^GB makes a box at least as wide as its line
+  assert.deepEqual(findings, []);
+});
+
+test('sizes in mm are kept, for letters, bars of a barcode, codes and black areas', async () => {
+  const { zpl, findings } = await print(
+    `!25% # STOP
+^ #10mm 360
+{
+[code128:12mm A1]
+|
+[qr:15mm A1]
+}`,
+    { inspect: (each) => offline.inspect(each, PAPER) }
+  );
+  assert.deepEqual(findings, []);
+  const [bar] = boxesOf(zpl);
+  assert.deepEqual([bar.x, bar.y, bar.width], [0, 0, 812]);
+  assert.ok(Math.abs(bar.height - 609 / 4) <= 2, `${bar.height}`);
+  assert.ok(Math.abs(placeOf(zpl, '360').height * 0.75 - 80) <= 2); // capitals are 3/4 of the font
+  assert.match(zpl, /\^BCN,96,/);
+  const module = Number(/\^BQN,2,(\d+)/.exec(zpl)[1]);
+  assert.ok(Math.abs(module * 21 - 120) <= 11, `${module}`);
+});
+
+test('a size that has no room is told, with how large it is', async () => {
+  const { findings } = await compose('^ #60mm HIGHLANDS\nA text', PAPER);
+  assert.equal(findings.length, 1);
+  assert.match(findings[0].message, /^HIGHLANDS is only [\d.]+ mm high, not 60 mm\. There is no room for more\.$/);
+  const high = await compose('^ #50mm A\n^ #50mm B\n[code128:30mm A1]', PAPER);
+  assert.ok(high.findings.length >= 2);
+  const { zpl } = high;
+  assert.ok(placeOf(zpl, 'B').y + placeOf(zpl, 'B').height < 609);
+});
+
+test('a text with max is as large as it fits, and a black square has its size', async () => {
+  const { zpl, findings } = await print('!30x30mm #max XL | ## 30 eggs<br>Organic\n---\nCold store\n^ #max B-07');
+  assert.deepEqual(findings, []);
+  const [square] = boxesOf(zpl);
+  assert.deepEqual([square.width, square.height], [240, 240]);
+  const inside = placeOf(zpl, 'XL');
+  assert.ok(inside.height > 150 && inside.x >= square.x && inside.y >= square.y);
+  assert.ok(placeOf(zpl, 'B-07').height > 150);
+  assert.ok(placeOf(zpl, '30 eggs').x > square.x + square.width);
+});
+
+test('a black column goes from the top to the bottom of the label', async () => {
+  const { zpl } = await print('{ 2:5\n! LOT\n! # 203\n|\n## Longcase clock\n[code128 S88-203]\n}');
+  const [column] = boxesOf(zpl);
+  assert.deepEqual([column.x, column.y, column.height], [0, 0, 609]);
+  const beside = await print('{ 2:5\n!max LOT\n|\n## Longcase clock\n[code128 S88-203]\n}\nA text');
+  assert.ok(boxesOf(beside.zpl)[0].height > 200);
+  // One with a single text is only as high as that
+  const small = await print('{ 3:1\n# Carrot Cups\nWith bread\n|\n! Vegan\n}\nA text');
+  const title = placeOf(small.zpl, 'Carrot Cups');
+  assert.ok(boxesOf(small.zpl)[0].height < placeOf(small.zpl, 'With bread').y - title.y, small.zpl);
+  assert.ok(Math.abs(boxesOf(small.zpl)[0].y - title.y) < 5); // at the top, as the title
+});
+
+test('a list can have small black squares, and a - without a text is printed', async () => {
+  const { zpl, labels } = await print('## Please remember\n- No smoking\n- No pets\n-5 to 12 °C\n| - | - 3 |');
+  assert.equal(boxesOf(zpl).filter(({ width, height, line }) => width === height && line === width).length, 2);
+  assert.deepEqual(labels[0].texts, ['Please remember', 'No smoking', 'No pets', '-5 to 12 °C', '-', '- 3']);
+});
+
+test('values below each other stand at the same place, also with lines between their rows', async () => {
+  const { zpl } = await print('Plate | ## TBV 9023\n---\nRemoved by | ## Petra L.\n---\nJob | ## 27-3298');
+  const [first, ...others] = ['TBV 9023', 'Petra L.', '27-3298'].map((text) => placeOf(zpl, text).x);
+  assert.deepEqual(others, [first, first]);
+});
+
+test('a mark alone before a bar belongs to it, and sizes can stand with other marks', async () => {
+  const { labels } = await print('# | ! HOT\n> #6mm Right | #4mm Left > #4mm End\nWeight #5mm 40 kg\n#12mmX');
+  assert.deepEqual(labels[0].texts, ['HOT', 'Right', 'Left', 'End', 'Weight', '40 kg', '#12mmX']);
+});
+
+test('a size that a barcode cannot have is refused', async () => {
+  await assert.rejects(compose('[qr:max A1]', PAPER), /Line 1: a barcode needs its size in mm, such as \[qr:20mm A1\]/);
+});
+
+test('a large $ does not touch the line above it', async () => {
+  const { zpl } = await print('^ Half dozen quail eggs\n^ #20mm $4.95\n^ $0.83 per egg');
+  const [above, price] = ['Half dozen quail eggs', '$4.95'].map((text) => placeOf(zpl, text));
+  assert.ok(price.y - 0.1 * price.height > above.y + 0.75 * above.height);
 });

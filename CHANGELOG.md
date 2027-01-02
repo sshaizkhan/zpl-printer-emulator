@@ -4,7 +4,8 @@
 
 ### Added
 - The check tells of a `^PW` that is narrower than the paper and cuts off several fields.
-- MCP server: a [short layout](docs/layout.md) can have lines to write on, such as `Name ____`, and small texts with `~`. `{ 2:1` sets the widths of columns. `[ ] Text` is a square to tick, and `| ! Text |` a black cell of a table. `@sideways` as the first line turns a label.
+- MCP server: a [short layout](docs/layout.md) can have lines to write on, such as `Name ____`, and small texts with `~`. `{ 2:1` sets the widths of columns. `[ ] Text` is a square to tick, and `| ! Text |` a black cell of a table. `@sideways` as the first line turns a label. `- Text` has a small black square before it.
+- MCP server: a short layout can tell sizes: `#12mm Text` for letters of 12 mm, `#max Text` for a text as large as it fits, `!25%` or `!40x40mm` for a black area, `!max` for a black column, and `[qr:20mm A1]` for a barcode. If there is no room for one, `write_labels` tells how large it is.
 
 ### Changed
 - MCP server: the table for `write_labels` is part of the layout, after `@data`, in place of the parameter `data`. So each design in a file can have a table of its own.
@@ -14,6 +15,8 @@
 - MCP server: the limit of 500 labels in a call of `write_labels` counts the labels, not the rows of the table.
 
 ### Fixed
+- MCP server: `write_labels` printed a black bar that is higher than wide too wide, over the text beside it.
+- MCP server: values below each other in `write_labels` did not stand at the same place if there is a line between their rows. Columns start at the top now.
 - The check said that a large text in `^FB` does not fit in its lines, although it does, if the text is turned or at `^FT`. `fix_label` gave such a text more lines then.
 - MCP server: `write_labels` left out the rows of a table in which all cells are empty, and printed the `#` of `# [ ] Text`. Lines of a title with a `<br>`, and titles beside each other, had different sizes.
 - MCP server: `write_labels` puts centred texts exactly in the middle. They were a bit too far to the left.

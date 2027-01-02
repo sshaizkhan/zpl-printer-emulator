@@ -93,15 +93,28 @@ async function sizeLabels(labels, common) {
   return sized;
 }
 
-/** The ZPL of a label with its sizes, and then with smaller ones */
+const inMm = (size) => `${Number(size.toFixed(1))} mm`;
+
+/** What has less than its size in mm, as findings */
+const tellSmaller = (notes) =>
+  notes.map(({ name, wanted, got }) => ({
+    id: 'size_not_possible',
+    severity: 'warning',
+    message: `${name === '!' ? 'The black bar' : name} is only ${inMm(got)} high, not ${inMm(wanted)}. There is no room for more.`,
+  }));
+
+/** The ZPL of a label with its sizes, and then with smaller ones, as { zpl, notes } */
 function* writeLabel({ blocks, fixed, sizes }) {
   const { least, turn } = fixed;
   const paper = turn ? { width: fixed.paper.height, height: fixed.paper.width } : fixed.paper;
   for (const factor of TRIES) {
     const scaled = { ...sizes, unit: Math.max(sizes.unit * factor, least), bars: sizes.bars * factor };
+    if (sizes.given) scaled.given = sizes.given * factor;
     const arranged = arrange(blocks, fixed, scaled);
     const fields = turn ? arranged?.fields.map((field) => turnField(field, turn)) : arranged?.fields;
-    if (fields) yield [`^XA^CI28^PW${paper.width}^LL${paper.height}^LH0,0`, ...fields, '^XZ'].join('\n');
+    if (!fields) continue;
+    const zpl = [`^XA^CI28^PW${paper.width}^LL${paper.height}^LH0,0`, ...fields, '^XZ'].join('\n');
+    yield { zpl, notes: tellSmaller(arranged.notes) };
   }
 }
 
@@ -127,14 +140,14 @@ async function compose(layout, paper, { least, rows, readRows, findTableEnd, mos
     let best = null;
     const isChecked = verifier.hasTime;
     if (inspect && !isChecked) unchecked++;
-    for (const zpl of writeLabel(label)) {
+    for (const { zpl, notes } of writeLabel(label)) {
       const report = isChecked ? await verifier.verify(zpl) : { findings: [], skipped: [], isPrinted: true };
       if (!report.isPrinted) refuseBlank(labels[i], i + 1);
-      if (!best || report.findings.length < best.report.findings.length) best = { zpl, report };
+      if (!best || report.findings.length < best.report.findings.length) best = { zpl, report, notes };
       if (!report.findings.length) break;
     }
     written.push(best.zpl);
-    findings.push(...best.report.findings.map((finding) => ({ label: i + 1, ...finding })));
+    findings.push(...[...best.report.findings, ...best.notes].map((finding) => ({ label: i + 1, ...finding })));
     skipped.push(...best.report.skipped.map((part) => ({ label: i + 1, ...part })));
   }
   return { zpl: `${written.join('\n')}\n`, labels: labels.length, findings, skipped, unchecked };

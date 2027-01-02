@@ -2,7 +2,7 @@
 
 Does an agent correct or write a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**The target is missed.** It is half of the tokens and half of the price of the baseline, for jobs of several labels. In the last trial, the twelfth, with jobs of 11 to 14 labels, the agent with the server needed 50% less at the prices of the API and half of the time, but 94% more tokens, most of them in one job in which our own check was wrong. It solved 16 of 18 runs, in place of 11. One of six jobs met both halves of the target. In the eleventh trial, it needed 18% more tokens and 55% less at these prices. The server was changed after the twelfth trial, and this is not measured yet.
+**The target is missed.** It is half of the tokens and half of the price of the baseline, for jobs of several labels. In the last trial, the thirteenth, with jobs of 11 to 14 labels, the agent with the server needed 64% more tokens, 30% less at the prices of the API and 40% less time. It solved 17 of 18 runs, in place of 6. None of the six jobs met both halves of the target. In the twelfth trial, it needed 94% more tokens and 50% less at these prices. The server was changed after the thirteenth trial, and this is not measured yet.
 
 In the seventh trial, with one label for each run, the agent with the server needed 10% fewer tokens and 36% less at the prices of the API. When the agent only corrects labels, the last trial of that, the fifth, needed more tokens with the server.
 
@@ -13,6 +13,29 @@ The comparison uses up a part of a Claude subscription, so a person starts it.
 ## Trials
 
 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+
+**Thirteenth trial**, with the six jobs of [`trial-13-tasks.json`](trial-13-tasks.json), each for 11 to 14 labels, and three runs for each job and side, with the server of commit 96c0bf1 and at most 900 seconds per run. An agent that was told nothing about the server wrote the jobs, and nobody who worked on the server saw them before the trial. 2027-01-02, emulator 6.18.0:
+
+| Job | Labels | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Price, baseline / mcp | Target |
+|---|---|---|---|---|---|---|
+| `water-laboratory` | 14 | 1 / 3 | 85.3 / 39.4 | 32,875 / 48,555 | $0.305 / $0.178 | missed |
+| `candle-maker` | 12 | 0 / 3 | 98.0 / 53.2 | 35,616 / 54,620 | $0.345 / $0.214 | missed |
+| `egg-packing-station` | 11 | 0 / 3 | 122.3 / 95.9 | 42,072 / 87,977 | $0.425 / $0.370 | missed |
+| `party-caterer` | 13 | 2 / 2 | 115.6 / 50.2 | 42,640 / 66,118 | $0.438 / $0.262 | missed |
+| `car-workshop` | 11 | 1 / 3 | 135.9 / 89.4 | 48,560 / 73,523 | $0.510 / $0.375 | missed |
+| `auction-house` | 13 | 2 / 3 | 72.8 / 50.3 | 29,618 / 48,568 | $0.272 / $0.208 | missed |
+| Total | 74 | 6 / 17 | 629.8 / 378.5 | 231,381 / 379,361 | $2.295 / $1.607 | 0 of 6 |
+
+Seconds, tokens and price are medians, and the total is their sum.
+
+- **The target is missed on both,** and the price is worse than in the twelfth trial: 30% less in place of 50%.
+- **The agent changed nearly all labels by hand after the first call.** In 16 of 18 runs, it read the ZPL and edited it, although the tool had said that nothing was left to do. Each of these rounds costs about 30,000 tokens. After the first call alone, 13 of 18 runs were already solved.
+- **The layout could not say how large something has to be.** The jobs ask for a price of 20 mm, a code of 2 cm, or a text as large as it fits. The tool chose its own sizes, so the agent had to look and to correct them.
+- **The server had a fault.** A black bar that is higher than wide was printed too wide, over the text beside it. The tool did not notice it.
+- **One run with the server is unsolved,** in `party-caterer`. It was the only one that the agent left as the tool wrote it, with a `#` that was printed. The 12 unsolved runs of the baseline mostly printed a QR code too low, because an earlier `^BY` has a height.
+- **All 444 prints were also judged by eye.** The baseline had 15 labels with a serious fault and 56 with a small one, the server 1 and 37. The judge had read some of the calls before, so this was not blind.
+
+After this trial, a layout can have sizes in mm, texts as large as they fit, black areas of a size, and lists with small squares, and the black bar is corrected. The first layout of one run of each job, sent again without a change, now gives right labels in one call, also those that failed before. That is no proof, because the layout was changed for these jobs.
 
 **Twelfth trial**, with the six jobs of [`trial-12-tasks.json`](trial-12-tasks.json), each for 11 to 14 labels, and three runs for each job and side, with the server of commit 7cb7cef and at most 900 seconds per run. An agent that was told nothing about the server wrote the jobs, and nobody who worked on the server saw them before the trial. 2027-01-02, emulator 6.18.0:
 

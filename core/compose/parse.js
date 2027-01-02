@@ -22,12 +22,18 @@ const { KINDS } = require('./barcodes');
 
 const MAX_DEPTH = 6; // of columns and boxes in each other
 const SMALL = 4; // the level of a text with ~
+const SIZE = '\\d+(?:\\.\\d+)?(?:mm|cm|%)|max'; // such as 12mm, a part of the height of the label, or as large as it fits
+const BOX_SIZE = `\\d+(?:\\.\\d+)?x\\d+(?:\\.\\d+)?(?:mm|cm)|${SIZE}`; // of a bar, also with its width before the height
 // The marks before a text can be in any order. The space after ^ and > can be missing
-const MARKS = /^\s*((?:(?:[><~]|#{1,3})\s+|>(?=\S)|\^\s*)*)(.*?)\s*$/s;
-const BAR = /^\s*((?:(?:[><~]|#{1,3})\s+|>|\^\s*)*)!\s*(?=[^\s!])/; // the ! can stand after the other marks
+const MARKS = new RegExp(`^\\s*((?:(?:[><~]|#{1,3}(?:${SIZE})?)\\s+|>(?=\\S)|\\^\\s*)*)(.*?)\\s*$`, 's');
+// The ! can stand after the other marks
+const BAR = new RegExp(
+  `^\\s*((?:(?:[><~]|#{1,3}(?:${SIZE})?)\\s+|>|\\^\\s*)*)!(?:(${BOX_SIZE})(?=\\s))?\\s*(?=[^\\s!])`
+);
+const SIZED = new RegExp(`(?<=(?:^|[\\s|>^])(?:#{1,3}|!))(?:${BOX_SIZE})(?=\\s)`, 'g');
 const WIDTHS = /^\{\s+(\d+(?:\s*[:|\s]\s*\d+)+)$/; // { 2:1 for columns of which the first is twice as wide
 const CLOSING = { '{': '}', '[': ']', '[[': ']]' };
-const OPENING = `\\[(?:${Object.keys(KINDS).join('|')}) `;
+const OPENING = `\\[(?:${Object.keys(KINDS).join('|')})(?::(?:${SIZE}))? `;
 const ENDS = '(?=\\s|\\||<br ?/?>|$)'; // what is after the ] of a barcode
 // A barcode with its data, which can have a pair of [ and ], but not another barcode. So one without its ] is not found
 const BARCODE = new RegExp(`${OPENING}(?:[^[\\]]|(?!${OPENING})\\[[^[\\]]*\\]|\\](?!${ENDS}))+\\]${ENDS}`, 'gi');
@@ -38,7 +44,23 @@ class LayoutError extends Error {
   subject = 'layout'; // what has to be changed
 }
 
-/** One line of a cell: { align, level, at }, and text or barcode, which is { kind, isBare, data } */
+/** What a size stands for: { mm }, { share } of the height of the label, or { isMost }, as large as it fits */
+function readSize(written) {
+  if (!written) return null;
+  if (written === 'max') return { isMost: true };
+  const [, number, unit] = /^([\d.]+)(.+)$/.exec(written);
+  if (!(number > 0)) return null;
+  return unit === '%' ? { share: number / 100 } : { mm: number * (unit === 'cm' ? 10 : 1) };
+}
+
+/** The same for a bar: { height, width }. The width can be missing. */
+function readBarSize(written) {
+  const [, width, height] = /^([\d.]+)x(.+)$/.exec(written ?? '') ?? [];
+  if (!width) return { height: readSize(written) };
+  return { height: readSize(height), width: readSize(width + height.replace(/^[\d.]+/, '')) };
+}
+
+/** One line of a cell: { align, level, size, at }, and text or barcode, which is { kind, isBare, data } */
 function readLine(text, at) {
   const [, marks, rest] = MARKS.exec(text);
   const refuseBarcode = () => {
@@ -49,21 +71,27 @@ function readLine(text, at) {
   const align = marks.includes('>') ? 'R' : marks.includes('^') ? 'C' : marks.includes('<') ? 'L' : null;
   const isBarcode = STARTS_BARCODE.test(written);
   if (tick && isBarcode) refuseBarcode();
-  const line = { align, level: marks.includes('~') ? SMALL : (/#+/.exec(marks)?.[0].length ?? 0), at };
+  const level = marks.includes('~') ? SMALL : (/#+/.exec(marks)?.[0].length ?? 0);
+  const size = readSize(/#(\d\S*|max)/.exec(marks)?.[1]);
+  const line = { align, level, at, ...(size && { size }) };
   if (tick) return { ...line, text: written.replaceAll('&gt;', '>'), isTick: true };
   const [, before, isForm] = /^(.*?)(\s*_{3,})?$/s.exec(written);
   if (isForm && isBarcode) refuseBarcode();
   if (isForm) return { ...line, text: before.replaceAll('&gt;', '>'), isForm: true };
   const content = written.replaceAll('&gt;', '>');
-  const [, kind, bare, data] = /^\[([a-z][a-z\d-]*)( bare)? (.+)\]$/i.exec(content) ?? [];
+  const [, kind, high, bare, data] = /^\[([a-z][a-z\d-]*)(?::(\S+))?( bare)? (.+)\]$/i.exec(content) ?? [];
   if (!kind && isBarcode) refuseBarcode();
   if (!kind || !Object.hasOwn(KINDS, kind.toLowerCase())) {
-    if (/^\[(?:qr|code|ean|upc|gs1|itf|pdf|data|aztec)[\w-]* /i.test(content)) {
+    if (/^\[(?:qr|code|ean|upc|gs1|itf|pdf|data|aztec)[\w-]*(?::\S+)? /i.test(content)) {
       throw new LayoutError(`Line ${at}: there is no barcode ${kind}. Use one of ${Object.keys(KINDS).join(', ')}`);
     }
     return { ...line, text: content };
   }
-  return { ...line, barcode: { kind: kind.toLowerCase(), isBare: !!bare, data: data.trim() } };
+  if (high === 'max' || high?.endsWith('%')) {
+    throw new LayoutError(`Line ${at}: a barcode needs its size in mm, such as [${kind}:20mm ${data}]`);
+  }
+  const barcode = { kind: kind.toLowerCase(), isBare: !!bare, data: data.trim() };
+  return { ...line, size: readSize(high), barcode };
 }
 
 /** The lines of a cell. One without a mark is as large as the one above it, as in a title of two lines. */
@@ -72,33 +100,42 @@ function readCell(text, at) {
   lines.forEach((line, i) => {
     const before = lines[i - 1];
     if (!before?.text || line.barcode || line.isForm || line.isTick || line.level || line.align) return;
-    Object.assign(line, { level: before.level, align: before.align });
+    Object.assign(line, { level: before.level, align: before.align }, before.size && { size: before.size });
   });
   return lines;
 }
 
-/** Calls split(line), which returns its parts, so that it does not see the data of barcodes. They are in the parts again. */
+/**
+ * Calls split(line), which returns its parts, so that it does not see the data of barcodes. They are in the parts again, and
+ * so are the sizes after # and !, which it sees as \x01.
+ */
 function splitAround(line, split) {
   const barcodes = [];
-  const hidden = line.replace(BARCODE, (barcode) => `[\0${barcodes.push(barcode) - 1}]`);
-  return split(hidden).map((part) => part.replace(/\[\0(\d+)\]/g, (mark, i) => barcodes[i] ?? mark));
+  const sizes = [];
+  const hidden = line
+    .replaceAll('\x01', '')
+    .replace(BARCODE, (barcode) => `[\0${barcodes.push(barcode) - 1}]`)
+    .replace(SIZED, (size) => (sizes.push(size), '\x01'));
+  return split(hidden).map((part) =>
+    part.replace(/\x01/g, () => sizes.shift()).replace(/\[\0(\d+)\]/g, (mark, i) => barcodes[i] ?? mark)
+  );
 }
 
 /** A name and its larger value on one line, such as > Total weight ## 804 kg. Both are at the side of the name. */
 function splitName(cell) {
   const [, side = '', name, value] =
-    /^(\s*[>^]\s*)?([^[<]*?[^\s>^~#[<][^[<]*?)\s+(#{2,3}\s+[^\s#].*)$/s.exec(cell) ?? [];
+    /^(\s*[>^]\s*)?([^[<]*?[^\s>^~#!\x01[<][^[<]*?)\s+((?:#{2,3}\x01?|#\x01)\s+[^\s#].*)$/s.exec(cell) ?? [];
   return name ? [side + name, side + value] : [cell];
 }
 
 /** The cells of a row without lines around them. A > after a text starts a cell of its own, also without a | before it. */
 const splitRight = (cell) => {
-  const [, before, after] = /^([^[]*?[^\s>^#][^[]*?)\s+(>\s.*)$/s.exec(cell) ?? [];
+  const [, before, after] = /^([^[]*?[^\s>^#!\x01][^[]*?)\s+(>\s.*)$/s.exec(cell) ?? [];
   return before ? [before, after] : [cell];
 };
 
-const START = /(?:^|<br ?\/?>)[#>^~<!\s]*$/i; // of a line of a cell, with its marks
-const NEXT = /\s(?:>|#{2,3})$/; // a mark for what follows it, such as the > in Lot > 604182
+const START = /(?:^|<br ?\/?>)[#>^~<!\s\x01]*$/i; // of a line of a cell, with its marks
+const NEXT = /\s(?:>|#{2,3}\x01?|#\x01)$/; // a mark for what follows it, such as the > in Lot > 604182
 
 /** The parts of a cell before each square to tick. The marks before one stay with it. */
 function splitTicks(cell) {
@@ -122,7 +159,12 @@ const splitParts = (line) =>
     .flatMap(splitTicks)
     .map((part) => part.trim());
 
-const splitCells = (line) => splitAround(line, (hidden) => splitParts(hidden).flatMap(splitRight).flatMap(splitName));
+const splitCells = (line) => {
+  const cells = splitAround(line, (hidden) => splitParts(hidden).flatMap(splitRight).flatMap(splitName));
+  // Marks alone before a bar, as in # | ! HOT, belong to it
+  const isMark = cells.length > 1 && /^[#~^]+$/.test(cells[0]) && BAR.test(cells[1]);
+  return isMark ? [cells.slice(0, 2).join(' '), ...cells.slice(2)] : cells;
+};
 
 /** The cells of a table row, without the | at both ends */
 const splitRow = (line) => splitAround(line, (hidden) => hidden.replace(/^\||\|$/g, '').split('|'));
@@ -153,6 +195,9 @@ function joinRows(blocks) {
   });
 }
 
+/** Whether only the first cell of a row is black, because its bar is not as wide as the label */
+const isBlackCell = (text) => /x|max/.test(BAR.exec(text)[2] ?? '') && splitCells(text).length > 1;
+
 /** lines: [{ text, at }]. Returns the blocks of a label or a column. */
 function readBlocks(lines, depth = 0) {
   const blocks = [];
@@ -165,9 +210,11 @@ function readBlocks(lines, depth = 0) {
     if (!text) continue;
     if (text === '---' || text === '***') blocks.push({ type: 'rule', isThick: text === '***' });
     else if (text === '_') blocks.push({ type: 'space' });
-    else if (BAR.test(text) && !isTable) {
-      const isNext = last?.type === 'bar' && last.end === i - 1;
-      const bar = isNext ? last : { type: 'bar', blocks: [] };
+    else if (BAR.test(text) && !isTable && !isBlackCell(text)) {
+      const [, before, written] = BAR.exec(text);
+      const isNext = last?.type === 'bar' && last.end === i - 1 && (!written || written === last.written);
+      const align = /\^/.test(before) ? 'C' : />/.test(before) ? 'R' : /</.test(before) ? 'L' : 'C';
+      const bar = isNext ? last : { type: 'bar', blocks: [], written, align, ...readBarSize(written) };
       if (!isNext) blocks.push(bar);
       bar.end = i;
       bar.blocks.push(...readBlocks([{ text: text.replace(BAR, '$1'), at }], depth + 1));
@@ -244,6 +291,10 @@ function readBlocks(lines, depth = 0) {
         continue;
       }
       const cells = written.map((cell) => readCell(cell, at));
+      const [[first]] = cells;
+      const [, bullet] = (cells.length === 1 && /^-\s+(\S.*)$/s.exec(first.text ?? '')) || [];
+      if (bullet && !first.isTick && !first.isForm)
+        Object.assign(first, { text: bullet, isTick: true, isBullet: true });
       // Rows with as many cells share their columns, so that the values stand below each other
       const isNext = last?.type === 'row' && cells.length > 1 && last.rows[0].length === cells.length;
       if (isNext) last.rows.push(cells);
