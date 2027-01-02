@@ -1,5 +1,6 @@
 /** The barcodes of a layout: the command of each kind, and how large it is. */
 const { FORMATS, enlarge, grow, read } = require('../check/reader');
+const { checkGs1, divideGs1, fixedLength, writeGs1 } = require('../gs1');
 const { readGray } = require('../gray');
 const { checkDigit } = require('../retail-digits');
 const { render } = require('../render');
@@ -13,9 +14,6 @@ const PAPERS = [
   { width: '15', height: '3', unit: '1', density: '8' },
 ];
 const EDGE = 40; // dots. No space in a barcode is as wide, so one that is cut off has ink there
-
-/** AIs whose length is fixed, so that no separator has to follow: by their first two digits */
-const FIXED = /^(?:0[0-4]|1[1-9]|20|3[1-6]|41)/;
 
 /** The number with its check digit, which can be missing. Throws if it is wrong. length is without it. */
 function completeNumber(data, length, name) {
@@ -36,6 +34,7 @@ function readGs1(data) {
   if (!parts.length || parts.map(([ai, value]) => `(${ai})${value}`).join('') !== data.replace(/\s+(?=\(|$)/g, '')) {
     throw new Error(`gs1-128 needs its identifiers in brackets, such as (01)09501234567891(10)A1, not ${data}`);
   }
+  checkGs1(parts);
   return parts;
 }
 
@@ -55,7 +54,9 @@ const KINDS = {
     ...linear((h, line) => `^BCN,${h},${line},N,N,D`, readGs1),
     encode: (parts) =>
       escapeData(
-        parts.map(([ai, value], i) => `(${ai})${value}${FIXED.test(ai) || i === parts.length - 1 ? '' : '>8'}`).join('')
+        parts
+          .map(([ai, value], i) => `(${ai})${value}${fixedLength(ai) || i === parts.length - 1 ? '' : '>8'}`)
+          .join('')
       ),
   },
   code39: linear(
@@ -124,7 +125,7 @@ function writeBarcode({ kind, data, isBare }, { x, y, module, bars = 10 }, size 
 const READ_AS = { 'gs1-128': 'code128', itf: 'interleaved2of5', itf14: 'interleaved2of5', qr: 'qrcode' }; // in FORMATS
 
 /** What a scanner has to read. Of numbers with a check digit, it reads that too. */
-const payloadOf = ({ kind, data }) => (kind === 'gs1-128' ? data.map((part) => part.join('')).join('') : data);
+const payloadOf = ({ kind, data }) => (kind === 'gs1-128' ? writeGs1(data) : data);
 
 /**
  * Throws if the drawn barcode has other data than it was given, because whoever scans it cannot notice that. box is where
@@ -139,9 +140,8 @@ async function checkPayload(barcode, { width, dots }, box) {
   const image = enlarge({ ...size, data }, grow(whole, 10 * PROBE.module));
   const [found] = await read(image, FORMATS[READ_AS[barcode.kind] ?? barcode.kind]);
   if (!found) return;
-  const scanned = Buffer.from(found.bytes)
-    .toString()
-    .replaceAll('\x1d', barcode.kind === 'gs1-128' ? '' : '\x1d');
+  const text = Buffer.from(found.bytes).toString();
+  const scanned = barcode.kind === 'gs1-128' ? divideGs1(text) : text;
   const payload = payloadOf(barcode);
   if (/^(?:ean|upc)/.test(barcode.kind) ? scanned.includes(payload) : scanned === payload) return;
   throw new Error(`a ${barcode.kind} with the data ${payload} would be read as ${scanned}`);
