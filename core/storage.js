@@ -12,6 +12,10 @@ const { RAM_KB, FLASH_BYTES_FREE } = require('./replies');
 const DRIVES = ['R', 'E', 'B', 'A']; // in the order they are searched
 const OBJECT_TYPES = { G: 'GRF', P: 'PNG', B: 'BMP', X: 'PCX', T: 'TTF', E: 'TTE' }; // of ~DY
 
+// What one label can recall with ^XF: formats, also those in others, and characters of them
+const MAX_RECALLED = 100;
+const MAX_RECALLED_TEXT = 8_000_000;
+
 // ~DGR:LOGO.GRF,... Without a drive, drive is undefined.
 function parsePath(text, defaultExtension) {
   const [, drive, name, extension] = /^\s*(?:([A-Z]):)?([^.,\s]*)(?:\.([^,\s]*))?/i.exec(text);
@@ -255,13 +259,23 @@ class Storage {
   }
 
   // A stored format can recall others. inside lists those that are being recalled, and formats collects all.
-  _recallFormats(zpl, problems, formats, inside = []) {
+  // left is how much more the label can recall: formats that each recall another one twice would double it every time.
+  _recallFormats(zpl, problems, formats, inside = [], left = { formats: MAX_RECALLED, characters: MAX_RECALLED_TEXT }) {
     return zpl.replace(/\^XF([^^~]*)/gi, (_, path) => {
+      if (left.isOver) return '';
       const { key, file } = this._find(path, 'ZPL');
       if (file) formats.add(key);
       else problems.push({ id: 'format_missing', message: `The format ${key} is not stored` });
       if (!file || inside.includes(key)) return '';
-      const format = this._recallFormats(file.zpl, problems, formats, [...inside, key]);
+      left.formats--;
+      left.characters -= file.zpl.length;
+      if (left.formats < 0 || left.characters < 0) {
+        left.isOver = true;
+        const message = `The label recalls more than ${MAX_RECALLED} formats or ${MAX_RECALLED_TEXT / 1e6} MB of them`;
+        problems.push({ id: 'formats_too_large', message });
+        return '';
+      }
+      const format = this._recallFormats(file.zpl, problems, formats, [...inside, key], left);
       return /\^FS\s*$/i.test(format) ? format : `${format}^FS`;
     });
   }

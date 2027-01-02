@@ -224,7 +224,8 @@ describe('sessions', { ...DEADLINE, concurrency: 2 }, () => {
     withPrinters(
       async (call) => {
         const [slow, other] = [await call('create_printer', {}), await call('create_printer', {})].map(pickId);
-        const zpl = `^XA^DFR:A^FS${'^FO1,1^FDx^FS'.repeat(1000)}^XZ^XA${'^XFR:A^FS'.repeat(600)}^XZ`;
+        const recall = `^XA${'^XFR:A^FS'.repeat(90)}^XZ`.repeat(6);
+        const zpl = `^XA^DFR:A^FS${'^FO1,1^FDx^FS'.repeat(1000)}^XZ${recall}`;
         await assert.rejects(call('send_zpl', { ...slow, zpl }), /timeout: The printer has not answered within 4000/);
         await assert.rejects(call('get_printer_status', slow), /not_found: .*did not answer in time/);
         assert.equal((await call('send_zpl', { ...other, zpl: label('x') })).state, 'printed');

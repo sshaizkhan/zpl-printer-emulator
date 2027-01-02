@@ -36,6 +36,14 @@
 - The check tells what Code 128 (`^BC`) leaves out: codes that do not exist, such as the `>y` of `x->y`, what is no pair of digits in subset C, and parts of GS1 with a wrong length.
 - The check finds an Interleaved 2 of 5 that is too close to the edge of the label, and a text that is cut off by `^TB`.
 - Values of templates are printed as they are in a Data Matrix with an escape character, and in subset C of Code 128. `A_1B` and `12345` lost a character.
+- A label with a huge `^PQ`, such as `^PQ99999999`, is printed like any other. It blocked the whole server for seconds per copy, took gigabytes of memory, and was not printed.
+- VS Code: the preview tells when a printer does not print all copies of `^PQ`.
+- Designer and MCP server: a value in a PDF417 keeps its backslashes. `a\b` was printed as `ab`. And `fields` in the API has the data that a scanner reads, with the line break of `\&`.
+- Designer: a value for a QR code in a stored format (`^FN`) is printed as it is, also when it starts like a prefix. `MA,abc` was printed as `abc`.
+- Designer: a text and a barcode with the same number of `^FN` are shown as they are printed, such as `QA,ABC-123`. Only the paper had the `QA,`.
+- Designer: **Own font** does not replace a stored font whose name starts with the same 8 letters. It takes a free name, and tells when a name that you type is taken.
+- Designer: **Forward** and **Backward** do not move texts whose `^FT` has no coordinates.
+- Stored formats that recall each other many times no longer stop the server, or the page of the designer. 1 KB of ZPL was enough for that. A label can recall 100 formats, and up to 8 MB of them.
 
 ## 6.18.0
 

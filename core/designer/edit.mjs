@@ -1,7 +1,7 @@
 /** Changes to the ZPL of a design. All return the new ZPL, and leave the rest of it as it was. */
 import { CONTENT } from '../tokens.js';
 import { BARCODES, isTurnable } from './barcodes.mjs';
-import { joinLines, QR_PREFIX, readData, rewriteData, writeData } from './data.mjs';
+import { changeAround, joinLines, QR_PREFIX, readData, rewriteData, writeData } from './data.mjs';
 import {
   barcodeOf,
   charactersOf,
@@ -9,12 +9,15 @@ import {
   dataOf,
   DELIMITERS,
   encodingOf,
+  escapeValue,
   isForLabel,
+  lacksPlace,
   lineBreakOf,
   parametersOf,
   parse,
   replaceWithOffsets,
   tokenize,
+  unescapeValue,
   variablesOf,
 } from './parse.mjs';
 import { afterLabel, defaultSettings, follow, followAll, hasLengths, inUnit, isSame, transition } from './settings.mjs';
@@ -308,11 +311,25 @@ export function pasteFields(zpl, label, copies, { dx, dy }) {
   return addAtEnd(zpl, label, parts);
 }
 
-/** Swap a field with the one before (-1) or after it (1), which prints it below or above that one. */
-export function reorderField(zpl, label, field, step) {
+/**
+ * Swap a field with the one before (-1) or after it (1), which prints it below or above that one. fields are those of
+ * the label with their places, see withPlaces(): a ^FT without a coordinate gets it, or it would go on after another text.
+ */
+export function reorderField(zpl, label, field, step, fields = label.fields) {
   const other = label.fields[field.index + step];
   if (!other) return zpl;
   const [first, second] = step > 0 ? [field, other] : [other, field];
+  // A field without any position does not change where the next ^FT goes on
+  const next = fields.slice(second.index + 1).find(({ tokens }) => tokens.some(({ code }) => /^F[OT]$/.test(code)));
+  const open = [fields[first.index], fields[second.index], next].filter((each) => each && lacksPlace(each));
+  if (open.length && fields !== label.fields) {
+    const text = moveFields(
+      zpl,
+      open.map((each) => ({ field: each, dx: 0, dy: 0 }))
+    );
+    const placed = parse(text, { density: label.settings.density }).find(({ start }) => start === label.start);
+    return reorderField(text, placed, placed.fields[field.index], step);
+  }
   // Each at the place of the other one, while what is between them stays
   const put = (of, settings) => place(settings, [partOf(zpl, of, settings)]);
   const start = put(second, first.settingsBefore);
@@ -350,6 +367,20 @@ export function readContent(field, delimiters = DELIMITERS) {
   return contentOf(field, delimiters)
     .map(({ text }) => text)
     .join('');
+}
+
+/**
+ * The same as a value, for a field that is filled in later: { value, hasCodes }. hasCodes tells that there are codes
+ * such as FNC1, which a value cannot have: it is printed as it is.
+ */
+export function readValue(field, delimiters = DELIMITERS) {
+  let hasCodes = false;
+  const value = changeAround(readContent(field, delimiters), delimiters, (text) => {
+    const part = unescapeValue(field.tokens, text);
+    hasCodes ||= part.hasCodes;
+    return part.value;
+  });
+  return { value, hasCodes };
 }
 
 // Its characters, see readData()
@@ -458,8 +489,13 @@ export function toSlot(zpl, field, number, prompt = '') {
 }
 
 /** Give such a field a text of its own again. */
-export const fromSlot = (zpl, field, content, delimiters) =>
-  writeContent(zpl, field, content, { data: slotToken(field), delimiters });
+export const fromSlot = (zpl, field, value, delimiters = DELIMITERS) =>
+  writeContent(
+    zpl,
+    field,
+    changeAround(value, delimiters, (text) => escapeValue(field.tokens, text)),
+    { data: slotToken(field), delimiters }
+  );
 
 /** Change the number of ^FN, or what it asks for. */
 export function setSlot(zpl, field, changes) {

@@ -16,6 +16,7 @@ const FONT = /^(?:A@|CW)$/;
 const DATA = /^(?:F[DV]|SN)$/;
 const BLOCK = /^[FT]B$/;
 const CODE_2D = /^B[07DFOQX]$/;
+const MAX_RECALLED = { label: 5000, all: 50_000 }; // commands of the formats that labels recall. See also storage.js
 /** What stands before and after the name of a variable. */
 export const DELIMITERS = { open: '{{', close: '}}' };
 
@@ -104,21 +105,48 @@ function isPlain128(tokens) {
   return /[AU]/.test(modeOf(tokens)) && !CODE_128_START.test(data.trimStart());
 }
 
+// The character that starts a code in a ^BX, if any
+function escapeOfDataMatrix(tokens) {
+  const values = parametersOf(tokens, 'BX');
+  return values[2] === '200' ? values[6]?.[0] : undefined;
+}
+
 /**
- * A value as the data of a field, so that it is printed as it is: > starts a code in Code 128, \\ does in ^FB, < in ^TB,
- * and ^BX names its own character for that. In the modes A and U of Code 128, that is only so in data with a start code.
+ * A value as the data of a field, so that it is printed as it is: > starts a code in Code 128, \\ does in ^FB and
+ * PDF417, < in ^TB, and ^BX names its own character for that. In the modes A and U of Code 128, that is only so in data
+ * with a start code.
  */
 export function escapeValue(tokens, value) {
   const barcode = tokens.findLast(({ code }) => BARCODE.test(code));
   if (barcode?.code === 'BC') return isPlain128(tokens) ? value : value.replaceAll('>', '>0');
   if (barcode?.code === 'BX') {
-    const values = parametersOf([barcode], 'BX');
-    const escape = values[2] === '200' && values[6]?.[0];
+    const escape = escapeOfDataMatrix(tokens);
     return escape ? value.replaceAll(escape, () => escape + escape) : value;
   }
+  if (barcode?.code === 'B7') return value.replaceAll('\\', '\\\\');
   if (barcode) return value;
   if (tokens.some(({ code }) => code === 'FB')) return value.replaceAll('\\', '\\\\');
   return tokens.some(({ code }) => code === 'TB') ? value.replaceAll('<', '<<>') : value;
+}
+
+/**
+ * The other way round: { value, hasCodes } for data. value has no codes that escapeValue() writes, and no start code of
+ * Code 128. hasCodes tells that others are left, such as FNC1, which a value cannot have.
+ */
+export function unescapeValue(tokens, data) {
+  const barcode = tokens.findLast(({ code }) => BARCODE.test(code))?.code;
+  if (barcode === 'B7')
+    return { value: data.replace(/\\([^])/g, (_, next) => (next === '&' ? '\n' : next)), hasCodes: false };
+  const has = (block) => !barcode && tokens.some(({ code }) => code === block);
+  const is128 = barcode === 'BC' && !isPlain128(tokens);
+  const text = is128 ? data.replace(CODE_128_START, '') : data;
+  const escape = barcode === 'BX' && escapeOfDataMatrix(tokens);
+  let value = text;
+  if (is128) value = text.replaceAll('>0', '>');
+  else if (escape) value = text.replaceAll(escape + escape, () => escape);
+  else if (has('FB')) value = text.replaceAll('\\\\', '\\');
+  else if (has('TB')) value = text.replaceAll('<<>', '<');
+  return { value, hasCodes: escapeValue(tokens, value) !== text };
 }
 
 /** How the codes of a field are read: the number of its ^CI, and whether they are UTF-8, as the bytes of a barcode are. */
@@ -166,6 +194,18 @@ const recalledBy = (tokens, formats) => [
       .flatMap((label) => [...label.recalled, label])
   ),
 ];
+
+// Gives a ^XF the commands of its formats as sets, but not if there are too many with those that they recall. left is how
+// many more the label and all of the ZPL can have
+function recallSettings(token, recalled, left) {
+  const sets = recalled.flatMap((format) => format.tokens);
+  const count = sets.reduce((sum, { setCount = 1 }) => sum + setCount, 1);
+  const fits = count <= left.label && count <= left.all;
+  Object.assign(token, fits ? { sets, setCount: count } : { sets: [], setCount: 1 });
+  if (!fits) return;
+  left.label -= count;
+  left.all -= count;
+}
 
 // The commands that a stored format has for what comes after it, also those of the formats that it recalls
 const settingsIn = (tokens) =>
@@ -252,7 +292,7 @@ function pieceOf(field, setup, stored, { recalled = [], fields = [] } = {}) {
  * - isWhite, isReversed: how it is printed
  * - group: the number that it shares with other fields, or null
  * - slot: { number, prompt, isOpen, source } of ^FN, or null. source is the data that another field of the label has
- *   for this number, or null
+ *   for this number, or null. Without one, writer has the tokens and settings of the field that tells how to write it
  * - valueOf: the index of the field with ^XF that prints this one, because it is a value for a stored format, or null
  * - isFixed: whether it has no place of its own, as such a value and ^XF itself
  * - given: for one with ^XF, the values as [{ field, prompt }], where the prompt is that of the format
@@ -268,6 +308,7 @@ export function parse(zpl, { density = 8 } = {}) {
   let group = [];
   let settings = defaultSettings(density);
   let setupAtStart; // of the label
+  const left = { ...MAX_RECALLED };
 
   const closeField = () => {
     const first = group.findIndex(({ code }) => !SETUP.test(code) && !BETWEEN.test(code));
@@ -337,6 +378,7 @@ export function parse(zpl, { density = 8 } = {}) {
       const { length } = zpl;
       label = { start: token.start, end: length, insertAt: length, before: kept, tokens: [], fields: [] };
       label.settingsBefore = settings;
+      left.label = MAX_RECALLED.label;
       setupAtStart = [...setup];
       labels.push(label);
       continue;
@@ -367,7 +409,7 @@ export function parse(zpl, { density = 8 } = {}) {
     group.push(token);
     token.unit = unitOf(settings);
     token.settings = settings;
-    if (code === 'XF') token.sets = (formats.get(nameIn([token], 'XF')) ?? []).flatMap((format) => format.tokens);
+    if (code === 'XF') recallSettings(token, formats.get(nameIn([token], 'XF')) ?? [], left);
     settings = follow(settings, token);
     if (code === 'FS') closeField();
   }
@@ -383,12 +425,24 @@ export function parse(zpl, { density = 8 } = {}) {
       if (!field.slot?.isOpen) continue;
       const source = each.fields.find(({ slot }) => slot && !slot.isOpen && slot.number === field.slot.number);
       if (source) field.slot.source = dataOf(source);
+      else field.slot.writer = writerOf(each.fields, field.slot.number);
     }
   }
   return labels;
 }
 
-const lacksPlace = ({ tokens, isFixed }) => {
+// All fields of one number get the same data. A barcode with other data is worse than a text with a code in it, so it is
+// written for a barcode if there is one. Most of them have no codes, so those of a PDF417 would be in their data
+function writerOf(fields, number) {
+  const users = fields.filter(({ slot }) => slot?.isOpen && slot.number === number);
+  const byCode = (code) => users.find((user) => barcodeOf(user)?.code === code);
+  const other = users.find((user) => barcodeOf(user) && barcodeOf(user).code !== 'B7');
+  const { tokens, settings } = byCode('BQ') ?? byCode('BC') ?? other ?? byCode('B7') ?? users[0];
+  return { tokens, settings };
+}
+
+/** Whether a field has a ^FT without a coordinate. */
+export const lacksPlace = ({ tokens, isFixed }) => {
   const position = tokens.findLast(({ code }) => /^F[OT]$/.test(code));
   return !isFixed && position?.code === 'FT' && [0, 1].some((i) => !parametersOf([position], 'FT')[i]);
 };
