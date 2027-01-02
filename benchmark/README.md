@@ -2,17 +2,39 @@
 
 Does an agent correct or write a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**The target is missed.** It is half of the tokens and half of the price of the baseline, for jobs of several labels. In the last trial, the tenth, the agent with the server needed 69% more tokens and 35% less at the prices of the API. It was 48% faster, and solved all 18 runs, in place of 8. Two of six jobs met the target. In the ninth trial, it needed 19% more tokens and 55% less at these prices. The server was changed after the tenth trial, and this is not measured yet.
+**The target is missed.** It is half of the tokens and half of the price of the baseline, for jobs of several labels. In the last trial, the eleventh, the agent with the server needed 55% less at the prices of the API, but 18% more tokens. It was 59% faster, and solved 15 of 18 runs, in place of 13. No job met both halves of the target. In the tenth trial, it needed 69% more tokens and 35% less at these prices. The server was changed after the eleventh trial, and this is not measured yet.
 
 In the seventh trial, with one label for each run, the agent with the server needed 10% fewer tokens and 36% less at the prices of the API. When the agent only corrects labels, the last trial of that, the fifth, needed more tokens with the server.
 
-**Half of the tokens is out of reach for small jobs.** The tools of Claude Code, the prompt and the description are in both requests of a run, and are about 10,000 of the 20,000 tokens of the smallest job.
+**Half of the tokens is out of reach for small jobs.** The tools of Claude Code, the prompt and the description are in both requests of a run. So a run with only one call of the tool still needs about 13,000 tokens, and the baseline needs 18,000 to 25,000 for a small job.
 
 The comparison uses up a part of a Claude subscription, so a person starts it.
 
 ## Trials
 
 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+
+**Eleventh trial**, with the six jobs of [`trial-11-tasks.json`](trial-11-tasks.json), three of 4 to 6 labels and three of 11 to 13, and three runs for each job and side, with the server of commit 35ed51d and at most 900 seconds per run. An agent that was told nothing about the server wrote the jobs, and nobody who worked on the server saw them before the trial. Emulator 6.18.0:
+
+| Job | Labels | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Price, baseline / mcp | Target |
+|---|---|---|---|---|---|---|
+| `plant-pots` | 6 | 0 / 0 | 37.3 / 9.1 | 18,284 / 13,220 | $0.127 / $0.033 | missed, not solved |
+| `fire-extinguishers` | 4 | 2 / 3 | 70.7 / 10.3 | 25,407 / 14,041 | $0.226 / $0.032 | missed, tokens |
+| `dry-cleaning` | 5 | 3 / 3 | 70.4 / 8.9 | 24,860 / 13,405 | $0.221 / $0.028 | missed, tokens |
+| `marathon-bags` | 12 | 3 / 3 | 66.5 / 41.3 | 27,686 / 52,748 | $0.259 / $0.184 | missed |
+| `feed-mill` | 13 | 3 / 3 | 122.6 / 64.3 | 44,977 / 66,052 | $0.443 / $0.264 | missed |
+| `campsite` | 11 | 2 / 3 | 112.6 / 60.6 | 40,112 / 53,910 | $0.391 / $0.216 | missed |
+| Total | 51 | 13 / 15 | 480.1 / 194.6 | 181,326 / 213,376 | $1.668 / $0.758 | 0 of 6 |
+
+Seconds, tokens and price are medians, and the total is their sum.
+
+- **The price and the time are less than half, the tokens are not.** The server side wrote 60,684 tokens in all runs, the baseline 170,836. These cost the most. Most other tokens are read from the cache, which is cheap, but each call reads all of them again.
+- **The small jobs cannot reach half of the tokens.** With one call, `fire-extinguishers` and `dry-cleaning` needed 53 to 55% of the baseline. About 11,500 tokens of these runs were the cached part of both requests.
+- **All nine runs of the large jobs had more than one call,** mostly `Read` and then edits of the ZPL, although the tool had said that nothing was left to do. In `campsite`, marks such as `[ ]` for a box to tick, `!` in a table and the `>` of `>55` were printed as text. In `marathon-bags`, labels without a note had an empty box. In `feed-mill`, the largest texts were too small, and a bar did not touch its frame. One run of `marathon-bags` wrote the ZPL without the tool.
+- **`plant-pots` is unsolved because of its check.** It looks for "Pot" and "9 cm" as two texts, and the description asks for both on one line. All six runs printed "Pot 9 cm". The counts are left as they are. Without this job, the baseline solved 13 of 15 and the server 15 of 15, and the tokens are 23% more and the price 53% less.
+- **All 306 prints were also judged by eye.** The baseline had 7 labels with a serious fault and 49 with a small one, the server 0 and 54. The judge did not know the side, but could often guess it from the style.
+
+After this trial, the layout got boxes to tick and black cells, and understands these marks. Boxes without a value are left out, titles use the free room, and centred texts are exactly in the middle. Layouts of the first calls of all six jobs, sent again, now give right labels in one call, apart from the check of `plant-pots`. That is no proof, because the layout was changed for these jobs.
 
 **Tenth trial**, with the six jobs of [`trial-10-tasks.json`](trial-10-tasks.json), three of 5 or 6 labels and three of 11 to 13, and three runs for each job and side, with the server of commit 392811b and at most 900 seconds per run. An agent that was told nothing about the server wrote the jobs, and nobody who worked on the server saw them before the trial. Emulator 6.18.0:
 
@@ -267,7 +289,7 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 
 ## Tasks
 
-`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` and `trial-7-tasks.json` have the descriptions of the sixth and seventh, and `trial-8-tasks.json`, `trial-9-tasks.json` and `trial-10-tasks.json` the jobs of the eighth, ninth and tenth. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
+`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` and `trial-7-tasks.json` have the descriptions of the sixth and seventh, and `trial-8-tasks.json`, `trial-9-tasks.json`, `trial-10-tasks.json` and `trial-11-tasks.json` the jobs of the eighth to eleventh. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
 
 | Task | What is wrong |
 |---|---|

@@ -61,7 +61,7 @@ function fill(blocks, value, row, twins = new Map()) {
     twins.get(line).push(each);
     return { ...line, [name]: each, twins: twins.get(line) };
   };
-  return mapLines(blocks, (line) => {
+  const filled = mapLines(blocks, (line) => {
     const template = templateOf(line);
     const isFilled = value && namesIn(template).length > 0;
     const data = isFilled ? template.replace(PLACEHOLDER, (_, name) => value(name)) : template;
@@ -76,14 +76,34 @@ function fill(blocks, value, row, twins = new Map()) {
       throw new LayoutError(`Line ${line.at}: ${err.message}`);
     }
   });
+  return value ? hideEmpty(blocks, filled) : filled;
 }
+
+/** Hides the boxes and bars that are only there for values which a label does not have. They keep their place. */
+const hideEmpty = (blocks, filled) =>
+  filled.map((block, i) => {
+    const { type, parts, blocks: inside } = block;
+    if (parts) return { ...block, parts: parts.map((part, k) => hideEmpty(blocks[i].parts[k], part)) };
+    if (!inside) return block;
+    const isValue = inside.every(({ rows }) => rows && rows.flat(2).every((line) => !line.isForm && !line.isTick));
+    const isHidden = isValue && inside.every(({ type: each }) => each === 'row') && isBlank(inside);
+    const hadText = linesOf(blocks[i].blocks).some((line) => templateOf(line).trim());
+    return {
+      ...block,
+      isHidden: type !== 'columns' && isHidden && hadText,
+      blocks: hideEmpty(blocks[i].blocks, inside),
+    };
+  });
 
 /** Whether nothing of these blocks is printed. A table, box, bar or line is, also without a text. */
 const isBlank = (blocks) =>
-  blocks.every(({ type, rows, parts, divided }) => {
-    if (type === 'space') return true;
+  blocks.every(({ type, rows, parts, divided, isHidden }) => {
+    if (type === 'space' || isHidden) return true;
     if (type === 'columns') return !divided.includes(true) && parts.every(isBlank);
-    return type === 'row' && rows.flat(2).every(({ barcode, text, isForm }) => !barcode && !isForm && !text.trim());
+    return (
+      type === 'row' &&
+      rows.flat(2).every(({ barcode, text, isForm, isTick }) => !barcode && !isForm && !isTick && !text.trim())
+    );
   });
 
 /** Throws what is wrong with a label. Its row tells more than its number, if it has one. */

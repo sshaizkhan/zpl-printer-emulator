@@ -14,7 +14,7 @@ async function print(layout, { paper = PAPER, ...options } = {}) {
   for (const job of (await offline.listLabels(zpl, paper)).labels) {
     const { label } = await offline.printLabel(job, paper);
     labels.push({
-      texts: label.fields.filter(({ type }) => type === 'text').map(({ data }) => data),
+      texts: label.fields.filter(({ type }) => type === 'text').map(({ data }) => data.replace(/\n$/, '')), // a centred text ends with a new line
       barcodes: (await readLabel(label.image, label.fields)).barcodes.map(({ type, data }) => `${type} ${data}`),
     });
   }
@@ -29,7 +29,7 @@ const readRows = (csv) => {
 
 /** The x and height of the field with this text */
 function placeOf(zpl, text) {
-  const line = zpl.split('\n').find((each) => each.includes(`^FD${text}^FS`));
+  const line = zpl.split('\n').find((each) => /\^FD(.*?)(?:\\&)?\^FS/.exec(each)?.[1] === text);
   const [, x, y, height] = /\^FO(\d+),(\d+)\^A0N,(\d+)/.exec(line).map(Number);
   return { x, y, height };
 }
@@ -100,7 +100,7 @@ Store at &gt; 5 C
     'Store at > 5 C',
   ];
   for (const text of texts) assert.ok(labels[0].texts.includes(text), text);
-  const fieldOf = (text) => zpl.split('\n').find((line) => line.includes(`^FD${text}^FS`));
+  const fieldOf = (text) => zpl.split('\n').find((line) => /\^FD(.*?)(?:\\&)?\^FS/.exec(line)?.[1] === text);
   assert.match(fieldOf('Danger'), /\^FR/); // white
   assert.doesNotMatch(fieldOf('a'), /\^FR/);
   for (const text of ['14', 'at the right']) assert.match(fieldOf(text), /\^FB\d+,1,\d+,R/);
@@ -401,4 +401,58 @@ test('a check that did not run is told with its label and reason, apart from the
   assert.equal(unchecked, 0);
   const late = await compose('A\n===\nB', PAPER, { inspect, seconds: 0 });
   assert.deepEqual([late.skipped, late.unchecked], [[], 2]);
+});
+
+test('a label can have squares to tick, and black cells in a table', async () => {
+  const layout =
+    '# List\n[ ] Two paddles | [ ] One bailer\n| ! Machine | >!Minutes |\n| Wash | >55 |\n===\n' +
+    '! | Machine | > Minutes |\n| Dryer | > 45 |\nA | ! B\n===\n | > Opens\nFriday | >8:30\n_ | # >£6.50';
+  const { zpl, labels, findings } = await print(layout);
+  assert.deepEqual(findings, []);
+  assert.deepEqual(
+    labels.map(({ texts }) => texts),
+    [
+      ['List', 'Two paddles', 'One bailer', 'Machine', 'Minutes', 'Wash', '55'],
+      ['Machine', 'Minutes', 'Dryer', '45', 'A', 'B'],
+      ['Opens', 'Friday', '8:30', '£6.50'],
+    ]
+  );
+  const [first, second] = zpl.split('^XZ');
+  for (const text of ['Machine', 'Minutes']) {
+    assert.match(first, new RegExp(`\\^FR\\S*(?:\\^FB\\S*)?\\^FD${text}`));
+    assert.match(second, new RegExp(`\\^FR\\S*(?:\\^FB\\S*)?\\^FD${text}`));
+  }
+  assert.doesNotMatch(first, /\^FR\S*\^FDWash/);
+  const squares = Array.from(first.matchAll(/\^GB(\d+),(\d+),/g)).filter(([, width, height]) => width === height);
+  assert.equal(squares.length, 2);
+});
+
+test('a box that is only for a value is left out if there is none, and the rest keeps its place', async () => {
+  const layout = 'Number {id}\n[\n^ {note}\n]\nEnd\n@data\nid,note\n1,Two bags\n2,';
+  const { zpl, findings } = await print(layout, { readRows });
+  assert.deepEqual(findings, []);
+  const [first, second] = zpl.split('^XZ');
+  assert.match(first, /\^GB/);
+  assert.doesNotMatch(second, /\^GB/);
+  assert.deepEqual(placeOf(first, 'End'), placeOf(second, 'End'));
+});
+
+test('a bar at the top of a frame touches it, and { || divides all columns', async () => {
+  const { zpl } = await print('[[\n! HOLD\n{ ||\nA\n|\nB\n}\n]]');
+  const [frame, bar] = Array.from(zpl.matchAll(/\^FO(\d+),(\d+)\^GB(\d+)/g), (match) => match.slice(1).map(Number));
+  assert.deepEqual(bar, frame);
+  assert.match(zpl, /\^GB2,\d+,2\^FS/);
+});
+
+test('a title uses the free room, in two lines if it is long', async () => {
+  const paper = { width: '4', height: '6', unit: '1', density: '8' };
+  const { zpl, findings } = await print('# ^ 4\nFeed barley\n===\n# Mineral lick for cattle\nBatch 7', { paper });
+  assert.deepEqual(findings, []);
+  assert.ok(placeOf(zpl, '4').height > 300);
+  assert.match(zpl, /\^FB\d+,2,\S*\^FDMineral/);
+});
+
+test('texts of the same level beside each other have the same size', async () => {
+  const { zpl } = await print('{ 1:1:2\nLast\n### 3 September 2027\n|\nNext\n### May 2028\n|\nA\n}');
+  assert.deepEqual(placeOf(zpl, '3 September 2027').height, placeOf(zpl, 'May 2028').height);
 });

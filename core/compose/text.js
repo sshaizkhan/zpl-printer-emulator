@@ -36,7 +36,9 @@ function writeText({ text, height, align, lines, pitch }, { x, y, width }) {
   const isBlock = align !== 'L' || lines > 1;
   const { hex, text: data } = escapeData(isBlock ? text.replaceAll('\\', '\\\\') : text);
   const block = isBlock ? `^FB${Math.floor(width)},${lines},${pitch - height},${align},0` : '';
-  return `^FO${Math.round(x)},${Math.round(y)}^A0N,${height},${height}${block}${hex}^FD${data}^FS`;
+  // A printer counts a space after the last line, and moves it to the left by that, unless it ends with \&
+  const end = align === 'L' ? '' : '\\&';
+  return `^FO${Math.round(x)},${Math.round(y)}^A0N,${height},${height}${block}${hex}^FD${data}${end}^FS`;
 }
 
 module.exports = { escapeData, widthOf, wrap, writeText };

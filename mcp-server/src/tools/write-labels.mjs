@@ -53,18 +53,19 @@ function describe({ labels, unchecked, skipped, skippedCount, left, leftCount, z
 export const writeLabels = {
   name: 'write_labels',
   title: 'Write new labels',
-  description: `Use this for new labels, with all labels of a file in one call. Do not write ZPL. It chooses sizes and positions, and checks each barcode. If the answer tells no problem, the file is ready: do not read or change it. Each line is a row:
+  description: `Use this for new labels, with all labels of a file in one call. Do not write ZPL. It chooses sizes and places, and checks each barcode. If it tells no problem, the file is ready: do not read or change it. Each line is a row:
 # largest text, then ##, ###, no mark, ~ small
 a | > b: cells, > right, ^ centered, <br> new line in a cell
-| a | b |: table with lines. Empty cells: to write in
+| a | b |: table with lines. Empty cells: to write in. | ! a |: black cell
 Name ____: a line to write on
-! text: white on a black bar (row 1: edge to edge)
+[ ] text: a box to tick
+! text: white on a black bar
 ---: line, ***: thick line, _: free space
 [code128 A1]: barcode, also gs1-128 (with brackets), code39, code93, ean13, ean8, upca, itf14, itf, qr, datamatrix, aztec, pdf417. [code128 bare A1] has no text below
-{, | and } on their own lines: rows between them stand side by side, || with a line, { 2:1 sets widths
+{, | and } on own lines: rows side by side, || with a line, { 2:1 sets widths
 [ and ] likewise: a box, [[ and ]] a thick one
 ===: next label
-@data: CSV below it gives a label per row, {column} is its value. All have the same places`,
+@data: CSV below it gives a label per row, {column} is its value. A box without one is left out`,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request
   input: z.strictObject({

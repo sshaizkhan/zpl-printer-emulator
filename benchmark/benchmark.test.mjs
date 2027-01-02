@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { grade, prompt, tasks } from './grade.mjs';
 import { createReport, findMisses, formatReport, summarize } from './report.mjs';
 
@@ -18,6 +20,7 @@ const written = [
   'trial-8-tasks.json',
   'trial-9-tasks.json',
   'trial-10-tasks.json',
+  'trial-11-tasks.json',
 ].map(read);
 const find = (id) => tasks.find((task) => task.id === id);
 
@@ -43,10 +46,24 @@ test('the solution of every task is solved, and its label is not, unless it was 
 });
 
 test('the solution of every description is solved', async () => {
-  for (const task of written.flatMap((file) => file.tasks)) {
-    assert.deepEqual(await grade(task, task.solution), { solved: true, problems: [] }, task.id);
-    for (const text of task.texts ?? []) assert.ok(task.description.includes(`"${text}"`), text);
-  }
+  const all = written.flatMap((file) => file.tasks);
+  for (const { description, texts = [] } of all)
+    for (const text of texts) assert.ok(description.includes(`"${text}"`), text);
+
+  const waiting = [...all].sort((a, b) => b.solution.length - a.solution.length); // the longest first
+  const gradeSome = async () => {
+    const worker = new Worker(new URL('grade-worker.mjs', import.meta.url));
+    try {
+      for (let task = waiting.shift(); task; task = waiting.shift()) {
+        worker.postMessage(task);
+        const [result] = await once(worker, 'message');
+        assert.deepEqual(result, { solved: true, problems: [] }, task.id);
+      }
+    } finally {
+      await worker.terminate();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(cpus().length, 4) }, gradeSome));
 });
 
 test('the prompt tells the baseline nothing about the emulator, and not which label is wrong', () => {

@@ -1,0 +1,841 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "target": 0.5,
+  "prompt": "Write the ZPL of the labels that are described below into the file label.zpl, one after the other, in the order of the description. Print each text in quotes exactly as it is written, as often as the description says, and no other text, except for the readable line of a barcode. Texts from a table are printed exactly too. Everything must fit on its label, nothing may be printed over something else, and a scanner must be able to read each barcode. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "plant-pots",
+      "description": "Six price labels for the pots of a plant nursery, each 2 inches wide and 1 inch high, for a printer with 300 dpi. All six have the same design, and each row of the table is one label, in this order.\n\n| Name | Botanical name | Light | Pot | Price | UPC-A |\n| --- | --- | --- | --- | --- | --- |\n| Common thyme | Thymus vulgaris | Full sun | 9 cm | £2.95 | 614141101016 |\n| Lemon balm | Melissa officinalis | Half shade | 9 cm | £2.95 | 614141101023 |\n| Lady fern | Athyrium filix-femina | Shade | 13 cm | £7.50 | 614141102037 |\n| Creeping jenny | Lysimachia nummularia | Half shade | 11 cm | £4.25 | 614141103041 |\n| Sea holly | Eryngium maritimum | Full sun | 15 cm | £11.80 | 614141104055 |\n| Hart's-tongue fern | Asplenium scolopendrium | Shade | 13 cm | £8.20 | 614141105069 |\n\nThe name of the plant is at the top left in large letters, and the botanical name is below it in small ones. Then comes a thin line over the width of the label. Below the line, the UPC-A barcode stands on the left, with its digits below the bars. To the right of it, from top to bottom: the light in white letters on a black bar, the word \"Pot\" with the size of the pot on the same line, and the price, which is the largest text on the label.\n\nThe headings of the table are not printed, apart from the word \"Pot\". The smallest font is 24 dots high (2 mm).",
+      "paper": {
+        "width": "2",
+        "height": "1",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": ["Common thyme", "Thymus vulgaris", "Full sun", "Pot", "9 cm", "£2.95"],
+          "barcodes": ["upca 614141101016"]
+        },
+        {
+          "texts": ["Lemon balm", "Melissa officinalis", "Half shade", "Pot", "9 cm", "£2.95"],
+          "barcodes": ["upca 614141101023"]
+        },
+        {
+          "texts": ["Lady fern", "Athyrium filix-femina", "Shade", "Pot", "13 cm", "£7.50"],
+          "barcodes": ["upca 614141102037"]
+        },
+        {
+          "texts": ["Creeping jenny", "Lysimachia nummularia", "Half shade", "Pot", "11 cm", "£4.25"],
+          "barcodes": ["upca 614141103041"]
+        },
+        {
+          "texts": ["Sea holly", "Eryngium maritimum", "Full sun", "Pot", "15 cm", "£11.80"],
+          "barcodes": ["upca 614141104055"]
+        },
+        {
+          "texts": ["Hart's-tongue fern", "Asplenium scolopendrium", "Shade", "Pot", "13 cm", "£8.20"],
+          "barcodes": ["upca 614141105069"]
+        }
+      ],
+      "solution": "^XA\n^CI28\n^PW600\n^LL300\n^LH0,0\n^FO16,14^A0N,52,52^FDCommon thyme^FS\n^FO16,68^A0N,28,28^FDThymus vulgaris^FS\n^FO16,102^GB568,3,3^FS\n^FO50,118^BY3^BUN,120,Y,N,Y^FD61414110101^FS\n^FO396,118^GB188,44,44^FS\n^FO396,126^A0N,32,32^FB188,1,0,C,0^FR^FDFull sun\\&^FS\n^FO396,176^A0N,28,28^FDPot^FS\n^FO396,176^A0N,28,28^FB188,1,0,R,0^FD9 cm^FS\n^FO396,224^A0N,60,60^FB188,1,0,R,0^FD£2.95^FS\n^XZ\n^XA\n^CI28\n^PW600\n^LL300\n^LH0,0\n^FO16,14^A0N,52,52^FDLemon balm^FS\n^FO16,68^A0N,28,28^FDMelissa officinalis^FS\n^FO16,102^GB568,3,3^FS\n^FO50,118^BY3^BUN,120,Y,N,Y^FD61414110102^FS\n^FO396,118^GB188,44,44^FS\n^FO396,126^A0N,32,32^FB188,1,0,C,0^FR^FDHalf shade\\&^FS\n^FO396,176^A0N,28,28^FDPot^FS\n^FO396,176^A0N,28,28^FB188,1,0,R,0^FD9 cm^FS\n^FO396,224^A0N,60,60^FB188,1,0,R,0^FD£2.95^FS\n^XZ\n^XA\n^CI28\n^PW600\n^LL300\n^LH0,0\n^FO16,14^A0N,52,52^FDLady fern^FS\n^FO16,68^A0N,28,28^FDAthyrium filix-femina^FS\n^FO16,102^GB568,3,3^FS\n^FO50,118^BY3^BUN,120,Y,N,Y^FD61414110203^FS\n^FO396,118^GB188,44,44^FS\n^FO396,126^A0N,32,32^FB188,1,0,C,0^FR^FDShade\\&^FS\n^FO396,176^A0N,28,28^FDPot^FS\n^FO396,176^A0N,28,28^FB188,1,0,R,0^FD13 cm^FS\n^FO396,224^A0N,60,60^FB188,1,0,R,0^FD£7.50^FS\n^XZ\n^XA\n^CI28\n^PW600\n^LL300\n^LH0,0\n^FO16,14^A0N,52,52^FDCreeping jenny^FS\n^FO16,68^A0N,28,28^FDLysimachia nummularia^FS\n^FO16,102^GB568,3,3^FS\n^FO50,118^BY3^BUN,120,Y,N,Y^FD61414110304^FS\n^FO396,118^GB188,44,44^FS\n^FO396,126^A0N,32,32^FB188,1,0,C,0^FR^FDHalf shade\\&^FS\n^FO396,176^A0N,28,28^FDPot^FS\n^FO396,176^A0N,28,28^FB188,1,0,R,0^FD11 cm^FS\n^FO396,224^A0N,60,60^FB188,1,0,R,0^FD£4.25^FS\n^XZ\n^XA\n^CI28\n^PW600\n^LL300\n^LH0,0\n^FO16,14^A0N,52,52^FDSea holly^FS\n^FO16,68^A0N,28,28^FDEryngium maritimum^FS\n^FO16,102^GB568,3,3^FS\n^FO50,118^BY3^BUN,120,Y,N,Y^FD61414110405^FS\n^FO396,118^GB188,44,44^FS\n^FO396,126^A0N,32,32^FB188,1,0,C,0^FR^FDFull sun\\&^FS\n^FO396,176^A0N,28,28^FDPot^FS\n^FO396,176^A0N,28,28^FB188,1,0,R,0^FD15 cm^FS\n^FO396,224^A0N,60,60^FB188,1,0,R,0^FD£11.80^FS\n^XZ\n^XA\n^CI28\n^PW600\n^LL300\n^LH0,0\n^FO16,14^A0N,52,52^FDHart's-tongue fern^FS\n^FO16,68^A0N,28,28^FDAsplenium scolopendrium^FS\n^FO16,102^GB568,3,3^FS\n^FO50,118^BY3^BUN,120,Y,N,Y^FD61414110506^FS\n^FO396,118^GB188,44,44^FS\n^FO396,126^A0N,32,32^FB188,1,0,C,0^FR^FDShade\\&^FS\n^FO396,176^A0N,28,28^FDPot^FS\n^FO396,176^A0N,28,28^FB188,1,0,R,0^FD13 cm^FS\n^FO396,224^A0N,60,60^FB188,1,0,R,0^FD£8.20^FS\n^XZ"
+    },
+    {
+      "id": "fire-extinguishers",
+      "description": "Four different labels for a company that looks after fire extinguishers. Each label is 3 inches wide and 2 inches high, for a printer with 600 dpi. The smallest font is 60 dots high (2.5 mm).\n\nLabel 1, for an extinguisher that is in order. A black bar goes over the whole width at the top. In it, in white letters, \"INSPECTED\" stands large on the left and \"Tolvane Fire Care\" smaller on the right. Below it, on the left, are five lines, each with a name and its value, and the values stand below one another in a column:\n\"Unit\" \"FX-0417\"\n\"Type\" \"CO2, 2 kg\"\n\"Checked\" \"14 Jan 2027\"\n\"Next check\" \"Jan 2028\"\n\"Engineer\" \"P. Wadlow\"\nTo the right of these lines is a Data Matrix code of about 2 cm with the data FX-0417 2027-01-14, and centred below it in small letters \"Scan for the history\".\n\nLabel 2, for an extinguisher that is broken. At the top is a black bar over the whole width with \"DO NOT USE\" in very large white letters in the middle. Below it comes the text \"This extinguisher has lost pressure. Take the spare one from the cabinet by the stairs, and call us for a new one.\" Then there is a wide box with the word \"Reason\" small in its upper left corner; the rest of the box stays empty, because the engineer writes in it. On the last line are \"Tolvane Fire Care\" on the left and the phone number \"555 0142\" in larger letters on the right. This label has no barcode.\n\nLabel 3, the refills of one extinguisher. At the top, in large letters, \"Refill record\" on the left and \"FX-0388\" on the right. Below it is a table with lines around all its cells. It has a row of headings, three rows with data, and then one empty row to write in:\n| \"Date\" | \"Filled with\" | \"Weight\" |\n| \"09 Feb 2021\" | \"Foam, 6 l\" | \"9.4 kg\" |\n| \"11 Feb 2024\" | \"Foam, 6 l\" | \"9.3 kg\" |\n| \"02 Dec 2026\" | \"Foam, 6 l\" | \"9.4 kg\" |\nBelow the table is a Code 39 barcode with the data FX-0388, and its readable line below the bars.\n\nLabel 4, for the box in which extinguishers go back. At the top is \"Return to the workshop\" in large letters, with a line over the width below it. Then follows the address on the left, on three lines: \"Tolvane Fire Care\", \"3 Cooper Yard\", \"Ebbstone EB4 7QT\". To the right of the address is a box with a thick border, and in it a very large \"3\" with \"units\" below it. Below both is a PDF417 barcode with the data FX-0417;FX-0388;FX-0402;WORKSHOP;2027-01-15 (43 characters, without a space). On the last line stands \"Collect before\" and next to it \"15 Jan 2027\".",
+      "paper": {
+        "width": "3",
+        "height": "2",
+        "unit": "1",
+        "density": "24"
+      },
+      "leastFont": 60,
+      "labels": [
+        {
+          "texts": [
+            "INSPECTED",
+            "Tolvane Fire Care",
+            "Unit",
+            "FX-0417",
+            "Type",
+            "CO2, 2 kg",
+            "Checked",
+            "14 Jan 2027",
+            "Next check",
+            "Jan 2028",
+            "Engineer",
+            "P. Wadlow",
+            "Scan for the history"
+          ],
+          "barcodes": ["datamatrix FX-0417 2027-01-14"]
+        },
+        {
+          "texts": [
+            "DO NOT USE",
+            "This extinguisher has lost pressure. Take the spare one from the cabinet by the stairs, and call us for a new one.",
+            "Reason",
+            "Tolvane Fire Care",
+            "555 0142"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Refill record",
+            "FX-0388",
+            "Date",
+            "Filled with",
+            "Weight",
+            "09 Feb 2021",
+            "Foam, 6 l",
+            "9.4 kg",
+            "11 Feb 2024",
+            "Foam, 6 l",
+            "9.3 kg",
+            "02 Dec 2026",
+            "Foam, 6 l",
+            "9.4 kg"
+          ],
+          "barcodes": ["code39 FX-0388"]
+        },
+        {
+          "texts": [
+            "Return to the workshop",
+            "Tolvane Fire Care",
+            "3 Cooper Yard",
+            "Ebbstone EB4 7QT",
+            "3",
+            "units",
+            "Collect before",
+            "15 Jan 2027"
+          ],
+          "barcodes": ["pdf417 FX-0417;FX-0388;FX-0402;WORKSHOP;2027-01-15"]
+        }
+      ],
+      "solution": "^XA\n^CI28\n^PW1800\n^LL1200\n^LH0,0\n^FO0,0^GB1800,260,260^FS\n^FO70,60^A0N,160,160^FR^FDINSPECTED^FS\n^FO1230,100^A0N,68,68^FB500,1,0,R,0^FR^FDTolvane Fire Care^FS\n^FO70,340^A0N,90,90^FDUnit^FS\n^FO560,340^A0N,90,90^FDFX-0417^FS\n^FO70,500^A0N,90,90^FDType^FS\n^FO560,500^A0N,90,90^FDCO2, 2 kg^FS\n^FO70,660^A0N,90,90^FDChecked^FS\n^FO560,660^A0N,90,90^FD14 Jan 2027^FS\n^FO70,820^A0N,90,90^FDNext check^FS\n^FO560,820^A0N,90,90^FDJan 2028^FS\n^FO70,980^A0N,90,90^FDEngineer^FS\n^FO560,980^A0N,90,90^FDP. Wadlow^FS\n^FO1230,370^BXN,30,200^FDFX-0417 2027-01-14^FS\n^FO1190,980^A0N,64,64^FB560,1,0,C,0^FDScan for the history\\&^FS\n^XZ\n^XA\n^CI28\n^PW1800\n^LL1200\n^LH0,0\n^FO0,0^GB1800,300,300^FS\n^FO0,55^A0N,210,210^FB1800,1,0,C,0^FR^FDDO NOT USE\\&^FS\n^FO70,360^A0N,80,80^FB1660,4,16,L,0^FDThis extinguisher has lost pressure. Take the spare one from the cabinet by the stairs, and call us for a new one.^FS\n^FO70,678^GB1660,300,8^FS\n^FO110,708^A0N,64,64^FDReason^FS\n^FO70,1050^A0N,90,90^FDTolvane Fire Care^FS\n^FO1130,1040^A0N,110,110^FB600,1,0,R,0^FD555 0142^FS\n^XZ\n^XA\n^CI28\n^PW1800\n^LL1200\n^LH0,0\n^FO70,60^A0N,130,130^FDRefill record^FS\n^FO1130,75^A0N,110,110^FB600,1,0,R,0^FDFX-0388^FS\n^FO70,230^GB1666,556,6^FS\n^FO600,230^GB6,550,6^FS\n^FO1250,230^GB6,550,6^FS\n^FO70,340^GB1660,6,6^FS\n^FO70,450^GB1660,6,6^FS\n^FO70,560^GB1660,6,6^FS\n^FO70,670^GB1660,6,6^FS\n^FO106,254^A0N,72,72^FDDate^FS\n^FO636,254^A0N,72,72^FDFilled with^FS\n^FO1286,254^A0N,72,72^FDWeight^FS\n^FO106,364^A0N,72,72^FD09 Feb 2021^FS\n^FO636,364^A0N,72,72^FDFoam, 6 l^FS\n^FO1286,364^A0N,72,72^FD9.4 kg^FS\n^FO106,474^A0N,72,72^FD11 Feb 2024^FS\n^FO636,474^A0N,72,72^FDFoam, 6 l^FS\n^FO1286,474^A0N,72,72^FD9.3 kg^FS\n^FO106,584^A0N,72,72^FD02 Dec 2026^FS\n^FO636,584^A0N,72,72^FDFoam, 6 l^FS\n^FO1286,584^A0N,72,72^FD9.4 kg^FS\n^FO200,850^BY6,3^B3N,N,190,Y^FDFX-0388^FS\n^XZ\n^XA\n^CI28\n^PW1800\n^LL1200\n^LH0,0\n^FO70,60^A0N,130,130^FDReturn to the workshop^FS\n^FO70,220^GB1660,8,8^FS\n^FO70,270^A0N,80,80^FDTolvane Fire Care^FS\n^FO70,370^A0N,80,80^FD3 Cooper Yard^FS\n^FO70,470^A0N,80,80^FDEbbstone EB4 7QT^FS\n^FO1270,270^GB460,330,12^FS\n^FO1270,300^A0N,180,180^FB460,1,0,C,0^FD3\\&^FS\n^FO1270,490^A0N,72,72^FB460,1,0,C,0^FDunits\\&^FS\n^FO100,680^BY6^B7N,28,4,6,,N^FDFX-0417;FX-0388;FX-0402;WORKSHOP;2027-01-15^FS\n^FO70,1080^A0N,72,72^FDCollect before^FS\n^FO600,1080^A0N,72,72^FD15 Jan 2027^FS\n^XZ"
+    },
+    {
+      "id": "dry-cleaning",
+      "description": "Five labels for a dry cleaner, each 4 inches wide and 2 inches high, 203 dpi. No text is less than 24 dots high (3 mm).\n\nLabels 1 and 2 are the tickets for two pieces of one customer and look the same. On the upper left is a box with the ticket number \"4182\" in it, very large. To the right of the box, one below the other: \"Pennywhistle Cleaners\" in small letters, the piece in larger letters, and which piece it is. A line over the width follows. Under the line on the left stand \"Ready\" in small letters with \"Thu 21 Jan\" larger below it, and \"Customer\" in small letters with \"Oduya\" larger below it. On the right is a Code 128 barcode with its data readable below the bars.\nLabel 1: the piece is \"Wool coat, navy\", it is \"1 of 2\", and the barcode has the data PC-4182-1.\nLabel 2: the piece is \"Silk scarf, green\", it is \"2 of 2\", and the barcode has the data PC-4182-2.\n\nLabel 3 goes on a piece with a mark that did not come out. At the top, \"We are sorry\" stands large on the left, and \"Ticket\" small and \"4175\" large on the right. Below it is a line over the width and then the text \"We treated the mark on the left sleeve twice, but it did not come out. A stronger treatment could harm the colour, so we stopped there. You do not pay for this piece.\" At the bottom are two empty boxes next to each other, to write in. They have a small \"Cleaned by\" and a small \"Date\" in their upper left corners. There is no barcode.\n\nLabel 4 is for a clothes rail. On the left is a black field with \"RAIL 7\" in white, as wide as the field allows. Below it is \"Tickets\" and, in larger letters, \"4150 to 4199\". On the right is a QR code with the data https://example.com/rail/7, and centred below it \"What hangs here?\".\n\nLabel 5 is for a delivery. On the upper left is \"Deliver to\" in small letters, then \"Marguerite Tansley\" in large letters, and then the two lines \"27 Dunmore Crescent\" and \"Ebbstone EB2 1LD\". On the upper right is a black field with white letters: \"Cash to collect\" and below it, large, \"£18.40\". A line over the width separates this from the lower part. There, on the left, is a Code 39 barcode with the data PC-4190 and its readable line, and on the right is a line to sign on with \"Signature\" below it.",
+      "paper": {
+        "width": "4",
+        "height": "2",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "4182",
+            "Pennywhistle Cleaners",
+            "Wool coat, navy",
+            "1 of 2",
+            "Ready",
+            "Thu 21 Jan",
+            "Customer",
+            "Oduya"
+          ],
+          "barcodes": ["code128 PC-4182-1"]
+        },
+        {
+          "texts": [
+            "4182",
+            "Pennywhistle Cleaners",
+            "Silk scarf, green",
+            "2 of 2",
+            "Ready",
+            "Thu 21 Jan",
+            "Customer",
+            "Oduya"
+          ],
+          "barcodes": ["code128 PC-4182-2"]
+        },
+        {
+          "texts": [
+            "We are sorry",
+            "Ticket",
+            "4175",
+            "We treated the mark on the left sleeve twice, but it did not come out. A stronger treatment could harm the colour, so we stopped there. You do not pay for this piece.",
+            "Cleaned by",
+            "Date"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": ["RAIL 7", "Tickets", "4150 to 4199", "What hangs here?"],
+          "barcodes": ["qrcode https://example.com/rail/7"]
+        },
+        {
+          "texts": [
+            "Deliver to",
+            "Marguerite Tansley",
+            "27 Dunmore Crescent",
+            "Ebbstone EB2 1LD",
+            "Cash to collect",
+            "£18.40",
+            "Signature"
+          ],
+          "barcodes": ["code39 PC-4190"]
+        }
+      ],
+      "solution": "^XA\n^CI28\n^PW812\n^LL406\n^LH0,0\n^FO24,24^GB270,130,6^FS\n^FO24,44^A0N,100,100^FB270,1,0,C,0^FD4182\\&^FS\n^FO320,28^A0N,28,28^FDPennywhistle Cleaners^FS\n^FO320,66^A0N,48,48^FDWool coat, navy^FS\n^FO320,124^A0N,32,32^FD1 of 2^FS\n^FO24,174^GB764,3,3^FS\n^FO24,194^A0N,28,28^FDReady^FS\n^FO24,228^A0N,48,48^FDThu 21 Jan^FS\n^FO24,300^A0N,28,28^FDCustomer^FS\n^FO24,334^A0N,48,48^FDOduya^FS\n^FO344,200^BY3^BCN,120,Y,N,N^FDPC-4182-1^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL406\n^LH0,0\n^FO24,24^GB270,130,6^FS\n^FO24,44^A0N,100,100^FB270,1,0,C,0^FD4182\\&^FS\n^FO320,28^A0N,28,28^FDPennywhistle Cleaners^FS\n^FO320,66^A0N,48,48^FDSilk scarf, green^FS\n^FO320,124^A0N,32,32^FD2 of 2^FS\n^FO24,174^GB764,3,3^FS\n^FO24,194^A0N,28,28^FDReady^FS\n^FO24,228^A0N,48,48^FDThu 21 Jan^FS\n^FO24,300^A0N,28,28^FDCustomer^FS\n^FO24,334^A0N,48,48^FDOduya^FS\n^FO344,200^BY3^BCN,120,Y,N,N^FDPC-4182-2^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL406\n^LH0,0\n^FO24,24^A0N,48,48^FDWe are sorry^FS\n^FO560,30^A0N,28,28^FDTicket^FS\n^FO650,22^A0N,52,52^FB138,1,0,R,0^FD4175^FS\n^FO24,84^GB764,3,3^FS\n^FO24,104^A0N,32,32^FB764,5,6,L,0^FDWe treated the mark on the left sleeve twice, but it did not come out. A stronger treatment could harm the colour, so we stopped there. You do not pay for this piece.^FS\n^FO24,276^GB764,108,3^FS\n^FO40,290^A0N,24,24^FDCleaned by^FS\n^FO420,290^A0N,24,24^FDDate^FS\n^FO404,276^GB3,108,3^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL406\n^LH0,0\n^FO24,24^GB480,220,220^FS\n^FO24,66^A0N,170,170^FB480,1,0,C,0^FR^FDRAIL 7\\&^FS\n^FO24,266^A0N,36,36^FDTickets^FS\n^FO24,314^A0N,64,64^FD4150 to 4199^FS\n^FO560,24^BQN,2,9^FDMA,https://example.com/rail/7^FS\n^FO540,330^A0N,28,28^FB250,1,0,C,0^FDWhat hangs here?\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL406\n^LH0,0\n^FO24,24^A0N,28,28^FDDeliver to^FS\n^FO24,58^A0N,44,44^FDMarguerite Tansley^FS\n^FO24,110^A0N,32,32^FD27 Dunmore Crescent^FS\n^FO24,150^A0N,32,32^FDEbbstone EB2 1LD^FS\n^FO530,24^GB258,160,160^FS\n^FO530,40^A0N,32,32^FB258,1,0,C,0^FR^FDCash to collect\\&^FS\n^FO530,90^A0N,76,76^FB258,1,0,C,0^FR^FD£18.40\\&^FS\n^FO24,204^GB764,3,3^FS\n^FO44,226^BY2,3^B3N,N,110,Y^FDPC-4190^FS\n^FO470,346^GB318,3,3^FS\n^FO470,356^A0N,28,28^FDSignature^FS\n^XZ"
+    },
+    {
+      "id": "marathon-bags",
+      "description": "Twelve labels for the bags of the runners of a marathon, one for each row of this table, in this order. Each label is 4 inches wide and 3 inches high, and the printer has 203 dpi.\n\n| Number | Name | Wave | Start | Bag tent | T-shirt | Note |\n| --- | --- | --- | --- | --- | --- | --- |\n| 207 | Ferelith Abara | A | 09:00 | 1 | S |  |\n| 318 | Tomasz Wrenfield | A | 09:00 | 1 | L |  |\n| 1043 | Ines Calloway-Brandt | B | 09:20 | 2 | M | Medical check before the start |\n| 1127 | Jory Penhallick | B | 09:20 | 2 | XL |  |\n| 1266 | Saskia Olufsen | B | 09:20 | 2 | S |  |\n| 1390 | Bartholomew Nkemelu | B | 09:20 | 3 | L | Guide runner, two bags |\n| 2051 | Wilhelmina Strand | C | 09:40 | 3 | M |  |\n| 2188 | Anselm Voss | C | 09:40 | 3 | M |  |\n| 2402 | Priya Hathersage | C | 09:40 | 4 | XS | Medical check before the start |\n| 3019 | Cormac Eldridge | D | 10:00 | 4 | L |  |\n| 3377 | Lucía Fernsby | D | 10:00 | 5 | S |  |\n| 3581 | Oswald Brightwater | D | 10:00 | 5 | XXL | Guide runner, two bags |\n\nAll labels have the same design. At the top, \"Larkmoor Marathon\" is on the left and \"16 May 2027\" on the right, with a line below them over the width. Then comes the number of the runner on the left, very large, since the helpers must read it from some steps away, and the name of the runner under it in medium letters. To the right of these two is a black field with white letters: \"Wave\" small, and below it the letter of the wave, very large.\n\nThe next part has three lines on the left with a name and a value each: \"Start\", \"Bag tent\" and \"T-shirt\", with the values from the table a little larger and below one another. To the right of them is a Code 128 barcode, which has LM27- and then the number as its data, for example LM27-207 on the first label. The data is readable below the bars.\n\nIf the row has a note, it stands below this in a box over the width, in the middle. If there is no note, there is no box either. At the bottom of each label is the sentence \"Hand in this bag 30 minutes before your start.\" in small letters in the middle.\n\nApart from the texts in quotes, print only the values of the table. The smallest font is 24 dots high (3 mm).",
+      "paper": {
+        "width": "4",
+        "height": "3",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "207",
+            "Ferelith Abara",
+            "Wave",
+            "A",
+            "Start",
+            "09:00",
+            "Bag tent",
+            "1",
+            "T-shirt",
+            "S",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-207"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "318",
+            "Tomasz Wrenfield",
+            "Wave",
+            "A",
+            "Start",
+            "09:00",
+            "Bag tent",
+            "1",
+            "T-shirt",
+            "L",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-318"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "1043",
+            "Ines Calloway-Brandt",
+            "Wave",
+            "B",
+            "Start",
+            "09:20",
+            "Bag tent",
+            "2",
+            "T-shirt",
+            "M",
+            "Medical check before the start",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-1043"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "1127",
+            "Jory Penhallick",
+            "Wave",
+            "B",
+            "Start",
+            "09:20",
+            "Bag tent",
+            "2",
+            "T-shirt",
+            "XL",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-1127"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "1266",
+            "Saskia Olufsen",
+            "Wave",
+            "B",
+            "Start",
+            "09:20",
+            "Bag tent",
+            "2",
+            "T-shirt",
+            "S",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-1266"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "1390",
+            "Bartholomew Nkemelu",
+            "Wave",
+            "B",
+            "Start",
+            "09:20",
+            "Bag tent",
+            "3",
+            "T-shirt",
+            "L",
+            "Guide runner, two bags",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-1390"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "2051",
+            "Wilhelmina Strand",
+            "Wave",
+            "C",
+            "Start",
+            "09:40",
+            "Bag tent",
+            "3",
+            "T-shirt",
+            "M",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-2051"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "2188",
+            "Anselm Voss",
+            "Wave",
+            "C",
+            "Start",
+            "09:40",
+            "Bag tent",
+            "3",
+            "T-shirt",
+            "M",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-2188"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "2402",
+            "Priya Hathersage",
+            "Wave",
+            "C",
+            "Start",
+            "09:40",
+            "Bag tent",
+            "4",
+            "T-shirt",
+            "XS",
+            "Medical check before the start",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-2402"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "3019",
+            "Cormac Eldridge",
+            "Wave",
+            "D",
+            "Start",
+            "10:00",
+            "Bag tent",
+            "4",
+            "T-shirt",
+            "L",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-3019"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "3377",
+            "Lucía Fernsby",
+            "Wave",
+            "D",
+            "Start",
+            "10:00",
+            "Bag tent",
+            "5",
+            "T-shirt",
+            "S",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-3377"]
+        },
+        {
+          "texts": [
+            "Larkmoor Marathon",
+            "16 May 2027",
+            "3581",
+            "Oswald Brightwater",
+            "Wave",
+            "D",
+            "Start",
+            "10:00",
+            "Bag tent",
+            "5",
+            "T-shirt",
+            "XXL",
+            "Guide runner, two bags",
+            "Hand in this bag 30 minutes before your start."
+          ],
+          "barcodes": ["code128 LM27-3581"]
+        }
+      ],
+      "solution": "^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD207^FS\n^FO24,262^A0N,48,48^FDFerelith Abara^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDA\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD09:00^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD1^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDS^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-207^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD318^FS\n^FO24,262^A0N,48,48^FDTomasz Wrenfield^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDA\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD09:00^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD1^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDL^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-318^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD1043^FS\n^FO24,262^A0N,48,48^FDInes Calloway-Brandt^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDB\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD09:20^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD2^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDM^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-1043^FS\n^FO24,508^GB764,52,3^FS\n^FO24,518^A0N,36,36^FB764,1,0,C,0^FDMedical check before the start\\&^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD1127^FS\n^FO24,262^A0N,48,48^FDJory Penhallick^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDB\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD09:20^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD2^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDXL^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-1127^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD1266^FS\n^FO24,262^A0N,48,48^FDSaskia Olufsen^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDB\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD09:20^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD2^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDS^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-1266^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD1390^FS\n^FO24,262^A0N,48,48^FDBartholomew Nkemelu^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDB\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD09:20^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD3^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDL^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-1390^FS\n^FO24,508^GB764,52,3^FS\n^FO24,518^A0N,36,36^FB764,1,0,C,0^FDGuide runner, two bags\\&^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD2051^FS\n^FO24,262^A0N,48,48^FDWilhelmina Strand^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDC\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD09:40^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD3^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDM^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-2051^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD2188^FS\n^FO24,262^A0N,48,48^FDAnselm Voss^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDC\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD09:40^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD3^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDM^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-2188^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD2402^FS\n^FO24,262^A0N,48,48^FDPriya Hathersage^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDC\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD09:40^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD4^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDXS^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-2402^FS\n^FO24,508^GB764,52,3^FS\n^FO24,518^A0N,36,36^FB764,1,0,C,0^FDMedical check before the start\\&^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD3019^FS\n^FO24,262^A0N,48,48^FDCormac Eldridge^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDD\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD10:00^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD4^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDL^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-3019^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD3377^FS\n^FO24,262^A0N,48,48^FDLucía Fernsby^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDD\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD10:00^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD5^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDS^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-3377^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL609\n^LH0,0\n^FO24,24^A0N,36,36^FDLarkmoor Marathon^FS\n^FO488,24^A0N,36,36^FB300,1,0,R,0^FD16 May 2027^FS\n^FO24,70^GB764,4,4^FS\n^FO24,92^A0N,180,180^FD3581^FS\n^FO24,262^A0N,48,48^FDOswald Brightwater^FS\n^FO612,90^GB176,220,176^FS\n^FO612,104^A0N,36,36^FB176,1,0,C,0^FR^FDWave\\&^FS\n^FO612,146^A0N,160,160^FB176,1,0,C,0^FR^FDD\\&^FS\n^FO24,340^A0N,32,32^FDStart^FS\n^FO170,334^A0N,44,44^FD10:00^FS\n^FO24,394^A0N,32,32^FDBag tent^FS\n^FO170,388^A0N,44,44^FD5^FS\n^FO24,448^A0N,32,32^FDT-shirt^FS\n^FO170,442^A0N,44,44^FDXXL^FS\n^FO372,340^BY3^BCN,110,Y,N,N^FDLM27-3581^FS\n^FO24,508^GB764,52,3^FS\n^FO24,518^A0N,36,36^FB764,1,0,C,0^FDGuide runner, two bags\\&^FS\n^FO24,570^A0N,28,28^FB764,1,0,C,0^FDHand in this bag 30 minutes before your start.\\&^FS\n^XZ"
+    },
+    {
+      "id": "feed-mill",
+      "description": "Thirteen labels for a mill that makes animal feed: five for sacks, three for pallets, two to hold goods back, and three single ones. Each label is 4 inches wide and 6 inches high, for a printer with 203 dpi. They are printed in the order in which they are described. The smallest font is 24 dots high (3 mm).\n\n**Labels 1 to 5, the sacks.** They have one design. The two tables have the data of each label; the numbers of the labels are not printed.\n\n| Label | Feed | Animals | Weight | Protein | Fat | Fibre | Batch | Best before | EAN-13 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 1 | Layer pellets | Laying hens | 20 kg | 16.5 % | 4.0 % | 5.5 % | BF-27011 | 30 Jun 2027 | 9501101530010 |\n| 2 | Chick crumbs | Chicks up to 6 weeks | 10 kg | 19.0 % | 3.5 % | 3.5 % | BF-27014 | 15 Jun 2027 | 9501101530027 |\n| 3 | Ewe nuts | Sheep | 25 kg | 18.0 % | 5.0 % | 9.5 % | BF-27019 | 31 Jul 2027 | 9501101530034 |\n| 4 | Pony cubes | Horses and ponies | 20 kg | 10.5 % | 3.0 % | 16.0 % | BF-27022 | 12 Aug 2027 | 9501101530041 |\n| 5 | Pig grower | Pigs from 30 kg | 25 kg | 17.0 % | 4.5 % | 4.5 % | BF-27025 | 20 Jul 2027 | 9501101530058 |\n\n| Label | Ingredients |\n| --- | --- |\n| 1 | Wheat, maize, soya meal, limestone, sunflower meal, grass meal, vegetable oil, salt |\n| 2 | Wheat, soya meal, maize, oat flour, yeast, limestone |\n| 3 | Barley, rapeseed meal, wheat bran, beet pulp, molasses, peas, vegetable oil, magnesia, salt |\n| 4 | Oat husks, grass meal, wheat bran, barley, molasses, linseed, limestone, salt |\n| 5 | Barley, wheat, soya meal, rapeseed meal, whey powder, limestone |\n\nFrom top to bottom: \"Brackwater Feed Mill\" in small letters; the name of the feed, the largest text of the label; on one line the animals on the left and the weight in a box on the right, large. After a line over the width comes the heading \"Contains\" and below it a small table with lines around its cells and three rows: \"Protein\", \"Fat\" and \"Fibre\" on the left, each with its value on the right. Then comes the heading \"Ingredients\" and below it the ingredients as a running text over several lines. After another line, \"Batch\" and \"Best before\" stand next to each other in small letters, each with its value larger below it. Below them, in the middle, is the EAN-13 barcode with its digits. The last line, small and in the middle, is \"Keep dry and away from mice.\".\n\n**Labels 6 to 8, the pallets.** Again one design, and one label for each row. The numbers of the labels are not printed.\n\n| Label | Feed | Sacks | Weight of a sack | Batch | Gross weight | GTIN | SSCC |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| 6 | Layer pellets | 50 | 20 kg | BF-27011 | 1030 kg | 99501101530013 | 395011015300000417 |\n| 7 | Ewe nuts | 40 | 25 kg | BF-27019 | 1026 kg | 99501101530037 | 395011015300000424 |\n| 8 | Pig grower | 36 | 25 kg | BF-27025 | 925 kg | 99501101530051 | 395011015300000431 |\n\nAt the top is a black bar over the whole width with white letters, \"PALLET\" large on the left and \"Brackwater Feed Mill\" smaller on the right. Below it is the name of the feed in very large letters, and a line. Then come four lines, each with a name and, in a column beside them, its value in larger letters: \"Sacks\", \"Weight of a sack\", \"Batch\" and \"Gross weight\". After another line there are two GS1-128 barcodes, one below the other, each with its readable line. The first has the GTIN of the content (02), the number of sacks (37) and the batch (10), in this order. The second has the SSCC (00). On label 6 their data is (02)99501101530013(37)50(10)BF-27011 and (00)395011015300000417. Apart from these barcodes, the GTIN and the SSCC are not printed.\n\n**Labels 9 and 10, goods that must not leave.** Both look the same. A thick frame goes around the whole label. At its top is a black field as wide as the frame with \"HOLD\" in very large white letters. Below it is the name of the feed in large letters, then \"Batch\" with the number of the batch next to it, and then the reason as a text over several lines. After that there are two lines to write on, with \"Checked by\" before the first and \"Date\" before the second. At the bottom is a Code 39 barcode with its readable line.\nLabel 9: \"Chick crumbs\", batch \"BF-27014\", the reason is \"The crumbs are too coarse. Do not load these sacks until the laboratory has looked at a second sample.\", and the barcode has the data H-0061.\nLabel 10: \"Pony cubes\", batch \"BF-27022\", the reason is \"Water came through the roof of bay 6. Open three sacks from the lowest layer and look for wet feed.\", and the barcode has the data H-0062.\n\n**Label 11, the sign of a silo.** \"SILO\" stands at the top in the middle in large letters, and under it a huge \"4\" that takes about a third of the height of the label. Then comes a black bar with \"Feed barley\" in white in the middle. Below it are two names with their values: \"Holds\" \"60 tonnes\" and \"Moisture\" \"up to 14 %\". At the bottom, under a line, is the text \"Never climb in alone. Switch off the auger and lock the switch before you open the hatch.\" There is no barcode.\n\n**Label 12, a carton.** At the top is \"Brackwater Feed Mill\" in small letters, and then \"Mineral lick for cattle\" in very large letters, which may take two lines. After a line come three names with their values beside them: \"Contents\" \"12 blocks of 2 kg\", \"Batch\" \"ML-27003\" and \"Best before\" \"Jan 2029\". Below them is a box with a thick border over the width, with \"Not for sheep\" large in its middle, and then the text \"The blocks have copper in them, which harms sheep. Hang one block for ten cattle, at the height of their heads.\" At the bottom is a large ITF barcode (interleaved 2 of 5) with the data 19501101530109 and its digits below it.\n\n**Label 13, a delivery to a farm.** It has parts with lines between them. The first part is the sender in small letters: \"From\", and under it \"Brackwater Feed Mill\" and \"Lock Lane, Brackwater BK1 3FD\". The second part is the address, in larger letters: a small \"To\", then \"Thistledown Farm\", which is the largest, \"Mrs. E. Garroway\", \"Upper Ness Road 8\" and \"Kelderby KD9 2HS\", each on its own line. In the third part, \"Order\" with \"W-5526\" below it is on the left, and \"Delivery\" with \"22 Jan 2027\" below it on the right. The last part has the text \"Put the sacks in the open barn on the left. Close the gate, the dog is loose. Phone 555 0177 if nobody is there.\" Below it is a QR code on the left with the data https://example.com/d/W-5526, and on the right a large empty box to sign in, with \"Received by\" in its upper left corner.",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "Brackwater Feed Mill",
+            "Layer pellets",
+            "Laying hens",
+            "20 kg",
+            "Contains",
+            "Protein",
+            "16.5 %",
+            "Fat",
+            "4.0 %",
+            "Fibre",
+            "5.5 %",
+            "Ingredients",
+            "Wheat, maize, soya meal, limestone, sunflower meal, grass meal, vegetable oil, salt",
+            "Batch",
+            "BF-27011",
+            "Best before",
+            "30 Jun 2027",
+            "Keep dry and away from mice."
+          ],
+          "barcodes": ["ean13 9501101530010"]
+        },
+        {
+          "texts": [
+            "Brackwater Feed Mill",
+            "Chick crumbs",
+            "Chicks up to 6 weeks",
+            "10 kg",
+            "Contains",
+            "Protein",
+            "19.0 %",
+            "Fat",
+            "3.5 %",
+            "Fibre",
+            "3.5 %",
+            "Ingredients",
+            "Wheat, soya meal, maize, oat flour, yeast, limestone",
+            "Batch",
+            "BF-27014",
+            "Best before",
+            "15 Jun 2027",
+            "Keep dry and away from mice."
+          ],
+          "barcodes": ["ean13 9501101530027"]
+        },
+        {
+          "texts": [
+            "Brackwater Feed Mill",
+            "Ewe nuts",
+            "Sheep",
+            "25 kg",
+            "Contains",
+            "Protein",
+            "18.0 %",
+            "Fat",
+            "5.0 %",
+            "Fibre",
+            "9.5 %",
+            "Ingredients",
+            "Barley, rapeseed meal, wheat bran, beet pulp, molasses, peas, vegetable oil, magnesia, salt",
+            "Batch",
+            "BF-27019",
+            "Best before",
+            "31 Jul 2027",
+            "Keep dry and away from mice."
+          ],
+          "barcodes": ["ean13 9501101530034"]
+        },
+        {
+          "texts": [
+            "Brackwater Feed Mill",
+            "Pony cubes",
+            "Horses and ponies",
+            "20 kg",
+            "Contains",
+            "Protein",
+            "10.5 %",
+            "Fat",
+            "3.0 %",
+            "Fibre",
+            "16.0 %",
+            "Ingredients",
+            "Oat husks, grass meal, wheat bran, barley, molasses, linseed, limestone, salt",
+            "Batch",
+            "BF-27022",
+            "Best before",
+            "12 Aug 2027",
+            "Keep dry and away from mice."
+          ],
+          "barcodes": ["ean13 9501101530041"]
+        },
+        {
+          "texts": [
+            "Brackwater Feed Mill",
+            "Pig grower",
+            "Pigs from 30 kg",
+            "25 kg",
+            "Contains",
+            "Protein",
+            "17.0 %",
+            "Fat",
+            "4.5 %",
+            "Fibre",
+            "4.5 %",
+            "Ingredients",
+            "Barley, wheat, soya meal, rapeseed meal, whey powder, limestone",
+            "Batch",
+            "BF-27025",
+            "Best before",
+            "20 Jul 2027",
+            "Keep dry and away from mice."
+          ],
+          "barcodes": ["ean13 9501101530058"]
+        },
+        {
+          "texts": [
+            "PALLET",
+            "Brackwater Feed Mill",
+            "Layer pellets",
+            "Sacks",
+            "50",
+            "Weight of a sack",
+            "20 kg",
+            "Batch",
+            "BF-27011",
+            "Gross weight",
+            "1030 kg"
+          ],
+          "barcodes": ["code128 (02)99501101530013(37)50(10)BF-27011", "code128 (00)395011015300000417"]
+        },
+        {
+          "texts": [
+            "PALLET",
+            "Brackwater Feed Mill",
+            "Ewe nuts",
+            "Sacks",
+            "40",
+            "Weight of a sack",
+            "25 kg",
+            "Batch",
+            "BF-27019",
+            "Gross weight",
+            "1026 kg"
+          ],
+          "barcodes": ["code128 (02)99501101530037(37)40(10)BF-27019", "code128 (00)395011015300000424"]
+        },
+        {
+          "texts": [
+            "PALLET",
+            "Brackwater Feed Mill",
+            "Pig grower",
+            "Sacks",
+            "36",
+            "Weight of a sack",
+            "25 kg",
+            "Batch",
+            "BF-27025",
+            "Gross weight",
+            "925 kg"
+          ],
+          "barcodes": ["code128 (02)99501101530051(37)36(10)BF-27025", "code128 (00)395011015300000431"]
+        },
+        {
+          "texts": [
+            "HOLD",
+            "Chick crumbs",
+            "Batch",
+            "BF-27014",
+            "The crumbs are too coarse. Do not load these sacks until the laboratory has looked at a second sample.",
+            "Checked by",
+            "Date"
+          ],
+          "barcodes": ["code39 H-0061"]
+        },
+        {
+          "texts": [
+            "HOLD",
+            "Pony cubes",
+            "Batch",
+            "BF-27022",
+            "Water came through the roof of bay 6. Open three sacks from the lowest layer and look for wet feed.",
+            "Checked by",
+            "Date"
+          ],
+          "barcodes": ["code39 H-0062"]
+        },
+        {
+          "texts": [
+            "SILO",
+            "4",
+            "Feed barley",
+            "Holds",
+            "60 tonnes",
+            "Moisture",
+            "up to 14 %",
+            "Never climb in alone. Switch off the auger and lock the switch before you open the hatch."
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Brackwater Feed Mill",
+            "Mineral lick for cattle",
+            "Contents",
+            "12 blocks of 2 kg",
+            "Batch",
+            "ML-27003",
+            "Best before",
+            "Jan 2029",
+            "Not for sheep",
+            "The blocks have copper in them, which harms sheep. Hang one block for ten cattle, at the height of their heads."
+          ],
+          "barcodes": ["itf 19501101530109"]
+        },
+        {
+          "texts": [
+            "From",
+            "Brackwater Feed Mill",
+            "Lock Lane, Brackwater BK1 3FD",
+            "To",
+            "Thistledown Farm",
+            "Mrs. E. Garroway",
+            "Upper Ness Road 8",
+            "Kelderby KD9 2HS",
+            "Order",
+            "W-5526",
+            "Delivery",
+            "22 Jan 2027",
+            "Put the sacks in the open barn on the left. Close the gate, the dog is loose. Phone 555 0177 if nobody is there.",
+            "Received by"
+          ],
+          "barcodes": ["qrcode https://example.com/d/W-5526"]
+        }
+      ],
+      "solution": "^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO30,30^A0N,36,36^FDBrackwater Feed Mill^FS\n^FO30,80^A0N,110,110^FDLayer pellets^FS\n^FO30,200^A0N,44,44^FDLaying hens^FS\n^FO572,196^GB210,90,5^FS\n^FO572,212^A0N,68,68^FB210,1,0,C,0^FD20 kg\\&^FS\n^FO30,312^GB752,4,4^FS\n^FO30,336^A0N,36,36^FDContains^FS\n^FO30,384^GB752,171,3^FS\n^FO30,440^GB752,3,3^FS\n^FO30,496^GB752,3,3^FS\n^FO500,384^GB3,171,3^FS\n^FO48,396^A0N,36,36^FDProtein^FS\n^FO516,396^A0N,36,36^FB250,1,0,R,0^FD16.5 %^FS\n^FO48,452^A0N,36,36^FDFat^FS\n^FO516,452^A0N,36,36^FB250,1,0,R,0^FD4.0 %^FS\n^FO48,508^A0N,36,36^FDFibre^FS\n^FO516,508^A0N,36,36^FB250,1,0,R,0^FD5.5 %^FS\n^FO30,584^A0N,36,36^FDIngredients^FS\n^FO30,630^A0N,32,32^FB752,3,6,L,0^FDWheat, maize, soya meal, limestone, sunflower meal, grass meal, vegetable oil, salt^FS\n^FO30,790^GB752,4,4^FS\n^FO30,814^A0N,32,32^FDBatch^FS\n^FO30,850^A0N,52,52^FDBF-27011^FS\n^FO430,814^A0N,32,32^FDBest before^FS\n^FO430,850^A0N,52,52^FD30 Jun 2027^FS\n^FO264,950^BY3^BEN,160,Y,N^FD950110153001^FS\n^FO30,1164^A0N,28,28^FB752,1,0,C,0^FDKeep dry and away from mice.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO30,30^A0N,36,36^FDBrackwater Feed Mill^FS\n^FO30,80^A0N,110,110^FDChick crumbs^FS\n^FO30,200^A0N,44,44^FDChicks up to 6 weeks^FS\n^FO572,196^GB210,90,5^FS\n^FO572,212^A0N,68,68^FB210,1,0,C,0^FD10 kg\\&^FS\n^FO30,312^GB752,4,4^FS\n^FO30,336^A0N,36,36^FDContains^FS\n^FO30,384^GB752,171,3^FS\n^FO30,440^GB752,3,3^FS\n^FO30,496^GB752,3,3^FS\n^FO500,384^GB3,171,3^FS\n^FO48,396^A0N,36,36^FDProtein^FS\n^FO516,396^A0N,36,36^FB250,1,0,R,0^FD19.0 %^FS\n^FO48,452^A0N,36,36^FDFat^FS\n^FO516,452^A0N,36,36^FB250,1,0,R,0^FD3.5 %^FS\n^FO48,508^A0N,36,36^FDFibre^FS\n^FO516,508^A0N,36,36^FB250,1,0,R,0^FD3.5 %^FS\n^FO30,584^A0N,36,36^FDIngredients^FS\n^FO30,630^A0N,32,32^FB752,2,6,L,0^FDWheat, soya meal, maize, oat flour, yeast, limestone^FS\n^FO30,790^GB752,4,4^FS\n^FO30,814^A0N,32,32^FDBatch^FS\n^FO30,850^A0N,52,52^FDBF-27014^FS\n^FO430,814^A0N,32,32^FDBest before^FS\n^FO430,850^A0N,52,52^FD15 Jun 2027^FS\n^FO264,950^BY3^BEN,160,Y,N^FD950110153002^FS\n^FO30,1164^A0N,28,28^FB752,1,0,C,0^FDKeep dry and away from mice.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO30,30^A0N,36,36^FDBrackwater Feed Mill^FS\n^FO30,80^A0N,110,110^FDEwe nuts^FS\n^FO30,200^A0N,44,44^FDSheep^FS\n^FO572,196^GB210,90,5^FS\n^FO572,212^A0N,68,68^FB210,1,0,C,0^FD25 kg\\&^FS\n^FO30,312^GB752,4,4^FS\n^FO30,336^A0N,36,36^FDContains^FS\n^FO30,384^GB752,171,3^FS\n^FO30,440^GB752,3,3^FS\n^FO30,496^GB752,3,3^FS\n^FO500,384^GB3,171,3^FS\n^FO48,396^A0N,36,36^FDProtein^FS\n^FO516,396^A0N,36,36^FB250,1,0,R,0^FD18.0 %^FS\n^FO48,452^A0N,36,36^FDFat^FS\n^FO516,452^A0N,36,36^FB250,1,0,R,0^FD5.0 %^FS\n^FO48,508^A0N,36,36^FDFibre^FS\n^FO516,508^A0N,36,36^FB250,1,0,R,0^FD9.5 %^FS\n^FO30,584^A0N,36,36^FDIngredients^FS\n^FO30,630^A0N,32,32^FB752,3,6,L,0^FDBarley, rapeseed meal, wheat bran, beet pulp, molasses, peas, vegetable oil, magnesia, salt^FS\n^FO30,790^GB752,4,4^FS\n^FO30,814^A0N,32,32^FDBatch^FS\n^FO30,850^A0N,52,52^FDBF-27019^FS\n^FO430,814^A0N,32,32^FDBest before^FS\n^FO430,850^A0N,52,52^FD31 Jul 2027^FS\n^FO264,950^BY3^BEN,160,Y,N^FD950110153003^FS\n^FO30,1164^A0N,28,28^FB752,1,0,C,0^FDKeep dry and away from mice.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO30,30^A0N,36,36^FDBrackwater Feed Mill^FS\n^FO30,80^A0N,110,110^FDPony cubes^FS\n^FO30,200^A0N,44,44^FDHorses and ponies^FS\n^FO572,196^GB210,90,5^FS\n^FO572,212^A0N,68,68^FB210,1,0,C,0^FD20 kg\\&^FS\n^FO30,312^GB752,4,4^FS\n^FO30,336^A0N,36,36^FDContains^FS\n^FO30,384^GB752,171,3^FS\n^FO30,440^GB752,3,3^FS\n^FO30,496^GB752,3,3^FS\n^FO500,384^GB3,171,3^FS\n^FO48,396^A0N,36,36^FDProtein^FS\n^FO516,396^A0N,36,36^FB250,1,0,R,0^FD10.5 %^FS\n^FO48,452^A0N,36,36^FDFat^FS\n^FO516,452^A0N,36,36^FB250,1,0,R,0^FD3.0 %^FS\n^FO48,508^A0N,36,36^FDFibre^FS\n^FO516,508^A0N,36,36^FB250,1,0,R,0^FD16.0 %^FS\n^FO30,584^A0N,36,36^FDIngredients^FS\n^FO30,630^A0N,32,32^FB752,3,6,L,0^FDOat husks, grass meal, wheat bran, barley, molasses, linseed, limestone, salt^FS\n^FO30,790^GB752,4,4^FS\n^FO30,814^A0N,32,32^FDBatch^FS\n^FO30,850^A0N,52,52^FDBF-27022^FS\n^FO430,814^A0N,32,32^FDBest before^FS\n^FO430,850^A0N,52,52^FD12 Aug 2027^FS\n^FO264,950^BY3^BEN,160,Y,N^FD950110153004^FS\n^FO30,1164^A0N,28,28^FB752,1,0,C,0^FDKeep dry and away from mice.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO30,30^A0N,36,36^FDBrackwater Feed Mill^FS\n^FO30,80^A0N,110,110^FDPig grower^FS\n^FO30,200^A0N,44,44^FDPigs from 30 kg^FS\n^FO572,196^GB210,90,5^FS\n^FO572,212^A0N,68,68^FB210,1,0,C,0^FD25 kg\\&^FS\n^FO30,312^GB752,4,4^FS\n^FO30,336^A0N,36,36^FDContains^FS\n^FO30,384^GB752,171,3^FS\n^FO30,440^GB752,3,3^FS\n^FO30,496^GB752,3,3^FS\n^FO500,384^GB3,171,3^FS\n^FO48,396^A0N,36,36^FDProtein^FS\n^FO516,396^A0N,36,36^FB250,1,0,R,0^FD17.0 %^FS\n^FO48,452^A0N,36,36^FDFat^FS\n^FO516,452^A0N,36,36^FB250,1,0,R,0^FD4.5 %^FS\n^FO48,508^A0N,36,36^FDFibre^FS\n^FO516,508^A0N,36,36^FB250,1,0,R,0^FD4.5 %^FS\n^FO30,584^A0N,36,36^FDIngredients^FS\n^FO30,630^A0N,32,32^FB752,3,6,L,0^FDBarley, wheat, soya meal, rapeseed meal, whey powder, limestone^FS\n^FO30,790^GB752,4,4^FS\n^FO30,814^A0N,32,32^FDBatch^FS\n^FO30,850^A0N,52,52^FDBF-27025^FS\n^FO430,814^A0N,32,32^FDBest before^FS\n^FO430,850^A0N,52,52^FD20 Jul 2027^FS\n^FO264,950^BY3^BEN,160,Y,N^FD950110153005^FS\n^FO30,1164^A0N,28,28^FB752,1,0,C,0^FDKeep dry and away from mice.\\&^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO0,0^GB812,110,110^FS\n^FO30,32^A0N,56,56^FR^FDPALLET^FS\n^FO400,38^A0N,40,40^FB382,1,0,R,0^FR^FDBrackwater Feed Mill^FS\n^FO30,136^A0N,90,90^FDLayer pellets^FS\n^FO30,244^GB752,4,4^FS\n^FO30,276^A0N,40,40^FDSacks^FS\n^FO400,270^A0N,52,52^FD50^FS\n^FO30,346^A0N,40,40^FDWeight of a sack^FS\n^FO400,340^A0N,52,52^FD20 kg^FS\n^FO30,416^A0N,40,40^FDBatch^FS\n^FO400,410^A0N,52,52^FDBF-27011^FS\n^FO30,486^A0N,40,40^FDGross weight^FS\n^FO400,480^A0N,52,52^FD1030 kg^FS\n^FO30,560^GB752,4,4^FS\n^FO50,600^BY2^BCN,200,Y,N,N,D^FD(02)99501101530013(37)50>8(10)BF-27011^FS\n^FO50,890^BY3^BCN,220,Y,N,N,D^FD(00)395011015300000417^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO0,0^GB812,110,110^FS\n^FO30,32^A0N,56,56^FR^FDPALLET^FS\n^FO400,38^A0N,40,40^FB382,1,0,R,0^FR^FDBrackwater Feed Mill^FS\n^FO30,136^A0N,90,90^FDEwe nuts^FS\n^FO30,244^GB752,4,4^FS\n^FO30,276^A0N,40,40^FDSacks^FS\n^FO400,270^A0N,52,52^FD40^FS\n^FO30,346^A0N,40,40^FDWeight of a sack^FS\n^FO400,340^A0N,52,52^FD25 kg^FS\n^FO30,416^A0N,40,40^FDBatch^FS\n^FO400,410^A0N,52,52^FDBF-27019^FS\n^FO30,486^A0N,40,40^FDGross weight^FS\n^FO400,480^A0N,52,52^FD1026 kg^FS\n^FO30,560^GB752,4,4^FS\n^FO50,600^BY2^BCN,200,Y,N,N,D^FD(02)99501101530037(37)40>8(10)BF-27019^FS\n^FO50,890^BY3^BCN,220,Y,N,N,D^FD(00)395011015300000424^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO0,0^GB812,110,110^FS\n^FO30,32^A0N,56,56^FR^FDPALLET^FS\n^FO400,38^A0N,40,40^FB382,1,0,R,0^FR^FDBrackwater Feed Mill^FS\n^FO30,136^A0N,90,90^FDPig grower^FS\n^FO30,244^GB752,4,4^FS\n^FO30,276^A0N,40,40^FDSacks^FS\n^FO400,270^A0N,52,52^FD36^FS\n^FO30,346^A0N,40,40^FDWeight of a sack^FS\n^FO400,340^A0N,52,52^FD25 kg^FS\n^FO30,416^A0N,40,40^FDBatch^FS\n^FO400,410^A0N,52,52^FDBF-27025^FS\n^FO30,486^A0N,40,40^FDGross weight^FS\n^FO400,480^A0N,52,52^FD925 kg^FS\n^FO30,560^GB752,4,4^FS\n^FO50,600^BY2^BCN,200,Y,N,N,D^FD(02)99501101530051(37)36>8(10)BF-27025^FS\n^FO50,890^BY3^BCN,220,Y,N,N,D^FD(00)395011015300000431^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO20,20^GB772,1178,12^FS\n^FO20,20^GB772,260,260^FS\n^FO20,56^A0N,230,230^FB772,1,0,C,0^FR^FDHOLD\\&^FS\n^FO60,310^A0N,70,70^FDChick crumbs^FS\n^FO60,396^A0N,40,40^FDBatch^FS\n^FO200,390^A0N,52,52^FDBF-27014^FS\n^FO60,474^A0N,44,44^FB692,4,9,L,0^FDThe crumbs are too coarse. Do not load these sacks until the laboratory has looked at a second sample.^FS\n^FO60,756^A0N,36,36^FDChecked by^FS\n^FO260,790^GB492,3,3^FS\n^FO60,836^A0N,36,36^FDDate^FS\n^FO260,870^GB492,3,3^FS\n^FO210,940^BY3,3^B3N,N,160,Y^FDH-0061^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO20,20^GB772,1178,12^FS\n^FO20,20^GB772,260,260^FS\n^FO20,56^A0N,230,230^FB772,1,0,C,0^FR^FDHOLD\\&^FS\n^FO60,310^A0N,70,70^FDPony cubes^FS\n^FO60,396^A0N,40,40^FDBatch^FS\n^FO200,390^A0N,52,52^FDBF-27022^FS\n^FO60,474^A0N,44,44^FB692,4,9,L,0^FDWater came through the roof of bay 6. Open three sacks from the lowest layer and look for wet feed.^FS\n^FO60,756^A0N,36,36^FDChecked by^FS\n^FO260,790^GB492,3,3^FS\n^FO60,836^A0N,36,36^FDDate^FS\n^FO260,870^GB492,3,3^FS\n^FO210,940^BY3,3^B3N,N,160,Y^FDH-0062^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO30,40^A0N,90,90^FB752,1,0,C,0^FDSILO\\&^FS\n^FO30,130^A0N,560,560^FB752,1,0,C,0^FD4\\&^FS\n^FO30,680^GB752,130,130^FS\n^FO30,704^A0N,90,90^FB752,1,0,C,0^FR^FDFeed barley\\&^FS\n^FO30,850^A0N,44,44^FDHolds^FS\n^FO330,850^A0N,44,44^FD60 tonnes^FS\n^FO30,914^A0N,44,44^FDMoisture^FS\n^FO330,914^A0N,44,44^FDup to 14 %^FS\n^FO30,984^GB752,4,4^FS\n^FO30,1012^A0N,40,40^FB752,4,8,L,0^FDNever climb in alone. Switch off the auger and lock the switch before you open the hatch.^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO30,30^A0N,36,36^FDBrackwater Feed Mill^FS\n^FO30,84^A0N,90,90^FB752,3,18,L,0^FDMineral lick for cattle^FS\n^FO30,296^GB752,4,4^FS\n^FO30,320^A0N,40,40^FDContents^FS\n^FO300,320^A0N,44,44^FD12 blocks of 2 kg^FS\n^FO30,384^A0N,40,40^FDBatch^FS\n^FO300,384^A0N,44,44^FDML-27003^FS\n^FO30,448^A0N,40,40^FDBest before^FS\n^FO300,448^A0N,44,44^FDJan 2029^FS\n^FO30,540^GB752,150,8^FS\n^FO30,578^A0N,80,80^FB752,1,0,C,0^FDNot for sheep\\&^FS\n^FO30,724^A0N,36,36^FB752,4,7,L,0^FDThe blocks have copper in them, which harms sheep. Hang one block for ten cattle, at the height of their heads.^FS\n^FO165,900^BY4,2.5^B2N,220,Y^FD19501101530109^FS\n^XZ\n^XA\n^CI28\n^PW812\n^LL1218\n^LH0,0\n^FO30,30^A0N,32,32^FDFrom^FS\n^FO30,70^A0N,36,36^FDBrackwater Feed Mill^FS\n^FO30,112^A0N,36,36^FDLock Lane, Brackwater BK1 3FD^FS\n^FO30,172^GB752,4,4^FS\n^FO30,196^A0N,32,32^FDTo^FS\n^FO30,240^A0N,64,64^FDThistledown Farm^FS\n^FO30,320^A0N,48,48^FDMrs. E. Garroway^FS\n^FO30,380^A0N,48,48^FDUpper Ness Road 8^FS\n^FO30,440^A0N,48,48^FDKelderby KD9 2HS^FS\n^FO30,516^GB752,4,4^FS\n^FO30,540^A0N,32,32^FDOrder^FS\n^FO30,580^A0N,52,52^FDW-5526^FS\n^FO420,540^A0N,32,32^FDDelivery^FS\n^FO420,580^A0N,52,52^FD22 Jan 2027^FS\n^FO30,656^GB752,4,4^FS\n^FO30,682^A0N,40,40^FB752,4,8,L,0^FDPut the sacks in the open barn on the left. Close the gate, the dog is loose. Phone 555 0177 if nobody is there.^FS\n^FO30,880^BQN,2,9^FDMA,https://example.com/d/W-5526^FS\n^FO330,890^GB452,270,3^FS\n^FO350,908^A0N,32,32^FDReceived by^FS\n^XZ"
+    },
+    {
+      "id": "campsite",
+      "description": "Eleven labels and small signs for a campsite. All are 4 inches wide and 4 inches high, for a printer with 300 dpi, and each one is different. No text is less than 36 dots high (3 mm).\n\n1. The card for a tent. On the upper left are \"Otter Bend Campsite\" in small letters, \"Pitch\" a little larger below it, and then a huge \"27\". On the upper right is a QR code with the data https://example.com/p/27?b=7731. Under a line over the width are four names with their values in a column beside them: \"Guest\" \"Halvard Quennell\", \"Arrival\" \"Fri 9 July\", \"Departure\" \"Wed 14 July\", \"People\" \"2 adults, 3 children\". After another line, the last line is \"Hang this on your tent, so that we can see it from the road.\" in small letters in the middle.\n\n2. For an electricity post. At the top is \"Hook-up 14\" in large letters, and below it a black bar with \"Maximum 10 A\" in large white letters in the middle. Then follows the text \"Unroll your cable fully before you switch on. A kettle and a heater together are too much. If the power goes off, pull out your plug and come to reception.\" At the bottom, a Data Matrix code with the data OB-HU-14 stands on the left. To the right of it, next to each other, are \"Last test\" with \"3 March 2027\" below it, and \"Next test\" with \"March 2028\" below it; the dates are larger than the words above them.\n\n3. A sign for the night, with everything in the middle. At the top is a black bar over the whole width with \"QUIET PLEASE\" in very large white letters. Below it is \"22:00 to 07:00\" in very large letters, and then the text \"No music, no generators and no cars in these hours. Your neighbours sleep behind thin cloth.\" Under a line are \"Night warden\" and, larger, the phone number \"555 0119\". There is no barcode.\n\n4. The prices of the laundry. \"Laundry room\" is the large heading, with \"Open from 8:00 to 20:00\" below it. Then comes a table with lines. Its headings are white on a black row, and the minutes and prices are aligned on the right:\n| \"Machine\" | \"Minutes\" | \"Price\" |\n| \"Wash, 40 degrees\" | \"55\" | \"£4.00\" |\n| \"Wash, 60 degrees\" | \"80\" | \"£4.50\" |\n| \"Dryer\" | \"45\" | \"£3.00\" |\n| \"Spin only\" | \"10\" | \"£0.80\" |\nBelow the table is the text \"The machines take tokens. Buy them at reception before 19:00. Please empty the filter of the dryer after each use.\" There is no barcode.\n\n5. For a gas bottle that is lent. \"Gas bottle\" stands large on the upper left, and \"11 kg\" large in a box with a thick border on the upper right. Under a line is \"Deposit\" on the left and \"£30.00\" very large on the right. Then comes the text \"You get the deposit back when you return the bottle with this label on it, full or empty.\" Below it are two lines to write on, with \"Name\" before the first and \"Pitch\" before the second. At the bottom is a Code 128 barcode with the data GAS-11-0385 and its readable line.\n\n6. For a parcel that waits for a guest. The heading is \"Parcel for a guest\". Under a line are a small \"For\", then \"Rosalind Achterberg\" in large letters, and \"Pitch 112, by the river\". The next part, between two lines, has two halves with an upright line between them: \"Came on\" with \"11 July\" larger below it, and \"We keep it until\" with \"18 July\" larger below it. Under that is a PDF417 barcode on the left with the data PARCEL;112;ACHTERBERG;2027-07-11;SHELF C, and on the right \"Shelf\" with a very large \"C\" below it. The last line is \"Please show your pitch card when you collect it.\" in small letters.\n\n7. For things that were found. At the top are \"Lost property\" on the left and \"L-58\" on the right, both large. Below are four lines to write on, and before each of them stands what to write: \"What\", \"Found on\", \"Found where\", \"Found by\". Then comes the text \"We keep it for 90 days. Then it goes to the charity shop in the village.\" in small letters. At the bottom is a Code 39 barcode with the data L-58 and its readable line.\n\n8. For a canoe that is hired out. \"Canoe 5\" stands very large on the upper left. On the upper right is a black field with white letters, \"Return by\" and below it, large, \"17:30\". Under a line is the question \"Is everything on board?\" and below it a list with an empty square to tick before each of its four lines: \"2 paddles\", \"2 life jackets\", \"1 bailer\", \"1 dry bag\". Under another line is the text \"Turn round at the old railway bridge. Behind it there is a weir, and the water pulls hard.\" There is no barcode.\n\n9. A warning for a tap. A very thick frame goes around the label. In it, in the middle and very large, are the three lines \"NOT\", \"DRINKING\" and \"WATER\". Under a line follows, also in the middle, the text \"This tap is for boots, boats and dogs. Drinking water is at the wash house, 80 metres up the path.\" There is no barcode.\n\n10. The price of firewood. \"Firewood\" is very large at the top, and below it is \"Dry birch, one net of about 8 kg\". Then comes the price \"£6.50\" on the right, the largest text on the label, and after it the text \"Use the fire bowls only. Do not light a fire when the red flag is up.\" At the bottom is an EAN-13 barcode in the middle with the data 9501102770408 and its digits.\n\n11. The opening times. \"Reception\" stands in the middle at the top in large letters, with a thick line below it. Then follows a table without lines. Its first column has no heading, the two others have \"Opens\" and \"Closes\", and their times are aligned on the right:\n| \"Monday to Thursday\" | \"8:30\" | \"18:00\" |\n| \"Friday\" | \"8:30\" | \"21:00\" |\n| \"Saturday\" | \"8:00\" | \"20:00\" |\n| \"Sunday\" | \"9:00\" | \"12:30\" |\nBelow it is a box with two lines in its middle, \"Late arrival?\" and \"Your key is in box 3 by the door.\". At the bottom are \"Otter Bend Campsite\" small on the left and the phone number \"555 0118\" larger on the right. There is no barcode.",
+      "paper": {
+        "width": "4",
+        "height": "4",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 36,
+      "labels": [
+        {
+          "texts": [
+            "Otter Bend Campsite",
+            "Pitch",
+            "27",
+            "Guest",
+            "Halvard Quennell",
+            "Arrival",
+            "Fri 9 July",
+            "Departure",
+            "Wed 14 July",
+            "People",
+            "2 adults, 3 children",
+            "Hang this on your tent, so that we can see it from the road."
+          ],
+          "barcodes": ["qrcode https://example.com/p/27?b=7731"]
+        },
+        {
+          "texts": [
+            "Hook-up 14",
+            "Maximum 10 A",
+            "Unroll your cable fully before you switch on. A kettle and a heater together are too much. If the power goes off, pull out your plug and come to reception.",
+            "Last test",
+            "3 March 2027",
+            "Next test",
+            "March 2028"
+          ],
+          "barcodes": ["datamatrix OB-HU-14"]
+        },
+        {
+          "texts": [
+            "QUIET PLEASE",
+            "22:00 to 07:00",
+            "No music, no generators and no cars in these hours. Your neighbours sleep behind thin cloth.",
+            "Night warden",
+            "555 0119"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Laundry room",
+            "Open from 8:00 to 20:00",
+            "Machine",
+            "Minutes",
+            "Price",
+            "Wash, 40 degrees",
+            "55",
+            "£4.00",
+            "Wash, 60 degrees",
+            "80",
+            "£4.50",
+            "Dryer",
+            "45",
+            "£3.00",
+            "Spin only",
+            "10",
+            "£0.80",
+            "The machines take tokens. Buy them at reception before 19:00. Please empty the filter of the dryer after each use."
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Gas bottle",
+            "11 kg",
+            "Deposit",
+            "£30.00",
+            "You get the deposit back when you return the bottle with this label on it, full or empty.",
+            "Name",
+            "Pitch"
+          ],
+          "barcodes": ["code128 GAS-11-0385"]
+        },
+        {
+          "texts": [
+            "Parcel for a guest",
+            "For",
+            "Rosalind Achterberg",
+            "Pitch 112, by the river",
+            "Came on",
+            "11 July",
+            "We keep it until",
+            "18 July",
+            "Shelf",
+            "C",
+            "Please show your pitch card when you collect it."
+          ],
+          "barcodes": ["pdf417 PARCEL;112;ACHTERBERG;2027-07-11;SHELF C"]
+        },
+        {
+          "texts": [
+            "Lost property",
+            "L-58",
+            "What",
+            "Found on",
+            "Found where",
+            "Found by",
+            "We keep it for 90 days. Then it goes to the charity shop in the village."
+          ],
+          "barcodes": ["code39 L-58"]
+        },
+        {
+          "texts": [
+            "Canoe 5",
+            "Return by",
+            "17:30",
+            "Is everything on board?",
+            "2 paddles",
+            "2 life jackets",
+            "1 bailer",
+            "1 dry bag",
+            "Turn round at the old railway bridge. Behind it there is a weir, and the water pulls hard."
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "NOT",
+            "DRINKING",
+            "WATER",
+            "This tap is for boots, boats and dogs. Drinking water is at the wash house, 80 metres up the path."
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Firewood",
+            "Dry birch, one net of about 8 kg",
+            "£6.50",
+            "Use the fire bowls only. Do not light a fire when the red flag is up."
+          ],
+          "barcodes": ["ean13 9501102770408"]
+        },
+        {
+          "texts": [
+            "Reception",
+            "Opens",
+            "Closes",
+            "Monday to Thursday",
+            "8:30",
+            "18:00",
+            "Friday",
+            "8:30",
+            "21:00",
+            "Saturday",
+            "8:00",
+            "20:00",
+            "Sunday",
+            "9:00",
+            "12:30",
+            "Late arrival?",
+            "Your key is in box 3 by the door.",
+            "Otter Bend Campsite",
+            "555 0118"
+          ],
+          "barcodes": []
+        }
+      ],
+      "solution": "^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO50,50^A0N,48,48^FDOtter Bend Campsite^FS\n^FO50,130^A0N,64,64^FDPitch^FS\n^FO50,210^A0N,350,350^FD27^FS\n^FO800,130^BQN,2,12^FDMA,https://example.com/p/27?b=7731^FS\n^FO50,580^GB1100,5,5^FS\n^FO50,620^A0N,64,64^FDGuest^FS\n^FO400,620^A0N,64,64^FDHalvard Quennell^FS\n^FO50,720^A0N,64,64^FDArrival^FS\n^FO400,720^A0N,64,64^FDFri 9 July^FS\n^FO50,820^A0N,64,64^FDDeparture^FS\n^FO400,820^A0N,64,64^FDWed 14 July^FS\n^FO50,920^A0N,64,64^FDPeople^FS\n^FO400,920^A0N,64,64^FD2 adults, 3 children^FS\n^FO50,1040^GB1100,5,5^FS\n^FO50,1080^A0N,44,44^FB1100,1,0,C,0^FDHang this on your tent, so that we can see it from the road.\\&^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO50,50^A0N,130,130^FDHook-up 14^FS\n^FO50,210^GB1100,180,180^FS\n^FO50,242^A0N,130,130^FB1100,1,0,C,0^FR^FDMaximum 10 A\\&^FS\n^FO50,440^A0N,60,60^FB1100,5,12,L,0^FDUnroll your cable fully before you switch on. A kettle and a heater together are too much. If the power goes off, pull out your plug and come to reception.^FS\n^FO50,840^BXN,16,200^FDOB-HU-14^FS\n^FO360,850^A0N,48,48^FDLast test^FS\n^FO360,910^A0N,64,64^FD3 March 2027^FS\n^FO800,850^A0N,48,48^FDNext test^FS\n^FO800,910^A0N,64,64^FDMarch 2028^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO0,0^GB1200,330,330^FS\n^FO0,80^A0N,190,190^FB1200,1,0,C,0^FR^FDQUIET PLEASE\\&^FS\n^FO50,390^A0N,180,180^FB1100,1,0,C,0^FD22:00 to 07:00\\&^FS\n^FO50,640^A0N,64,64^FB1100,4,13,C,0^FDNo music, no generators and no cars in these hours. Your neighbours sleep behind thin cloth.\\&^FS\n^FO50,920^GB1100,5,5^FS\n^FO50,970^A0N,60,60^FB1100,1,0,C,0^FDNight warden\\&^FS\n^FO50,1040^A0N,100,100^FB1100,1,0,C,0^FD555 0119\\&^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO50,50^A0N,110,110^FDLaundry room^FS\n^FO50,180^A0N,56,56^FDOpen from 8:00 to 20:00^FS\n^FO50,290^GB1100,110,110^FS\n^FO50,290^GB1100,554,4^FS\n^FO50,510^GB1100,4,4^FS\n^FO50,620^GB1100,4,4^FS\n^FO50,730^GB1100,4,4^FS\n^FO570,400^GB4,440,4^FS\n^FO860,400^GB4,440,4^FS\n^FO74,318^A0N,60,60^FR^FDMachine^FS\n^FO570,318^A0N,60,60^FB266,1,0,R,0^FR^FDMinutes^FS\n^FO860,318^A0N,60,60^FB266,1,0,R,0^FR^FDPrice^FS\n^FO74,428^A0N,60,60^FDWash, 40 degrees^FS\n^FO570,428^A0N,60,60^FB266,1,0,R,0^FD55^FS\n^FO860,428^A0N,60,60^FB266,1,0,R,0^FD£4.00^FS\n^FO74,538^A0N,60,60^FDWash, 60 degrees^FS\n^FO570,538^A0N,60,60^FB266,1,0,R,0^FD80^FS\n^FO860,538^A0N,60,60^FB266,1,0,R,0^FD£4.50^FS\n^FO74,648^A0N,60,60^FDDryer^FS\n^FO570,648^A0N,60,60^FB266,1,0,R,0^FD45^FS\n^FO860,648^A0N,60,60^FB266,1,0,R,0^FD£3.00^FS\n^FO74,758^A0N,60,60^FDSpin only^FS\n^FO570,758^A0N,60,60^FB266,1,0,R,0^FD10^FS\n^FO860,758^A0N,60,60^FB266,1,0,R,0^FD£0.80^FS\n^FO50,890^A0N,56,56^FB1100,4,11,L,0^FDThe machines take tokens. Buy them at reception before 19:00. Please empty the filter of the dryer after each use.^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO50,50^A0N,120,120^FDGas bottle^FS\n^FO820,40^GB330,150,8^FS\n^FO820,65^A0N,110,110^FB330,1,0,C,0^FD11 kg\\&^FS\n^FO50,230^GB1100,5,5^FS\n^FO50,270^A0N,64,64^FDDeposit^FS\n^FO650,260^A0N,130,130^FB500,1,0,R,0^FD£30.00^FS\n^FO50,430^A0N,52,52^FB1100,3,10,L,0^FDYou get the deposit back when you return the bottle with this label on it, full or empty.^FS\n^FO50,660^A0N,52,52^FDName^FS\n^FO240,710^GB910,4,4^FS\n^FO50,780^A0N,52,52^FDPitch^FS\n^FO240,830^GB910,4,4^FS\n^FO180,900^BY5^BCN,190,Y,N,N^FDGAS-11-0385^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO50,50^A0N,100,100^FDParcel for a guest^FS\n^FO50,180^GB1100,5,5^FS\n^FO50,220^A0N,48,48^FDFor^FS\n^FO50,280^A0N,90,90^FDRosalind Achterberg^FS\n^FO50,390^A0N,64,64^FDPitch 112, by the river^FS\n^FO50,490^GB1100,5,5^FS\n^FO598,490^GB5,210,5^FS\n^FO50,525^A0N,48,48^FDCame on^FS\n^FO50,590^A0N,76,76^FD11 July^FS\n^FO640,525^A0N,48,48^FDWe keep it until^FS\n^FO640,590^A0N,76,76^FD18 July^FS\n^FO50,700^GB1100,5,5^FS\n^FO90,760^BY4^B7N,22,4,6,,N^FDPARCEL;112;ACHTERBERG;2027-07-11;SHELF C^FS\n^FO900,750^A0N,48,48^FB250,1,0,C,0^FDShelf\\&^FS\n^FO900,800^A0N,220,220^FB250,1,0,C,0^FDC\\&^FS\n^FO50,1090^A0N,48,48^FDPlease show your pitch card when you collect it.^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO50,50^A0N,110,110^FDLost property^FS\n^FO750,50^A0N,110,110^FB400,1,0,R,0^FDL-58^FS\n^FO50,260^A0N,56,56^FDWhat^FS\n^FO400,314^GB750,4,4^FS\n^FO50,390^A0N,56,56^FDFound on^FS\n^FO400,444^GB750,4,4^FS\n^FO50,520^A0N,56,56^FDFound where^FS\n^FO400,574^GB750,4,4^FS\n^FO50,650^A0N,56,56^FDFound by^FS\n^FO400,704^GB750,4,4^FS\n^FO50,790^A0N,48,48^FB1100,3,10,L,0^FDWe keep it for 90 days. Then it goes to the charity shop in the village.^FS\n^FO320,940^BY4,3^B3N,N,160,Y^FDL-58^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO50,50^A0N,200,200^FDCanoe 5^FS\n^FO750,50^GB400,230,230^FS\n^FO750,75^A0N,56,56^FB400,1,0,C,0^FR^FDReturn by\\&^FS\n^FO750,145^A0N,120,120^FB400,1,0,C,0^FR^FD17:30\\&^FS\n^FO50,320^GB1100,5,5^FS\n^FO50,355^A0N,56,56^FDIs everything on board?^FS\n^FO50,450^GB76,76,6^FS\n^FO170,456^A0N,72,72^FD2 paddles^FS\n^FO50,560^GB76,76,6^FS\n^FO170,566^A0N,72,72^FD2 life jackets^FS\n^FO50,670^GB76,76,6^FS\n^FO170,676^A0N,72,72^FD1 bailer^FS\n^FO50,780^GB76,76,6^FS\n^FO170,786^A0N,72,72^FD1 dry bag^FS\n^FO50,905^GB1100,5,5^FS\n^FO50,940^A0N,56,56^FB1100,3,11,L,0^FDTurn round at the old railway bridge. Behind it there is a weir, and the water pulls hard.^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO30,30^GB1140,1140,24^FS\n^FO90,110^A0N,180,180^FB1020,1,0,C,0^FDNOT\\&^FS\n^FO90,310^A0N,200,200^FB1020,1,0,C,0^FDDRINKING\\&^FS\n^FO90,530^A0N,200,200^FB1020,1,0,C,0^FDWATER\\&^FS\n^FO90,780^GB1020,6,6^FS\n^FO90,830^A0N,64,64^FB1020,4,13,C,0^FDThis tap is for boots, boats and dogs. Drinking water is at the wash house, 80 metres up the path.\\&^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO50,50^A0N,200,200^FDFirewood^FS\n^FO50,270^A0N,64,64^FDDry birch, one net of about 8 kg^FS\n^FO50,380^A0N,250,250^FB1100,1,0,R,0^FD£6.50^FS\n^FO50,680^A0N,52,52^FB1100,3,10,L,0^FDUse the fire bowls only. Do not light a fire when the red flag is up.^FS\n^FO350,850^BY5^BEN,230,Y,N^FD950110277040^FS\n^XZ\n^XA\n^CI28\n^PW1200\n^LL1200\n^LH0,0\n^FO50,50^A0N,130,130^FB1100,1,0,C,0^FDReception\\&^FS\n^FO50,210^GB1100,8,8^FS\n^FO600,245^A0N,52,52^FB260,1,0,R,0^FDOpens^FS\n^FO890,245^A0N,52,52^FB260,1,0,R,0^FDCloses^FS\n^FO50,325^A0N,68,68^FDMonday to Thursday^FS\n^FO600,325^A0N,68,68^FB260,1,0,R,0^FD8:30^FS\n^FO890,325^A0N,68,68^FB260,1,0,R,0^FD18:00^FS\n^FO50,425^A0N,68,68^FDFriday^FS\n^FO600,425^A0N,68,68^FB260,1,0,R,0^FD8:30^FS\n^FO890,425^A0N,68,68^FB260,1,0,R,0^FD21:00^FS\n^FO50,525^A0N,68,68^FDSaturday^FS\n^FO600,525^A0N,68,68^FB260,1,0,R,0^FD8:00^FS\n^FO890,525^A0N,68,68^FB260,1,0,R,0^FD20:00^FS\n^FO50,625^A0N,68,68^FDSunday^FS\n^FO600,625^A0N,68,68^FB260,1,0,R,0^FD9:00^FS\n^FO890,625^A0N,68,68^FB260,1,0,R,0^FD12:30^FS\n^FO50,760^GB1100,240,6^FS\n^FO50,800^A0N,60,60^FB1100,1,0,C,0^FDLate arrival?\\&^FS\n^FO50,885^A0N,60,60^FB1100,1,0,C,0^FDYour key is in box 3 by the door.\\&^FS\n^FO50,1070^A0N,48,48^FDOtter Bend Campsite^FS\n^FO700,1060^A0N,64,64^FB450,1,0,R,0^FD555 0118^FS\n^XZ"
+    }
+  ]
+}

@@ -22,14 +22,15 @@ Keep this side up. Store it in a dry place.
 | `> Text`, `^ Text` | At the right, or centred. `< Text` is at the left, where the others are not. With `##`, in any order: `> ## Text` |
 | `Lot \| 604182` | Cells beside each other, with a space on both sides of the `\|`. Rows below each other with the same number of cells share their columns |
 | `Lot<br>## 604182` | Several lines in one cell |
-| `Lot > 604182` | The same as `Lot \| > 604182`, and the answer of the tool tells it. To print a `>`, write `&gt;` |
+| `Lot > 604182` | The same as `Lot \| > 604182`, and the answer of the tool tells it. To print a `>`, also before a text, write `&gt;` |
 | `! Text` | White on a black bar from side to side, large and centred if nothing else is said. Such rows below each other share the bar. In the first row of a label, it goes to the edges of the paper |
 | `Total weight ## 804 kg` | A name with its larger value beside it. Only with `##` or `###`, because `#` can stand for a number |
 | `Name ____` | A text with a line to write on, up to the right side. At least three `_`. `Date ____ Name ____` has two lines beside each other |
+| `[ ] Text` | A square to tick before a text. `[ ] Yes [ ] No` has two beside each other |
 | `---`, `***` | A line from side to side, and a thick one |
 | `_` | Free space, for writing by hand. It becomes smaller if there is no room for it, or if three or more of them only separate the rows. Above or below a barcode, it is only a small gap |
 
-A text that is too wide is divided into several lines. A title becomes smaller before that. A short text stands close to a larger one or a barcode below it, as a name to its value. If the label is full, the gaps become smaller. If that is not enough, the layout is refused, with how many dots are missing and which other labels have the same problem.
+A text that is too wide is divided into several lines. A title becomes smaller before that, but a long `#` has two lines if it can be larger that way. A short text stands close to a larger one or a barcode below it, as a name to its value. If the label is full, the gaps become smaller. If that is not enough, the layout is refused, with how many dots are missing and which other labels have the same problem.
 
 A barcode with bars is in the middle if it needs most of the width. With `<`, it is at the left.
 
@@ -43,11 +44,11 @@ A row that starts and ends with `|` is part of a table with lines around its cel
 | New chain | $64.00 |
 ```
 
-A row without any text is higher, for writing by hand. Rows with another number of cells start a new table.
+A cell with `!`, such as `| ! Work | ! > Price |`, is white on black. With a `!` before the row, `! | Work | Price |`, all of its cells are. A row without any text is higher, for writing by hand. Rows with another number of cells start a new table.
 
 ## Boxes
 
-Rows between `[` and `]` have a box around them, and those between `[[` and `]]` a thick one. Each of these is on a line of its own. A box around all rows is as large as the label:
+Rows between `[` and `]` have a box around them, and those between `[[` and `]]` a thick one. Each of these is on a line of its own. A box around all rows is as large as the label, and a bar in its first row touches it:
 
 ```
 [
@@ -56,9 +57,9 @@ _
 ]
 ```
 
-These labels have bars, boxes, a frame, tables and columns. All data is invented:
+These labels have bars, boxes, a frame, tables, columns and squares to tick. All data is invented:
 
-![Seven labels: a type plate, a notice in a frame, a rescue guide with a black bar, care rules in a table, a return label with two boxes, a form with a line for a name, and a note with a QR code at the right](images/layout-boxes.png)
+![Nine labels: a type plate, a notice in a frame, a rescue guide with a black bar, care rules in a table, a return label with two boxes, a form with a line for a name, a note with a QR code at the right, prices in a table with black cells, and a list with squares to tick](images/layout-boxes.png)
 
 ## Barcodes
 
@@ -74,7 +75,7 @@ These labels have bars, boxes, a frame, tables and columns. All data is invented
 
 ## Columns
 
-Rows between `{` and `}` stand side by side, with `|` between the columns. Each of these is on a line of its own. `||` draws a line between two columns:
+Rows between `{` and `}` stand side by side, with `|` between the columns. Each of these is on a line of its own. `||` draws a line between two columns, and `{ ||` at the start one between all of them:
 
 ```
 {
@@ -107,6 +108,7 @@ All of these labels have the same sizes and places, with room for the longest va
 - A value with several lines has them in a text too. A barcode has the line breaks in its data.
 - A `{column}` can be written with other capital letters than in the table. Two columns whose names only differ in that are refused.
 - **A table that would lose a value is refused**, with the number of the row: a quote that is not closed, or more values than columns. Row 1 is the one after the names. Rows that are empty are left out.
+- **A box or bar with nothing but empty values is left out** on that label, and the others keep their places.
 - A value can be missing in a cell. A barcode without data is refused, and so is a label with nothing on it, because the labels after it would stand for the wrong rows.
 
 ## Limits
