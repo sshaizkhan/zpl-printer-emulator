@@ -93,7 +93,11 @@ The columns get the widths that their contents need. `{ 2:1` makes the first of 
 
 ## Several labels
 
-`===` on a line of its own starts the next label. A label whose first line is `@sideways` is printed turned by 90 degrees clockwise, so that its rows are as long as the paper is high. For labels that only differ in their data, write one layout with the names of columns, and put the table below it, after `@data`:
+`===` on a line of its own starts the next label. A label whose first line is `@sideways` is printed turned by 90 degrees clockwise, so that its rows are as long as the paper is high. The first of these labels is one:
+
+![Three labels: one that is printed sideways, with a table and two barcodes, a form with empty cells and two squares to tick, and a price label with a title of two lines](images/layout-sideways.png)
+
+For labels that only differ in their data, write one layout with the names of columns, and put the table below it, after `@data`:
 
 ```
 # {name}

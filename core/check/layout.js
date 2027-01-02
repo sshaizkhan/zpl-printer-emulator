@@ -215,17 +215,34 @@ function withMoreLines(block, count) {
   return `^FB${values}`;
 }
 
-// How far one more line can move the others of this field, as { x, y } in dots. Only along the lines if it does not tell how
-// it is turned
+// How far one more line can move the others of this field, as { x, y } in dots, or null if it cannot. That is the case if the
+// text is turned or at ^FT. label has the tokens of all fields, because ^CF and ^FW can stand in another one
 function pitchOf({ tokens }, label) {
   const block = tokens.find(({ code }) => code === 'FB');
   const own = tokens.filter(({ code }) => /^A@?$/.test(code));
-  const fonts = own.length ? own : label.filter(({ code }) => code === 'CF');
-  const sizes = fonts.flatMap(({ parameters, dots }) => (parameters.match(/[\d.]+/g) ?? []).map((size) => size * dots));
+  const sizes = [
+    ...own.flatMap(({ parameters, dots }) =>
+      parameters
+        .split(',')
+        .slice(1, 3)
+        .map((size) => parseFloat(size) * dots)
+    ),
+    ...label
+      .filter(({ code }) => code === 'CF')
+      .flatMap(({ parameters, dots }) =>
+        parameters
+          .split(',')
+          .slice(1)
+          .map((size) => parseFloat(size) * dots)
+      ),
+  ].filter(Number.isFinite);
+  const letter = own.map(({ code, parameters }) => parameters[code === 'A' ? 1 : 0]).at(-1) ?? '';
+  const isKnown = /[NRIB]/i.test(letter);
+  const turn = isKnown || label.some(({ code }) => code === 'FW') ? letter.toUpperCase() : 'N';
+  if (turn === 'N' && !tokens.some(({ code }) => code === 'FT')) return null;
   const space = Math.abs(parseFloat(block.parameters.split(',')[2]) || 0) * block.dots;
   const pitch = Math.ceil(Math.max(...sizes, 100) * 1.2 + space);
-  const turn = own.map(({ code, parameters }) => (code === 'A' ? parameters[1] : parameters[0])).at(-1);
-  return { x: /[NI]/i.test(turn) ? 0 : pitch, y: /[RB]/i.test(turn) ? 0 : pitch };
+  return { x: /[NI]/.test(turn) ? 0 : pitch, y: /[RB]/.test(turn) ? 0 : pitch };
 }
 
 // The label with only some of its fields, moved to the middle of the larger paper. extraLines are added to
@@ -360,9 +377,9 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
     };
     try {
       if (!(await isLonger(NO_MORE))) return null;
-      if (chosen.length === 1) {
-        // A line more moves the others if the text is turned or at ^FT. Those of a large font can leave the paper by that
-        const more = pitchOf(chosen[0], allTokens);
+      // Those of a large font can leave the paper by that
+      const more = chosen.length === 1 ? pitchOf(chosen[0], allTokens) : null;
+      if (more) {
         const pixels = (width + 2 * (MARGIN + more.x)) * (height + 2 * (MARGIN + more.y));
         if (pixels > 2 * MAX_PIXELS) {
           skip(chosen[0], 'layout', 'too_large');

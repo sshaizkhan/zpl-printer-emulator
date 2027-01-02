@@ -42,19 +42,20 @@ After this trial, both faults of the check are corrected, a layout can have side
 | Job | Labels | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Price, baseline / mcp | Target |
 |---|---|---|---|---|---|---|
 | `plant-pots` | 6 | 0 / 0 | 37.3 / 9.1 | 18,284 / 13,220 | $0.127 / $0.033 | missed, not solved |
-| `fire-extinguishers` | 4 | 2 / 3 | 70.7 / 10.3 | 25,407 / 14,041 | $0.226 / $0.032 | missed, tokens |
+| `fire-extinguishers` | 4 | 3 / 3 | 70.7 / 10.3 | 25,407 / 14,041 | $0.226 / $0.032 | missed, tokens |
 | `dry-cleaning` | 5 | 3 / 3 | 70.4 / 8.9 | 24,860 / 13,405 | $0.221 / $0.028 | missed, tokens |
 | `marathon-bags` | 12 | 3 / 3 | 66.5 / 41.3 | 27,686 / 52,748 | $0.259 / $0.184 | missed |
 | `feed-mill` | 13 | 3 / 3 | 122.6 / 64.3 | 44,977 / 66,052 | $0.443 / $0.264 | missed |
 | `campsite` | 11 | 2 / 3 | 112.6 / 60.6 | 40,112 / 53,910 | $0.391 / $0.216 | missed |
-| Total | 51 | 13 / 15 | 480.1 / 194.6 | 181,326 / 213,376 | $1.668 / $0.758 | 0 of 6 |
+| Total | 51 | 14 / 15 | 480.1 / 194.6 | 181,326 / 213,376 | $1.668 / $0.758 | 0 of 6 |
 
 Seconds, tokens and price are medians, and the total is their sum.
 
 - **The price and the time are less than half, the tokens are not.** The server side wrote 60,684 tokens in all runs, the baseline 170,836. These cost the most. Most other tokens are read from the cache, which is cheap, but each call reads all of them again.
 - **The small jobs cannot reach half of the tokens.** With one call, `fire-extinguishers` and `dry-cleaning` needed 53 to 55% of the baseline. About 11,500 tokens of these runs were the cached part of both requests.
 - **All nine runs of the large jobs had more than one call,** mostly `Read` and then edits of the ZPL, although the tool had said that nothing was left to do. In `campsite`, marks such as `[ ]` for a box to tick, `!` in a table and the `>` of `>55` were printed as text. In `marathon-bags`, labels without a note had an empty box. In `feed-mill`, the largest texts were too small, and a bar did not touch its frame. One run of `marathon-bags` wrote the ZPL without the tool.
-- **`plant-pots` is unsolved because of its check.** It looks for "Pot" and "9 cm" as two texts, and the description asks for both on one line. All six runs printed "Pot 9 cm". The counts are left as they are. Without this job, the baseline solved 13 of 15 and the server 15 of 15, and the tokens are 23% more and the price 53% less.
+- **`plant-pots` is unsolved because of its check.** It looks for "Pot" and "9 cm" as two texts, and the description asks for both on one line. All six runs printed "Pot 9 cm". The counts are left as they are. Without this job, the baseline solved 14 of 15 and the server 15 of 15, and the tokens are 23% more and the price 53% less.
+- **One run of the baseline was graded again.** The check wrongly refused a text at `^FT` in a run of `fire-extinguishers`, which was found after the twelfth trial. Before, it counted as unsolved, and the total was 13.
 - **All 306 prints were also judged by eye.** The baseline had 7 labels with a serious fault and 49 with a small one, the server 0 and 54. The judge did not know the side, but could often guess it from the style.
 
 After this trial, the layout got boxes to tick and black cells, and understands these marks. Boxes without a value are left out, titles use the free room, and centred texts are exactly in the middle. Layouts of the first calls of all six jobs, sent again, now give right labels in one call, apart from the check of `plant-pots`. That is no proof, because the layout was changed for these jobs.

@@ -78,10 +78,24 @@ const splitRight = (cell) => {
   return before ? [before, after] : [cell];
 };
 
+// Where a line of a cell starts, with its marks, and a mark for what follows it, such as the > in Lot > 604182
+const START = /(?:^|<br ?\/?>)[#>^~<!\s]*$|\s(?:>|#{2,3})$/i;
+
+/** The parts of a cell before each square to tick. One that belongs to the marks before it stays there. */
+function splitTicks(cell) {
+  const parts = [''];
+  for (const piece of cell.split(/(?<=\S)\s+(?=\[ ?\]\s)/)) {
+    if (START.test(parts.at(-1))) parts[parts.length - 1] += ` ${piece}`;
+    else parts.push(piece);
+  }
+  return parts;
+}
+
 /** The parts between the | of a row, of which the first and the last one can be empty. */
 const splitParts = (line) =>
   ` ${line} `
-    .split(/\s\|(?=\s)|(?<=_{3})\s+(?=[^\s_|])|(?<=\S)(?<!(?:^|\s\||_{3})\s*[#>^~<!][#>^~<!\s]*)\s+(?=\[ ?\]\s)/)
+    .split(/\s\|(?=\s)|(?<=_{3})\s+(?=[^\s_|])/)
+    .flatMap(splitTicks)
     .map((part) => part.trim());
 
 const splitCells = (line) => splitParts(line).flatMap(splitRight).flatMap(splitName);
