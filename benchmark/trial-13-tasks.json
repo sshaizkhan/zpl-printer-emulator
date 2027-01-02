@@ -1,0 +1,1249 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "target": 0.5,
+  "prompt": "Write the ZPL of the labels that are described below into the file label.zpl, one after the other, in the order of the description. Print each text in quotes exactly as it is written, as often as the description says, and no other text, except for the readable line of a barcode. Texts from a table are printed exactly too. Everything must fit on its label, nothing may be printed over something else, and a scanner must be able to read each barcode. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "water-laboratory",
+      "description": "Fourteen labels for the sample bottles of a water laboratory, each 2.25 inches wide and 1.25 inches high, for a 600 dpi printer. No font below 45 dots. Each pair of double quotes holds one text, and each cell of a table is one text too. What has to be filled in by hand stays empty: no underscores or dots there.\n\nLabels 1 to 10, sample bottles, all with the same design. Across the top runs a black bar with \"Fernhollow Water Laboratory\" in white, centred. Below it on the left, one under the other: the sample number in large letters (about 4 to 5 mm), then the place, then the test, then the bottle and the additive side by side on one line. To the right of these, a Data Matrix code about 1 cm wide with the sample number as its data; nothing is written under the code. Along the bottom there are three empty boxes side by side to write in, each at least 7 mm high, with a small heading in its upper left corner: \"Date\", \"Time\" and \"Initials\". The data of each label (the headings of this table and the column Label are not printed):\n| Label | Sample number | Place | Test | Bottle | Additive |\n|---|---|---|---|---|---|\n| 1 | W27-0401 | Mill Lane, kitchen tap | Lead and copper | 250 ml plastic | Nitric acid |\n| 2 | W27-0402 | Mill Lane, garden tap | Lead and copper | 250 ml plastic | Nitric acid |\n| 3 | W27-0403 | Primary school, fountain 1 | Coliform bacteria | 100 ml sterile | Thiosulfate |\n| 4 | W27-0404 | Primary school, fountain 2 | Coliform bacteria | 100 ml sterile | Thiosulfate |\n| 5 | W27-0405 | Hillcrest pumping station | Nitrate | 500 ml plastic | No additive |\n| 6 | W27-0406 | Borehole 7, raw water | Pesticides | 1 l amber glass | No additive |\n| 7 | W27-0407 | Borehole 9, raw water | Pesticides | 1 l amber glass | No additive |\n| 8 | W27-0408 | Sports centre, shower 4 | Legionella | 1 l sterile | Thiosulfate |\n| 9 | W27-0409 | Care home, hot tap room 12 | Legionella | 1 l sterile | Thiosulfate |\n| 10 | W27-0410 | Reservoir outlet | Turbidity | 500 ml plastic | No additive |\n\nLabel 11, a bottle that is never opened. The upper third is a black area with \"TRIP BLANK\" in white, as large as it fits. Below on the left, one under the other: \"W27-0411\" in large letters, \"Pure water, do not open\", \"Travels with cool box 3\" and, smaller, \"Fernhollow Water Laboratory\". On the right a Data Matrix code about 1 cm wide with the data W27-0411 and nothing written under it.\n\nLabel 12, for a cool box. At the top on the left \"Cool box 3\" in large letters, and on the right, one under the other, \"Keep at 2 to 8 °C\" and \"This side up\". A line across the label under this. Then a list of three things, each with a small empty square in front of it to tick: \"Ice packs, 4 pieces\", \"Chain of custody form\" and \"Thermometer\". At the bottom in the middle a Code 128 barcode with the data BOX-3-W27, which is readable under the bars.\n\nLabel 13, for a bottle of acid. At the top \"CORROSIVE\" in large letters, under it \"Wear gloves and goggles\". Below on the left a table with lines around all cells, with two columns and these five rows (the first row is an ordinary row, and the empty cell in the fourth row stays empty to write in):\n| Reagent | Nitric acid |\n|---|---|\n| Strength | 65 % |\n| Lot | NA-2290 |\n| Opened |  |\n| Use by | 30 Nov 2027 |\nTo the right of the table a QR code with https://example.com/r/NA-2290 and nothing written under it.\n\nLabel 14, a seal. A frame runs around the whole label. In it at the top, centred, \"LABORATORY SEAL\" in large letters, and under it \"Not valid if this seal is broken\". Then on one line \"Sealed by\" with a drawn line behind it to write on, and \"Date\" with a drawn line behind it. At the bottom in the middle a Code 39 barcode with the data SEAL-00718, readable under the bars, without a check digit.",
+      "paper": {
+        "width": "2.25",
+        "height": "1.25",
+        "unit": "1",
+        "density": "24"
+      },
+      "leastFont": 45,
+      "labels": [
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0401",
+            "Mill Lane, kitchen tap",
+            "Lead and copper",
+            "250 ml plastic",
+            "Nitric acid",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0401"]
+        },
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0402",
+            "Mill Lane, garden tap",
+            "Lead and copper",
+            "250 ml plastic",
+            "Nitric acid",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0402"]
+        },
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0403",
+            "Primary school, fountain 1",
+            "Coliform bacteria",
+            "100 ml sterile",
+            "Thiosulfate",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0403"]
+        },
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0404",
+            "Primary school, fountain 2",
+            "Coliform bacteria",
+            "100 ml sterile",
+            "Thiosulfate",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0404"]
+        },
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0405",
+            "Hillcrest pumping station",
+            "Nitrate",
+            "500 ml plastic",
+            "No additive",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0405"]
+        },
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0406",
+            "Borehole 7, raw water",
+            "Pesticides",
+            "1 l amber glass",
+            "No additive",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0406"]
+        },
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0407",
+            "Borehole 9, raw water",
+            "Pesticides",
+            "1 l amber glass",
+            "No additive",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0407"]
+        },
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0408",
+            "Sports centre, shower 4",
+            "Legionella",
+            "1 l sterile",
+            "Thiosulfate",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0408"]
+        },
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0409",
+            "Care home, hot tap room 12",
+            "Legionella",
+            "1 l sterile",
+            "Thiosulfate",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0409"]
+        },
+        {
+          "texts": [
+            "Fernhollow Water Laboratory",
+            "W27-0410",
+            "Reservoir outlet",
+            "Turbidity",
+            "500 ml plastic",
+            "No additive",
+            "Date",
+            "Time",
+            "Initials"
+          ],
+          "barcodes": ["datamatrix W27-0410"]
+        },
+        {
+          "texts": [
+            "TRIP BLANK",
+            "W27-0411",
+            "Pure water, do not open",
+            "Travels with cool box 3",
+            "Fernhollow Water Laboratory"
+          ],
+          "barcodes": ["datamatrix W27-0411"]
+        },
+        {
+          "texts": [
+            "Cool box 3",
+            "Keep at 2 to 8 °C",
+            "This side up",
+            "Ice packs, 4 pieces",
+            "Chain of custody form",
+            "Thermometer"
+          ],
+          "barcodes": ["code128 BOX-3-W27"]
+        },
+        {
+          "texts": [
+            "CORROSIVE",
+            "Wear gloves and goggles",
+            "Reagent",
+            "Nitric acid",
+            "Strength",
+            "65 %",
+            "Lot",
+            "NA-2290",
+            "Opened",
+            "Use by",
+            "30 Nov 2027"
+          ],
+          "barcodes": ["qrcode https://example.com/r/NA-2290"]
+        },
+        {
+          "texts": ["LABORATORY SEAL", "Not valid if this seal is broken", "Sealed by", "Date"],
+          "barcodes": ["code39 SEAL-00718"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0401^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDMill Lane, kitchen tap^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDLead and copper^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD250 ml plastic^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDNitric acid^FS\n^FO1016,172^BXN,22,200^FDW27-0401^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0402^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDMill Lane, garden tap^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDLead and copper^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD250 ml plastic^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDNitric acid^FS\n^FO1016,172^BXN,22,200^FDW27-0402^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0403^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDPrimary school, fountain 1^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDColiform bacteria^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD100 ml sterile^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDThiosulfate^FS\n^FO1016,172^BXN,22,200^FDW27-0403^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0404^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDPrimary school, fountain 2^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDColiform bacteria^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD100 ml sterile^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDThiosulfate^FS\n^FO1016,172^BXN,22,200^FDW27-0404^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0405^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDHillcrest pumping station^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDNitrate^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD500 ml plastic^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDNo additive^FS\n^FO1016,172^BXN,22,200^FDW27-0405^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0406^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDBorehole 7, raw water^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDPesticides^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD1 l amber glass^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDNo additive^FS\n^FO1016,172^BXN,22,200^FDW27-0406^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0407^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDBorehole 9, raw water^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDPesticides^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD1 l amber glass^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDNo additive^FS\n^FO1016,172^BXN,22,200^FDW27-0407^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0408^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDSports centre, shower 4^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDLegionella^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD1 l sterile^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDThiosulfate^FS\n^FO1016,172^BXN,22,200^FDW27-0408^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0409^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDCare home, hot tap room 12^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDLegionella^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD1 l sterile^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDThiosulfate^FS\n^FO1016,172^BXN,22,200^FDW27-0409^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,94,94^FS\n^FO35,52^A0N,69,69^FB1276,1,0,C^FR^FDFernhollow Water Laboratory\\&^FS\n^FO43,161^A0N,109,109^FB898,1,0,L^FDW27-0410^FS\n^FO43,272^A0N,64,64^FB898,1,0,L^FDReservoir outlet^FS\n^FO43,347^A0N,64,64^FB898,1,0,L^FDTurbidity^FS\n^FO43,423^A0N,57,57^FB425,1,0,L^FD500 ml plastic^FS\n^FO496,423^A0N,57,57^FB425,1,0,L^FDNo additive^FS\n^FO1016,172^BXN,22,200^FDW27-0410^FS\n^FO35,510^GB1273,206,7^FS\n^FO461,510^GB7,206,7^FS\n^FO886,510^GB7,206,7^FS\n^FO54,527^A0N,50,50^FB354,1,0,L^FDDate^FS\n^FO480,527^A0N,50,50^FB354,1,0,L^FDTime^FS\n^FO905,527^A0N,50,50^FB354,1,0,L^FDInitials^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO35,35^GB1276,260,260^FS\n^FO35,90^A0N,189,189^FB1276,1,0,C^FR^FDTRIP BLANK\\&^FS\n^FO43,343^A0N,109,109^FB898,1,0,L^FDW27-0411^FS\n^FO43,468^A0N,66,66^FB898,1,0,L^FDPure water, do not open^FS\n^FO43,557^A0N,66,66^FB898,1,0,L^FDTravels with cool box 3^FS\n^FO43,647^A0N,57,57^FB898,1,0,L^FDFernhollow Water Laboratory^FS\n^FO1016,366^BXN,22,200^FDW27-0411^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO43,43^A0N,142,142^FB709,1,0,L^FDCool box 3^FS\n^FO780,52^A0N,61,61^FB520,1,0,R^FDKeep at 2 to 8 °C^FS\n^FO780,128^A0N,61,61^FB520,1,0,R^FDThis side up^FS\n^FO35,213^GB1276,9,9^FS\n^FO47,250^GB61,61,5^FS\n^FO142,257^A0N,59,59^FB945,1,0,L^FDIce packs, 4 pieces^FS\n^FO47,335^GB61,61,5^FS\n^FO142,343^A0N,59,59^FB945,1,0,L^FDChain of custody form^FS\n^FO47,420^GB61,61,5^FS\n^FO142,428^A0N,59,59^FB945,1,0,L^FDThermometer^FS\n^FO340,515^BY5^BCN,130,Y,N,N^FDBOX-3-W27^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO43,43^A0N,94,94^FB709,1,0,L^FDCORROSIVE^FS\n^FO43,142^A0N,54,54^FB945,1,0,L^FDWear gloves and goggles^FS\n^FO35,217^GB857,491,7^FS\n^FO366,217^GB7,491,7^FS\n^FO35,314^GB857,7,7^FS\n^FO35,411^GB857,7,7^FS\n^FO35,508^GB857,7,7^FS\n^FO35,605^GB857,7,7^FS\n^FO71,245^A0N,57,57^FB260,1,0,L^FDReagent^FS\n^FO402,245^A0N,57,57^FB449,1,0,L^FDNitric acid^FS\n^FO71,342^A0N,57,57^FB260,1,0,L^FDStrength^FS\n^FO402,342^A0N,57,57^FB449,1,0,L^FD65 %^FS\n^FO71,438^A0N,57,57^FB260,1,0,L^FDLot^FS\n^FO402,438^A0N,57,57^FB449,1,0,L^FDNA-2290^FS\n^FO71,535^A0N,57,57^FB260,1,0,L^FDOpened^FS\n^FO71,632^A0N,57,57^FB260,1,0,L^FDUse by^FS\n^FO402,632^A0N,57,57^FB449,1,0,L^FD30 Nov 2027^FS\n^FO969,272^BQN,2,11^FDMA,https://example.com/r/NA-2290^FS\n^XZ\n^XA^CI28^PW1350^LL750^LH0,0\n^FO24,24^GB1302,702,14^FS\n^FO71,66^A0N,118,118^FB1205,1,0,C^FDLABORATORY SEAL\\&^FS\n^FO71,194^A0N,61,61^FB1205,1,0,C^FDNot valid if this seal is broken\\&^FS\n^FO71,331^A0N,59,59^FB331,1,0,L^FDSealed by^FS\n^FO402,383^GB354,5,5^FS\n^FO803,331^A0N,59,59^FB165,1,0,L^FDDate^FS\n^FO969,383^GB307,5,5^FS\n^FO198,449^BY5,3^B3N,N,165,Y,N^FDSEAL-00718^FS\n^XZ"
+    },
+    {
+      "id": "candle-maker",
+      "description": "Twelve labels of a candle maker, each 3 inches wide and 2 inches high, 300 dpi. No font below 30 dots. Each pair of double quotes holds one text, and each cell of a table is one text too.\n\nLabels 1 to 8, for the back of candle jars, all with the same design. At the top the name of the candle in large letters (about 6 mm), under it the fragrance, then a line across the label. Below the line on the left, two columns: \"Net weight\" with the weight under it, and \"Burning time\" with the time under it, both values larger than their headings. Below these two columns the batch. Right of all this an EAN-13 barcode with its digits. At the bottom a frame over the whole width; in it on the left, one under the other, \"Never leave a burning candle alone.\", \"Keep away from children and pets.\" and \"Cut the wick to 5 mm before use.\", and on the right, one under the other, \"Wick & Willow\" and \"Tanner's Yard 6\". The data of each label (the headings of this table and the column Label are not printed, and the EAN is the data of the barcode):\n| Label | Name | Fragrance | Weight | Time | Batch | EAN |\n|---|---|---|---|---|---|---|\n| 1 | Autumn Orchard | Apple, cinnamon and clove | 220 g | 45 h | Batch C2714 | 9501101541016 |\n| 2 | Sea Glass | Salt, driftwood and sage | 220 g | 45 h | Batch C2715 | 9501101541023 |\n| 3 | Midnight Fig | Black fig and cedar | 220 g | 45 h | Batch C2716 | 9501101541030 |\n| 4 | Linen Morning | Cotton flower and white musk | 160 g | 32 h | Batch C2718 | 9501101541047 |\n| 5 | Library Fire | Birch smoke and old leather | 160 g | 32 h | Batch C2719 | 9501101541054 |\n| 6 | Lemon Terrace | Lemon, basil and thyme | 160 g | 32 h | Batch C2721 | 9501101541061 |\n| 7 | Snowfall | Peppermint and pine | 400 g | 70 h | Batch C2722 | 9501101541078 |\n| 8 | Rose and Pepper | Damask rose and pink pepper | 400 g | 70 h | Batch C2724 | 9501101541085 |\n\nLabel 9, a gift box. At the top, centred, \"Gift box Winter Evening\" in large letters and under it \"Five small candles and a box of matches\". Then a table with lines around all cells, with a heading row and three rows; weight and pieces are aligned to the right:\n| Candle | Weight | Pieces |\n|---|---|---|\n| Sea Glass | 60 g | 2 |\n| Midnight Fig | 60 g | 2 |\n| Snowfall | 60 g | 1 |\nAt the bottom on the left \"Wick & Willow\" and under it, smaller, \"Tanner's Yard 6\"; on the right an EAN-13 barcode with the number 9501101542013 and its digits.\n\nLabel 10, for a shipping box. A black bar across the top with \"FRAGILE - GLASS JARS\" in white, large. Below it on the left \"Autumn Orchard 220 g\" and on the same height on the right \"12 jars\". Under these, smaller, on the left \"Stack no more than 5 boxes\" and on the right \"Gross 5.4 kg\". In the lower half a GS1-128 barcode over most of the width, at least 12 mm high, with the GTIN (01) 19501101541013 and the batch (10) C2714, and its data readable under the bars.\n\nLabel 11, a refill card. At the top on the left \"Refill and save\" in large letters. Under it this sentence, which is one text and runs over two or three lines: \"Bring this jar back to our shop and we fill it again for half the price.\" Below on the left a frame with \"Refilled on\" and \"Fragrance\", each with a drawn line under it to write on. On the right a QR code of about 2 cm with https://example.com/refill, and under it, centred and one under the other, \"Find a shop\", \"Wick & Willow\" and \"555-0134\".\n\nLabel 12, for a tester. A thick frame around the whole label. In it, all centred, one under the other: \"TESTER\" in very large letters (at least 10 mm high), \"Not for sale\", \"Please smell, do not light\" and an EAN-8 barcode with the number 95011011 and its digits.",
+      "paper": {
+        "width": "3",
+        "height": "2",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 30,
+      "labels": [
+        {
+          "texts": [
+            "Autumn Orchard",
+            "Apple, cinnamon and clove",
+            "Net weight",
+            "Burning time",
+            "220 g",
+            "45 h",
+            "Batch C2714",
+            "Never leave a burning candle alone.",
+            "Keep away from children and pets.",
+            "Cut the wick to 5 mm before use.",
+            "Wick & Willow",
+            "Tanner's Yard 6"
+          ],
+          "barcodes": ["ean13 9501101541016"]
+        },
+        {
+          "texts": [
+            "Sea Glass",
+            "Salt, driftwood and sage",
+            "Net weight",
+            "Burning time",
+            "220 g",
+            "45 h",
+            "Batch C2715",
+            "Never leave a burning candle alone.",
+            "Keep away from children and pets.",
+            "Cut the wick to 5 mm before use.",
+            "Wick & Willow",
+            "Tanner's Yard 6"
+          ],
+          "barcodes": ["ean13 9501101541023"]
+        },
+        {
+          "texts": [
+            "Midnight Fig",
+            "Black fig and cedar",
+            "Net weight",
+            "Burning time",
+            "220 g",
+            "45 h",
+            "Batch C2716",
+            "Never leave a burning candle alone.",
+            "Keep away from children and pets.",
+            "Cut the wick to 5 mm before use.",
+            "Wick & Willow",
+            "Tanner's Yard 6"
+          ],
+          "barcodes": ["ean13 9501101541030"]
+        },
+        {
+          "texts": [
+            "Linen Morning",
+            "Cotton flower and white musk",
+            "Net weight",
+            "Burning time",
+            "160 g",
+            "32 h",
+            "Batch C2718",
+            "Never leave a burning candle alone.",
+            "Keep away from children and pets.",
+            "Cut the wick to 5 mm before use.",
+            "Wick & Willow",
+            "Tanner's Yard 6"
+          ],
+          "barcodes": ["ean13 9501101541047"]
+        },
+        {
+          "texts": [
+            "Library Fire",
+            "Birch smoke and old leather",
+            "Net weight",
+            "Burning time",
+            "160 g",
+            "32 h",
+            "Batch C2719",
+            "Never leave a burning candle alone.",
+            "Keep away from children and pets.",
+            "Cut the wick to 5 mm before use.",
+            "Wick & Willow",
+            "Tanner's Yard 6"
+          ],
+          "barcodes": ["ean13 9501101541054"]
+        },
+        {
+          "texts": [
+            "Lemon Terrace",
+            "Lemon, basil and thyme",
+            "Net weight",
+            "Burning time",
+            "160 g",
+            "32 h",
+            "Batch C2721",
+            "Never leave a burning candle alone.",
+            "Keep away from children and pets.",
+            "Cut the wick to 5 mm before use.",
+            "Wick & Willow",
+            "Tanner's Yard 6"
+          ],
+          "barcodes": ["ean13 9501101541061"]
+        },
+        {
+          "texts": [
+            "Snowfall",
+            "Peppermint and pine",
+            "Net weight",
+            "Burning time",
+            "400 g",
+            "70 h",
+            "Batch C2722",
+            "Never leave a burning candle alone.",
+            "Keep away from children and pets.",
+            "Cut the wick to 5 mm before use.",
+            "Wick & Willow",
+            "Tanner's Yard 6"
+          ],
+          "barcodes": ["ean13 9501101541078"]
+        },
+        {
+          "texts": [
+            "Rose and Pepper",
+            "Damask rose and pink pepper",
+            "Net weight",
+            "Burning time",
+            "400 g",
+            "70 h",
+            "Batch C2724",
+            "Never leave a burning candle alone.",
+            "Keep away from children and pets.",
+            "Cut the wick to 5 mm before use.",
+            "Wick & Willow",
+            "Tanner's Yard 6"
+          ],
+          "barcodes": ["ean13 9501101541085"]
+        },
+        {
+          "texts": [
+            "Gift box Winter Evening",
+            "Five small candles and a box of matches",
+            "Candle",
+            "Weight",
+            "Pieces",
+            "Sea Glass",
+            "60 g",
+            "2",
+            "Midnight Fig",
+            "60 g",
+            "2",
+            "Snowfall",
+            "60 g",
+            "1",
+            "Wick & Willow",
+            "Tanner's Yard 6"
+          ],
+          "barcodes": ["ean13 9501101542013"]
+        },
+        {
+          "texts": [
+            "FRAGILE - GLASS JARS",
+            "Autumn Orchard 220 g",
+            "12 jars",
+            "Stack no more than 5 boxes",
+            "Gross 5.4 kg"
+          ],
+          "barcodes": ["code128 (01)19501101541013(10)C2714"]
+        },
+        {
+          "texts": [
+            "Refill and save",
+            "Bring this jar back to our shop and we fill it again for half the price.",
+            "Refilled on",
+            "Fragrance",
+            "Find a shop",
+            "Wick & Willow",
+            "555-0134"
+          ],
+          "barcodes": ["qrcode https://example.com/refill"]
+        },
+        {
+          "texts": ["TESTER", "Not for sale", "Please smell, do not light"],
+          "barcodes": ["ean8 95011011"]
+        }
+      ],
+      "solution": "^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,77,77^FB827,1,0,L^FDAutumn Orchard^FS\n^FO35,118^A0N,40,40^FB827,1,0,L^FDApple, cinnamon and clove^FS\n^FO35,172^GB827,5,5^FS\n^FO35,196^A0N,35,35^FB402,1,0,L^FDNet weight^FS\n^FO248,196^A0N,35,35^FB213,1,0,L^FDBurning time^FS\n^FO35,239^A0N,59,59^FB189,1,0,L^FD220 g^FS\n^FO248,239^A0N,59,59^FB189,1,0,L^FD45 h^FS\n^FO35,325^A0N,38,38^FB402,1,0,L^FDBatch C2714^FS\n^FO520,201^BY3^BEN,154,Y,N^FD950110154101^FS\n^FO35,407^GB829,157,5^FS\n^FO59,424^A0N,31,31^FB472,1,0,L^FDNever leave a burning candle alone.^FS\n^FO59,470^A0N,32,32^FB472,1,0,L^FDKeep away from children and pets.^FS\n^FO59,516^A0N,32,32^FB472,1,0,L^FDCut the wick to 5 mm before use.^FS\n^FO555,443^A0N,38,38^FB289,1,0,R^FDWick & Willow^FS\n^FO555,496^A0N,32,32^FB289,1,0,R^FDTanner's Yard 6^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,77,77^FB827,1,0,L^FDSea Glass^FS\n^FO35,118^A0N,40,40^FB827,1,0,L^FDSalt, driftwood and sage^FS\n^FO35,172^GB827,5,5^FS\n^FO35,196^A0N,35,35^FB402,1,0,L^FDNet weight^FS\n^FO248,196^A0N,35,35^FB213,1,0,L^FDBurning time^FS\n^FO35,239^A0N,59,59^FB189,1,0,L^FD220 g^FS\n^FO248,239^A0N,59,59^FB189,1,0,L^FD45 h^FS\n^FO35,325^A0N,38,38^FB402,1,0,L^FDBatch C2715^FS\n^FO520,201^BY3^BEN,154,Y,N^FD950110154102^FS\n^FO35,407^GB829,157,5^FS\n^FO59,424^A0N,31,31^FB472,1,0,L^FDNever leave a burning candle alone.^FS\n^FO59,470^A0N,32,32^FB472,1,0,L^FDKeep away from children and pets.^FS\n^FO59,516^A0N,32,32^FB472,1,0,L^FDCut the wick to 5 mm before use.^FS\n^FO555,443^A0N,38,38^FB289,1,0,R^FDWick & Willow^FS\n^FO555,496^A0N,32,32^FB289,1,0,R^FDTanner's Yard 6^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,77,77^FB827,1,0,L^FDMidnight Fig^FS\n^FO35,118^A0N,40,40^FB827,1,0,L^FDBlack fig and cedar^FS\n^FO35,172^GB827,5,5^FS\n^FO35,196^A0N,35,35^FB402,1,0,L^FDNet weight^FS\n^FO248,196^A0N,35,35^FB213,1,0,L^FDBurning time^FS\n^FO35,239^A0N,59,59^FB189,1,0,L^FD220 g^FS\n^FO248,239^A0N,59,59^FB189,1,0,L^FD45 h^FS\n^FO35,325^A0N,38,38^FB402,1,0,L^FDBatch C2716^FS\n^FO520,201^BY3^BEN,154,Y,N^FD950110154103^FS\n^FO35,407^GB829,157,5^FS\n^FO59,424^A0N,31,31^FB472,1,0,L^FDNever leave a burning candle alone.^FS\n^FO59,470^A0N,32,32^FB472,1,0,L^FDKeep away from children and pets.^FS\n^FO59,516^A0N,32,32^FB472,1,0,L^FDCut the wick to 5 mm before use.^FS\n^FO555,443^A0N,38,38^FB289,1,0,R^FDWick & Willow^FS\n^FO555,496^A0N,32,32^FB289,1,0,R^FDTanner's Yard 6^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,77,77^FB827,1,0,L^FDLinen Morning^FS\n^FO35,118^A0N,40,40^FB827,1,0,L^FDCotton flower and white musk^FS\n^FO35,172^GB827,5,5^FS\n^FO35,196^A0N,35,35^FB402,1,0,L^FDNet weight^FS\n^FO248,196^A0N,35,35^FB213,1,0,L^FDBurning time^FS\n^FO35,239^A0N,59,59^FB189,1,0,L^FD160 g^FS\n^FO248,239^A0N,59,59^FB189,1,0,L^FD32 h^FS\n^FO35,325^A0N,38,38^FB402,1,0,L^FDBatch C2718^FS\n^FO520,201^BY3^BEN,154,Y,N^FD950110154104^FS\n^FO35,407^GB829,157,5^FS\n^FO59,424^A0N,31,31^FB472,1,0,L^FDNever leave a burning candle alone.^FS\n^FO59,470^A0N,32,32^FB472,1,0,L^FDKeep away from children and pets.^FS\n^FO59,516^A0N,32,32^FB472,1,0,L^FDCut the wick to 5 mm before use.^FS\n^FO555,443^A0N,38,38^FB289,1,0,R^FDWick & Willow^FS\n^FO555,496^A0N,32,32^FB289,1,0,R^FDTanner's Yard 6^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,77,77^FB827,1,0,L^FDLibrary Fire^FS\n^FO35,118^A0N,40,40^FB827,1,0,L^FDBirch smoke and old leather^FS\n^FO35,172^GB827,5,5^FS\n^FO35,196^A0N,35,35^FB402,1,0,L^FDNet weight^FS\n^FO248,196^A0N,35,35^FB213,1,0,L^FDBurning time^FS\n^FO35,239^A0N,59,59^FB189,1,0,L^FD160 g^FS\n^FO248,239^A0N,59,59^FB189,1,0,L^FD32 h^FS\n^FO35,325^A0N,38,38^FB402,1,0,L^FDBatch C2719^FS\n^FO520,201^BY3^BEN,154,Y,N^FD950110154105^FS\n^FO35,407^GB829,157,5^FS\n^FO59,424^A0N,31,31^FB472,1,0,L^FDNever leave a burning candle alone.^FS\n^FO59,470^A0N,32,32^FB472,1,0,L^FDKeep away from children and pets.^FS\n^FO59,516^A0N,32,32^FB472,1,0,L^FDCut the wick to 5 mm before use.^FS\n^FO555,443^A0N,38,38^FB289,1,0,R^FDWick & Willow^FS\n^FO555,496^A0N,32,32^FB289,1,0,R^FDTanner's Yard 6^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,77,77^FB827,1,0,L^FDLemon Terrace^FS\n^FO35,118^A0N,40,40^FB827,1,0,L^FDLemon, basil and thyme^FS\n^FO35,172^GB827,5,5^FS\n^FO35,196^A0N,35,35^FB402,1,0,L^FDNet weight^FS\n^FO248,196^A0N,35,35^FB213,1,0,L^FDBurning time^FS\n^FO35,239^A0N,59,59^FB189,1,0,L^FD160 g^FS\n^FO248,239^A0N,59,59^FB189,1,0,L^FD32 h^FS\n^FO35,325^A0N,38,38^FB402,1,0,L^FDBatch C2721^FS\n^FO520,201^BY3^BEN,154,Y,N^FD950110154106^FS\n^FO35,407^GB829,157,5^FS\n^FO59,424^A0N,31,31^FB472,1,0,L^FDNever leave a burning candle alone.^FS\n^FO59,470^A0N,32,32^FB472,1,0,L^FDKeep away from children and pets.^FS\n^FO59,516^A0N,32,32^FB472,1,0,L^FDCut the wick to 5 mm before use.^FS\n^FO555,443^A0N,38,38^FB289,1,0,R^FDWick & Willow^FS\n^FO555,496^A0N,32,32^FB289,1,0,R^FDTanner's Yard 6^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,77,77^FB827,1,0,L^FDSnowfall^FS\n^FO35,118^A0N,40,40^FB827,1,0,L^FDPeppermint and pine^FS\n^FO35,172^GB827,5,5^FS\n^FO35,196^A0N,35,35^FB402,1,0,L^FDNet weight^FS\n^FO248,196^A0N,35,35^FB213,1,0,L^FDBurning time^FS\n^FO35,239^A0N,59,59^FB189,1,0,L^FD400 g^FS\n^FO248,239^A0N,59,59^FB189,1,0,L^FD70 h^FS\n^FO35,325^A0N,38,38^FB402,1,0,L^FDBatch C2722^FS\n^FO520,201^BY3^BEN,154,Y,N^FD950110154107^FS\n^FO35,407^GB829,157,5^FS\n^FO59,424^A0N,31,31^FB472,1,0,L^FDNever leave a burning candle alone.^FS\n^FO59,470^A0N,32,32^FB472,1,0,L^FDKeep away from children and pets.^FS\n^FO59,516^A0N,32,32^FB472,1,0,L^FDCut the wick to 5 mm before use.^FS\n^FO555,443^A0N,38,38^FB289,1,0,R^FDWick & Willow^FS\n^FO555,496^A0N,32,32^FB289,1,0,R^FDTanner's Yard 6^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,77,77^FB827,1,0,L^FDRose and Pepper^FS\n^FO35,118^A0N,40,40^FB827,1,0,L^FDDamask rose and pink pepper^FS\n^FO35,172^GB827,5,5^FS\n^FO35,196^A0N,35,35^FB402,1,0,L^FDNet weight^FS\n^FO248,196^A0N,35,35^FB213,1,0,L^FDBurning time^FS\n^FO35,239^A0N,59,59^FB189,1,0,L^FD400 g^FS\n^FO248,239^A0N,59,59^FB189,1,0,L^FD70 h^FS\n^FO35,325^A0N,38,38^FB402,1,0,L^FDBatch C2724^FS\n^FO520,201^BY3^BEN,154,Y,N^FD950110154108^FS\n^FO35,407^GB829,157,5^FS\n^FO59,424^A0N,31,31^FB472,1,0,L^FDNever leave a burning candle alone.^FS\n^FO59,470^A0N,32,32^FB472,1,0,L^FDKeep away from children and pets.^FS\n^FO59,516^A0N,32,32^FB472,1,0,L^FDCut the wick to 5 mm before use.^FS\n^FO555,443^A0N,38,38^FB289,1,0,R^FDWick & Willow^FS\n^FO555,496^A0N,32,32^FB289,1,0,R^FDTanner's Yard 6^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,71,71^FB827,1,0,C^FDGift box Winter Evening\\&^FS\n^FO35,118^A0N,35,35^FB827,1,0,C^FDFive small candles and a box of matches\\&^FS\n^FO35,177^GB830,240,4^FS\n^FO437,177^GB4,240,4^FS\n^FO650,177^GB4,240,4^FS\n^FO35,236^GB830,4,4^FS\n^FO35,295^GB830,4,4^FS\n^FO35,354^GB830,4,4^FS\n^FO53,193^A0N,38,38^FB366,1,0,L^FDCandle^FS\n^FO455,193^A0N,38,38^FB177,1,0,R^FDWeight^FS\n^FO667,193^A0N,38,38^FB177,1,0,R^FDPieces^FS\n^FO53,252^A0N,38,38^FB366,1,0,L^FDSea Glass^FS\n^FO455,252^A0N,38,38^FB177,1,0,R^FD60 g^FS\n^FO667,252^A0N,38,38^FB177,1,0,R^FD2^FS\n^FO53,311^A0N,38,38^FB366,1,0,L^FDMidnight Fig^FS\n^FO455,311^A0N,38,38^FB177,1,0,R^FD60 g^FS\n^FO667,311^A0N,38,38^FB177,1,0,R^FD2^FS\n^FO53,370^A0N,38,38^FB366,1,0,L^FDSnowfall^FS\n^FO455,370^A0N,38,38^FB177,1,0,R^FD60 g^FS\n^FO667,370^A0N,38,38^FB177,1,0,R^FD1^FS\n^FO520,437^BY3^BEN,94,Y,N^FD950110154201^FS\n^FO35,449^A0N,47,47^FB425,1,0,L^FDWick & Willow^FS\n^FO35,508^A0N,33,33^FB425,1,0,L^FDTanner's Yard 6^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO0,0^GB899,106,106^FS\n^FO35,24^A0N,80,80^FB827,1,0,C^FR^FDFRAGILE - GLASS JARS\\&^FS\n^FO35,136^A0N,53,53^FB531,1,0,L^FDAutumn Orchard 220 g^FS\n^FO591,136^A0N,53,53^FB272,1,0,R^FD12 jars^FS\n^FO35,201^A0N,35,35^FB531,1,0,L^FDStack no more than 5 boxes^FS\n^FO591,201^A0N,35,35^FB272,1,0,R^FDGross 5.4 kg^FS\n^FO150,283^BY3^BCN,189,Y,N,N,D^FD(01)19501101541013(10)C2714^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO35,35^A0N,71,71^FB543,1,0,L^FDRefill and save^FS\n^FO35,130^A0N,39,39^FB520,3,7,L^FDBring this jar back to our shop and we fill it again for half the price.^FS\n^FO35,295^GB508,248,5^FS\n^FO59,319^A0N,35,35^FB461,1,0,L^FDRefilled on^FS\n^FO59,413^GB461,4,4^FS\n^FO59,437^A0N,35,35^FB461,1,0,L^FDFragrance^FS\n^FO59,520^GB461,4,4^FS\n^FO614,94^BQN,2,9^FDMA,https://example.com/refill^FS\n^FO585,366^A0N,35,35^FB289,1,0,C^FDFind a shop\\&^FS\n^FO585,449^A0N,43,43^FB289,1,0,C^FDWick & Willow\\&^FS\n^FO585,503^A0N,33,33^FB289,1,0,C^FD555-0134\\&^FS\n^XZ\n^XA^CI28^PW900^LL600^LH0,0\n^FO24,24^GB850,552,12^FS\n^FO59,71^A0N,177,177^FB780,1,0,C^FDTESTER\\&^FS\n^FO59,248^A0N,47,47^FB780,1,0,C^FDNot for sale\\&^FS\n^FO59,313^A0N,38,38^FB780,1,0,C^FDPlease smell, do not light\\&^FS\n^FO350,390^BY3^B8N,94,Y,N^FD9501101^FS\n^XZ"
+    },
+    {
+      "id": "egg-packing-station",
+      "description": "Eleven labels for an egg packing station, each 4 inches wide and 4 inches high, 203 dpi. Every label is different. No font below 24 dots. Each pair of double quotes holds one text, and each cell of a table is one text too. Lines to write on are drawn lines, without underscores. Barcodes have their data readable under the bars.\n\nLabel 1, for a pallet. At the top on the left, one under the other, \"Larksmead Egg Packers\", \"Station Road 41\" and \"Wetherby Cross 20418\"; on the right \"PALLET\" in large letters. A line across the label. Then a table with lines around all cells, with two columns and these four rows (the first row is an ordinary row):\n| Product | Free range eggs, size L |\n|---|---|\n| Cases | 36 |\n| Packed | 11 March 2027 |\n| Best before | 8 April 2027 |\nIn the lower part a GS1-128 barcode, at least 20 mm high and nearly as wide as the label, with the serial shipping container code (00) 395011010000041876.\n\nLabel 2, for a case. At the top, centred, \"BARN EGGS\" in large letters and under it \"12 trays of 30 eggs\". Then three frames side by side over the whole width. In each there is a small heading and under it a value in very large letters (about 14 mm): \"Size\" with \"M\", \"Class\" with \"A\", and \"Eggs\" with \"360\". Under the frames, centred, \"Keep cool after purchase\". At the bottom an Interleaved 2 of 5 barcode with the 14 digits 39501101550309, at least 20 mm high, with a thick frame around it that does not touch the bars.\n\nLabel 3, for a tray. In the upper left corner a black square of about 4 cm with \"XL\" in white, as large as it fits. Right of it, one under the other: \"30 eggs\" in large letters, then \"Organic, brown\", \"Flock 17\", \"Laid 9 March 2027\" and \"Graded 10 March 2027\". A line across the label. Then \"Checked by\" with a line behind it to write on, and under that \"Weight of tray\" with a line behind it. At the bottom a Code 128 barcode with the data TRAY-17-0093.\n\nLabel 4, a door sign. The upper quarter is a black area over the whole width with \"STOP\" in white, very large. Under it, centred, \"Hen house 4\" in large letters and \"Before you go in\". Then a list of four rows, where the number and the sentence of a row are separate texts: \"1\" and \"Change your boots\", \"2\" and \"Wash your hands\", \"3\" and \"Sign the visitor book\", \"4\" and \"Leave pets outside\". A line, and under it, centred, \"Flock manager 555-0162\".\n\nLabel 5, a sheet to fill in. At the top on the left \"Egg collection\" in large letters, on the right \"House 4\". Under it \"Week\" with a short line behind it to write on. Then a table with lines around all cells and four columns: a heading row and one row for each day. Only the first column is filled in, the other cells of the days stay empty to write in:\n| Day | Eggs | Dirty | Broken |\n|---|---|---|---|\n| Monday |  |  |  |\n| Tuesday |  |  |  |\n| Wednesday |  |  |  |\n| Thursday |  |  |  |\n| Friday |  |  |  |\n| Saturday |  |  |  |\n| Sunday |  |  |  |\nAt the bottom, centred, \"Return this sheet to the office on Monday\".\n\nLabel 6, for a retail box. At the top, centred, \"Ten Country Eggs\" in large letters and under it \"From hens with outdoor runs\". A line across the label. Then three rows with a heading on the left and its value right of it, as separate texts: \"Size\" and \"L\", \"Class\" and \"A\", \"Farm code\" and \"1-GX-40417\". Then a frame with this notice, which is one text over two lines: \"Cook eggs until white and yolk are firm. Store in the fridge and use within 28 days of laying.\" At the bottom on the left, one under the other, \"Best before\", \"6 April 2027\" in large letters and \"Larksmead Egg Packers\"; on the right an EAN-8 barcode with the number 95011011.\n\nLabel 7, for a reject crate. A thick frame around the whole label. In it at the top, centred, \"REJECTED\" in very large letters, and under it a black bar with \"NOT FOR HUMAN FOOD\" in white. Then four empty squares to tick, two in each of two rows, each with its text on the right: \"Cracked shell\", \"Blood spot\", \"Dirty shell\" and \"Wrong weight\". Then \"Number of eggs\" with a line behind it to write on. At the bottom a Code 39 barcode with the data REJ 0227 (with a space, without a check digit).\n\nLabel 8, an address label. At the top on the left, one under the other and rather small, \"From\", \"Larksmead Egg Packers\", \"Station Road 41\" and \"Wetherby Cross 20418\". On the right a frame with \"Route\" and under it \"12B\" in very large letters. A thick line across the label. Then \"To\", and under it, large and one under the other, \"Copper Pan Hotel\", \"Kitchen entrance\", \"Harbour Street 208\" and \"Port Ansel 20533\". Another thick line, and at the bottom a Code 128 barcode with the data LEP-55-20931.\n\nLabel 9, for a machine. At the top on the left \"Candling machine 2\" in large letters and under it \"Check before every shift\". Then a table with lines around all cells and three columns: a heading row and five rows, in which the cells for yes and no stay empty to tick:\n| Check | Yes | No |\n|---|---|---|\n| Lamps clean |  |  |\n| Belt speed set to 3 |  |  |\n| Scales zeroed |  |  |\n| Ink level above half |  |  |\n| Emergency stop tested |  |  |\nAt the bottom on the right a QR code with https://example.com/candling/2 and nothing written under it. Left of it \"Manual and fault codes\" and under that \"Operator\" with a line behind it to write on.\n\nLabel 10, a price label. At the top, centred, \"FARM SHOP\", then a line across the label. Under it, all centred, \"Half dozen quail eggs\", the price \"$4.95\" in huge letters (at least 20 mm high) and \"$0.83 per egg\". At the bottom an EAN-13 barcode with the number 9501101550612.\n\nLabel 11, for a place in the cold store. At the top on the left \"Cold store\" and on the right \"5 to 12 °C\". Under it \"B-07\" as large as it fits over the width of the label. Then a black bar with \"Pallets only, 2 high\" in white. At the bottom a Code 39 barcode with the data CS-B-07, without a check digit.",
+      "paper": {
+        "width": "4",
+        "height": "4",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "Larksmead Egg Packers",
+            "Station Road 41",
+            "Wetherby Cross 20418",
+            "PALLET",
+            "Product",
+            "Free range eggs, size L",
+            "Cases",
+            "36",
+            "Packed",
+            "11 March 2027",
+            "Best before",
+            "8 April 2027"
+          ],
+          "barcodes": ["code128 (00)395011010000041876"]
+        },
+        {
+          "texts": [
+            "BARN EGGS",
+            "12 trays of 30 eggs",
+            "Size",
+            "M",
+            "Class",
+            "A",
+            "Eggs",
+            "360",
+            "Keep cool after purchase"
+          ],
+          "barcodes": ["interleaved2of5 39501101550309"]
+        },
+        {
+          "texts": [
+            "XL",
+            "30 eggs",
+            "Organic, brown",
+            "Flock 17",
+            "Laid 9 March 2027",
+            "Graded 10 March 2027",
+            "Checked by",
+            "Weight of tray"
+          ],
+          "barcodes": ["code128 TRAY-17-0093"]
+        },
+        {
+          "texts": [
+            "STOP",
+            "Hen house 4",
+            "Before you go in",
+            "1",
+            "Change your boots",
+            "2",
+            "Wash your hands",
+            "3",
+            "Sign the visitor book",
+            "4",
+            "Leave pets outside",
+            "Flock manager 555-0162"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Egg collection",
+            "House 4",
+            "Week",
+            "Day",
+            "Eggs",
+            "Dirty",
+            "Broken",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday",
+            "Return this sheet to the office on Monday"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Ten Country Eggs",
+            "From hens with outdoor runs",
+            "Size",
+            "L",
+            "Class",
+            "A",
+            "Farm code",
+            "1-GX-40417",
+            "Cook eggs until white and yolk are firm. Store in the fridge and use within 28 days of laying.",
+            "Best before",
+            "6 April 2027",
+            "Larksmead Egg Packers"
+          ],
+          "barcodes": ["ean8 95011011"]
+        },
+        {
+          "texts": [
+            "REJECTED",
+            "NOT FOR HUMAN FOOD",
+            "Cracked shell",
+            "Blood spot",
+            "Dirty shell",
+            "Wrong weight",
+            "Number of eggs"
+          ],
+          "barcodes": ["code39 REJ 0227"]
+        },
+        {
+          "texts": [
+            "From",
+            "Larksmead Egg Packers",
+            "Station Road 41",
+            "Wetherby Cross 20418",
+            "Route",
+            "12B",
+            "To",
+            "Copper Pan Hotel",
+            "Kitchen entrance",
+            "Harbour Street 208",
+            "Port Ansel 20533"
+          ],
+          "barcodes": ["code128 LEP-55-20931"]
+        },
+        {
+          "texts": [
+            "Candling machine 2",
+            "Check before every shift",
+            "Check",
+            "Yes",
+            "No",
+            "Lamps clean",
+            "Belt speed set to 3",
+            "Scales zeroed",
+            "Ink level above half",
+            "Emergency stop tested",
+            "Manual and fault codes",
+            "Operator"
+          ],
+          "barcodes": ["qrcode https://example.com/candling/2"]
+        },
+        {
+          "texts": ["FARM SHOP", "Half dozen quail eggs", "$4.95", "$0.83 per egg"],
+          "barcodes": ["ean13 9501101550612"]
+        },
+        {
+          "texts": ["Cold store", "5 to 12 °C", "B-07", "Pallets only, 2 high"],
+          "barcodes": ["code39 CS-B-07"]
+        }
+      ],
+      "solution": "^XA^CI28^PW813^LL813^LH0,0\n^FO32,32^A0N,40,40^FB480,1,0,L^FDLarksmead Egg Packers^FS\n^FO32,80^A0N,28,28^FB480,1,0,L^FDStation Road 41^FS\n^FO32,116^A0N,28,28^FB480,1,0,L^FDWetherby Cross 20418^FS\n^FO528,32^A0N,79,79^FB248,1,0,R^FDPALLET^FS\n^FO24,160^GB765,4,4^FS\n^FO32,184^GB738,258,2^FS\n^FO272,184^GB2,258,2^FS\n^FO32,248^GB738,2,2^FS\n^FO32,312^GB738,2,2^FS\n^FO32,376^GB738,2,2^FS\n^FO44,203^A0N,35,35^FB216,1,0,L^FDProduct^FS\n^FO284,203^A0N,35,35^FB472,1,0,L^FDFree range eggs, size L^FS\n^FO44,267^A0N,35,35^FB216,1,0,L^FDCases^FS\n^FO284,267^A0N,35,35^FB472,1,0,L^FD36^FS\n^FO44,331^A0N,35,35^FB216,1,0,L^FDPacked^FS\n^FO284,331^A0N,35,35^FB472,1,0,L^FD11 March 2027^FS\n^FO44,395^A0N,35,35^FB216,1,0,L^FDBest before^FS\n^FO284,395^A0N,35,35^FB472,1,0,L^FD8 April 2027^FS\n^FO95,496^BY4^BCN,216,Y,N,N,D^FD(00)395011010000041876^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO32,32^A0N,72,72^FB744,1,0,C^FDBARN EGGS\\&^FS\n^FO32,112^A0N,40,40^FB744,1,0,C^FD12 trays of 30 eggs\\&^FS\n^FO32,176^GB746,178,2^FS\n^FO280,176^GB2,178,2^FS\n^FO528,176^GB2,178,2^FS\n^FO44,188^A0N,32,32^FB224,1,0,C^FDSize\\&^FS\n^FO44,236^A0N,112,112^FB224,1,0,C^FDM\\&^FS\n^FO292,188^A0N,32,32^FB224,1,0,C^FDClass\\&^FS\n^FO292,236^A0N,112,112^FB224,1,0,C^FDA\\&^FS\n^FO540,188^A0N,32,32^FB224,1,0,C^FDEggs\\&^FS\n^FO540,236^A0N,112,112^FB224,1,0,C^FD360\\&^FS\n^FO32,384^A0N,36,36^FB744,1,0,C^FDKeep cool after purchase\\&^FS\n^FO56,440^GB701,328,11^FS\n^FO137,480^BY4,3^B2N,208,Y,N,N^FD39501101550309^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO32,32^GB336,336,336^FS\n^FO32,80^A0N,288,288^FB336,1,0,C^FR^FDXL\\&^FS\n^FO400,40^A0N,64,64^FB376,1,0,L^FD30 eggs^FS\n^FO400,120^A0N,36,36^FB376,1,0,L^FDOrganic, brown^FS\n^FO400,176^A0N,36,36^FB376,1,0,L^FDFlock 17^FS\n^FO400,232^A0N,36,36^FB376,1,0,L^FDLaid 9 March 2027^FS\n^FO400,288^A0N,36,36^FB376,1,0,L^FDGraded 10 March 2027^FS\n^FO32,400^GB749,3,3^FS\n^FO32,432^A0N,36,36^FB400,1,0,L^FDChecked by^FS\n^FO240,468^GB541,2,2^FS\n^FO32,520^A0N,36,36^FB400,1,0,L^FDWeight of tray^FS\n^FO304,556^GB477,2,2^FS\n^FO156,608^BY3^BCN,112,Y,N,N^FDTRAY-17-0093^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO0,0^GB812,224,224^FS\n^FO32,40^A0N,184,184^FB744,1,0,C^FR^FDSTOP\\&^FS\n^FO32,256^A0N,64,64^FB744,1,0,C^FDHen house 4\\&^FS\n^FO32,336^A0N,40,40^FB744,1,0,C^FDBefore you go in\\&^FS\n^FO112,416^A0N,48,48^FB64,1,0,L^FD1^FS\n^FO192,416^A0N,48,48^FB576,1,0,L^FDChange your boots^FS\n^FO112,480^A0N,48,48^FB64,1,0,L^FD2^FS\n^FO192,480^A0N,48,48^FB576,1,0,L^FDWash your hands^FS\n^FO112,544^A0N,48,48^FB64,1,0,L^FD3^FS\n^FO192,544^A0N,48,48^FB576,1,0,L^FDSign the visitor book^FS\n^FO112,608^A0N,48,48^FB64,1,0,L^FD4^FS\n^FO192,608^A0N,48,48^FB576,1,0,L^FDLeave pets outside^FS\n^FO32,688^GB749,6,6^FS\n^FO32,716^A0N,40,40^FB744,1,0,C^FDFlock manager 555-0162\\&^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO32,32^A0N,56,56^FB480,1,0,L^FDEgg collection^FS\n^FO512,40^A0N,40,40^FB264,1,0,R^FDHouse 4^FS\n^FO32,104^A0N,36,36^FB240,1,0,L^FDWeek^FS\n^FO136,140^GB200,2,2^FS\n^FO32,168^GB746,540,2^FS\n^FO272,168^GB2,540,2^FS\n^FO440,168^GB2,540,2^FS\n^FO608,168^GB2,540,2^FS\n^FO32,235^GB746,2,2^FS\n^FO32,302^GB746,2,2^FS\n^FO32,370^GB746,2,2^FS\n^FO32,437^GB746,2,2^FS\n^FO32,504^GB746,2,2^FS\n^FO32,571^GB746,2,2^FS\n^FO32,638^GB746,2,2^FS\n^FO44,189^A0N,35,35^FB216,1,0,L^FDDay^FS\n^FO284,189^A0N,35,35^FB144,1,0,L^FDEggs^FS\n^FO452,189^A0N,35,35^FB144,1,0,L^FDDirty^FS\n^FO620,189^A0N,35,35^FB144,1,0,L^FDBroken^FS\n^FO44,256^A0N,35,35^FB216,1,0,L^FDMonday^FS\n^FO44,323^A0N,35,35^FB216,1,0,L^FDTuesday^FS\n^FO44,390^A0N,35,35^FB216,1,0,L^FDWednesday^FS\n^FO44,457^A0N,35,35^FB216,1,0,L^FDThursday^FS\n^FO44,525^A0N,35,35^FB216,1,0,L^FDFriday^FS\n^FO44,592^A0N,35,35^FB216,1,0,L^FDSaturday^FS\n^FO44,659^A0N,35,35^FB216,1,0,L^FDSunday^FS\n^FO32,740^A0N,29,29^FB744,1,0,C^FDReturn this sheet to the office on Monday\\&^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO32,32^A0N,80,80^FB744,1,0,C^FDTen Country Eggs\\&^FS\n^FO32,128^A0N,40,40^FB744,1,0,C^FDFrom hens with outdoor runs\\&^FS\n^FO32,192^GB749,3,3^FS\n^FO32,224^A0N,36,36^FB208,1,0,L^FDSize^FS\n^FO256,224^A0N,36,36^FB272,1,0,L^FDL^FS\n^FO32,280^A0N,36,36^FB208,1,0,L^FDClass^FS\n^FO256,280^A0N,36,36^FB272,1,0,L^FDA^FS\n^FO32,336^A0N,36,36^FB208,1,0,L^FDFarm code^FS\n^FO256,336^A0N,36,36^FB272,1,0,L^FD1-GX-40417^FS\n^FO32,408^GB749,112,3^FS\n^FO48,420^A0N,32,32^FB712,2,8,L^FDCook eggs until white and yolk are firm. Store in the fridge and use within 28 days of laying.^FS\n^FO440,568^BY4^B8N,144,Y,N^FD9501101^FS\n^FO32,576^A0N,36,36^FB368,1,0,L^FDBest before^FS\n^FO32,624^A0N,56,56^FB368,1,0,L^FD6 April 2027^FS\n^FO32,720^A0N,32,32^FB368,1,0,L^FDLarksmead Egg Packers^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO16,16^GB781,781,16^FS\n^FO48,72^A0N,120,120^FB712,1,0,C^FDREJECTED\\&^FS\n^FO48,216^GB717,96,96^FS\n^FO48,238^A0N,72,72^FB712,1,0,C^FR^FDNOT FOR HUMAN FOOD\\&^FS\n^FO80,360^GB48,48,3^FS\n^FO152,368^A0N,36,36^FB256,1,0,L^FDCracked shell^FS\n^FO432,360^GB48,48,3^FS\n^FO504,368^A0N,36,36^FB256,1,0,L^FDBlood spot^FS\n^FO80,432^GB48,48,3^FS\n^FO152,440^A0N,36,36^FB256,1,0,L^FDDirty shell^FS\n^FO432,432^GB48,48,3^FS\n^FO504,440^A0N,36,36^FB256,1,0,L^FDWrong weight^FS\n^FO80,528^A0N,36,36^FB240,1,0,L^FDNumber of eggs^FS\n^FO352,564^GB384,2,2^FS\n^FO168,608^BY3,3^B3N,N,104,Y,N^FDREJ 0227^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO32,32^A0N,28,28^FB160,1,0,L^FDFrom^FS\n^FO32,68^A0N,32,32^FB400,1,0,L^FDLarksmead Egg Packers^FS\n^FO32,108^A0N,32,32^FB400,1,0,L^FDStation Road 41^FS\n^FO32,148^A0N,32,32^FB400,1,0,L^FDWetherby Cross 20418^FS\n^FO544,32^GB232,152,4^FS\n^FO552,48^A0N,32,32^FB216,1,0,C^FDRoute\\&^FS\n^FO552,88^A0N,96,96^FB216,1,0,C^FD12B\\&^FS\n^FO24,216^GB765,6,6^FS\n^FO32,248^A0N,32,32^FB160,1,0,L^FDTo^FS\n^FO96,288^A0N,60,60^FB680,1,0,L^FDCopper Pan Hotel^FS\n^FO96,360^A0N,48,48^FB680,1,0,L^FDKitchen entrance^FS\n^FO96,420^A0N,48,48^FB680,1,0,L^FDHarbour Street 208^FS\n^FO96,480^A0N,48,48^FB680,1,0,L^FDPort Ansel 20533^FS\n^FO24,552^GB765,6,6^FS\n^FO156,592^BY3^BCN,136,Y,N,N^FDLEP-55-20931^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO32,32^A0N,56,56^FB744,1,0,L^FDCandling machine 2^FS\n^FO32,104^A0N,36,36^FB744,1,0,L^FDCheck before every shift^FS\n^FO32,160^GB738,386,2^FS\n^FO480,160^GB2,386,2^FS\n^FO624,160^GB2,386,2^FS\n^FO32,224^GB738,2,2^FS\n^FO32,288^GB738,2,2^FS\n^FO32,352^GB738,2,2^FS\n^FO32,416^GB738,2,2^FS\n^FO32,480^GB738,2,2^FS\n^FO44,179^A0N,35,35^FB424,1,0,L^FDCheck^FS\n^FO492,179^A0N,35,35^FB120,1,0,C^FDYes\\&^FS\n^FO636,179^A0N,35,35^FB120,1,0,C^FDNo\\&^FS\n^FO44,243^A0N,35,35^FB424,1,0,L^FDLamps clean^FS\n^FO44,307^A0N,35,35^FB424,1,0,L^FDBelt speed set to 3^FS\n^FO44,371^A0N,35,35^FB424,1,0,L^FDScales zeroed^FS\n^FO44,435^A0N,35,35^FB424,1,0,L^FDInk level above half^FS\n^FO44,499^A0N,35,35^FB424,1,0,L^FDEmergency stop tested^FS\n^FO576,584^BQN,2,6^FDMA,https://example.com/candling/2^FS\n^FO32,592^A0N,36,36^FB496,1,0,L^FDManual and fault codes^FS\n^FO32,672^A0N,36,36^FB496,1,0,L^FDOperator^FS\n^FO192,708^GB320,2,2^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO32,32^A0N,48,48^FB744,1,0,C^FDFARM SHOP\\&^FS\n^FO32,96^GB749,3,3^FS\n^FO32,120^A0N,60,60^FB744,1,0,C^FDHalf dozen quail eggs\\&^FS\n^FO32,208^A0N,224,224^FB744,1,0,C^FD$4.95\\&^FS\n^FO32,424^A0N,36,36^FB744,1,0,C^FD$0.83 per egg\\&^FS\n^FO217,496^BY4^BEN,216,Y,N^FD950110155061^FS\n^XZ\n^XA^CI28^PW813^LL813^LH0,0\n^FO32,32^A0N,40,40^FB480,1,0,L^FDCold store^FS\n^FO512,32^A0N,40,40^FB264,1,0,R^FD5 to 12 °C^FS\n^FO32,112^A0N,302,302^FB744,1,0,C^FDB-07\\&^FS\n^FO32,408^GB749,72,72^FS\n^FO32,426^A0N,52,52^FB744,1,0,C^FR^FDPallets only, 2 high\\&^FS\n^FO121,528^BY4,3^B3N,N,192,Y,N^FDCS-B-07^FS\n^XZ"
+    },
+    {
+      "id": "party-caterer",
+      "description": "Thirteen labels of a caterer for one party, each 4 inches wide and 2 inches high, 203 dpi. No font below 24 dots. Each pair of double quotes holds one text, and each cell of a table is one text too. Lines to write on are drawn lines, without underscores.\n\nLabels 1 to 10, cards for the dishes, all with the same design. At the top on the left the name of the dish in large letters (about 6 mm, a long name a little smaller), under it the description. In the upper right corner the diet in white on a black bar. In the middle, over the whole width, a table with lines around all cells, with six columns of the same width and two rows. The first row has the headings \"Gluten\", \"Milk\", \"Egg\", \"Nuts\", \"Fish\" and \"Soya\". The second row has the answers, yes or no, which are listed for each label in the same six columns below. At the bottom on the left a Code 128 barcode with the code, readable under the bars. On the right of it, one under the other, the serving note in larger letters and \"Juniper Table Catering\". The data of each label (the column Label is not printed, and of the headings of this list only the six allergens are printed, once, as the first row of the table on the label):\n| Label | Name | Description | Diet | Gluten | Milk | Egg | Nuts | Fish | Soya | Serving note | Code |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | Mushroom Tartlets | With thyme and goat cheese | Vegetarian | yes | yes | yes | no | no | no | Serve warm | JT-5521-01 |\n| 2 | Smoked Trout Blinis | With dill cream and lemon | Fish | yes | yes | yes | no | yes | no | Serve chilled | JT-5521-02 |\n| 3 | Roast Beef Rolls | With horseradish and cress | Meat | yes | yes | no | no | no | no | Serve at 18 °C | JT-5521-03 |\n| 4 | Carrot Hummus Cups | With toasted sesame bread | Vegan | yes | no | no | no | no | no | Serve chilled | JT-5521-04 |\n| 5 | Sesame Tofu Skewers | With ginger and lime glaze | Vegan | yes | no | no | no | no | yes | Serve at 65 °C | JT-5521-05 |\n| 6 | Chicken Satay | With peanut dip | Meat | no | no | no | yes | no | yes | Serve at 65 °C | JT-5521-06 |\n| 7 | Potato Gratin | With leek and nutmeg | Vegetarian | no | yes | yes | no | no | no | Serve at 65 °C | JT-5521-07 |\n| 8 | Green Bean Salad | With walnuts and shallots | Vegan | no | no | no | yes | no | no | Serve chilled | JT-5521-08 |\n| 9 | Chocolate Almond Cake | Baked without flour | Vegetarian | no | yes | yes | yes | no | no | Serve at 18 °C | JT-5521-09 |\n| 10 | Mango Coconut Pots | With passion fruit | Vegan | no | no | no | no | no | no | Serve chilled | JT-5521-10 |\n\nLabel 11, for a hot box. The left third is a black area from top to bottom, with \"HOT\" and under it \"BOX\" in white, large. Right of it \"Steam burns your hands\" in larger letters, and under it this notice, which is one text over two lines: \"Open the lid away from you. Use the gloves in the side pocket.\" Then a line, and below it \"Filled at\" with a line behind it to write on, \"Temperature\" with a line behind it to write on, and \"Juniper Table Catering\".\n\nLabel 12, for a crate. At the top on the left \"Crate 4 of 7\" in large letters and under it \"Cutlery and plates\". In the upper right corner a QR code with https://example.com/e/5521/crate4 and \"Packing list\" under it. On the left in the middle a table with lines around all cells, with four columns and these three rows (the first row is an ordinary row); the numbers are aligned to the right:\n| Forks | 120 | Plates | 150 |\n|---|---|---|---|\n| Knives | 120 | Bowls | 80 |\n| Spoons | 90 | Napkins | 300 |\nAt the bottom two empty squares to tick, side by side, each with its text on the right: \"Counted out\" and \"Counted in\".\n\nLabel 13, for a serving dish that has to come back. On the left, one under the other: \"Please return to\", \"Juniper Table Catering\" in larger letters, \"Old Dairy, Unit 3\", \"Larkfield 30877\" and \"555-0177\". On the right a frame with \"Deposit\" and under it \"$25\" in very large letters. At the bottom in the middle a Code 39 barcode with the data DISH-118, readable under the bars, without a check digit.",
+      "paper": {
+        "width": "4",
+        "height": "2",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "Mushroom Tartlets",
+            "With thyme and goat cheese",
+            "Vegetarian",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "yes",
+            "yes",
+            "yes",
+            "no",
+            "no",
+            "no",
+            "Serve warm",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-01"]
+        },
+        {
+          "texts": [
+            "Smoked Trout Blinis",
+            "With dill cream and lemon",
+            "Fish",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "yes",
+            "yes",
+            "yes",
+            "no",
+            "yes",
+            "no",
+            "Serve chilled",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-02"]
+        },
+        {
+          "texts": [
+            "Roast Beef Rolls",
+            "With horseradish and cress",
+            "Meat",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "yes",
+            "yes",
+            "no",
+            "no",
+            "no",
+            "no",
+            "Serve at 18 °C",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-03"]
+        },
+        {
+          "texts": [
+            "Carrot Hummus Cups",
+            "With toasted sesame bread",
+            "Vegan",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "yes",
+            "no",
+            "no",
+            "no",
+            "no",
+            "no",
+            "Serve chilled",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-04"]
+        },
+        {
+          "texts": [
+            "Sesame Tofu Skewers",
+            "With ginger and lime glaze",
+            "Vegan",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "yes",
+            "no",
+            "no",
+            "no",
+            "no",
+            "yes",
+            "Serve at 65 °C",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-05"]
+        },
+        {
+          "texts": [
+            "Chicken Satay",
+            "With peanut dip",
+            "Meat",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "no",
+            "no",
+            "no",
+            "yes",
+            "no",
+            "yes",
+            "Serve at 65 °C",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-06"]
+        },
+        {
+          "texts": [
+            "Potato Gratin",
+            "With leek and nutmeg",
+            "Vegetarian",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "no",
+            "yes",
+            "yes",
+            "no",
+            "no",
+            "no",
+            "Serve at 65 °C",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-07"]
+        },
+        {
+          "texts": [
+            "Green Bean Salad",
+            "With walnuts and shallots",
+            "Vegan",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "no",
+            "no",
+            "no",
+            "yes",
+            "no",
+            "no",
+            "Serve chilled",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-08"]
+        },
+        {
+          "texts": [
+            "Chocolate Almond Cake",
+            "Baked without flour",
+            "Vegetarian",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "no",
+            "yes",
+            "yes",
+            "yes",
+            "no",
+            "no",
+            "Serve at 18 °C",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-09"]
+        },
+        {
+          "texts": [
+            "Mango Coconut Pots",
+            "With passion fruit",
+            "Vegan",
+            "Gluten",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "Fish",
+            "Soya",
+            "no",
+            "no",
+            "no",
+            "no",
+            "no",
+            "no",
+            "Serve chilled",
+            "Juniper Table Catering"
+          ],
+          "barcodes": ["code128 JT-5521-10"]
+        },
+        {
+          "texts": [
+            "HOT",
+            "BOX",
+            "Steam burns your hands",
+            "Open the lid away from you. Use the gloves in the side pocket.",
+            "Filled at",
+            "Temperature",
+            "Juniper Table Catering"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Crate 4 of 7",
+            "Cutlery and plates",
+            "Forks",
+            "120",
+            "Plates",
+            "150",
+            "Knives",
+            "120",
+            "Bowls",
+            "80",
+            "Spoons",
+            "90",
+            "Napkins",
+            "300",
+            "Packing list",
+            "Counted out",
+            "Counted in"
+          ],
+          "barcodes": ["qrcode https://example.com/e/5521/crate4"]
+        },
+        {
+          "texts": [
+            "Please return to",
+            "Juniper Table Catering",
+            "Old Dairy, Unit 3",
+            "Larkfield 30877",
+            "555-0177",
+            "Deposit",
+            "$25"
+          ],
+          "barcodes": ["code39 DISH-118"]
+        }
+      ],
+      "solution": "^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDMushroom Tartlets^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDWith thyme and goat cheese^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDVegetarian\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-01^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe warm^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDSmoked Trout Blinis^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDWith dill cream and lemon^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDFish\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-02^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe chilled^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDRoast Beef Rolls^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDWith horseradish and cress^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDMeat\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-03^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe at 18 °C^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDCarrot Hummus Cups^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDWith toasted sesame bread^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDVegan\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-04^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe chilled^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDSesame Tofu Skewers^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDWith ginger and lime glaze^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDVegan\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-05^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe at 65 °C^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDChicken Satay^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDWith peanut dip^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDMeat\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-06^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe at 65 °C^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDPotato Gratin^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDWith leek and nutmeg^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDVegetarian\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-07^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe at 65 °C^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDGreen Bean Salad^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDWith walnuts and shallots^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDVegan\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-08^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe chilled^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDChocolate Almond Cake^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDBaked without flour^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDVegetarian\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDyes\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-09^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe at 18 °C^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,52,52^FB528,1,0,L^FDMango Coconut Pots^FS\n^FO24,84^A0N,30,30^FB528,1,0,L^FDWith passion fruit^FS\n^FO576,24^GB213,64,64^FS\n^FO580,42^A0N,35,35^FB204,1,0,C^FR^FDVegan\\&^FS\n^FO24,136^GB766,102,2^FS\n^FO151,136^GB2,102,2^FS\n^FO278,136^GB2,102,2^FS\n^FO406,136^GB2,102,2^FS\n^FO533,136^GB2,102,2^FS\n^FO660,136^GB2,102,2^FS\n^FO24,186^GB766,2,2^FS\n^FO36,150^A0N,29,29^FB103,1,0,C^FDGluten\\&^FS\n^FO163,150^A0N,29,29^FB103,1,0,C^FDMilk\\&^FS\n^FO290,150^A0N,29,29^FB103,1,0,C^FDEgg\\&^FS\n^FO418,150^A0N,29,29^FB103,1,0,C^FDNuts\\&^FS\n^FO545,150^A0N,29,29^FB103,1,0,C^FDFish\\&^FS\n^FO672,150^A0N,29,29^FB103,1,0,C^FDSoya\\&^FS\n^FO36,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO163,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO290,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO418,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO545,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO672,200^A0N,29,29^FB103,1,0,C^FDno\\&^FS\n^FO32,260^BY2^BCN,84,Y,N,N^FDJT-5521-10^FS\n^FO424,264^A0N,40,40^FB364,1,0,R^FDServe chilled^FS\n^FO424,332^A0N,30,30^FB364,1,0,R^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO0,0^GB256,406,256^FS\n^FO8,72^A0N,88,88^FB240,1,0,C^FR^FDHOT\\&^FS\n^FO8,192^A0N,88,88^FB240,1,0,C^FR^FDBOX\\&^FS\n^FO288,32^A0N,48,48^FB496,1,0,L^FDSteam burns your hands^FS\n^FO288,96^A0N,30,30^FB496,2,6,L^FDOpen the lid away from you. Use the gloves in the side pocket.^FS\n^FO288,184^GB496,3,3^FS\n^FO288,208^A0N,32,32^FB240,1,0,L^FDFilled at^FS\n^FO424,240^GB360,2,2^FS\n^FO288,280^A0N,32,32^FB240,1,0,L^FDTemperature^FS\n^FO480,312^GB304,2,2^FS\n^FO288,352^A0N,30,30^FB496,1,0,L^FDJuniper Table Catering^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,48,48^FB480,1,0,L^FDCrate 4 of 7^FS\n^FO24,80^A0N,32,32^FB480,1,0,L^FDCutlery and plates^FS\n^FO24,136^GB594,170,2^FS\n^FO216,136^GB2,170,2^FS\n^FO320,136^GB2,170,2^FS\n^FO512,136^GB2,170,2^FS\n^FO24,192^GB594,2,2^FS\n^FO24,248^GB594,2,2^FS\n^FO36,152^A0N,32,32^FB168,1,0,L^FDForks^FS\n^FO228,152^A0N,32,32^FB80,1,0,R^FD120^FS\n^FO332,152^A0N,32,32^FB168,1,0,L^FDPlates^FS\n^FO524,152^A0N,32,32^FB80,1,0,R^FD150^FS\n^FO36,208^A0N,32,32^FB168,1,0,L^FDKnives^FS\n^FO228,208^A0N,32,32^FB80,1,0,R^FD120^FS\n^FO332,208^A0N,32,32^FB168,1,0,L^FDBowls^FS\n^FO524,208^A0N,32,32^FB80,1,0,R^FD80^FS\n^FO36,264^A0N,32,32^FB168,1,0,L^FDSpoons^FS\n^FO228,264^A0N,32,32^FB80,1,0,R^FD90^FS\n^FO332,264^A0N,32,32^FB168,1,0,L^FDNapkins^FS\n^FO524,264^A0N,32,32^FB80,1,0,R^FD300^FS\n^FO640,32^BQN,2,5^FDMA,https://example.com/e/5521/crate4^FS\n^FO628,216^A0N,32,32^FB164,1,0,C^FDPacking list\\&^FS\n^FO24,336^GB36,36,3^FS\n^FO72,341^A0N,32,32^FB256,1,0,L^FDCounted out^FS\n^FO384,336^GB36,36,3^FS\n^FO432,341^A0N,32,32^FB256,1,0,L^FDCounted in^FS\n^XZ\n^XA^CI28^PW813^LL406^LH0,0\n^FO24,24^A0N,28,28^FB336,1,0,L^FDPlease return to^FS\n^FO24,64^A0N,40,40^FB416,1,0,L^FDJuniper Table Catering^FS\n^FO24,116^A0N,34,34^FB416,1,0,L^FDOld Dairy, Unit 3^FS\n^FO24,160^A0N,34,34^FB416,1,0,L^FDLarkfield 30877^FS\n^FO24,204^A0N,34,34^FB416,1,0,L^FD555-0177^FS\n^FO464,24^GB324,216,6^FS\n^FO480,48^A0N,40,40^FB292,1,0,C^FDDeposit\\&^FS\n^FO480,108^A0N,120,120^FB292,1,0,C^FD$25\\&^FS\n^FO248,272^BY2,3^B3N,N,72,Y,N^FDDISH-118^FS\n^XZ"
+    },
+    {
+      "id": "car-workshop",
+      "description": "Eleven labels for a car workshop, each 4 inches wide and 6 inches high, 203 dpi. Every label is different. No font below 24 dots. Each pair of double quotes holds one text, and each cell of a table is one text too. Lines to write on are drawn lines, without underscores. Barcodes with bars have their data readable under them; the two-dimensional codes have nothing written under them.\n\nLabel 1, for a car that comes in. At the top \"JOB CARD\" in large letters, under it on the left \"Brindle Lane Motors\" and on the right \"555-0148\", and a line across the label. Then a table with lines around all cells, with two columns and these six rows (the first row is an ordinary row):\n| Customer | Odile Farnsworth |\n|---|---|\n| Phone | 555-0119 |\n| Car | Corvane 1.6 estate |\n| Plate | KLR 4471 |\n| Mileage | 68,204 |\n| Ready by | 16:30 |\nUnder it \"Work to do\" and a list of three jobs, each with an empty square in front of it to tick: \"Front brake pads and discs\", \"Oil and filter change\" and \"Check noise at rear left\". Then \"Signature\" with a line behind it to write on. At the bottom in the middle a Code 128 barcode with the data JOB-27-3315.\n\nLabel 2, for a bag. At the top a black bar with \"OLD PARTS\" in white, large. Under it, centred, \"Keep for the customer until the bill is paid\". Then four rows with a thin line under each row. A row has a heading on the left and its value right of it in larger letters, as separate texts: \"Plate\" and \"TBV 9023\", \"Job\" and \"27-3298\", \"Removed by\" and \"Petra L.\", \"Date\" and \"4 May 2027\". Then \"What is in the bag\" and under it four long lines to write on, at least 8 mm apart. At the bottom, centred, \"Brindle Lane Motors\".\n\nLabel 3, for a car that customers borrow. At the top \"COURTESY CAR 2\" in large letters, under it on the left \"Brindle Lane Motors\" and on the right \"555-0148\", and a line across the label. Then, centred, \"PWD 6180\" in very large letters. Then \"Fuel when you got it\" and under it a table with lines around all cells, with two rows of five cells. The first row has \"Empty\", \"1/4\", \"1/2\", \"3/4\" and \"Full\", the cells of the second row stay empty to tick. Then \"Please remember\" and under it a list with a small black square in front of each of the four texts (a drawn square, not a character): \"Unleaded petrol only\", \"No smoking and no pets\", \"Return with the same fuel\" and \"Call us at once after any damage\". A line across the label. At the bottom on the left \"Back on\" with a line behind it to write on, and under that \"Mileage\" with a line behind it; on the right a QR code with https://example.com/car/2.\n\nLabel 4, a reminder. A thick frame around the whole label. In it, all centred and one under the other: \"NEXT SERVICE\" in large letters, \"Due at\", \"82,000\" in very large letters (about 20 mm), \"miles, or on\" and \"May 2028\" in very large letters (about 15 mm). A line. Then on the left \"Done today\", and under it a table with lines around all cells, with two columns and these three rows (the first row is an ordinary row):\n| Oil | 5W-30, 4.5 l |\n|---|---|\n| Oil filter | OF-118 |\n| Air filter | AF-204 |\nAt the bottom, centred and one under the other, \"Brindle Lane Motors\" in larger letters, \"Brindle Lane 77, Coldwater 40216\" and \"555-0148\".\n\nLabel 5, a warning for the steering wheel. The upper quarter is a black area over the whole width with \"DO NOT\" and under it \"START\" in white, very large. Under it, centred, \"No oil in the engine\" in large letters. Then a frame with this warning, which is one text over several lines: \"The sump is off. Starting the engine now will destroy it. Ask the mechanic before you touch the key.\" Then, one under the other, \"Mechanic\", \"Bay\" and \"Since\", each with a line behind it to write on. At the bottom, centred, \"Brindle Lane Motors\".\n\nLabel 6, for a parcel. At the top, one under the other, \"Sender\", \"Brindle Lane Motors\" and \"Brindle Lane 77, Coldwater 40216\". A thick line across the label. Then \"Ship to\", and under it, large and one under the other, \"Nordhall Car Parts\", \"Returns, Gate 5\", \"Foundry Way 1200\" and \"Millhaven 52609\". Another thick line. Then four frames, two in each of two rows; each has a small heading and under it, larger, its value: \"Return number\" with \"R-88127\", \"Reason\" with \"Wrong part\", \"Parcel\" with \"1 of 1\" and \"Weight\" with \"3.2 kg\". At the bottom a Code 128 barcode with the data R-88127-1-1, at least 20 mm high.\n\nLabel 7, a form to fill in. At the top \"INSPECTION\" in large letters, under it on the left \"Brindle Lane Motors\" and on the right \"555-0148\", and a line across the label. Then side by side \"Plate\" and \"Date\", each with a line behind it to write on. Then a table with lines around all cells and four columns: a heading row and eight rows, in which only the first column is filled in and the other cells stay empty:\n| Item | Good | Soon | Now |\n|---|---|---|---|\n| Brakes |  |  |  |\n| Steering |  |  |  |\n| Lights |  |  |  |\n| Wipers |  |  |  |\n| Exhaust |  |  |  |\n| Battery |  |  |  |\n| Seat belts |  |  |  |\n| Horn |  |  |  |\nUnder it this text, which is one text over two lines: \"Good: nothing to do. Soon: repair within three months. Now: do not drive.\" At the bottom \"Inspector\" with a line behind it to write on.\n\nLabel 8, for the keys of a car. At the top, centred, \"KEY TAG\" and under it \"HOOK 31\" as large as it fits over the width. A line. Then three rows with a heading on the left and its value right of it in larger letters, as separate texts: \"Plate\" and \"MGE 2256\", \"Colour\" and \"Dark green\", \"Parked\" and \"Yard, row C\". Another line. Then, centred, \"Vehicle number\", under it a Code 39 barcode with the data XB7CR41K9T0158823, at least 20 mm high and without a check digit, and at the bottom, centred, \"Never leave keys in the car\".\n\nLabel 9, for a battery. At the top \"USED BATTERY\" in large letters and under it \"Contains acid and lead\". Then a black bar with \"KEEP UPRIGHT\" in white, large. Then a table with lines around all cells, with two columns and these three rows (the first row is an ordinary row):\n| Type | 12 V, 70 Ah |\n|---|---|\n| From | Job 27-3304 |\n| Goes to | Store room, shelf 6 |\nThen three rows, where the number and the sentence of a row are separate texts: \"1\" and \"Wear eye protection\", \"2\" and \"No sparks or open flames\", \"3\" and \"Rinse splashes with water\". At the bottom on the left a Data Matrix code of 2 to 3 cm with the data BAT|27-3304|12V|70AH, and right of it, one under the other, \"Poison centre\", \"555-0100\" in large letters and \"Brindle Lane Motors\".\n\nLabel 10, a receipt. At the top \"PAID\" in large letters, under it on the left \"Brindle Lane Motors\" and on the right \"555-0148\", and a line across the label. Then on the left \"Bill 27-1187\" and on the right \"6 May 2027\". Then a table with lines around all cells, a heading row and six rows; the amounts are aligned to the right:\n| Work | Amount |\n|---|---|\n| Labour, 2.5 hours | $212.50 |\n| Brake pads, front | $64.00 |\n| Brake discs, pair | $118.00 |\n| Brake fluid | $11.50 |\n| Tax | $32.48 |\n| Total | $438.48 |\nUnder it, centred, \"Thank you for your trust\" in larger letters, and then this text, which is one text over two lines: \"You have a guarantee of 12 months on all parts that we fitted.\" At the bottom a PDF417 code with the data BRINDLE;27-1187;2027-05-06;438.48;PAID.\n\nLabel 11, for a tray with parts. At the top, centred, \"PARTS FOR BAY\" and under it a large black square of 5 to 6 cm with \"6\" in white, as large as it fits. Then a table with lines around all cells, with two columns (how many and what) and these three rows (the first row is an ordinary row):\n| 2 | Shock absorber, rear |\n|---|---|\n| 4 | Bolt M12 x 60 |\n| 1 | Anti-roll bar link |\nUnder it, centred, \"Fit before noon\", and at the bottom a Code 128 barcode with the data BAY6-27-3321.",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "JOB CARD",
+            "Brindle Lane Motors",
+            "555-0148",
+            "Customer",
+            "Odile Farnsworth",
+            "Phone",
+            "555-0119",
+            "Car",
+            "Corvane 1.6 estate",
+            "Plate",
+            "KLR 4471",
+            "Mileage",
+            "68,204",
+            "Ready by",
+            "16:30",
+            "Work to do",
+            "Front brake pads and discs",
+            "Oil and filter change",
+            "Check noise at rear left",
+            "Signature"
+          ],
+          "barcodes": ["code128 JOB-27-3315"]
+        },
+        {
+          "texts": [
+            "OLD PARTS",
+            "Keep for the customer until the bill is paid",
+            "Plate",
+            "TBV 9023",
+            "Job",
+            "27-3298",
+            "Removed by",
+            "Petra L.",
+            "Date",
+            "4 May 2027",
+            "What is in the bag",
+            "Brindle Lane Motors"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "COURTESY CAR 2",
+            "Brindle Lane Motors",
+            "555-0148",
+            "PWD 6180",
+            "Fuel when you got it",
+            "Empty",
+            "1/4",
+            "1/2",
+            "3/4",
+            "Full",
+            "Please remember",
+            "Unleaded petrol only",
+            "No smoking and no pets",
+            "Return with the same fuel",
+            "Call us at once after any damage",
+            "Back on",
+            "Mileage"
+          ],
+          "barcodes": ["qrcode https://example.com/car/2"]
+        },
+        {
+          "texts": [
+            "NEXT SERVICE",
+            "Due at",
+            "82,000",
+            "miles, or on",
+            "May 2028",
+            "Done today",
+            "Oil",
+            "5W-30, 4.5 l",
+            "Oil filter",
+            "OF-118",
+            "Air filter",
+            "AF-204",
+            "Brindle Lane Motors",
+            "Brindle Lane 77, Coldwater 40216",
+            "555-0148"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "DO NOT",
+            "START",
+            "No oil in the engine",
+            "The sump is off. Starting the engine now will destroy it. Ask the mechanic before you touch the key.",
+            "Mechanic",
+            "Bay",
+            "Since",
+            "Brindle Lane Motors"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Sender",
+            "Brindle Lane Motors",
+            "Brindle Lane 77, Coldwater 40216",
+            "Ship to",
+            "Nordhall Car Parts",
+            "Returns, Gate 5",
+            "Foundry Way 1200",
+            "Millhaven 52609",
+            "Return number",
+            "R-88127",
+            "Reason",
+            "Wrong part",
+            "Parcel",
+            "1 of 1",
+            "Weight",
+            "3.2 kg"
+          ],
+          "barcodes": ["code128 R-88127-1-1"]
+        },
+        {
+          "texts": [
+            "INSPECTION",
+            "Brindle Lane Motors",
+            "555-0148",
+            "Plate",
+            "Date",
+            "Item",
+            "Good",
+            "Soon",
+            "Now",
+            "Brakes",
+            "Steering",
+            "Lights",
+            "Wipers",
+            "Exhaust",
+            "Battery",
+            "Seat belts",
+            "Horn",
+            "Good: nothing to do. Soon: repair within three months. Now: do not drive.",
+            "Inspector"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "KEY TAG",
+            "HOOK 31",
+            "Plate",
+            "MGE 2256",
+            "Colour",
+            "Dark green",
+            "Parked",
+            "Yard, row C",
+            "Vehicle number",
+            "Never leave keys in the car"
+          ],
+          "barcodes": ["code39 XB7CR41K9T0158823"]
+        },
+        {
+          "texts": [
+            "USED BATTERY",
+            "Contains acid and lead",
+            "KEEP UPRIGHT",
+            "Type",
+            "12 V, 70 Ah",
+            "From",
+            "Job 27-3304",
+            "Goes to",
+            "Store room, shelf 6",
+            "1",
+            "Wear eye protection",
+            "2",
+            "No sparks or open flames",
+            "3",
+            "Rinse splashes with water",
+            "Poison centre",
+            "555-0100",
+            "Brindle Lane Motors"
+          ],
+          "barcodes": ["datamatrix BAT|27-3304|12V|70AH"]
+        },
+        {
+          "texts": [
+            "PAID",
+            "Brindle Lane Motors",
+            "555-0148",
+            "Bill 27-1187",
+            "6 May 2027",
+            "Work",
+            "Amount",
+            "Labour, 2.5 hours",
+            "$212.50",
+            "Brake pads, front",
+            "$64.00",
+            "Brake discs, pair",
+            "$118.00",
+            "Brake fluid",
+            "$11.50",
+            "Tax",
+            "$32.48",
+            "Total",
+            "$438.48",
+            "Thank you for your trust",
+            "You have a guarantee of 12 months on all parts that we fitted."
+          ],
+          "barcodes": ["pdf417 BRINDLE;27-1187;2027-05-06;438.48;PAID"]
+        },
+        {
+          "texts": [
+            "PARTS FOR BAY",
+            "6",
+            "2",
+            "Shock absorber, rear",
+            "4",
+            "Bolt M12 x 60",
+            "1",
+            "Anti-roll bar link",
+            "Fit before noon"
+          ],
+          "barcodes": ["code128 BAY6-27-3321"]
+        }
+      ],
+      "solution": "^XA^CI28^PW813^LL1219^LH0,0\n^FO32,32^A0N,72,72^FB744,1,0,L^FDJOB CARD^FS\n^FO32,112^A0N,32,32^FB480,1,0,L^FDBrindle Lane Motors^FS\n^FO512,112^A0N,32,32^FB269,1,0,R^FD555-0148^FS\n^FO32,160^GB749,5,5^FS\n^FO32,192^GB746,386,2^FS\n^FO272,192^GB2,386,2^FS\n^FO32,256^GB746,2,2^FS\n^FO32,320^GB746,2,2^FS\n^FO32,384^GB746,2,2^FS\n^FO32,448^GB746,2,2^FS\n^FO32,512^GB746,2,2^FS\n^FO44,210^A0N,37,37^FB216,1,0,L^FDCustomer^FS\n^FO284,210^A0N,37,37^FB480,1,0,L^FDOdile Farnsworth^FS\n^FO44,274^A0N,37,37^FB216,1,0,L^FDPhone^FS\n^FO284,274^A0N,37,37^FB480,1,0,L^FD555-0119^FS\n^FO44,338^A0N,37,37^FB216,1,0,L^FDCar^FS\n^FO284,338^A0N,37,37^FB480,1,0,L^FDCorvane 1.6 estate^FS\n^FO44,402^A0N,37,37^FB216,1,0,L^FDPlate^FS\n^FO284,402^A0N,37,37^FB480,1,0,L^FDKLR 4471^FS\n^FO44,466^A0N,37,37^FB216,1,0,L^FDMileage^FS\n^FO284,466^A0N,37,37^FB480,1,0,L^FD68,204^FS\n^FO44,530^A0N,37,37^FB216,1,0,L^FDReady by^FS\n^FO284,530^A0N,37,37^FB480,1,0,L^FD16:30^FS\n^FO32,616^A0N,40,40^FB744,1,0,L^FDWork to do^FS\n^FO32,672^GB44,44,3^FS\n^FO96,678^A0N,37,37^FB680,1,0,L^FDFront brake pads and discs^FS\n^FO32,736^GB44,44,3^FS\n^FO96,742^A0N,37,37^FB680,1,0,L^FDOil and filter change^FS\n^FO32,800^GB44,44,3^FS\n^FO96,806^A0N,37,37^FB680,1,0,L^FDCheck noise at rear left^FS\n^FO32,904^A0N,34,34^FB320,1,0,L^FDSignature^FS\n^FO208,940^GB573,2,2^FS\n^FO173,992^BY3^BCN,136,Y,N,N^FDJOB-27-3315^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO32,32^GB749,160,160^FS\n^FO32,64^A0N,120,120^FB744,1,0,C^FR^FDOLD PARTS\\&^FS\n^FO32,224^A0N,40,40^FB744,1,0,C^FDKeep for the customer until the bill is paid\\&^FS\n^FO32,320^A0N,40,40^FB256,1,0,L^FDPlate^FS\n^FO304,304^A0N,64,64^FB472,1,0,L^FDTBV 9023^FS\n^FO32,388^GB749,2,2^FS\n^FO32,424^A0N,40,40^FB256,1,0,L^FDJob^FS\n^FO304,408^A0N,64,64^FB472,1,0,L^FD27-3298^FS\n^FO32,492^GB749,2,2^FS\n^FO32,528^A0N,40,40^FB256,1,0,L^FDRemoved by^FS\n^FO304,512^A0N,64,64^FB472,1,0,L^FDPetra L.^FS\n^FO32,596^GB749,2,2^FS\n^FO32,632^A0N,40,40^FB256,1,0,L^FDDate^FS\n^FO304,616^A0N,64,64^FB472,1,0,L^FD4 May 2027^FS\n^FO32,700^GB749,2,2^FS\n^FO32,752^A0N,40,40^FB744,1,0,L^FDWhat is in the bag^FS\n^FO32,872^GB749,2,2^FS\n^FO32,952^GB749,2,2^FS\n^FO32,1032^GB749,2,2^FS\n^FO32,1112^GB749,2,2^FS\n^FO32,1152^A0N,32,32^FB744,1,0,C^FDBrindle Lane Motors\\&^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO32,32^A0N,72,72^FB744,1,0,L^FDCOURTESY CAR 2^FS\n^FO32,112^A0N,32,32^FB480,1,0,L^FDBrindle Lane Motors^FS\n^FO512,112^A0N,32,32^FB269,1,0,R^FD555-0148^FS\n^FO32,160^GB749,5,5^FS\n^FO32,192^A0N,112,112^FB744,1,0,C^FDPWD 6180\\&^FS\n^FO32,336^A0N,40,40^FB744,1,0,L^FDFuel when you got it^FS\n^FO32,392^GB746,138,2^FS\n^FO181,392^GB2,138,2^FS\n^FO330,392^GB2,138,2^FS\n^FO478,392^GB2,138,2^FS\n^FO627,392^GB2,138,2^FS\n^FO32,456^GB746,2,2^FS\n^FO40,408^A0N,37,37^FB133,1,0,C^FDEmpty\\&^FS\n^FO189,408^A0N,37,37^FB133,1,0,C^FD1/4\\&^FS\n^FO338,408^A0N,37,37^FB133,1,0,C^FD1/2\\&^FS\n^FO486,408^A0N,37,37^FB133,1,0,C^FD3/4\\&^FS\n^FO635,408^A0N,37,37^FB133,1,0,C^FDFull\\&^FS\n^FO32,576^A0N,40,40^FB744,1,0,L^FDPlease remember^FS\n^FO40,658^GB16,16,16^FS\n^FO88,648^A0N,40,40^FB688,1,0,L^FDUnleaded petrol only^FS\n^FO40,730^GB16,16,16^FS\n^FO88,720^A0N,40,40^FB688,1,0,L^FDNo smoking and no pets^FS\n^FO40,802^GB16,16,16^FS\n^FO88,792^A0N,40,40^FB688,1,0,L^FDReturn with the same fuel^FS\n^FO40,874^GB16,16,16^FS\n^FO88,864^A0N,40,40^FB688,1,0,L^FDCall us at once after any damage^FS\n^FO32,944^GB749,3,3^FS\n^FO32,984^A0N,40,40^FB400,1,0,L^FDBack on^FS\n^FO200,1028^GB320,2,2^FS\n^FO32,1096^A0N,40,40^FB400,1,0,L^FDMileage^FS\n^FO200,1140^GB320,2,2^FS\n^FO576,968^BQN,2,7^FDMA,https://example.com/car/2^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO24,24^GB765,1168,12^FS\n^FO64,80^A0N,72,72^FB680,1,0,C^FDNEXT SERVICE\\&^FS\n^FO64,192^A0N,40,40^FB680,1,0,C^FDDue at\\&^FS\n^FO64,248^A0N,176,176^FB680,1,0,C^FD82,000\\&^FS\n^FO64,424^A0N,40,40^FB680,1,0,C^FDmiles, or on\\&^FS\n^FO64,496^A0N,120,120^FB680,1,0,C^FDMay 2028\\&^FS\n^FO64,648^GB685,5,5^FS\n^FO64,688^A0N,40,40^FB680,1,0,L^FDDone today^FS\n^FO64,744^GB682,194,2^FS\n^FO400,744^GB2,194,2^FS\n^FO64,808^GB682,2,2^FS\n^FO64,872^GB682,2,2^FS\n^FO76,762^A0N,37,37^FB312,1,0,L^FDOil^FS\n^FO412,762^A0N,37,37^FB320,1,0,L^FD5W-30, 4.5 l^FS\n^FO76,826^A0N,37,37^FB312,1,0,L^FDOil filter^FS\n^FO412,826^A0N,37,37^FB320,1,0,L^FDOF-118^FS\n^FO76,890^A0N,37,37^FB312,1,0,L^FDAir filter^FS\n^FO412,890^A0N,37,37^FB320,1,0,L^FDAF-204^FS\n^FO64,992^A0N,56,56^FB680,1,0,C^FDBrindle Lane Motors\\&^FS\n^FO64,1064^A0N,35,35^FB680,1,0,C^FDBrindle Lane 77, Coldwater 40216\\&^FS\n^FO64,1116^A0N,35,35^FB680,1,0,C^FD555-0148\\&^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO0,0^GB812,320,320^FS\n^FO32,48^A0N,136,136^FB744,1,0,C^FR^FDDO NOT\\&^FS\n^FO32,184^A0N,136,136^FB744,1,0,C^FR^FDSTART\\&^FS\n^FO32,384^A0N,64,64^FB744,1,0,C^FDNo oil in the engine\\&^FS\n^FO48,496^GB717,272,8^FS\n^FO80,528^A0N,48,48^FB648,4,8,C^FDThe sump is off. Starting the engine now will destroy it. Ask the mechanic before you touch the key.^FS\n^FO48,840^A0N,44,44^FB240,1,0,L^FDMechanic^FS\n^FO272,888^GB493,2,2^FS\n^FO48,936^A0N,44,44^FB240,1,0,L^FDBay^FS\n^FO272,984^GB493,2,2^FS\n^FO48,1032^A0N,44,44^FB240,1,0,L^FDSince^FS\n^FO272,1080^GB493,2,2^FS\n^FO32,1136^A0N,35,35^FB744,1,0,C^FDBrindle Lane Motors\\&^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO32,32^A0N,32,32^FB320,1,0,L^FDSender^FS\n^FO32,76^A0N,37,37^FB744,1,0,L^FDBrindle Lane Motors^FS\n^FO32,124^A0N,37,37^FB744,1,0,L^FDBrindle Lane 77, Coldwater 40216^FS\n^FO32,184^GB749,6,6^FS\n^FO32,216^A0N,32,32^FB320,1,0,L^FDShip to^FS\n^FO80,264^A0N,64,64^FB696,1,0,L^FDNordhall Car Parts^FS\n^FO80,344^A0N,52,52^FB696,1,0,L^FDReturns, Gate 5^FS\n^FO80,412^A0N,52,52^FB696,1,0,L^FDFoundry Way 1200^FS\n^FO80,480^A0N,52,52^FB696,1,0,L^FDMillhaven 52609^FS\n^FO32,568^GB749,6,6^FS\n^FO32,600^GB749,290,2^FS\n^FO406,600^GB2,290,2^FS\n^FO32,744^GB749,2,2^FS\n^FO44,612^A0N,32,32^FB344,1,0,L^FDReturn number^FS\n^FO44,660^A0N,60,60^FB344,1,0,L^FDR-88127^FS\n^FO418,612^A0N,32,32^FB344,1,0,L^FDReason^FS\n^FO418,660^A0N,60,60^FB344,1,0,L^FDWrong part^FS\n^FO44,756^A0N,32,32^FB344,1,0,L^FDParcel^FS\n^FO44,804^A0N,60,60^FB344,1,0,L^FD1 of 1^FS\n^FO418,756^A0N,32,32^FB344,1,0,L^FDWeight^FS\n^FO418,804^A0N,60,60^FB344,1,0,L^FD3.2 kg^FS\n^FO173,944^BY3^BCN,184,Y,N,N^FDR-88127-1-1^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO32,32^A0N,72,72^FB744,1,0,L^FDINSPECTION^FS\n^FO32,112^A0N,32,32^FB480,1,0,L^FDBrindle Lane Motors^FS\n^FO512,112^A0N,32,32^FB269,1,0,R^FD555-0148^FS\n^FO32,160^GB749,5,5^FS\n^FO32,192^A0N,40,40^FB160,1,0,L^FDPlate^FS\n^FO160,232^GB240,2,2^FS\n^FO432,192^A0N,40,40^FB112,1,0,L^FDDate^FS\n^FO544,232^GB237,2,2^FS\n^FO32,280^GB746,650,2^FS\n^FO344,280^GB2,650,2^FS\n^FO488,280^GB2,650,2^FS\n^FO632,280^GB2,650,2^FS\n^FO32,352^GB746,2,2^FS\n^FO32,424^GB746,2,2^FS\n^FO32,496^GB746,2,2^FS\n^FO32,568^GB746,2,2^FS\n^FO32,640^GB746,2,2^FS\n^FO32,712^GB746,2,2^FS\n^FO32,784^GB746,2,2^FS\n^FO32,856^GB746,2,2^FS\n^FO44,302^A0N,38,38^FB288,1,0,L^FDItem^FS\n^FO356,302^A0N,38,38^FB120,1,0,C^FDGood\\&^FS\n^FO500,302^A0N,38,38^FB120,1,0,C^FDSoon\\&^FS\n^FO644,302^A0N,38,38^FB120,1,0,C^FDNow\\&^FS\n^FO44,374^A0N,38,38^FB288,1,0,L^FDBrakes^FS\n^FO44,446^A0N,38,38^FB288,1,0,L^FDSteering^FS\n^FO44,518^A0N,38,38^FB288,1,0,L^FDLights^FS\n^FO44,590^A0N,38,38^FB288,1,0,L^FDWipers^FS\n^FO44,662^A0N,38,38^FB288,1,0,L^FDExhaust^FS\n^FO44,734^A0N,38,38^FB288,1,0,L^FDBattery^FS\n^FO44,806^A0N,38,38^FB288,1,0,L^FDSeat belts^FS\n^FO44,878^A0N,38,38^FB288,1,0,L^FDHorn^FS\n^FO32,968^A0N,32,32^FB744,2,8,L^FDGood: nothing to do. Soon: repair within three months. Now: do not drive.^FS\n^FO32,1112^A0N,40,40^FB240,1,0,L^FDInspector^FS\n^FO240,1156^GB541,2,2^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO32,40^A0N,64,64^FB744,1,0,C^FDKEY TAG\\&^FS\n^FO32,136^A0N,205,205^FB744,1,0,C^FDHOOK 31\\&^FS\n^FO32,344^GB749,5,5^FS\n^FO32,392^A0N,48,48^FB224,1,0,L^FDPlate^FS\n^FO272,384^A0N,64,64^FB504,1,0,L^FDMGE 2256^FS\n^FO32,488^A0N,48,48^FB224,1,0,L^FDColour^FS\n^FO272,480^A0N,64,64^FB504,1,0,L^FDDark green^FS\n^FO32,584^A0N,48,48^FB224,1,0,L^FDParked^FS\n^FO272,576^A0N,64,64^FB504,1,0,L^FDYard, row C^FS\n^FO32,680^GB749,5,5^FS\n^FO32,728^A0N,40,40^FB744,1,0,C^FDVehicle number\\&^FS\n^FO104,792^BY2,3^B3N,N,200,Y,N^FDXB7CR41K9T0158823^FS\n^FO32,1112^A0N,40,40^FB744,1,0,C^FDNever leave keys in the car\\&^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO32,32^A0N,72,72^FB744,1,0,L^FDUSED BATTERY^FS\n^FO32,120^A0N,40,40^FB744,1,0,L^FDContains acid and lead^FS\n^FO32,192^GB749,112,112^FS\n^FO32,220^A0N,80,80^FB744,1,0,C^FR^FDKEEP UPRIGHT\\&^FS\n^FO32,352^GB746,218,2^FS\n^FO296,352^GB2,218,2^FS\n^FO32,424^GB746,2,2^FS\n^FO32,496^GB746,2,2^FS\n^FO44,373^A0N,40,40^FB240,1,0,L^FDType^FS\n^FO308,373^A0N,40,40^FB456,1,0,L^FD12 V, 70 Ah^FS\n^FO44,445^A0N,40,40^FB240,1,0,L^FDFrom^FS\n^FO308,445^A0N,40,40^FB456,1,0,L^FDJob 27-3304^FS\n^FO44,517^A0N,40,40^FB240,1,0,L^FDGoes to^FS\n^FO308,517^A0N,40,40^FB456,1,0,L^FDStore room, shelf 6^FS\n^FO32,632^A0N,56,56^FB64,1,0,L^FD1^FS\n^FO112,640^A0N,44,44^FB664,1,0,L^FDWear eye protection^FS\n^FO32,712^A0N,56,56^FB64,1,0,L^FD2^FS\n^FO112,720^A0N,44,44^FB664,1,0,L^FDNo sparks or open flames^FS\n^FO32,792^A0N,56,56^FB64,1,0,L^FD3^FS\n^FO112,800^A0N,44,44^FB664,1,0,L^FDRinse splashes with water^FS\n^FO48,920^BXN,10,200^FDBAT|27-3304|12V|70AH^FS\n^FO320,936^A0N,40,40^FB456,1,0,L^FDPoison centre^FS\n^FO320,1000^A0N,88,88^FB456,1,0,L^FD555-0100^FS\n^FO320,1112^A0N,32,32^FB456,1,0,L^FDBrindle Lane Motors^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO32,32^A0N,72,72^FB744,1,0,L^FDPAID^FS\n^FO32,112^A0N,32,32^FB480,1,0,L^FDBrindle Lane Motors^FS\n^FO512,112^A0N,32,32^FB269,1,0,R^FD555-0148^FS\n^FO32,160^GB749,5,5^FS\n^FO32,192^A0N,40,40^FB400,1,0,L^FDBill 27-1187^FS\n^FO432,192^A0N,40,40^FB349,1,0,R^FD6 May 2027^FS\n^FO32,264^GB746,506,2^FS\n^FO512,264^GB2,506,2^FS\n^FO32,336^GB746,2,2^FS\n^FO32,408^GB746,2,2^FS\n^FO32,480^GB746,2,2^FS\n^FO32,552^GB746,2,2^FS\n^FO32,624^GB746,2,2^FS\n^FO32,696^GB746,2,2^FS\n^FO44,285^A0N,40,40^FB456,1,0,L^FDWork^FS\n^FO524,285^A0N,40,40^FB240,1,0,R^FDAmount^FS\n^FO44,357^A0N,40,40^FB456,1,0,L^FDLabour, 2.5 hours^FS\n^FO524,357^A0N,40,40^FB240,1,0,R^FD$212.50^FS\n^FO44,429^A0N,40,40^FB456,1,0,L^FDBrake pads, front^FS\n^FO524,429^A0N,40,40^FB240,1,0,R^FD$64.00^FS\n^FO44,501^A0N,40,40^FB456,1,0,L^FDBrake discs, pair^FS\n^FO524,501^A0N,40,40^FB240,1,0,R^FD$118.00^FS\n^FO44,573^A0N,40,40^FB456,1,0,L^FDBrake fluid^FS\n^FO524,573^A0N,40,40^FB240,1,0,R^FD$11.50^FS\n^FO44,645^A0N,40,40^FB456,1,0,L^FDTax^FS\n^FO524,645^A0N,40,40^FB240,1,0,R^FD$32.48^FS\n^FO44,717^A0N,40,40^FB456,1,0,L^FDTotal^FS\n^FO524,717^A0N,40,40^FB240,1,0,R^FD$438.48^FS\n^FO32,816^A0N,56,56^FB744,1,0,C^FDThank you for your trust\\&^FS\n^FO32,896^A0N,35,35^FB744,2,8,L^FDYou have a guarantee of 12 months on all parts that we fitted.^FS\n^FO144,1016^BY3^B7N,12,3,4^FDBRINDLE;27-1187;2027-05-06;438.48;PAID^FS\n^XZ\n^XA^CI28^PW813^LL1219^LH0,0\n^FO32,40^A0N,56,56^FB744,1,0,C^FDPARTS FOR BAY\\&^FS\n^FO166,128^GB480,448,448^FS\n^FO166,192^A0N,480,480^FB480,1,0,C^FR^FD6\\&^FS\n^FO32,624^GB746,218,2^FS\n^FO176,624^GB2,218,2^FS\n^FO32,696^GB746,2,2^FS\n^FO32,768^GB746,2,2^FS\n^FO44,644^A0N,43,43^FB120,1,0,C^FD2\\&^FS\n^FO188,644^A0N,43,43^FB576,1,0,L^FDShock absorber, rear^FS\n^FO44,716^A0N,43,43^FB120,1,0,C^FD4\\&^FS\n^FO188,716^A0N,43,43^FB576,1,0,L^FDBolt M12 x 60^FS\n^FO44,788^A0N,43,43^FB120,1,0,C^FD1\\&^FS\n^FO188,788^A0N,43,43^FB576,1,0,L^FDAnti-roll bar link^FS\n^FO32,888^A0N,40,40^FB744,1,0,C^FDFit before noon\\&^FS\n^FO156,960^BY3^BCN,160,Y,N,N^FDBAY6-27-3321^FS\n^XZ"
+    },
+    {
+      "id": "auction-house",
+      "description": "Thirteen labels for an auction house, each 3 inches wide and 1.5 inches high, 300 dpi. No font below 30 dots. Each pair of double quotes holds one text, and each cell of a table is one text too. Lines to write on are drawn lines, without underscores.\n\nLabels 1 to 9, tags for the lots, all with the same design. The left part of the label, a bit more than a quarter of the width, is black from top to bottom; in it, in white and centred, one under the other: \"LOT\", the lot number in very large letters (about 10 mm) and the place. On the right of the black part, one under the other: the title in larger letters, the details, a thin line, then \"Estimate\" on the left with the estimate on the same height on the right, then a Code 128 barcode, and at the bottom, centred, \"Sale 88, 19 June 2027\". The barcode has the data of the column Code and is readable under the bars. The data of each label (the headings of this table and the column Label are not printed):\n| Label | Lot number | Title | Details | Estimate | Place | Code |\n|---|---|---|---|---|---|---|\n| 1 | 201 | Walnut writing desk | English, about 1870 | $600 - 900 | Hall 1 | S88-201 |\n| 2 | 202 | Pair of brass candlesticks | Dutch, 18th century | $120 - 180 | Cabinet A | S88-202 |\n| 3 | 203 | Longcase clock | Signed T. Marlow | $1,500 - 2,200 | Hall 1 | S88-203 |\n| 4 | 204 | Box of tin soldiers | 64 pieces, some damaged | $80 - 120 | Cabinet C | S88-204 |\n| 5 | 205 | Persian rug | Wool, 240 x 170 cm | $900 - 1,400 | Hall 2 | S88-205 |\n| 6 | 206 | Landscape with mill | Oil on canvas, unsigned | $300 - 500 | Wall 4 | S88-206 |\n| 7 | 207 | Typewriter in case | Working, about 1935 | $60 - 90 | Cabinet C | S88-207 |\n| 8 | 208 | Silver teapot | Hallmarked 1821 | $450 - 650 | Cabinet A | S88-208 |\n| 9 | 209 | Leather travel trunk | With brass fittings | $150 - 250 | Hall 2 | S88-209 |\n\nLabel 10, for sold things. A frame around the whole label. In it at the top, centred, \"SOLD\" in very large letters. Under it on one line \"Paddle\" with a line behind it to write on, and \"Price\" with a line behind it to write on. At the bottom, centred, \"Pemberwick Auctions\".\n\nLabel 11, a card for a bidder. On the left, one under the other: \"Bidder card\" in larger letters, \"Sale 88, 19 June 2027\" and \"317\" in very large letters (at least 15 mm high). On the right a QR code of about 2 cm with https://example.com/bid/88/317 and under it \"Bid by phone\".\n\nLabel 12, for a shelf. At the top on the left \"Collection shelf 9\" in larger letters, on the right \"Until 30 June\". Then a table with lines around all cells, a heading row and three rows; the pieces are aligned to the right:\n| Lot | Buyer | Pieces |\n|---|---|---|\n| 203 | Paddle 317 | 3 |\n| 206 | Paddle 317 | 1 |\n| 208 | Paddle 142 | 1 |\nAt the bottom in the middle a low Interleaved 2 of 5 barcode (bars about 4 mm high) with the digits 88090630, readable under the bars.\n\nLabel 13, for a parcel. At the top a black bar over the width with \"ANTIQUE - HANDLE WITH CARE\" in white. Below it on the left \"To\", and to the right of that word, one under the other, \"Ines Calloway\" in larger letters, \"Quarry Hill 15\" and \"Saltmere 61904\". At the bottom on the left \"Lot 205\" and next to it \"1 parcel\", as two separate texts. On the right a Data Matrix code of 1 to 2 cm with the data S88-205-317 and nothing written under it.",
+      "paper": {
+        "width": "3",
+        "height": "1.5",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 30,
+      "labels": [
+        {
+          "texts": [
+            "LOT",
+            "201",
+            "Hall 1",
+            "Walnut writing desk",
+            "English, about 1870",
+            "Estimate",
+            "$600 - 900",
+            "Sale 88, 19 June 2027"
+          ],
+          "barcodes": ["code128 S88-201"]
+        },
+        {
+          "texts": [
+            "LOT",
+            "202",
+            "Cabinet A",
+            "Pair of brass candlesticks",
+            "Dutch, 18th century",
+            "Estimate",
+            "$120 - 180",
+            "Sale 88, 19 June 2027"
+          ],
+          "barcodes": ["code128 S88-202"]
+        },
+        {
+          "texts": [
+            "LOT",
+            "203",
+            "Hall 1",
+            "Longcase clock",
+            "Signed T. Marlow",
+            "Estimate",
+            "$1,500 - 2,200",
+            "Sale 88, 19 June 2027"
+          ],
+          "barcodes": ["code128 S88-203"]
+        },
+        {
+          "texts": [
+            "LOT",
+            "204",
+            "Cabinet C",
+            "Box of tin soldiers",
+            "64 pieces, some damaged",
+            "Estimate",
+            "$80 - 120",
+            "Sale 88, 19 June 2027"
+          ],
+          "barcodes": ["code128 S88-204"]
+        },
+        {
+          "texts": [
+            "LOT",
+            "205",
+            "Hall 2",
+            "Persian rug",
+            "Wool, 240 x 170 cm",
+            "Estimate",
+            "$900 - 1,400",
+            "Sale 88, 19 June 2027"
+          ],
+          "barcodes": ["code128 S88-205"]
+        },
+        {
+          "texts": [
+            "LOT",
+            "206",
+            "Wall 4",
+            "Landscape with mill",
+            "Oil on canvas, unsigned",
+            "Estimate",
+            "$300 - 500",
+            "Sale 88, 19 June 2027"
+          ],
+          "barcodes": ["code128 S88-206"]
+        },
+        {
+          "texts": [
+            "LOT",
+            "207",
+            "Cabinet C",
+            "Typewriter in case",
+            "Working, about 1935",
+            "Estimate",
+            "$60 - 90",
+            "Sale 88, 19 June 2027"
+          ],
+          "barcodes": ["code128 S88-207"]
+        },
+        {
+          "texts": [
+            "LOT",
+            "208",
+            "Cabinet A",
+            "Silver teapot",
+            "Hallmarked 1821",
+            "Estimate",
+            "$450 - 650",
+            "Sale 88, 19 June 2027"
+          ],
+          "barcodes": ["code128 S88-208"]
+        },
+        {
+          "texts": [
+            "LOT",
+            "209",
+            "Hall 2",
+            "Leather travel trunk",
+            "With brass fittings",
+            "Estimate",
+            "$150 - 250",
+            "Sale 88, 19 June 2027"
+          ],
+          "barcodes": ["code128 S88-209"]
+        },
+        {
+          "texts": ["SOLD", "Paddle", "Price", "Pemberwick Auctions"],
+          "barcodes": []
+        },
+        {
+          "texts": ["Bidder card", "Sale 88, 19 June 2027", "317", "Bid by phone"],
+          "barcodes": ["qrcode https://example.com/bid/88/317"]
+        },
+        {
+          "texts": [
+            "Collection shelf 9",
+            "Until 30 June",
+            "Lot",
+            "Buyer",
+            "Pieces",
+            "203",
+            "Paddle 317",
+            "3",
+            "206",
+            "Paddle 317",
+            "1",
+            "208",
+            "Paddle 142",
+            "1"
+          ],
+          "barcodes": ["interleaved2of5 88090630"]
+        },
+        {
+          "texts": [
+            "ANTIQUE - HANDLE WITH CARE",
+            "To",
+            "Ines Calloway",
+            "Quarry Hill 15",
+            "Saltmere 61904",
+            "Lot 205",
+            "1 parcel"
+          ],
+          "barcodes": ["datamatrix S88-205-317"]
+        }
+      ],
+      "solution": "^XA^CI28^PW900^LL450^LH0,0\n^FO0,0^GB260,450,260^FS\n^FO12,47^A0N,43,43^FB236,1,0,C^FR^FDLOT\\&^FS\n^FO12,130^A0N,130,130^FB236,1,0,C^FR^FD201\\&^FS\n^FO12,354^A0N,38,38^FB236,1,0,C^FR^FDHall 1\\&^FS\n^FO295,35^A0N,54,54^FB573,1,0,L^FDWalnut writing desk^FS\n^FO295,99^A0N,38,38^FB573,1,0,L^FDEnglish, about 1870^FS\n^FO295,149^GB573,3,3^FS\n^FO295,168^A0N,38,38^FB213,1,0,L^FDEstimate^FS\n^FO484,163^A0N,50,50^FB384,1,0,R^FD$600 - 900^FS\n^FO366,230^BY3^BCN,89,Y,N,N^FDS88-201^FS\n^FO295,378^A0N,33,33^FB573,1,0,C^FDSale 88, 19 June 2027\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO0,0^GB260,450,260^FS\n^FO12,47^A0N,43,43^FB236,1,0,C^FR^FDLOT\\&^FS\n^FO12,130^A0N,130,130^FB236,1,0,C^FR^FD202\\&^FS\n^FO12,354^A0N,38,38^FB236,1,0,C^FR^FDCabinet A\\&^FS\n^FO295,35^A0N,54,54^FB573,1,0,L^FDPair of brass candlesticks^FS\n^FO295,99^A0N,38,38^FB573,1,0,L^FDDutch, 18th century^FS\n^FO295,149^GB573,3,3^FS\n^FO295,168^A0N,38,38^FB213,1,0,L^FDEstimate^FS\n^FO484,163^A0N,50,50^FB384,1,0,R^FD$120 - 180^FS\n^FO366,230^BY3^BCN,89,Y,N,N^FDS88-202^FS\n^FO295,378^A0N,33,33^FB573,1,0,C^FDSale 88, 19 June 2027\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO0,0^GB260,450,260^FS\n^FO12,47^A0N,43,43^FB236,1,0,C^FR^FDLOT\\&^FS\n^FO12,130^A0N,130,130^FB236,1,0,C^FR^FD203\\&^FS\n^FO12,354^A0N,38,38^FB236,1,0,C^FR^FDHall 1\\&^FS\n^FO295,35^A0N,54,54^FB573,1,0,L^FDLongcase clock^FS\n^FO295,99^A0N,38,38^FB573,1,0,L^FDSigned T. Marlow^FS\n^FO295,149^GB573,3,3^FS\n^FO295,168^A0N,38,38^FB213,1,0,L^FDEstimate^FS\n^FO484,163^A0N,50,50^FB384,1,0,R^FD$1,500 - 2,200^FS\n^FO366,230^BY3^BCN,89,Y,N,N^FDS88-203^FS\n^FO295,378^A0N,33,33^FB573,1,0,C^FDSale 88, 19 June 2027\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO0,0^GB260,450,260^FS\n^FO12,47^A0N,43,43^FB236,1,0,C^FR^FDLOT\\&^FS\n^FO12,130^A0N,130,130^FB236,1,0,C^FR^FD204\\&^FS\n^FO12,354^A0N,38,38^FB236,1,0,C^FR^FDCabinet C\\&^FS\n^FO295,35^A0N,54,54^FB573,1,0,L^FDBox of tin soldiers^FS\n^FO295,99^A0N,38,38^FB573,1,0,L^FD64 pieces, some damaged^FS\n^FO295,149^GB573,3,3^FS\n^FO295,168^A0N,38,38^FB213,1,0,L^FDEstimate^FS\n^FO484,163^A0N,50,50^FB384,1,0,R^FD$80 - 120^FS\n^FO366,230^BY3^BCN,89,Y,N,N^FDS88-204^FS\n^FO295,378^A0N,33,33^FB573,1,0,C^FDSale 88, 19 June 2027\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO0,0^GB260,450,260^FS\n^FO12,47^A0N,43,43^FB236,1,0,C^FR^FDLOT\\&^FS\n^FO12,130^A0N,130,130^FB236,1,0,C^FR^FD205\\&^FS\n^FO12,354^A0N,38,38^FB236,1,0,C^FR^FDHall 2\\&^FS\n^FO295,35^A0N,54,54^FB573,1,0,L^FDPersian rug^FS\n^FO295,99^A0N,38,38^FB573,1,0,L^FDWool, 240 x 170 cm^FS\n^FO295,149^GB573,3,3^FS\n^FO295,168^A0N,38,38^FB213,1,0,L^FDEstimate^FS\n^FO484,163^A0N,50,50^FB384,1,0,R^FD$900 - 1,400^FS\n^FO366,230^BY3^BCN,89,Y,N,N^FDS88-205^FS\n^FO295,378^A0N,33,33^FB573,1,0,C^FDSale 88, 19 June 2027\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO0,0^GB260,450,260^FS\n^FO12,47^A0N,43,43^FB236,1,0,C^FR^FDLOT\\&^FS\n^FO12,130^A0N,130,130^FB236,1,0,C^FR^FD206\\&^FS\n^FO12,354^A0N,38,38^FB236,1,0,C^FR^FDWall 4\\&^FS\n^FO295,35^A0N,54,54^FB573,1,0,L^FDLandscape with mill^FS\n^FO295,99^A0N,38,38^FB573,1,0,L^FDOil on canvas, unsigned^FS\n^FO295,149^GB573,3,3^FS\n^FO295,168^A0N,38,38^FB213,1,0,L^FDEstimate^FS\n^FO484,163^A0N,50,50^FB384,1,0,R^FD$300 - 500^FS\n^FO366,230^BY3^BCN,89,Y,N,N^FDS88-206^FS\n^FO295,378^A0N,33,33^FB573,1,0,C^FDSale 88, 19 June 2027\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO0,0^GB260,450,260^FS\n^FO12,47^A0N,43,43^FB236,1,0,C^FR^FDLOT\\&^FS\n^FO12,130^A0N,130,130^FB236,1,0,C^FR^FD207\\&^FS\n^FO12,354^A0N,38,38^FB236,1,0,C^FR^FDCabinet C\\&^FS\n^FO295,35^A0N,54,54^FB573,1,0,L^FDTypewriter in case^FS\n^FO295,99^A0N,38,38^FB573,1,0,L^FDWorking, about 1935^FS\n^FO295,149^GB573,3,3^FS\n^FO295,168^A0N,38,38^FB213,1,0,L^FDEstimate^FS\n^FO484,163^A0N,50,50^FB384,1,0,R^FD$60 - 90^FS\n^FO366,230^BY3^BCN,89,Y,N,N^FDS88-207^FS\n^FO295,378^A0N,33,33^FB573,1,0,C^FDSale 88, 19 June 2027\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO0,0^GB260,450,260^FS\n^FO12,47^A0N,43,43^FB236,1,0,C^FR^FDLOT\\&^FS\n^FO12,130^A0N,130,130^FB236,1,0,C^FR^FD208\\&^FS\n^FO12,354^A0N,38,38^FB236,1,0,C^FR^FDCabinet A\\&^FS\n^FO295,35^A0N,54,54^FB573,1,0,L^FDSilver teapot^FS\n^FO295,99^A0N,38,38^FB573,1,0,L^FDHallmarked 1821^FS\n^FO295,149^GB573,3,3^FS\n^FO295,168^A0N,38,38^FB213,1,0,L^FDEstimate^FS\n^FO484,163^A0N,50,50^FB384,1,0,R^FD$450 - 650^FS\n^FO366,230^BY3^BCN,89,Y,N,N^FDS88-208^FS\n^FO295,378^A0N,33,33^FB573,1,0,C^FDSale 88, 19 June 2027\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO0,0^GB260,450,260^FS\n^FO12,47^A0N,43,43^FB236,1,0,C^FR^FDLOT\\&^FS\n^FO12,130^A0N,130,130^FB236,1,0,C^FR^FD209\\&^FS\n^FO12,354^A0N,38,38^FB236,1,0,C^FR^FDHall 2\\&^FS\n^FO295,35^A0N,54,54^FB573,1,0,L^FDLeather travel trunk^FS\n^FO295,99^A0N,38,38^FB573,1,0,L^FDWith brass fittings^FS\n^FO295,149^GB573,3,3^FS\n^FO295,168^A0N,38,38^FB213,1,0,L^FDEstimate^FS\n^FO484,163^A0N,50,50^FB384,1,0,R^FD$150 - 250^FS\n^FO366,230^BY3^BCN,89,Y,N,N^FDS88-209^FS\n^FO295,378^A0N,33,33^FB573,1,0,C^FDSale 88, 19 June 2027\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO18,18^GB862,413,12^FS\n^FO47,71^A0N,201,201^FB803,1,0,C^FDSOLD\\&^FS\n^FO59,301^A0N,38,38^FB142,1,0,L^FDPaddle^FS\n^FO201,340^GB213,3,3^FS\n^FO449,301^A0N,38,38^FB118,1,0,L^FDPrice^FS\n^FO567,340^GB260,3,3^FS\n^FO47,366^A0N,33,33^FB803,1,0,C^FDPemberwick Auctions\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO35,35^A0N,59,59^FB496,1,0,L^FDBidder card^FS\n^FO35,112^A0N,35,35^FB496,1,0,L^FDSale 88, 19 June 2027^FS\n^FO35,171^A0N,260,260^FB543,1,0,L^FD317^FS\n^FO602,47^BQN,2,8^FDMA,https://example.com/bid/88/317^FS\n^FO567,354^A0N,35,35^FB307,1,0,C^FDBid by phone\\&^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO35,35^A0N,59,59^FB520,1,0,L^FDCollection shelf 9^FS\n^FO591,45^A0N,38,38^FB272,1,0,R^FDUntil 30 June^FS\n^FO35,112^GB830,230,4^FS\n^FO248,112^GB4,230,4^FS\n^FO650,112^GB4,230,4^FS\n^FO35,169^GB830,4,4^FS\n^FO35,226^GB830,4,4^FS\n^FO35,282^GB830,4,4^FS\n^FO53,127^A0N,37,37^FB177,1,0,L^FDLot^FS\n^FO266,127^A0N,37,37^FB366,1,0,L^FDBuyer^FS\n^FO667,127^A0N,37,37^FB177,1,0,R^FDPieces^FS\n^FO53,184^A0N,37,37^FB177,1,0,L^FD203^FS\n^FO266,184^A0N,37,37^FB366,1,0,L^FDPaddle 317^FS\n^FO667,184^A0N,37,37^FB177,1,0,R^FD3^FS\n^FO53,240^A0N,37,37^FB177,1,0,L^FD206^FS\n^FO266,240^A0N,37,37^FB366,1,0,L^FDPaddle 317^FS\n^FO667,240^A0N,37,37^FB177,1,0,R^FD1^FS\n^FO53,297^A0N,37,37^FB177,1,0,L^FD208^FS\n^FO266,297^A0N,37,37^FB366,1,0,L^FDPaddle 142^FS\n^FO667,297^A0N,37,37^FB177,1,0,R^FD1^FS\n^FO329,357^BY3,3^B2N,47,Y,N,N^FD88090630^FS\n^XZ\n^XA^CI28^PW900^LL450^LH0,0\n^FO35,35^GB829,106,106^FS\n^FO35,59^A0N,60,60^FB827,1,0,C^FR^FDANTIQUE - HANDLE WITH CARE\\&^FS\n^FO35,165^A0N,35,35^FB118,1,0,L^FDTo^FS\n^FO118,165^A0N,47,47^FB472,1,0,L^FDInes Calloway^FS\n^FO118,222^A0N,40,40^FB472,1,0,L^FDQuarry Hill 15^FS\n^FO118,272^A0N,40,40^FB472,1,0,L^FDSaltmere 61904^FS\n^FO35,360^A0N,35,35^FB260,1,0,L^FDLot 205^FS\n^FO307,360^A0N,35,35^FB283,1,0,L^FD1 parcel^FS\n^FO661,183^BXN,11,200^FDS88-205-317^FS\n^XZ"
+    }
+  ]
+}

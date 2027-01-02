@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { ask, withServer } from './client.mjs';
 
 const BUILT = fileURLToPath(new URL('../dist/index.js', import.meta.url));
-const MAX_DEFINITION = 1300; // characters. The agent pays for them in every request
+const MAX_DEFINITION = 1500; // characters. The agent pays for them in every request
 const PAPER = '4x2in 203dpi';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'write-labels-'));
@@ -44,7 +44,7 @@ toolTest('the labels are saved, and the answer does not repeat them', async (wri
   });
   assert.equal(
     text,
-    'two.zpl is saved with 2 labels. Everything fits, and each barcode can be read, so nothing is left to do.'
+    'two.zpl is saved with 2 labels. Everything fits, all sizes are as the layout asks, and each barcode can be read. Nothing is left to do or to look at.'
   );
   const zpl = load('two.zpl');
   assert.equal(zpl.match(/\^XA/g).length, 2);

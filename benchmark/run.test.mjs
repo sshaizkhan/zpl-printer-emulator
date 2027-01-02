@@ -14,7 +14,7 @@ import { SERVER, plan, runAll } from './run.mjs';
 
 const CLAUDE = [process.execPath, fileURLToPath(new URL('test/claude.mjs', import.meta.url))];
 const MODEL = 'claude-opus-5-6';
-const LIMITS = { definitions: 2150, text: 1000, ms: 5000 }; // characters, and the time of one call
+const LIMITS = { definitions: 2350, text: 1000, ms: 5000 }; // characters, and the time of one call
 const LAYOUT = '# Blue Widget | > Lot 42\n---\n| Width | 40 mm |\n| Weight | 120 g |\n[code128 WID-42]';
 const broken = tasks.find(({ id }) => id === 'shipping-broken');
 const { cases } = JSON.parse(readFileSync(new URL('../fixtures/tools.json', import.meta.url), 'utf8'));

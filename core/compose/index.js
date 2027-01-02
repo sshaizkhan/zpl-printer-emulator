@@ -77,13 +77,16 @@ async function sizeLabels(labels, common) {
   const { width, height } = common.paper;
   const turned = { ...upright, paper: { width: height, height: width }, turn: width };
   const sizesOf = new Map(); // by group
+  const grownOf = new Map(); // the same, see arrange()
   const tooFull = [];
   const sized = labels.map((label, i) => {
     const { blocks, group, isSideways } = label;
     const fixed = isSideways ? turned : upright;
     if (!sizesOf.has(group)) sizesOf.set(group, chooseSizes(blocks, fixed));
     const shared = sizesOf.get(group);
-    if (shared && arrange(blocks, fixed, shared)) return { blocks, fixed, sizes: shared };
+    if (!grownOf.has(group)) grownOf.set(group, new Map());
+    const grown = grownOf.get(group);
+    if (shared && arrange(blocks, fixed, shared, grown)) return { blocks, fixed, sizes: shared, grown };
     const own = aloneOf(blocks);
     const sizes = chooseSizes(own, fixed);
     if (!sizes) tooFull.push(i);
@@ -93,15 +96,31 @@ async function sizeLabels(labels, common) {
   return sized;
 }
 
-/** The ZPL of a label with its sizes, and then with smaller ones */
-function* writeLabel({ blocks, fixed, sizes }) {
+const inMm = (size) => `${Number(size.toFixed(1))} mm`;
+
+/** What has another size than the one in mm, as findings */
+const tellSizes = (notes) =>
+  notes.map(({ name, side, wanted, got }) => {
+    const what = name === '!' ? 'The black bar' : name;
+    const message =
+      got > wanted
+        ? `${what} is ${inMm(got)} ${side}, not ${inMm(wanted)}, because ${name === '!' ? 'what is in it needs that' : 'a smaller one would be hard to read'}.`
+        : `${what} is only ${inMm(got)} ${side}, not ${inMm(wanted)}. There is no room for more.`;
+    return { id: 'size_not_possible', severity: 'warning', message };
+  });
+
+/** The ZPL of a label with its sizes, and then with smaller ones, as { zpl, notes } */
+function* writeLabel({ blocks, fixed, sizes, grown }) {
   const { least, turn } = fixed;
   const paper = turn ? { width: fixed.paper.height, height: fixed.paper.width } : fixed.paper;
   for (const factor of TRIES) {
     const scaled = { ...sizes, unit: Math.max(sizes.unit * factor, least), bars: sizes.bars * factor };
-    const arranged = arrange(blocks, fixed, scaled);
+    if (sizes.given) scaled.given = sizes.given * factor;
+    const arranged = arrange(blocks, fixed, scaled, grown);
     const fields = turn ? arranged?.fields.map((field) => turnField(field, turn)) : arranged?.fields;
-    if (fields) yield [`^XA^CI28^PW${paper.width}^LL${paper.height}^LH0,0`, ...fields, '^XZ'].join('\n');
+    if (!fields) continue;
+    const zpl = [`^XA^CI28^PW${paper.width}^LL${paper.height}^LH0,0`, ...fields, '^XZ'].join('\n');
+    yield { zpl, notes: tellSizes(arranged.notes) };
   }
 }
 
@@ -127,14 +146,14 @@ async function compose(layout, paper, { least, rows, readRows, findTableEnd, mos
     let best = null;
     const isChecked = verifier.hasTime;
     if (inspect && !isChecked) unchecked++;
-    for (const zpl of writeLabel(label)) {
+    for (const { zpl, notes } of writeLabel(label)) {
       const report = isChecked ? await verifier.verify(zpl) : { findings: [], skipped: [], isPrinted: true };
       if (!report.isPrinted) refuseBlank(labels[i], i + 1);
-      if (!best || report.findings.length < best.report.findings.length) best = { zpl, report };
+      if (!best || report.findings.length < best.report.findings.length) best = { zpl, report, notes };
       if (!report.findings.length) break;
     }
     written.push(best.zpl);
-    findings.push(...best.report.findings.map((finding) => ({ label: i + 1, ...finding })));
+    findings.push(...[...best.report.findings, ...best.notes].map((finding) => ({ label: i + 1, ...finding })));
     skipped.push(...best.report.skipped.map((part) => ({ label: i + 1, ...part })));
   }
   return { zpl: `${written.join('\n')}\n`, labels: labels.length, findings, skipped, unchecked };

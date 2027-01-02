@@ -18,6 +18,7 @@ Keep this side up. Store it in a dry place.
 | Layout | Meaning |
 |---|---|
 | `# Text` | The largest text of the label. `##` and `###` are smaller, but larger than a text without a mark |
+| `#12mm Text`, `#max Text` | A text with capitals of that height, or as large as it fits. See [sizes](#sizes) |
 | `~ Text` | A small text, such as a note at the bottom |
 | `> Text`, `^ Text` | At the right, or centred. `< Text` is at the left, where the others are not. With `##`, in any order: `> ## Text` |
 | `Lot \| 604182` | Cells beside each other, with a space on both sides of the `\|`. Rows below each other with the same number of cells share their columns |
@@ -27,6 +28,7 @@ Keep this side up. Store it in a dry place.
 | `Total weight ## 804 kg` | A name with its larger value beside it. Only with `##` or `###`, because `#` can stand for a number |
 | `Name ____` | A text with a line to write on, up to the right side. At least three `_`. `Date ____ Name ____` has two lines beside each other |
 | `[ ] Text` | A square to tick before a text. `[ ] Yes [ ] No` has two beside each other |
+| `- Text` | A small black square before a text, for a list. A number such as `- 18 °C` is printed with its `-`. To print it before another text, leave out the space after it |
 | `---`, `***` | A line from side to side, and a thick one |
 | `_` | Free space, for writing by hand. It becomes smaller if there is no room for it, or if three or more of them only separate the rows. Above or below a barcode, it is only a small gap |
 
@@ -35,6 +37,24 @@ A line after `<br>` without marks of its own is as large as the one above it. Ti
 A text that is too wide is divided into several lines. A title becomes smaller before that, but a long `#` has two lines if it can be larger that way. A short text stands close to a larger one or a barcode below it, as a name to its value. If the label is full, the gaps become smaller. If that is not enough, the layout is refused, with how many dots are missing and which other labels have the same problem.
 
 A barcode with bars is in the middle if it needs most of the width. With `<`, it is at the left.
+
+## Sizes
+
+The tool chooses all sizes. A layout only needs one where a label has to have it:
+
+| Layout | Meaning |
+|---|---|
+| `#20mm $4.95` | The capitals and digits of the text are 20 mm high. `##` and `###` can have a size too, and so can `cm` in place of `mm` |
+| `#max B-07` | The text is as large as it fits, and the others stay as small as is easy to read until it is |
+| `!25% # STOP` | The black bar has a quarter of the height of the label. At the top, it is counted from the edge. `!38mm` is its height in mm. After a `%`, there has to be a mark such as `#` or nothing, so `!50% OFF` is a text. To print a size in mm, write a space before it: `! 20mm pipe` |
+| `!40x40mm #max XL` | A black square, or a bar with this width and height. Without a text, it is an empty black area. Beside a text: `!40x40mm #max XL \| ## 30 eggs` |
+| `!max LOT` | In a column: the bar is as high as the column. So is one with several lines. If nothing is above and below the columns, it goes to the edges of the label |
+| `[code128:20mm A1]` | The bars are 20 mm high, without the text below them |
+| `[qr:20mm A1]` | The code is about 20 mm high. Its squares have whole dots, so it can be a bit more or less |
+
+If there is no room for a size, it becomes smaller, and the answer tells how large it is. A bar that is too low for its text gets a smaller text, and only becomes higher if that is not enough.
+
+![Six labels with sizes: a black square with XL, a place number over the width, a price of 20 mm, a tag with a black column from top to bottom, a notice with a black quarter, and a list with black squares](images/layout-sizes.png)
 
 ## Tables
 
@@ -91,7 +111,7 @@ To
 }
 ```
 
-The columns get the widths that their contents need. `{ 2:1` makes the first of two columns twice as wide as the second. Around a table alone, it sets the widths of the columns of that table. The largest text, the barcodes and the boxes in a column use the height of the highest column.
+The columns get the widths that their contents need. `{ 2:1` makes the first of two columns twice as wide as the second. Around a table alone, it sets the widths of the columns of that table. All columns start at the top. The largest text, the barcodes and the boxes in a column use the height of the highest column.
 
 ## Several labels
 

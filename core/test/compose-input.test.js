@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { LayoutError, compose } = require('../compose');
-const { findSplit } = require('../compose/parse');
+const { findSizes, findSplit } = require('../compose/parse');
 const offline = require('../offline');
 const { readLabel } = require('../check/reader');
 
@@ -137,4 +137,10 @@ test('a QR code alone fits on small paper at each density', async () => {
       assert.deepEqual(barcodes, [data], `${density} ${data}`);
     }
   }
+});
+
+test('a size that could be a part of the text of a bar is found, to tell it', () => {
+  const layout =
+    '^ !20mm pipe\n!20mm pipe | Text\n!40x20mm pipe\n!20mm # Text\n!max Text\n! 20mm pipe\n| !20mm pipe |\n!50%';
+  assert.deepEqual(findSizes(layout), ['!20mm', '!20mm', '!40x20mm', '!max', '!50%']);
 });

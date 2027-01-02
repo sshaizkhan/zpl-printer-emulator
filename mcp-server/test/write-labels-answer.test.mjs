@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { writeLabels } from '../src/tools/write-labels.mjs';
 
-const DONE = /nothing is left to do/;
+const DONE = /Nothing is left to do/;
 
 /** The answer for a result of core/compose */
 async function answer(result) {
