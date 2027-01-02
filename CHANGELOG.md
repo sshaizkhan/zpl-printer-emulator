@@ -4,15 +4,17 @@
 
 ### Added
 - The check tells of a `^PW` that is narrower than the paper and cuts off several fields.
-- MCP server: a [short layout](docs/layout.md) can have lines to write on, such as `Name ____`, and small texts with `~`.
+- MCP server: a [short layout](docs/layout.md) can have lines to write on, such as `Name ____`, and small texts with `~`. `{ 2:1` sets the widths of columns.
 
 ### Changed
 - MCP server: the table for `write_labels` is part of the layout, after `@data`, in place of the parameter `data`. So each design in a file can have a table of its own.
 - MCP server: labels from a short layout look better: wider barcodes, names close to their values, texts in the middle of bars and boxes, and large centred texts in bars. `_` takes less space if there is no room, so that fewer layouts are refused.
+- MCP server: `write_labels` gives the labels of a table the same sizes and places. It uses the free room for larger titles, barcodes and boxes, and a black bar at the top goes to the edges. A full label gets smaller gaps in place of being refused, and a refusal tells how much room is missing.
 - MCP server: `write_labels` refuses a table that is ambiguous or damaged, and tells the row: two columns with the same name, a quote that is not closed, more values than columns, or a label with nothing on it. Nothing is saved then. Before, it could print a wrong value or leave out a label.
 - MCP server: the limit of 500 labels in a call of `write_labels` counts the labels, not the rows of the table.
 
 ### Fixed
+- MCP server: `write_labels` refused a QR code on small labels at 600 dpi.
 - MCP server: a value of a table is only printed, whatever it looks like. `[qr {name}]` left out the `bare` of `bare hands`, and the value `[qr A]` became a barcode. A PDF417 keeps its `\`, and barcodes and texts keep the line breaks of a value.
 - MCP server: `write_labels` tells which labels it could not check, and why, such as those that are too large. It said that their barcodes can be read.
 - MCP server: `write_labels` can write 500 labels with two barcodes each in one call. It took longer than the 20 seconds of a call.

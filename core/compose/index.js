@@ -8,9 +8,9 @@
  *   verify.js   what is wrong with the printed label, and what was not checked
  */
 const { inchesToDots, labelSize } = require('../units');
-const { arrange, chooseSizes } = require('./arrange');
+const { arrange, chooseSizes, findLack } = require('./arrange');
 const { measureBarcode } = require('./barcodes');
-const { TooManyLabels, bindLayout, checkColumns, linesOf, refuse, refuseBlank } = require('./bind');
+const { TooManyLabels, bindLayout, checkColumns, linesOf, mapLines, refuse, refuseBlank } = require('./bind');
 const { LayoutError } = require('./parse');
 const { Verifier } = require('./verify');
 
@@ -35,14 +35,11 @@ function readPaper(paper, least) {
   };
 }
 
-/** Chooses the sizes of each label, the same for those of a group if that is possible. Returns [{ blocks, fixed, sizes }] */
-async function sizeLabels(labels, fixed) {
-  const sizesOf = new Map(); // by group
-  const sized = [];
+/** The sizes of all barcodes, by barcode */
+async function measureAll(labels) {
+  const measured = new Map();
   for (const [i, label] of labels.entries()) {
-    const { blocks, group } = label;
-    const measured = new Map();
-    for (const { barcode } of linesOf(blocks)) {
+    for (const { barcode } of linesOf(label.blocks)) {
       if (!barcode) continue;
       try {
         measured.set(barcode, await measureBarcode(barcode));
@@ -50,20 +47,44 @@ async function sizeLabels(labels, fixed) {
         refuse(label, i + 1, err.message);
       }
     }
-    const own = { ...fixed, measured };
+  }
+  return measured;
+}
+
+/** Tells what is too much, and which labels are right, so that nobody has to try them one by one */
+function refuseFull(labels, tooFull, fixed) {
+  const [first] = tooFull;
+  const lack = findLack(labels[first].blocks, fixed);
+  const how = lack > 0 ? `It is ${lack} dots too high` : 'A word or barcode is too wide for its column';
+  const numbers = tooFull.slice(1, 11).map((i) => i + 1);
+  const others = numbers.length ? ` Labels with the same problem: ${numbers.join(', ')}.` : '';
+  const right = labels.length > tooFull.length ? ' The other labels fit.' : '';
+  const reason = `there is no room for all of it with a font of ${fixed.least} dots and barcodes that can be read`;
+  refuse(labels[first], first + 1, `${reason}. ${how}.${others}${right}`);
+}
+
+/** The blocks without the texts of the other labels of their design, so that they only need room for their own */
+const aloneOf = (blocks) => mapLines(blocks, ({ twins: _, ...line }) => line);
+
+/**
+ * Chooses the sizes of each label. Those of a group have the same sizes and places, if there is room for the longest
+ * values that way. Returns [{ blocks, fixed, sizes }]
+ */
+async function sizeLabels(labels, common) {
+  const fixed = { ...common, measured: await measureAll(labels) };
+  const sizesOf = new Map(); // by group
+  const tooFull = [];
+  const sized = labels.map((label, i) => {
+    const { blocks, group } = label;
+    if (!sizesOf.has(group)) sizesOf.set(group, chooseSizes(blocks, fixed));
     const shared = sizesOf.get(group);
-    const sizes = shared && arrange(blocks, own, shared) ? shared : chooseSizes(blocks, own);
-    if (!sizes) {
-      const reason = `a font of ${fixed.least} dots and barcodes that can be read`;
-      refuse(label, i + 1, `there is no room for all of it with ${reason}`);
-    }
-    sizesOf.set(group, sizes);
-    sized.push({ blocks, fixed: own, sizes, group });
-  }
-  for (const each of sized) {
-    const shared = sizesOf.get(each.group); // of the last one that needed smaller sizes
-    if (arrange(each.blocks, each.fixed, shared)) each.sizes = shared;
-  }
+    if (shared && arrange(blocks, fixed, shared)) return { blocks, fixed, sizes: shared };
+    const own = aloneOf(blocks);
+    const sizes = chooseSizes(own, fixed);
+    if (!sizes) tooFull.push(i);
+    return { blocks: own, fixed, sizes };
+  });
+  if (tooFull.length) refuseFull(labels, tooFull, fixed);
   return sized;
 }
 

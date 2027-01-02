@@ -23,12 +23,15 @@ Keep this side up. Store it in a dry place.
 | `Lot \| 604182` | Cells beside each other, with a space on both sides of the `\|`. Rows below each other with the same number of cells share their columns |
 | `Lot<br>## 604182` | Several lines in one cell |
 | `Lot > 604182` | The same as `Lot \| > 604182`, and the answer of the tool tells it. To print a `>`, write `&gt;` |
-| `! Text` | White on a black bar from side to side, large and centred if nothing else is said. Such rows below each other share the bar |
+| `! Text` | White on a black bar from side to side, large and centred if nothing else is said. Such rows below each other share the bar. In the first row of a label, it goes to the edges of the paper |
+| `Total weight ## 804 kg` | A name with its larger value beside it. Only with `##` or `###`, because `#` can stand for a number |
 | `Name ____` | A text with a line to write on, up to the right side. At least three `_`. `Date ____ Name ____` has two lines beside each other |
 | `---`, `***` | A line from side to side, and a thick one |
-| `_` | Free space, for writing by hand. It becomes smaller if there is no room for it, or if three or more of them only separate the rows |
+| `_` | Free space, for writing by hand. It becomes smaller if there is no room for it, or if three or more of them only separate the rows. Above or below a barcode, it is only a small gap |
 
-A text that is too wide is divided into several lines. A title becomes smaller before that. A short text stands close to a larger one or a barcode below it, as a name to its value.
+A text that is too wide is divided into several lines. A title becomes smaller before that. A short text stands close to a larger one or a barcode below it, as a name to its value. If the label is full, the gaps become smaller. If that is not enough, the layout is refused, with how many dots are missing and which other labels have the same problem.
+
+A barcode with bars is in the middle if it needs most of the width. With `<`, it is at the left.
 
 ## Tables
 
@@ -83,6 +86,8 @@ To
 }
 ```
 
+The columns get the widths that their contents need. `{ 2:1` makes the first of two columns twice as wide as the second. The largest text, the barcodes and the boxes in a column use the height of the highest column.
+
 ## Several labels
 
 `===` on a line of its own starts the next label. For labels that only differ in their data, write one layout with the names of columns, and put the table below it, after `@data`:
@@ -96,7 +101,7 @@ Apple juice,4006381333931,$3.20
 Pear juice,5901234123457,$3.40
 ```
 
-The normal texts of these labels have the same size. Titles and barcodes use the room that each label has left.
+All of these labels have the same sizes and places, with room for the longest value. Only if that is not possible, a label gets its own.
 
 - **A value is only printed.** What a part is depends on the layout alone. So a value such as `[qr A]`, `# A` or `a | b` is a text, and `[qr {code}]` has all of the value, also if it starts with `bare`. A value cannot choose the kind of a barcode.
 - A value with several lines has them in a text too. A barcode has the line breaks in its data.

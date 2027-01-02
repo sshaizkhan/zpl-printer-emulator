@@ -21,6 +21,12 @@ async function print(layout, { paper = PAPER, ...options } = {}) {
   return { ...result, zpl, labels, findings: findings.filter(({ severity }) => severity !== 'info') };
 }
 
+/** A simple CSV */
+const readRows = (csv) => {
+  const [names, ...rows] = csv.split('\n').map((line) => line.split(','));
+  return rows.map((row) => Object.fromEntries(names.map((name, i) => [name, row[i]])));
+};
+
 /** The x and height of the field with this text */
 function placeOf(zpl, text) {
   const line = zpl.split('\n').find((each) => each.includes(`^FD${text}^FS`));
@@ -142,10 +148,6 @@ test('a table gives a label for each row, with values that are only texts', asyn
 });
 
 test('each design can have a table of its own', async () => {
-  const readRows = (csv) => {
-    const [names, ...rows] = csv.split('\n').map((line) => line.split(','));
-    return rows.map((row) => Object.fromEntries(names.map((name, i) => [name, row[i]])));
-  };
   const layout = '# {name}\n@data\nname\nTea\nMilk\n===\nAlone\n===\n{lot}\n@data\nlot\nA-1';
   const { labels } = await print(layout, { readRows });
   assert.deepEqual(
@@ -194,6 +196,65 @@ test('labels of a table have the same sizes', async () => {
   const heights = zpl.match(/\^A0N,\d+,\d+(?=\S*\^FDFixed)/g);
   assert.equal(heights.length, 3);
   assert.equal(new Set(heights).size, 1);
+});
+
+test('labels of a table have everything at the same place, with room for the longest value', async () => {
+  const layout =
+    '## {name}\n---\n{\n~ Case\n# {case}\n|\n[qr {case}]\n}\n[code128 {case}]\n@data\nname,case\nLamp,A1\n';
+  const long = 'Radio microphones with their spare batteries and two chargers,CASE-1207';
+  const { zpl, findings } = await print(layout + long, { readRows });
+  assert.deepEqual(findings, []);
+  const [first, second] = zpl.split('^XZ').map((label) => label.replace(/\^FB[^^]*|\^FD[^^]*|\^BY[^]*?(?=\^FD)/g, ''));
+  const boxes = (label) => label.match(/\^FO\d+,\d+\^GB.*/g);
+  const texts = (label) => label.match(/,\d+\^A0N,\d+/g);
+  assert.deepEqual(boxes(first), boxes(second));
+  assert.deepEqual(texts(first), texts(second));
+});
+
+test('a bar in the first row goes to the edges, and another one only as far as the texts', async () => {
+  const { zpl, findings } = await print('! DANGER\nKeep out\n! STOP');
+  assert.deepEqual(findings, []);
+  const bars = Array.from(zpl.matchAll(/\^FO(\d+),(\d+)\^GB(\d+)/g), (match) => match.slice(1).map(Number));
+  assert.deepEqual(bars[0], [0, 0, 812]);
+  assert.ok(bars[1][0] > 0 && bars[1][2] < 812);
+});
+
+test('columns can have widths, and boxes beside each other are equally high', async () => {
+  const { zpl } = await print('{ 3:1\n[\nOne\nTwo\nThree\n]\n|\n[\nFour\n]\n}');
+  const [wide, narrow] = Array.from(zpl.matchAll(/\^GB(\d+),(\d+)/g), (match) => match.slice(1).map(Number));
+  assert.ok(Math.abs(wide[0] / narrow[0] - 3) < 0.1);
+  assert.equal(wide[1], narrow[1]);
+  await assert.rejects(compose('{ 2:1:1\na\n|\nb\n}', PAPER), /Line 1: there are 2 columns/);
+});
+
+test('a name can have its larger value on the same line', async () => {
+  const { zpl, labels } = await print('> Total weight ## 804 kg\nItem # 5');
+  assert.deepEqual(labels[0].texts, ['Total weight', '804 kg', 'Item # 5']);
+  const value = /\^FO(\d+),\d+\^A0N,(\d+),.*\^FD804 kg/.exec(zpl).map(Number);
+  const name = /\^A0N,(\d+),.*\^FDTotal/.exec(zpl).map(Number);
+  assert.ok(value[1] > 400 && value[2] > name[1]);
+});
+
+test('a full label gets smaller gaps before it is refused, also with a QR code at 600 dpi', async () => {
+  const paper = { width: '2', height: '1', unit: '1', density: '24' };
+  const table = '| Ear | Material | Bore |\n| Left | Silicone | Horn, 3 mm |\n| Right | Acrylic | 3 mm |';
+  const seal =
+    '{\n! # PASSED\n~ Final test | ~ Tested by\n12 May 2027 | Bench 4\n|\n[qr https://test.example.com/50418]\n}';
+  const layout = `## Ear mould 9162 | > 1 of 2\n${table}\n^ [code128 EM9162-1]\n===\n${seal}`;
+  const { labels, findings } = await print(layout, { paper, least: 48 });
+  assert.deepEqual(findings, []);
+  assert.deepEqual(
+    labels.map(({ barcodes }) => barcodes),
+    [['code128 EM9162-1'], ['qrcode https://test.example.com/50418']]
+  );
+});
+
+test('a label without room tells how much is missing, and if the others fit', async () => {
+  const full = Array.from({ length: 30 }, (_, i) => `Row ${i}`).join('\n');
+  const check = (layout, message) => assert.rejects(compose(layout, PAPER, { least: 30 }), message);
+  await check(`One\n===\n${full}`, /Label 2: there is no room .* It is \d+ dots too high\. The other labels fit\./);
+  await check(`${full}\n===\n${full}`, /Label 1: .* Labels with the same problem: 2\.$/);
+  await check('Wonderful'.repeat(12), /A word or barcode is too wide/);
 });
 
 test('no text is smaller than asked, and what has no room is refused', async () => {
