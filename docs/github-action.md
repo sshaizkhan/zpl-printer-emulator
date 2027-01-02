@@ -22,7 +22,9 @@ Error: labels/order.zpl, line 2, ^F0: There is no command ^F0, only ^FO with the
 Warning: labels/order.zpl, line 5, ^GB: It does not fit on the label. Cut off: 88 dots at the right
 ```
 
-[Check ZPL](api.md#check-zpl) lists what is checked. A template with placeholders of your own, such as `{{name}}`, can be checked too, but not whether the final text fits. Check that in a test.
+[Check ZPL](api.md#check-zpl) lists what is checked. A template with placeholders of your own, such as `{{name}}`, can be checked too, but not whether the final text fits. Check that in a test. What was not checked, such as a barcode with a placeholder, is listed in the log and on the page of the run. It does not fail the job.
+
+An empty file gets a warning.
 
 Each file is checked by itself. A label that recalls a format from another file (`^XF`) gets a warning.
 

@@ -1,6 +1,7 @@
 /** Shows problems in the formats of GitHub Actions and GitLab CI. */
 const { createHash } = require('crypto');
 
+const NOT_CHECKED = { layout: 'layout not checked', scan: 'barcode not read' };
 const LEVELS = { error: 'error', warning: 'warning', info: 'notice' };
 
 // https://docs.github.com/actions/reference/workflow-commands-for-github-actions
@@ -25,16 +26,21 @@ function countProblems(problems) {
   return { errors: only('error'), warnings: only('warning') };
 }
 
-function describeCounts(files, problems) {
+function describeCounts(files, problems, skipped = []) {
   const { errors, warnings } = countProblems(problems);
-  return `${count(files.length, 'file')} checked: ${count(errors, 'error')}, ${count(warnings, 'warning')}`;
+  const left = skipped.length ? `. Not checked: ${count(skipped.length, 'part')}` : '';
+  return `${count(files.length, 'file')} checked: ${count(errors, 'error')}, ${count(warnings, 'warning')}${left}`;
 }
 
+/** What was not checked, in the same form as the problems, but only for people: no run fails because of it. */
+const toNotes = (skipped) => skipped.map((part) => ({ ...part, severity: NOT_CHECKED[part.check] }));
+
 /** Markdown for the page of the run. */
-function summary(files, problems) {
-  const lines = ['### ZPL', '', describeCounts(files, problems)];
-  if (problems.length) lines.push('', '| | Place | Problem |', '|---|---|---|');
-  for (const problem of problems) {
+function summary(files, problems, skipped = []) {
+  const lines = ['### ZPL', '', describeCounts(files, problems, skipped)];
+  const rows = [...problems, ...toNotes(skipped)];
+  if (rows.length) lines.push('', '| | Place | Problem |', '|---|---|---|');
+  for (const problem of rows) {
     const text = describe(problem)
       .replace(/\s+/g, ' ')
       .replace(/[\\|<`*_~[\]]/g, '\\$&');
@@ -66,4 +72,4 @@ function codeQuality(problems) {
   });
 }
 
-module.exports = { annotation, codeQuality, countProblems, describeCounts, logLine, summary };
+module.exports = { annotation, codeQuality, countProblems, describeCounts, logLine, summary, toNotes };

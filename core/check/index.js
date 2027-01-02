@@ -548,8 +548,10 @@ async function inspect(sent, printer) {
  * The same as the list that /api/check returns: the findings without their IDs. If some are left out, a last one tells
  * how many, also as omitted: { error, warning, info }.
  */
-async function check(sent, printer) {
-  const { findings, omitted } = await inspect(sent, printer);
+const check = async (sent, printer) => listProblems(await inspect(sent, printer));
+
+/** The list of check() from what inspect() resolves to. */
+function listProblems({ findings, omitted }) {
   const problems = findings.map(({ id, ...problem }) => problem);
   const left = Object.keys(SEVERITIES).filter((name) => omitted[name]);
   if (!left.length) return problems;
@@ -558,4 +560,4 @@ async function check(sent, printer) {
   return [...problems, { ...problems.at(-1), severity: 'info', message, command: null, omitted }];
 }
 
-module.exports = { SKIPPED, check, describeCommands, inspect };
+module.exports = { SKIPPED, check, describeCommands, inspect, listProblems };

@@ -1,4 +1,5 @@
 /** Mistakes in the data of a barcode that a printer does not complain about. */
+const { START, hasCodes, modeOf } = require('../code128');
 const { RETAIL, checkDigit } = require('../retail-digits');
 
 // The last product number of a UPC-E, by the last digits of the manufacturer. Others start with 0.
@@ -38,6 +39,71 @@ function checkCaseCode(data) {
   if (length === 19) return null;
   const what = length < 19 ? 'The printer puts zeros behind them' : 'The printer only uses the first 19';
   return warn('barcode_data_length', `Mode U of ^BC needs 19 digits, but there are ${length}. ${what}`);
+}
+
+// The codes of ^BC in the subsets B, and in A and C, whose data is pairs of digits
+const CODE = /^>[0-9:;<=]/;
+const PAIRS = { '>;': 'C', '>5': 'C', '>9': 'A', '>7': 'A' };
+const INTO_B = { A: '>6', C: '>6' };
+
+/**
+ * What ^BC leaves out of its data, or null: a code that does not exist, with the character after it, and what is no pair
+ * of digits in the subsets A and C. Spaces between pairs make no difference.
+ */
+function findOmitted(data) {
+  const start = START.exec(data)?.[0];
+  let subset = PAIRS[start] ?? 'B';
+  let from = start ? 2 : 0; // of the data in this subset
+  for (let i = from; i <= data.length; i++) {
+    const isEnd = i === data.length;
+    if (!isEnd && data[i] !== '>') continue;
+    const code = data.slice(i, i + 2);
+    if (!isEnd && !CODE.test(code)) return { code };
+    if (subset !== 'B') {
+      const pairs = data.slice(from, i).replace(/\s/g, '');
+      if (!/^(?:\d\d)*$/.test(pairs)) return { subset, left: pairs.replace(/^(?:\d\d)*/, '') };
+    }
+    if (isEnd) return null;
+    // ^BC only knows a start code at the start, and >6 in subset B stands for something else
+    if (/[57]/.test(code[1])) subset = PAIRS[code];
+    else if (code === INTO_B[subset]) subset = 'B';
+    i++;
+    from = i + 1;
+  }
+  return null;
+}
+
+function checkCode128(data, mode) {
+  if (mode === 'U') return checkCaseCode(data);
+  if (mode === 'D') return checkElements(data);
+  const omitted = hasCodes(mode, data) && findOmitted(data);
+  if (!omitted) return null;
+  const { code, subset, left } = omitted;
+  if (code) {
+    const what = `^BC has no code ${code}, so printers leave it out. To print a >, write >0`;
+    return warn('barcode_invalid_character', what);
+  }
+  const what = `In subset ${subset} of ^BC, the data is pairs of digits, so "${left.slice(0, 20)}" is not printed as it is written`;
+  return warn('barcode_invalid_character', `${what}. Write >6 before it for subset B`);
+}
+
+// Application identifiers of GS1 with a fixed length, by their first two digits: how many digits they have with their data
+const ELEMENTS = {
+  ...{ '00': 20, '01': 16, '02': 16, '03': 16, '04': 18, 20: 4, 41: 16 },
+  ...Object.fromEntries([11, 12, 13, 14, 15, 16, 17, 18, 19].map((start) => [start, 8])),
+  ...Object.fromEntries([31, 32, 33, 34, 35, 36].map((start) => [start, 10])),
+};
+
+// Mode D of ^BC: a scanner takes as many digits as the identifier needs, also from what follows
+function checkElements(data) {
+  for (const [, identifier, value] of data.matchAll(/\((\d{2,4})\)([^(]*)/g)) {
+    const length = ELEMENTS[identifier.slice(0, 2)] - identifier.length;
+    const content = value.replace(/>8|\s/g, '');
+    if (!length || content.length === length) continue;
+    const what = `GS1 needs ${length} digits after (${identifier}), but there are ${content.length}`;
+    return warn('barcode_data_length', `${what}, so a scanner takes the data for something else`);
+  }
+  return null;
 }
 
 /** Returns { id, severity, message } or null. code is that of the command, such as "BE". */
@@ -83,7 +149,7 @@ function checkBarcodeData(code, data, parameters) {
     case 'B9':
       return checkUpcE(data.replace(/\D/g, ''));
     case 'BC':
-      return parameters[5]?.toUpperCase() === 'U' ? checkCaseCode(data) : null;
+      return checkCode128(data, modeOf(parameters.join()));
     case 'GS':
       return /^\s*[A-E]/.test(data)
         ? null

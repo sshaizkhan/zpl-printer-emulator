@@ -1365,3 +1365,27 @@ test('a strict table refuses what would lose a value, and others stay as they we
     ['4', ' y '],
   ]);
 });
+
+test('a value is printed as it is in subset C of Code 128, and with the escape character of Data Matrix', () => {
+  for (const [data, n, filled] of [
+    ['>;{{n}}', '1234', '>;1234'],
+    ['>;{{n}}', '12345', '>;1234>65'],
+    ['>;{{n}}', 'AB', '>:AB'],
+    ['>;{{n}}', '>', '>:>0'],
+    ['>;{{n}}', '12 34', '>:12 34'], // subset C leaves out the space
+    ['>;0{{n}}', '123', '>;0123'],
+    ['>;{{n}}99', '123', '>:12399'],
+    ['>;12{{n}}>6X', '345', '>:12345X'],
+    ['>:AB>5{{n}}', '345', '>:AB>534>65'],
+    ['>:AB>5{{n}}>7{{n}}', '3', '>:AB>63>73'],
+    ['>:{{n}}', '12345', '>:12345'],
+    ['{{n}}', '12345', '12345'],
+    ['>;{{other}}{{n}}', '123', '>;{{other}}123'],
+  ]) {
+    assert.equal(fillIn(`^BCN,80^FD${data}^FS`, { n }), `^BCN,80^FD${filled}^FS`, data);
+  }
+  assert.equal(fillIn('^BCN,80,,,,A^FD{{n}}^FS', { n: '>;123' }), '^BCN,80,,,,A^FD>;123^FS');
+  assert.equal(fillIn('^BCN,80^FD>;{{n}}^FS', { n: 'A^_' }), '^BCN,80^FH^FD>:A_5E_5F^FS');
+  assert.equal(fillIn('^BXN,5,200,,,,_^FD_1{{n}}^FS', { n: 'A_1' }), '^BXN,5,200,,,,_^FD_1A__1^FS');
+  assert.equal(fillIn('^BXN,5,200^FD{{n}}^FS', { n: 'A_1' }), '^BXN,5,200^FDA_1^FS');
+});

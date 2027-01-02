@@ -282,3 +282,33 @@ toolTest('the data of a barcode is never changed, also if it looks like a mistak
     assert.equal(load('hex.zpl'), zpl.replace('_4D', '_5F4D'));
   }
 });
+
+toolTest('a file counts for the paper of its ^PW and ^LL, which the answer tells', async (fix) => {
+  const at = (size) => `^XA${size}^FO850,60^A0N,50^FDRIGHT^FS^FO60,1500^A0N,50^FDBOTTOM^FS^XZ`;
+  for (const [size, paper] of [
+    ['^PW1200^LL1800', '5.91x8.87in 203dpi'], // 4 x 6 inches at 300 dpi
+    ['^PW1218^LL1624', '6x8in 203dpi'],
+  ]) {
+    write('large.zpl', at(size));
+    const { result, text } = await fix({ file: 'large.zpl' });
+    assert.deepEqual([result.verdict, result.changes, result.paper], ['clean', [], paper], size);
+    assert.ok(text.includes(paper), text);
+    assert.equal(load('large.zpl'), at(size));
+  }
+  const small = '^XA^PW400^LL200^FO20,20^A0N,30^FDText^FS^XZ';
+  write('small.zpl', small);
+  assert.equal((await fix({ file: 'small.zpl' })).result.paper, '4x6in 203dpi');
+  assert.equal((await fix({ zpl: small })).result.paper, '1.97x0.99in 203dpi');
+  write('none.zpl', '^XA^FO850,20^GB40,20,9^FS^XZ');
+  const { result } = await fix({ file: 'none.zpl', save: false });
+  assert.deepEqual([result.paper, result.changes.length], ['4x6in 203dpi', 1]);
+  assert.equal((await fix({ zpl: small, paper: '4x3in 203dpi' })).result.paper, undefined);
+});
+
+toolTest('an empty file is not clean, and one that only stores a format or sets up the printer is', async (fix) => {
+  write('empty.zpl', '\n');
+  const { result } = await fix({ file: 'empty.zpl' });
+  assert.deepEqual([result.verdict, result.leftCount, result.left[0].id], ['warnings', 1, 'no_label']);
+  write('setup.zpl', '^XA^MMT^JUS^XZ');
+  assert.equal((await fix({ file: 'setup.zpl' })).result.verdict, 'clean');
+});
