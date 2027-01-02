@@ -27,6 +27,11 @@ const MARKS = /^\s*((?:(?:[><~]|#{1,3})\s+|>(?=\S)|\^\s*)*)(.*?)\s*$/s;
 const BAR = /^\s*((?:(?:[><~]|#{1,3})\s+|>|\^\s*)*)!\s*(?=[^\s!])/; // the ! can stand after the other marks
 const WIDTHS = /^\{\s+(\d+(?:\s*[:|\s]\s*\d+)+)$/; // { 2:1 for columns of which the first is twice as wide
 const CLOSING = { '{': '}', '[': ']', '[[': ']]' };
+const OPENING = `\\[(?:${Object.keys(KINDS).join('|')}) `;
+const ENDS = '(?=\\s|\\||<br ?/?>|$)'; // what is after the ] of a barcode
+// A barcode with its data, which can have a pair of [ and ], but not another barcode. So one without its ] is not found
+const BARCODE = new RegExp(`${OPENING}(?:[^[\\]]|(?!${OPENING})\\[[^[\\]]*\\]|\\](?!${ENDS}))+\\]${ENDS}`, 'gi');
+const STARTS_BARCODE = new RegExp(`^${OPENING}`, 'i');
 
 /** What is wrong with a layout, for the person or agent that wrote it */
 class LayoutError extends Error {
@@ -36,16 +41,23 @@ class LayoutError extends Error {
 /** One line of a cell: { align, level, at }, and text or barcode, which is { kind, isBare, data } */
 function readLine(text, at) {
   const [, marks, rest] = MARKS.exec(text);
+  const refuseBarcode = () => {
+    throw new LayoutError(`Line ${at}: a barcode needs a ] at its end, and a cell of its own: ${rest}`);
+  };
   const [, tick, after] = /^(\[ ?\])(?:\s+(.*))?$/s.exec(rest) ?? [];
   const written = tick ? (after ?? '') : rest === '_' ? '' : rest; // free space in a cell is an empty one
   const align = marks.includes('>') ? 'R' : marks.includes('^') ? 'C' : marks.includes('<') ? 'L' : null;
+  const isBarcode = STARTS_BARCODE.test(written);
+  if (tick && isBarcode) refuseBarcode();
   const line = { align, level: marks.includes('~') ? SMALL : (/#+/.exec(marks)?.[0].length ?? 0), at };
   if (tick) return { ...line, text: written.replaceAll('&gt;', '>'), isTick: true };
   const [, before, isForm] = /^(.*?)(\s*_{3,})?$/s.exec(written);
+  if (isForm && isBarcode) refuseBarcode();
   if (isForm) return { ...line, text: before.replaceAll('&gt;', '>'), isForm: true };
   const content = written.replaceAll('&gt;', '>');
   const [, kind, bare, data] = /^\[([a-z][a-z\d-]*)( bare)? (.+)\]$/i.exec(content) ?? [];
-  if (!kind || !KINDS[kind.toLowerCase()]) {
+  if (!kind && isBarcode) refuseBarcode();
+  if (!kind || !Object.hasOwn(KINDS, kind.toLowerCase())) {
     if (/^\[(?:qr|code|ean|upc|gs1|itf|pdf|data|aztec)[\w-]* /i.test(content)) {
       throw new LayoutError(`Line ${at}: there is no barcode ${kind}. Use one of ${Object.keys(KINDS).join(', ')}`);
     }
@@ -63,6 +75,13 @@ function readCell(text, at) {
     Object.assign(line, { level: before.level, align: before.align });
   });
   return lines;
+}
+
+/** Calls split(line), which returns its parts, so that it does not see the data of barcodes. They are in the parts again. */
+function splitAround(line, split) {
+  const barcodes = [];
+  const hidden = line.replace(BARCODE, (barcode) => `[\0${barcodes.push(barcode) - 1}]`);
+  return split(hidden).map((part) => part.replace(/\[\0(\d+)\]/g, (mark, i) => barcodes[i] ?? mark));
 }
 
 /** A name and its larger value on one line, such as > Total weight ## 804 kg. Both are at the side of the name. */
@@ -103,10 +122,10 @@ const splitParts = (line) =>
     .flatMap(splitTicks)
     .map((part) => part.trim());
 
-const splitCells = (line) => splitParts(line).flatMap(splitRight).flatMap(splitName);
+const splitCells = (line) => splitAround(line, (hidden) => splitParts(hidden).flatMap(splitRight).flatMap(splitName));
 
 /** The cells of a table row, without the | at both ends */
-const splitRow = (line) => line.replace(/^\||\|$/g, '').split('|');
+const splitRow = (line) => splitAround(line, (hidden) => hidden.replace(/^\||\|$/g, '').split('|'));
 const TABLE = /^(!\s*)?(\|.+\|)$/; // with a ! before it, all of its cells are black
 
 const isRuler = (cells) => cells.every((cell) => /^\s*:?-+:?\s*$/.test(cell));
@@ -152,7 +171,7 @@ function readBlocks(lines, depth = 0) {
       if (!isNext) blocks.push(bar);
       bar.end = i;
       bar.blocks.push(...readBlocks([{ text: text.replace(BAR, '$1'), at }], depth + 1));
-    } else if (CLOSING[text]) {
+    } else if (Object.hasOwn(CLOSING, text)) {
       if (depth === MAX_DEPTH) throw new LayoutError(`Line ${at}: there are too many columns or boxes in each other`);
       const start = i;
       const parts = [[]];
@@ -240,23 +259,40 @@ function readBlocks(lines, depth = 0) {
   return blocks;
 }
 
+const NEXT_LABEL = /[^\S\n]*={3,}[^\S\n]*(?:\n|$)/y;
+
+/**
+ * The lines of each label as [{ text, isDivided, at, line }], where line is as it was written, with its end. The CSV after
+ * @data can have === in quotes. findTableEnd(text, NEXT_LABEL) tells where it ends, see ../designer/csv.mjs.
+ */
+function splitLabels(layout, findTableEnd = () => 0) {
+  const labels = [[]];
+  let start = 0; // of the line
+  let tableEnd = 0;
+  layout.split(/(?<=\n)/).forEach((line, i) => {
+    const text = line.trim();
+    const isInTable = start < tableEnd;
+    start += line.length;
+    if (!isInTable && /^={3,}$/.test(text)) return labels.push([]);
+    if (!isInTable && text === '@data') tableEnd = start + findTableEnd(layout.slice(start), NEXT_LABEL);
+    const [, open] = /^(\{.*?)\s*\|\|$/.exec(text) ?? []; // { || divides all of its columns
+    return labels.at(-1).push({ text: open ?? text, isDivided: !!open, at: i + 1, line });
+  });
+  return labels;
+}
+
+const findData = (lines) => lines.findIndex(({ text }) => text === '@data');
+
 /**
  * The labels of a layout, which have === between them, as [{ blocks, isSideways, data, at }]. data is the CSV after @data, which is in
  * the line at, if there is one.
  */
-function parseLayout(layout) {
-  const labels = [[]];
-  layout.split(/\r?\n/).forEach((line, i) => {
-    if (/^={3,}$/.test(line.trim())) labels.push([]);
-    else {
-      const [, open] = /^(\{.*?)\s*\|\|$/.exec(line.trim()) ?? []; // { || divides all of its columns
-      labels.at(-1).push({ text: open ?? line.trim(), isDivided: !!open, at: i + 1, line });
-    }
-  });
+function parseLayout(layout, findTableEnd) {
+  const labels = splitLabels(layout, findTableEnd);
   // A table can also stand before its label, with a === between them
   labels.forEach((lines, i) => {
     const next = labels[i + 1];
-    if (lines.find(({ text }) => text)?.text !== '@data' || !next || next.some(({ text }) => text === '@data')) return;
+    if (lines.find(({ text }) => text)?.text !== '@data' || !next || findData(next) >= 0) return;
     next.push(...lines.splice(0));
   });
   const written = labels.filter((lines) => lines.some(({ text }) => text));
@@ -265,25 +301,26 @@ function parseLayout(layout) {
     const first = all.findIndex(({ text }) => text);
     const isSideways = /^@sideways$/i.test(all[first].text);
     const lines = isSideways ? all.slice(first + 1) : all;
-    const start = lines.findIndex(({ text }) => text === '@data');
+    const start = findData(lines);
     if (start < 0) return { blocks: readBlocks(lines), isSideways };
     const data = lines.slice(start + 1).map(({ line }) => line);
-    return { blocks: readBlocks(lines.slice(0, start)), isSideways, data: data.join('\n'), at: lines[start].at };
+    return {
+      blocks: readBlocks(lines.slice(0, start)),
+      isSideways,
+      data: data.join('').replace(/\r?\n$/, ''),
+      at: lines[start].at,
+    };
   });
 }
 
 /** The texts of a layout that are at the right because of a > after another text, and that could be meant to be printed. */
-const findSplit = (layout) =>
-  layout
-    .replace(/^@data$[^]*?(?=^===|$(?![^]))/gm, '')
-    .split(/\r?\n/)
-    .flatMap((line) => {
-      if (/^\s*\|.*\|\s*$/.test(line)) return [];
-      return splitParts(line).flatMap((cell) =>
-        splitRight(cell)
-          .slice(1)
-          .filter((each) => /^>\s+[^#~^>[]/.test(each))
-      );
+const findSplit = (layout, findTableEnd) =>
+  splitLabels(layout, findTableEnd)
+    .flatMap((lines) => (findData(lines) < 0 ? lines : lines.slice(0, findData(lines))))
+    .flatMap(({ text }) => {
+      if (/^\|.*\|$/.test(text)) return [];
+      const after = splitAround(text, (hidden) => splitParts(hidden).flatMap((cell) => splitRight(cell).slice(1)));
+      return after.filter((each) => /^>\s+[^#~^>[]/.test(each));
     });
 
 module.exports = { LayoutError, SMALL, findSplit, parseLayout };

@@ -19,6 +19,11 @@
 - MCP server: `write_labels` puts centred texts exactly in the middle. They were a bit too far to the left.
 - MCP server: `write_labels` printed some marks of a layout as text, such as the `>` of `>55` and the `!` in a cell.
 - MCP server: `write_labels` refused a QR code on small labels at 600 dpi.
+- MCP server: `write_labels` refuses a `gs1-128` with a value of the wrong length, such as `(17)25010(11)0ABC`, or an identifier that GS1 does not have. A scanner read other values than the text below the bars.
+- MCP server: `write_labels` printed `[qr A___ B]` as text with a line, without a barcode. The data of a barcode in a layout is never divided now.
+- MCP server: a table in a layout keeps the line breaks of a value in quotes, and a `===` in quotes does not start another label.
+- MCP server: `write_labels` said that nothing is left to do if there was no time to check all labels. It tells which ones are not checked.
+- MCP server: `write_labels` can print texts such as `constructor`. It stopped with an error.
 - MCP server: a value of a table is only printed, whatever it looks like. `[qr {name}]` left out the `bare` of `bare hands`, and the value `[qr A]` became a barcode. A PDF417 keeps its `\`, and barcodes and texts keep the line breaks of a value.
 - MCP server: `write_labels` tells which labels it could not check, and why, such as those that are too large. It said that their barcodes can be read.
 - MCP server: `write_labels` can write 500 labels with two barcodes each in one call. It took longer than the 20 seconds of a call.

@@ -8,7 +8,7 @@ import { ToolError } from '../errors.mjs';
 import { createLabel } from '../files.mjs';
 import { LayoutError, checkColumns } from '../../../core/compose/index.js';
 import { findSplit } from '../../../core/compose/parse.js';
-import { CsvError, parseCsv } from '../../../core/designer/csv.mjs';
+import { CsvError, findTableEnd, parseCsv } from '../../../core/designer/csv.mjs';
 
 const MAX_LEFT = 10; // findings in the answer, and as many that were not checked. The counts have all
 const MAX_LABELS = 500;
@@ -33,11 +33,12 @@ function describe({ labels, unchecked, skipped, skippedCount, left, leftCount, z
   const lines = [
     file === undefined ? `The ZPL has ${count(labels, 'label')}.` : `${file} is saved with ${count(labels, 'label')}.`,
   ];
-  if (unchecked) lines.push(`There was no time to check the last ${unchecked}.`);
-  if (!leftCount && !skippedCount) {
-    const others = unchecked ? ' of the others' : '';
-    const isChecked = unchecked < labels;
-    if (isChecked) lines.push(`Everything${others} fits, and each barcode can be read, so nothing is left to do.`);
+  if (unchecked) {
+    const range = unchecked === 1 ? `Label ${labels} is` : `Labels ${labels - unchecked + 1} to ${labels} are`;
+    const them = unchecked === 1 ? 'it' : 'them';
+    lines.push(`${range} not checked, because there was no time. To check ${them}, write ${them} to another file.`);
+  } else if (!leftCount && !skippedCount) {
+    lines.push('Everything fits, and each barcode can be read, so nothing is left to do.');
   }
   if (atRight.length) lines.push(`At the right: ${atRight.join(', ')}. Write &gt; if the > was meant to be printed.`);
   const tell = ({ label, message }) => `Label ${label}: ${message}`;
@@ -53,7 +54,7 @@ function describe({ labels, unchecked, skipped, skippedCount, left, leftCount, z
 export const writeLabels = {
   name: 'write_labels',
   title: 'Write new labels',
-  description: `Use this for new labels, with all labels of a file in one call. Do not write ZPL. It chooses sizes and places, and checks each barcode. If it tells no problem, the file is ready: do not read or change it. Each line is a row:
+  description: `Use this for new labels, with all labels of a file in one call. Do not write ZPL. It chooses sizes and places, and checks each barcode. If nothing is left to do, the file is ready: do not read or change it. Each line is a row:
 # largest text, then ##, ###, no mark, ~ small
 a | > b: cells, > right, ^ centered, <br> new line in a cell
 | a | b |: table. Empty cells: to write in. | ! a |: black cell
@@ -86,7 +87,7 @@ Name ____: line to write on
   }),
   async run({ file, layout, paper, font }, { printer }) {
     const label = file === undefined ? null : createLabel(file); // so that a wrong name is told before the work
-    const options = { least: font, readRows, most: MAX_LABELS };
+    const options = { least: font, readRows, findTableEnd, most: MAX_LABELS };
     const { zpl, labels, findings, skipped, unchecked } = await printer.compose(layout, readPaper(paper), options);
     const result = {
       saved: !!label,
@@ -98,6 +99,10 @@ Name ____: line to write on
       leftCount: findings.length,
       ...(label ? {} : { zpl }),
     };
-    return { result, text: describe(result, file, findSplit(layout)), save: label && (() => label.save(zpl)) };
+    return {
+      result,
+      text: describe(result, file, findSplit(layout, findTableEnd)),
+      save: label && (() => label.save(zpl)),
+    };
   },
 };

@@ -70,10 +70,12 @@ These labels have bars, boxes, a frame, tables, columns and squares to tick. All
 | Kind | Data |
 |---|---|
 | `code128`, `code39`, `code93` | Any text that the kind can have |
-| `gs1-128` | With its identifiers in brackets: `(01)09501234567891(10)A1` |
+| `gs1-128` | With its identifiers in brackets: `(01)09501234567891(10)A1`. An identifier that GS1 does not have is refused, and so is a value with another length than GS1 sets, such as `(17)25010`, because a scanner would divide the data differently |
 | `ean13`, `ean8`, `upca`, `itf14` | The digits, with or without the check digit. A wrong one is refused |
 | `itf` | An even number of digits |
 | `qr`, `datamatrix`, `aztec`, `pdf417` | Any text |
+
+The data is not part of the layout, so `[qr A___ B]` and `[qr A | B]` are one barcode each. If it has a `]` before a space or a `|`, or a `[` without its `]`, use a table.
 
 ## Columns
 
@@ -111,7 +113,7 @@ Pear juice,5901234123457,$3.40
 All of these labels have the same sizes and places, with room for the longest value. Only if that is not possible, a label gets its own.
 
 - **A value is only printed.** What a part is depends on the layout alone. So a value such as `[qr A]`, `# A` or `a | b` is a text, and `[qr {code}]` has all of the value, also if it starts with `bare`. A value cannot choose the kind of a barcode.
-- A value with several lines has them in a text too. A barcode has the line breaks in its data.
+- A value with several lines has them in a text too. A barcode has the line breaks in its data, as they are in the table. A `===` in quotes is a part of the value.
 - A `{column}` can be written with other capital letters than in the table. Two columns whose names only differ in that are refused.
 - **A table that would lose a value is refused**, with the number of the row: a quote that is not closed, or more values than columns. Row 1 is the one after the names. Rows that are empty are left out.
 - **A box or bar with nothing but empty values is left out** on that label, and the others keep their places.
