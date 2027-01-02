@@ -68,6 +68,9 @@ function forLabelize(zpl, dpmm) {
 // Of an error of Labelize
 function reasonOf(err) {
   const message = String(err?.message ?? err).replace(/^\d:/, '');
+  // It only finds the end of the postal code where such a message starts
+  if (/MaxiCode mode [23]: primary too short|MaxiCode mode [23] postal code/.test(message))
+    return `${message}. The message after it has to start with [)> here`;
   return message === 'No labels found' ? PRINTS_NOTHING : message;
 }
 
