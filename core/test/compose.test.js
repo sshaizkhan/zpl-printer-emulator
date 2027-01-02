@@ -553,6 +553,19 @@ test('a square can stand after a text that ends like a mark', async () => {
     'Status',
   ]);
   assert.ok(placeOf(marked.zpl, 'OK').x > 500);
+
+  const several = await print('Checked > [ ] Yes > [ ] No\n[ ] Pass ## [ ] Fail\nWeight<br>net ## [ ] OK');
+  assert.deepEqual([...several.labels[0].texts].sort(), [
+    'Checked',
+    'Fail',
+    'No',
+    'OK',
+    'Pass',
+    'Weight',
+    'Yes',
+    'net',
+  ]);
+  assert.equal(Array.from(several.zpl.matchAll(/\^GB(\d+),\1,/g)).length, 5);
 });
 
 test('a sideways label can have empty rows, and a text that fits at 600 dpi', async () => {
