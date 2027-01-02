@@ -46,13 +46,13 @@ The tool chooses all sizes. A layout only needs one where a label has to have it
 |---|---|
 | `#20mm $4.95` | The capitals and digits of the text are 20 mm high. `##` and `###` can have a size too, and so can `cm` in place of `mm` |
 | `#max B-07` | The text is as large as it fits, and the others stay as small as is easy to read until it is |
-| `!25% # STOP` | The black bar has a quarter of the height of the label. At the top, it is counted from the edge. `!38mm` is its height in mm |
-| `!40x40mm #max XL` | A black square, or a bar with this width and height. Beside a text: `!40x40mm #max XL \| ## 30 eggs` |
+| `!25% # STOP` | The black bar has a quarter of the height of the label. At the top, it is counted from the edge. `!38mm` is its height in mm. After a `%`, there has to be a mark such as `#` or nothing, so `!50% OFF` is a text. To print a size in mm, write a space before it: `! 20mm pipe` |
+| `!40x40mm #max XL` | A black square, or a bar with this width and height. Without a text, it is an empty black area. Beside a text: `!40x40mm #max XL \| ## 30 eggs` |
 | `!max LOT` | In a column: the bar is as high as the column. So is one with several lines. If nothing is above and below the columns, it goes to the edges of the label |
 | `[code128:20mm A1]` | The bars are 20 mm high, without the text below them |
 | `[qr:20mm A1]` | The code is about 20 mm high. Its squares have whole dots, so it can be a bit more or less |
 
-If there is no room for a size, it becomes smaller, and the answer tells how large it is.
+If there is no room for a size, it becomes smaller, and the answer tells how large it is. A bar that is too low for its text gets a smaller text, and only becomes higher if that is not enough.
 
 ![Six labels with sizes: a black square with XL, a place number over the width, a price of 20 mm, a tag with a black column from top to bottom, a notice with a black quarter, and a list with black squares](images/layout-sizes.png)
 

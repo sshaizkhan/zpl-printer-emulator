@@ -660,7 +660,7 @@ test('values below each other stand at the same place, also with lines between t
 });
 
 test('a mark alone before a bar belongs to it, and sizes can stand with other marks', async () => {
-  const { labels } = await print('# | ! HOT\n> #6mm Right | #4mm Left > #4mm End\nWeight #5mm 40 kg\n#12mmX');
+  const { labels } = await print('# | ! HOT\n> #6mm Right | #4mm Left > #4mm End\nWeight ##5mm 40 kg\n#12mmX');
   assert.deepEqual(labels[0].texts, ['HOT', 'Right', 'Left', 'End', 'Weight', '40 kg', '#12mmX']);
 });
 
@@ -672,4 +672,79 @@ test('a large $ does not touch the line above it', async () => {
   const { zpl } = await print('^ Half dozen quail eggs\n^ #20mm $4.95\n^ $0.83 per egg');
   const [above, price] = ['Half dozen quail eggs', '$4.95'].map((text) => placeOf(zpl, text));
   assert.ok(price.y - 0.1 * price.height > above.y + 0.75 * above.height);
+});
+
+const sizesIn = async (layout, paper = PAPER) => {
+  const { zpl, findings } = await compose(layout, paper);
+  return { zpl, boxes: boxesOf(zpl), messages: findings.map(({ message }) => message) };
+};
+
+test('a size of a barcode is only taken in mm or cm', async () => {
+  const { zpl } = await sizesIn('[code128:1CM A1]');
+  assert.match(zpl, /\^BCN,80,/);
+  for (const size of ['20', '1in', 'large', 'MAX', '20%', '0mm'])
+    await assert.rejects(compose(`[qr:${size} A1]`, PAPER), /^LayoutError|a barcode needs its size in mm/, size);
+});
+
+test('a large text with a square before it is as large as both fit', async () => {
+  for (const mark of ['[ ]', '-']) {
+    const { zpl } = await sizesIn(`#max ${mark} YES\nA text`);
+    assert.ok(placeOf(zpl, 'YES').height > 200, zpl);
+  }
+});
+
+test('a low bar keeps its height, and only its own text is smaller for it', async () => {
+  for (const layout of ['!20mm #12mm STOP\nA text', 'Top\n!20mm #12mm STOP\nA text']) {
+    const { boxes, messages } = await sizesIn(layout);
+    assert.deepEqual([boxes[0].height, messages], [160, []]);
+  }
+  const { zpl, boxes } = await sizesIn('Top\n!6mm Bar\nText');
+  assert.equal(boxes[0].height, 48);
+  assert.ok(placeOf(zpl, 'Top').height > 50);
+  assert.ok(placeOf(zpl, 'Bar').height < 40);
+  const tooLow = await sizesIn('Top\n!1mm Bar\nText');
+  assert.match(tooLow.messages[0], /^The black bar is [\d.]+ mm high, not 1 mm, because what is in it needs that\.$/);
+  const lines = await sizesIn('!25% #max DO NOT\n! #max START\n^ ## No oil\nSince ____', { ...PAPER, height: '6' });
+  assert.deepEqual([lines.boxes[0].height, lines.messages], [305, []]);
+  await assert.rejects(compose(`!10mm STOP\n${'A line\n'.repeat(60)}`, PAPER), /It is \d+ dots too high/);
+});
+
+test('a bar with a size keeps it in a box and in a column with widths', async () => {
+  const { boxes } = await sizesIn('[\n!20mm # STOP\nText\n]');
+  assert.equal(boxes[1].height, 160);
+  assert.equal(boxes[1].y, boxes[0].y);
+  const square = await sizesIn('[\n!20x20mm X\nText\n]');
+  assert.deepEqual([square.boxes[1].width, square.boxes[1].height], [160, 160]);
+  const column = await sizesIn('{ 1:4\n!40x40mm X\n|\nText\n}');
+  assert.deepEqual([column.boxes[0].width, column.boxes[0].height, column.messages], [320, 320, []]);
+  const wide = await sizesIn('!90x20mm X | ## Hello you');
+  assert.match(wide.messages[0], /^The black bar is only [\d.]+ mm wide, not 90 mm/);
+});
+
+test('a black area can be without a text, and a text can start with a number', async () => {
+  const { zpl, boxes } = await sizesIn('Text\n!40x40mm\nMore');
+  assert.deepEqual([boxes[0].width, boxes[0].height], [320, 320]);
+  assert.ok(!zpl.includes('mm'));
+  assert.ok((await sizesIn('!max | ## Text<br>More')).zpl.includes('^GB'));
+  const { labels } = await print('!50% OFF\n! 20mm pipe\nDrill #6mm steel\n| !50% # A | !max B |');
+  assert.deepEqual(labels[0].texts, ['50% OFF', '20mm pipe', 'Drill #6mm steel', '50% # A', 'max B']);
+});
+
+test('a line to write on tells if its size has no room', async () => {
+  const { messages } = await sizesIn('#30mm Kg ____\n#30mm Kg ____\n#30mm Kg ____');
+  assert.equal(messages.length, 3);
+  assert.match(messages[0], /^Kg is only/);
+});
+
+test('a bar of one line is not higher for its two cells, and one of several fills a label alone', async () => {
+  assert.ok((await sizesIn('! Left | Right')).boxes[0].height < 400);
+  const { boxes } = await sizesIn('! # STOP\n! Do not enter');
+  assert.deepEqual(boxes[0], { x: 0, y: 0, width: 812, height: 609, line: 609 });
+});
+
+test('labels that are too full are refused fast, also with a size in mm', async () => {
+  const rows = Array.from({ length: 20 }, (_, i) => ({ a: `${i}` }));
+  const start = performance.now();
+  await assert.rejects(compose(`#20mm T {a}\n${'Text\n---\n'.repeat(30)}`, PAPER, { rows }), /dots too high/);
+  assert.ok(performance.now() - start < 8000);
 });

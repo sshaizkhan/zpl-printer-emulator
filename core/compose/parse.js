@@ -22,15 +22,16 @@ const { KINDS } = require('./barcodes');
 
 const MAX_DEPTH = 6; // of columns and boxes in each other
 const SMALL = 4; // the level of a text with ~
-const SIZE = '\\d+(?:\\.\\d+)?(?:mm|cm|%)|max'; // such as 12mm, a part of the height of the label, or as large as it fits
-const BOX_SIZE = `\\d+(?:\\.\\d+)?x\\d+(?:\\.\\d+)?(?:mm|cm)|${SIZE}`; // of a bar, also with its width before the height
+const SIZE = '\\d+(?:\\.\\d+)?(?:[mM][mM]|[cC][mM])|max'; // such as 12mm, or as large as it fits
+// Of a bar: the same, its width and height, or a part of the height of the label. 50% OFF is a text, so a mark has to follow
+const BAR_SIZE = `\\d+(?:\\.\\d+)?x\\d+(?:\\.\\d+)?(?:[mM][mM]|[cC][mM])|${SIZE}|\\d+(?:\\.\\d+)?%(?=\\s+[#~^<>]|\\s*(?:\\||$))`;
 // The marks before a text can be in any order. The space after ^ and > can be missing
 const MARKS = new RegExp(`^\\s*((?:(?:[><~]|#{1,3}(?:${SIZE})?)\\s+|>(?=\\S)|\\^\\s*)*)(.*?)\\s*$`, 's');
-// The ! can stand after the other marks
-const BAR = new RegExp(
-  `^\\s*((?:(?:[><~]|#{1,3}(?:${SIZE})?)\\s+|>|\\^\\s*)*)!(?:(${BOX_SIZE})(?=\\s))?\\s*(?=[^\\s!])`
-);
-const SIZED = new RegExp(`(?<=(?:^|[\\s|>^])(?:#{1,3}|!))(?:${BOX_SIZE})(?=\\s)`, 'g');
+// The ! can stand after the other marks. Only with a size, the text can be missing
+const BEFORE = `^\\s*((?:(?:[><~]|#{1,3}(?:${SIZE})?)\\s+|>|\\^\\s*)*)!`;
+const BAR = new RegExp(`${BEFORE}(?:(${BAR_SIZE})\\s*$|(?:(${BAR_SIZE})(?=\\s))?\\s*(?=[^\\s!]))`);
+const BLACK_CELL = new RegExp(`${BEFORE}\\s*(?=[^\\s!])`); // of a table
+const SIZED = new RegExp(`(?<=(?:^|[\\s|>^])(?:#{1,3}|!))(?:${BAR_SIZE})(?=\\s|$)`, 'g');
 const WIDTHS = /^\{\s+(\d+(?:\s*[:|\s]\s*\d+)+)$/; // { 2:1 for columns of which the first is twice as wide
 const CLOSING = { '{': '}', '[': ']', '[[': ']]' };
 const OPENING = `\\[(?:${Object.keys(KINDS).join('|')})(?::(?:${SIZE}))? `;
@@ -48,7 +49,7 @@ class LayoutError extends Error {
 function readSize(written) {
   if (!written) return null;
   if (written === 'max') return { isMost: true };
-  const [, number, unit] = /^([\d.]+)(.+)$/.exec(written);
+  const [, number, unit] = /^([\d.]+)(.+)$/.exec(written.toLowerCase());
   if (!(number > 0)) return null;
   return unit === '%' ? { share: number / 100 } : { mm: number * (unit === 'cm' ? 10 : 1) };
 }
@@ -87,7 +88,7 @@ function readLine(text, at) {
     }
     return { ...line, text: content };
   }
-  if (high === 'max' || high?.endsWith('%')) {
+  if (high !== undefined && !/^(?!0+(?:\.0+)?[a-z])\d+(?:\.\d+)?[mc]m$/i.test(high)) {
     throw new LayoutError(`Line ${at}: a barcode needs its size in mm, such as [${kind}:20mm ${data}]`);
   }
   const barcode = { kind: kind.toLowerCase(), isBare: !!bare, data: data.trim() };
@@ -124,7 +125,7 @@ function splitAround(line, split) {
 /** A name and its larger value on one line, such as > Total weight ## 804 kg. Both are at the side of the name. */
 function splitName(cell) {
   const [, side = '', name, value] =
-    /^(\s*[>^]\s*)?([^[<]*?[^\s>^~#!\x01[<][^[<]*?)\s+((?:#{2,3}\x01?|#\x01)\s+[^\s#].*)$/s.exec(cell) ?? [];
+    /^(\s*[>^]\s*)?([^[<]*?[^\s>^~#!\x01[<][^[<]*?)\s+(#{2,3}\x01?\s+[^\s#].*)$/s.exec(cell) ?? [];
   return name ? [side + name, side + value] : [cell];
 }
 
@@ -195,8 +196,14 @@ function joinRows(blocks) {
   });
 }
 
+/** The size of a bar as it was written */
+const sizeOfBar = (text) => {
+  const [, , alone, before] = BAR.exec(text);
+  return alone ?? before;
+};
+
 /** Whether only the first cell of a row is black, because its bar is not as wide as the label */
-const isBlackCell = (text) => /x|max/.test(BAR.exec(text)[2] ?? '') && splitCells(text).length > 1;
+const isBlackCell = (text) => /x|max/.test(sizeOfBar(text) ?? '') && splitCells(text).length > 1;
 
 /** lines: [{ text, at }]. Returns the blocks of a label or a column. */
 function readBlocks(lines, depth = 0) {
@@ -211,7 +218,8 @@ function readBlocks(lines, depth = 0) {
     if (text === '---' || text === '***') blocks.push({ type: 'rule', isThick: text === '***' });
     else if (text === '_') blocks.push({ type: 'space' });
     else if (BAR.test(text) && !isTable && !isBlackCell(text)) {
-      const [, before, written] = BAR.exec(text);
+      const [, before] = BAR.exec(text);
+      const written = sizeOfBar(text);
       const isNext = last?.type === 'bar' && last.end === i - 1 && (!written || written === last.written);
       const align = /\^/.test(before) ? 'C' : />/.test(before) ? 'R' : /</.test(before) ? 'L' : 'C';
       const bar = isNext ? last : { type: 'bar', blocks: [], written, align, ...readBarSize(written) };
@@ -277,8 +285,8 @@ function readBlocks(lines, depth = 0) {
       } else
         table.rows.push(
           cells.map((cell) => {
-            const isBlack = !!mark || BAR.test(cell);
-            return readCell(isBlack ? cell.replace(BAR, '$1') : cell, at).map((line) => ({ ...line, isBlack }));
+            const isBlack = !!mark || BLACK_CELL.test(cell);
+            return readCell(isBlack ? cell.replace(BLACK_CELL, '$1') : cell, at).map((line) => ({ ...line, isBlack }));
           })
         );
     } else if (/^(?:\}|\]\]?|\|\|?)$/.test(text)) {
@@ -374,4 +382,13 @@ const findSplit = (layout, findTableEnd) =>
       return after.filter((each) => /^>\s+[^#~^>[]/.test(each));
     });
 
-module.exports = { LayoutError, SMALL, findSplit, parseLayout };
+/** The sizes of bars that could also be a part of their text, such as 20mm in !20mm pipe */
+const findSizes = (layout, findTableEnd) =>
+  splitLabels(layout, findTableEnd)
+    .flatMap((lines) => (findData(lines) < 0 ? lines : lines.slice(0, findData(lines))))
+    .filter(({ text }) => !TABLE.test(text))
+    .flatMap(({ text }) =>
+      splitCells(text).flatMap((cell) => /^!\d[\d.]*[mc]m(?=\s+[^\s#~^<>])/i.exec(cell)?.[0] ?? [])
+    );
+
+module.exports = { LayoutError, SMALL, findSizes, findSplit, parseLayout };

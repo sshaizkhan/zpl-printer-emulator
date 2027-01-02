@@ -95,13 +95,16 @@ async function sizeLabels(labels, common) {
 
 const inMm = (size) => `${Number(size.toFixed(1))} mm`;
 
-/** What has less than its size in mm, as findings */
-const tellSmaller = (notes) =>
-  notes.map(({ name, wanted, got }) => ({
-    id: 'size_not_possible',
-    severity: 'warning',
-    message: `${name === '!' ? 'The black bar' : name} is only ${inMm(got)} high, not ${inMm(wanted)}. There is no room for more.`,
-  }));
+/** What has another size than the one in mm, as findings */
+const tellSizes = (notes) =>
+  notes.map(({ name, side, wanted, got }) => {
+    const what = name === '!' ? 'The black bar' : name;
+    const message =
+      got > wanted
+        ? `${what} is ${inMm(got)} ${side}, not ${inMm(wanted)}, because what is in it needs that.`
+        : `${what} is only ${inMm(got)} ${side}, not ${inMm(wanted)}. There is no room for more.`;
+    return { id: 'size_not_possible', severity: 'warning', message };
+  });
 
 /** The ZPL of a label with its sizes, and then with smaller ones, as { zpl, notes } */
 function* writeLabel({ blocks, fixed, sizes }) {
@@ -114,7 +117,7 @@ function* writeLabel({ blocks, fixed, sizes }) {
     const fields = turn ? arranged?.fields.map((field) => turnField(field, turn)) : arranged?.fields;
     if (!fields) continue;
     const zpl = [`^XA^CI28^PW${paper.width}^LL${paper.height}^LH0,0`, ...fields, '^XZ'].join('\n');
-    yield { zpl, notes: tellSmaller(arranged.notes) };
+    yield { zpl, notes: tellSizes(arranged.notes) };
   }
 }
 

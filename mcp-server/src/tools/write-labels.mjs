@@ -7,7 +7,7 @@ import { PAPER_TEXT, readPaper } from '../arguments.mjs';
 import { ToolError } from '../errors.mjs';
 import { createLabel } from '../files.mjs';
 import { LayoutError, checkColumns } from '../../../core/compose/index.js';
-import { findSplit } from '../../../core/compose/parse.js';
+import { findSizes, findSplit } from '../../../core/compose/parse.js';
 import { CsvError, findTableEnd, parseCsv } from '../../../core/designer/csv.mjs';
 
 const MAX_LEFT = 10; // findings in the answer, and as many that were not checked. The counts have all
@@ -29,7 +29,7 @@ function readRows(data) {
   }
 }
 
-function describe({ labels, unchecked, skipped, skippedCount, left, leftCount, zpl }, file, atRight) {
+function describe({ labels, unchecked, skipped, skippedCount, left, leftCount, zpl }, file, atRight, sizes) {
   const lines = [
     file === undefined ? `The ZPL has ${count(labels, 'label')}.` : `${file} is saved with ${count(labels, 'label')}.`,
   ];
@@ -38,9 +38,12 @@ function describe({ labels, unchecked, skipped, skippedCount, left, leftCount, z
     const them = unchecked === 1 ? 'it' : 'them';
     lines.push(`${range} not checked, because there was no time. To check ${them}, write ${them} to another file.`);
   } else if (!leftCount && !skippedCount) {
-    lines.push('Everything fits, all sizes are as the layout asks, and each barcode can be read. Nothing is left to do or to look at.');
+    lines.push(
+      'Everything fits, all sizes are as the layout asks, and each barcode can be read. Nothing is left to do or to look at.'
+    );
   }
   if (atRight.length) lines.push(`At the right: ${atRight.join(', ')}. Write &gt; if the > was meant to be printed.`);
+  if (sizes.length) lines.push(`Sizes of black bars: ${sizes.join(', ')}. Write ! 20mm if it was meant to be printed.`);
   const tell = ({ label, message }) => `Label ${label}: ${message}`;
   if (leftCount) lines.push(`Problems, ${leftCount} in all:`, ...left.map(tell));
   if (skippedCount) {
@@ -60,7 +63,7 @@ a | > b: cells, > right, ^ centered, <br> new line in a cell
 | a | b |: table. Empty cells: to write in. | ! a |: black cell
 Name ____: line to write on
 [ ] text: box to tick, - text: small black square
-! text: white on a black bar. !20mm or !25%: its height, !40x40mm: a square, !max: height of its column
+! text: white on a black bar. !20mm or !25% # text: its height, !40x40mm: a square, !max: height of its column
 ---: line, ***: thick line, _: free space
 [code128 A1]: barcode, [code128:20mm A1]: 20 mm high. Or gs1-128 (with brackets), code39, code93, ean13, ean8, upca, itf14, itf, qr, datamatrix, aztec, pdf417. [code128 bare A1]: no text below
 {, | and } on own lines: rows side by side, || with a line, { 2:1 sets widths
@@ -101,7 +104,7 @@ Name ____: line to write on
     };
     return {
       result,
-      text: describe(result, file, findSplit(layout, findTableEnd)),
+      text: describe(result, file, findSplit(layout, findTableEnd), findSizes(layout, findTableEnd)),
       save: label && (() => label.save(zpl)),
     };
   },
