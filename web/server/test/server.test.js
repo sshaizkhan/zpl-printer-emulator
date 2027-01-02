@@ -89,8 +89,14 @@ before(async () => {
       break;
     await wait(100);
   }
-  await api('POST', '/api/config', { port: String(tcpPort), host: '127.0.0.1' });
-  assert.equal((await api('POST', '/api/tcp/start')).status, 200);
+  // Something else on this computer can take the port after freePort() has closed it, such as a test of another file
+  let started;
+  for (let tries = 0; tries < 5 && started?.status !== 200; tries++) {
+    if (tries) tcpPort = await freePort();
+    await api('POST', '/api/config', { port: String(tcpPort), host: '127.0.0.1' });
+    started = await api('POST', '/api/tcp/start');
+  }
+  assert.equal(started.status, 200, JSON.stringify(started.body));
 });
 
 after(() => {
