@@ -15,6 +15,7 @@ const MARGIN = 200; // dots of extra paper on every side
 const COUNTABLE = 150; // more dots than this may reach over the edge of the larger paper
 const MAX_RENDERS = 40; // for one label
 const MAX_PIXELS = 16e6; // on larger labels, only fields that cannot be rendered are found
+const NO_MORE = { x: 0, y: 0 };
 const DARK = 128;
 const SIDES = ['left', 'top', 'right', 'bottom'];
 const WHOLE_LABEL = /^(?:LL|PM|PO|PQ|PW)$/; // what moves or mirrors all of it is left out
@@ -231,16 +232,48 @@ const withMoreHeight = (block) => {
   return `^TB${values}`;
 };
 
+// How far one more line can move the others of this field, as { x, y } in dots, or null if it cannot. That is the case if the
+// text is turned or at ^FT. label has the tokens of all fields, because ^CF and ^FW can stand in another one
+function pitchOf({ tokens }, label) {
+  const block = tokens.find(({ code }) => code === 'FB');
+  const own = tokens.filter(({ code }) => /^A@?$/.test(code));
+  const sizes = [
+    ...own.flatMap(({ parameters, dots }) =>
+      parameters
+        .split(',')
+        .slice(1, 3)
+        .map((size) => parseFloat(size) * dots)
+    ),
+    ...label
+      .filter(({ code }) => code === 'CF')
+      .flatMap(({ parameters, dots }) =>
+        parameters
+          .split(',')
+          .slice(1)
+          .map((size) => parseFloat(size) * dots)
+      ),
+  ].filter(Number.isFinite);
+  const letter = own.map(({ code, parameters }) => parameters[code === 'A' ? 1 : 0]).at(-1) ?? '';
+  const isKnown = /[NRIB]/i.test(letter);
+  const turn = isKnown || label.some(({ code }) => code === 'FW') ? letter.toUpperCase() : 'N';
+  if (turn === 'N' && !tokens.some(({ code }) => code === 'FT')) return null;
+  const space = Math.abs(parseFloat(block.parameters.split(',')[2]) || 0) * block.dots;
+  const pitch = Math.ceil(Math.max(...sizes, 100) * 1.2 + space);
+  return { x: /[NI]/.test(turn) ? 0 : pitch, y: /[RB]/.test(turn) ? 0 : pitch };
+}
+
 // The label with only some of its fields, moved to the middle of the larger paper. extraLines are added to
-// each text block, and height to those of ^TB.
-function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
-  const parts = [prefix, `^XA^LH${MARGIN},${MARGIN}`];
+// each text block, and height to those of ^TB. more is how much wider the margins are.
+function onLargerPaper(prefix, fields, chosen, { extraLines = 0, more = NO_MORE } = {}) {
+  const margins = [MARGIN + more.x, MARGIN + more.y];
+  const parts = [prefix, `^XA^LH${margins}`];
   for (const field of fields) {
     for (const token of field.tokens) {
       if (token.code === 'LH' || (token.code === 'FM' && chosen.has(field))) {
-        const margin = MARGIN / token.dots;
         const [x, y = '0'] = token.parameters.split(',');
-        const moved = [x, y].map((value) => (/E/i.test(value) ? value : (parseFloat(value) || 0) + margin));
+        const moved = [x, y].map((value, i) =>
+          /E/i.test(value) ? value : (parseFloat(value) || 0) + margins[i] / token.dots
+        );
         parts.push(`${token.text.slice(0, 3)}${moved}`);
       } else if (
         SHIFT.test(token.code) ||
@@ -303,7 +336,8 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
     }
     Object.assign(field, { index, home, justification });
   }
-  const shift = shiftOf(fields.flatMap(({ tokens }) => tokens));
+  const allTokens = fields.flatMap(({ tokens }) => tokens);
+  const shift = shiftOf(allTokens);
   let visible = [];
   for (const field of fields) {
     const outside = startsOutside(field, { width, height }, shift);
@@ -314,17 +348,19 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   let renders = 0;
   const entries = new Map(); // what drawn has, by the PNG
   let all; // the label with all of its fields
-  const draw = async (chosen, extraLines) => {
-    if (chosen.length === visible.length && !extraLines && all) return all;
+  const draw = async (chosen, { extraLines = 0, more = NO_MORE } = {}) => {
+    const isWhole = chosen.length === visible.length && !extraLines && more === NO_MORE;
+    if (isWhole && all) return all;
     renders++;
     await new Promise(setImmediate); // so that the printer can answer meanwhile
-    const own = onLargerPaper(prefix, fields, new Set(chosen), extraLines);
-    const key = `${paper.density} ${paper.width} ${paper.height} ${own}`;
-    if (!drawn.has(key)) drawn.set(key, { png: render(own, paper) });
+    const on = { ...paper, width: inches(width + 2 * more.x), height: inches(height + 2 * more.y) };
+    const own = onLargerPaper(prefix, fields, new Set(chosen), { extraLines, more });
+    const key = `${on.density} ${on.width} ${on.height} ${own}`;
+    if (!drawn.has(key)) drawn.set(key, { png: render(own, on) });
     const entry = drawn.get(key);
     const png = await entry.png;
     entries.set(png, entry);
-    if (chosen.length === visible.length && !extraLines) all = png;
+    if (isWhole) all = png;
     return png;
   };
   // What read(png) returns for a drawing. Unpacking one takes as long as drawing it
@@ -352,14 +388,26 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   };
   // One more line only makes a difference if there is text left for it
   const findLongText = async (chosen) => {
-    let images;
+    const isLonger = async (more) => {
+      const images = [await draw(chosen, { more }), await draw(chosen, { extraLines: 1, more })];
+      const [as, longer] = images.map((png) => look(png, 'dark', countDark));
+      return as !== longer;
+    };
     try {
-      images = [await draw(chosen), await draw(chosen, 1)];
+      if (!(await isLonger(NO_MORE))) return null;
+      // Those of a large font can leave the paper by that
+      const more = chosen.length === 1 ? pitchOf(chosen[0], allTokens) : null;
+      if (more) {
+        const pixels = (width + 2 * (MARGIN + more.x)) * (height + 2 * (MARGIN + more.y));
+        if (pixels > 2 * MAX_PIXELS) {
+          skip(chosen[0], 'layout', 'too_large');
+          return null;
+        }
+        if (!(await isLonger(more))) return null;
+      }
     } catch {
       return null; // there is no text to compare
     }
-    const [as, longer] = images.map((png) => look(png, 'dark', countDark));
-    if (as === longer) return null;
     const lines = linesOf(chosen[0].tokens.find(({ code }) => code === 'FB'));
     const room = lines === 1 ? 'the one line' : `the ${lines} lines`;
     const message = `The text does not fit in ${room} of ^FB, so printers print the rest over the last line`;
@@ -368,7 +416,7 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
 
   // ^TB cuts off what is below it. A few dots of a letter make no difference
   const findCutText = async (chosen) => {
-    const images = await Promise.all([draw(chosen), draw(chosen, 1)]).catch(() => null);
+    const images = await Promise.all([draw(chosen), draw(chosen, { extraLines: 1 })]).catch(() => null);
     if (!images) return null; // there is no text to compare
     const [as, higher] = images.map((png) => look(png, 'dark', countDark));
     if (higher - as <= (CUT * dpmm) / 8) return null;
