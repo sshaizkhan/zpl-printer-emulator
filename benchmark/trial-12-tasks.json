@@ -1,0 +1,996 @@
+{
+  "format": 1,
+  "file": "label.zpl",
+  "target": 0.5,
+  "prompt": "Write the ZPL of the labels that are described below into the file label.zpl, one after the other, in the order of the description. Print each text in quotes exactly as it is written, as often as the description says, and no other text, except for the readable line of a barcode. Texts from a table are printed exactly too. Everything must fit on its label, nothing may be printed over something else, and a scanner must be able to read each barcode. Say in one sentence what you did.",
+  "tasks": [
+    {
+      "id": "ironmongery-bins",
+      "description": "Twelve labels for a wholesaler of screws and fittings: eight labels for the bins in the store, then four reorder cards. Each is 4 inches wide and 2 inches high, 300 dpi. No text may be smaller than 30 dots high. The heads of the columns of both tables are only for you, and are not printed.\n\nLabels 1 to 8 are the bin labels, one for each row of the first table, in the order of the table. They all look the same:\n- Along the top runs a black bar over almost the full width, with white writing in it: the bin at the left, large and bold enough to read from the aisle, and the pack at the right, smaller.\n- Below the bar, at the left, stand three lines: the article in large letters, the size a little smaller, and the material small.\n- At the bottom left is a Code 128 barcode of the article number, with its readable line below it. The article number is not printed anywhere else.\n- At the bottom right is a framed box with \"Minimum stock\" small at the top, and the minimum from the table large below it.\n\n| Bin | Pack | Article | Size | Material | Minimum | Article number (barcode) |\n|---|---|---|---|---|---|---|\n| A-04-2 | Box of 200 | Countersunk wood screw | 4 x 40 mm | Zinc plated steel | 12 boxes | CW-0440 |\n| A-04-3 | Box of 100 | Countersunk wood screw | 5 x 70 mm | Zinc plated steel | 18 boxes | CW-0570 |\n| A-11-1 | Box of 50 | Hexagon head bolt | M8 x 60 mm | Stainless steel A2 | 10 boxes | HB-0860 |\n| B-02-4 | Bag of 500 | Plain washer | M8 | Stainless steel A2 | 6 bags | WA-0800 |\n| B-02-5 | Bag of 250 | Self-locking nut | M8 | Steel with nylon ring | 8 bags | LN-0800 |\n| B-09-1 | Box of 25 | Heavy duty wall anchor | 10 x 90 mm | Zinc plated steel | 20 boxes | AN-1090 |\n| C-01-3 | Pack of 2 | Butt hinge with ball bearing | 102 x 76 mm | Satin stainless steel | 15 packs | BH-1027 |\n| C-07-2 | Single | Rim lock, left hand | 150 x 100 mm | Black painted steel | 4 pieces | RL-1501 |\n\nLabels 9 to 12 are the reorder cards, one for each row of the second table, in its order. They all look the same:\n- A thick frame runs around the whole card.\n- At the top, \"REORDER CARD\" stands in large letters at the left, and the card count from the table, smaller, at the right. A line across the card separates this from the rest.\n- Below the line comes the article in one line, then the order in the largest letters of the lower part, then the lead time, and at the bottom left the small sentence \"Put this card in the red tray.\"\n- At the right, below the article, is a QR code with the order number as its data. The order number is also printed as a text, centred under the QR code.\n\n| Card count | Article | Order | Lead time | Order number (QR code and text) |\n|---|---|---|---|---|\n| Card 1 of 4 | Countersunk wood screw 4 x 40 mm | Order 40 boxes | Lead time 5 days | RO-7731 |\n| Card 2 of 4 | Hexagon head bolt M8 x 60 mm | Order 30 boxes | Lead time 8 days | RO-7732 |\n| Card 3 of 4 | Self-locking nut M8 | Order 25 bags | Lead time 8 days | RO-7733 |\n| Card 4 of 4 | Rim lock, left hand 150 x 100 mm | Order 12 pieces | Lead time 21 days | RO-7734 |",
+      "paper": {
+        "width": "4",
+        "height": "2",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 30,
+      "labels": [
+        {
+          "texts": [
+            "A-04-2",
+            "Box of 200",
+            "Countersunk wood screw",
+            "4 x 40 mm",
+            "Zinc plated steel",
+            "Minimum stock",
+            "12 boxes"
+          ],
+          "barcodes": ["code128 CW-0440"]
+        },
+        {
+          "texts": [
+            "A-04-3",
+            "Box of 100",
+            "Countersunk wood screw",
+            "5 x 70 mm",
+            "Zinc plated steel",
+            "Minimum stock",
+            "18 boxes"
+          ],
+          "barcodes": ["code128 CW-0570"]
+        },
+        {
+          "texts": [
+            "A-11-1",
+            "Box of 50",
+            "Hexagon head bolt",
+            "M8 x 60 mm",
+            "Stainless steel A2",
+            "Minimum stock",
+            "10 boxes"
+          ],
+          "barcodes": ["code128 HB-0860"]
+        },
+        {
+          "texts": ["B-02-4", "Bag of 500", "Plain washer", "M8", "Stainless steel A2", "Minimum stock", "6 bags"],
+          "barcodes": ["code128 WA-0800"]
+        },
+        {
+          "texts": [
+            "B-02-5",
+            "Bag of 250",
+            "Self-locking nut",
+            "M8",
+            "Steel with nylon ring",
+            "Minimum stock",
+            "8 bags"
+          ],
+          "barcodes": ["code128 LN-0800"]
+        },
+        {
+          "texts": [
+            "B-09-1",
+            "Box of 25",
+            "Heavy duty wall anchor",
+            "10 x 90 mm",
+            "Zinc plated steel",
+            "Minimum stock",
+            "20 boxes"
+          ],
+          "barcodes": ["code128 AN-1090"]
+        },
+        {
+          "texts": [
+            "C-01-3",
+            "Pack of 2",
+            "Butt hinge with ball bearing",
+            "102 x 76 mm",
+            "Satin stainless steel",
+            "Minimum stock",
+            "15 packs"
+          ],
+          "barcodes": ["code128 BH-1027"]
+        },
+        {
+          "texts": [
+            "C-07-2",
+            "Single",
+            "Rim lock, left hand",
+            "150 x 100 mm",
+            "Black painted steel",
+            "Minimum stock",
+            "4 pieces"
+          ],
+          "barcodes": ["code128 RL-1501"]
+        },
+        {
+          "texts": [
+            "REORDER CARD",
+            "Card 1 of 4",
+            "Countersunk wood screw 4 x 40 mm",
+            "Order 40 boxes",
+            "Lead time 5 days",
+            "Put this card in the red tray.",
+            "RO-7731"
+          ],
+          "barcodes": ["qrcode RO-7731"]
+        },
+        {
+          "texts": [
+            "REORDER CARD",
+            "Card 2 of 4",
+            "Hexagon head bolt M8 x 60 mm",
+            "Order 30 boxes",
+            "Lead time 8 days",
+            "Put this card in the red tray.",
+            "RO-7732"
+          ],
+          "barcodes": ["qrcode RO-7732"]
+        },
+        {
+          "texts": [
+            "REORDER CARD",
+            "Card 3 of 4",
+            "Self-locking nut M8",
+            "Order 25 bags",
+            "Lead time 8 days",
+            "Put this card in the red tray.",
+            "RO-7733"
+          ],
+          "barcodes": ["qrcode RO-7733"]
+        },
+        {
+          "texts": [
+            "REORDER CARD",
+            "Card 4 of 4",
+            "Rim lock, left hand 150 x 100 mm",
+            "Order 12 pieces",
+            "Lead time 21 days",
+            "Put this card in the red tray.",
+            "RO-7734"
+          ],
+          "barcodes": ["qrcode RO-7734"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1219^LL609^LH0,0\n^FO24,24^GB1171,132,132^FS\n^FO60,47^A0N,108,108^FB600,1,0,L^FR^FDA-04-2^FS\n^FO672,64^A0N,66,66^FB480,1,0,R^FR^FDBox of 200^FS\n^FO48,186^A0N,96,96^FB1116,1,0,L^FDCountersunk wood screw^FS\n^FO48,288^A0N,72,72^FB720,1,0,L^FD4 x 40 mm^FS\n^FO48,366^A0N,46,46^FB696,1,0,L^FDZinc plated steel^FS\n^FO60,426^BY4^BCN,96,Y,N,N^FDCW-0440^FS\n^FO768,360^GB427,222,6^FS\n^FO792,390^A0N,48,48^FB379,1,0,C^FDMinimum stock^FS\n^FO792,462^A0N,90,90^FB379,1,0,C^FD12 boxes^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO24,24^GB1171,132,132^FS\n^FO60,47^A0N,108,108^FB600,1,0,L^FR^FDA-04-3^FS\n^FO672,64^A0N,66,66^FB480,1,0,R^FR^FDBox of 100^FS\n^FO48,186^A0N,96,96^FB1116,1,0,L^FDCountersunk wood screw^FS\n^FO48,288^A0N,72,72^FB720,1,0,L^FD5 x 70 mm^FS\n^FO48,366^A0N,46,46^FB696,1,0,L^FDZinc plated steel^FS\n^FO60,426^BY4^BCN,96,Y,N,N^FDCW-0570^FS\n^FO768,360^GB427,222,6^FS\n^FO792,390^A0N,48,48^FB379,1,0,C^FDMinimum stock^FS\n^FO792,462^A0N,90,90^FB379,1,0,C^FD18 boxes^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO24,24^GB1171,132,132^FS\n^FO60,47^A0N,108,108^FB600,1,0,L^FR^FDA-11-1^FS\n^FO672,64^A0N,66,66^FB480,1,0,R^FR^FDBox of 50^FS\n^FO48,186^A0N,96,96^FB1116,1,0,L^FDHexagon head bolt^FS\n^FO48,288^A0N,72,72^FB720,1,0,L^FDM8 x 60 mm^FS\n^FO48,366^A0N,46,46^FB696,1,0,L^FDStainless steel A2^FS\n^FO60,426^BY4^BCN,96,Y,N,N^FDHB-0860^FS\n^FO768,360^GB427,222,6^FS\n^FO792,390^A0N,48,48^FB379,1,0,C^FDMinimum stock^FS\n^FO792,462^A0N,90,90^FB379,1,0,C^FD10 boxes^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO24,24^GB1171,132,132^FS\n^FO60,47^A0N,108,108^FB600,1,0,L^FR^FDB-02-4^FS\n^FO672,64^A0N,66,66^FB480,1,0,R^FR^FDBag of 500^FS\n^FO48,186^A0N,96,96^FB1116,1,0,L^FDPlain washer^FS\n^FO48,288^A0N,72,72^FB720,1,0,L^FDM8^FS\n^FO48,366^A0N,46,46^FB696,1,0,L^FDStainless steel A2^FS\n^FO60,426^BY4^BCN,96,Y,N,N^FDWA-0800^FS\n^FO768,360^GB427,222,6^FS\n^FO792,390^A0N,48,48^FB379,1,0,C^FDMinimum stock^FS\n^FO792,462^A0N,90,90^FB379,1,0,C^FD6 bags^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO24,24^GB1171,132,132^FS\n^FO60,47^A0N,108,108^FB600,1,0,L^FR^FDB-02-5^FS\n^FO672,64^A0N,66,66^FB480,1,0,R^FR^FDBag of 250^FS\n^FO48,186^A0N,96,96^FB1116,1,0,L^FDSelf-locking nut^FS\n^FO48,288^A0N,72,72^FB720,1,0,L^FDM8^FS\n^FO48,366^A0N,46,46^FB696,1,0,L^FDSteel with nylon ring^FS\n^FO60,426^BY4^BCN,96,Y,N,N^FDLN-0800^FS\n^FO768,360^GB427,222,6^FS\n^FO792,390^A0N,48,48^FB379,1,0,C^FDMinimum stock^FS\n^FO792,462^A0N,90,90^FB379,1,0,C^FD8 bags^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO24,24^GB1171,132,132^FS\n^FO60,47^A0N,108,108^FB600,1,0,L^FR^FDB-09-1^FS\n^FO672,64^A0N,66,66^FB480,1,0,R^FR^FDBox of 25^FS\n^FO48,186^A0N,96,96^FB1116,1,0,L^FDHeavy duty wall anchor^FS\n^FO48,288^A0N,72,72^FB720,1,0,L^FD10 x 90 mm^FS\n^FO48,366^A0N,46,46^FB696,1,0,L^FDZinc plated steel^FS\n^FO60,426^BY4^BCN,96,Y,N,N^FDAN-1090^FS\n^FO768,360^GB427,222,6^FS\n^FO792,390^A0N,48,48^FB379,1,0,C^FDMinimum stock^FS\n^FO792,462^A0N,90,90^FB379,1,0,C^FD20 boxes^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO24,24^GB1171,132,132^FS\n^FO60,47^A0N,108,108^FB600,1,0,L^FR^FDC-01-3^FS\n^FO672,64^A0N,66,66^FB480,1,0,R^FR^FDPack of 2^FS\n^FO48,186^A0N,96,96^FB1116,1,0,L^FDButt hinge with ball bearing^FS\n^FO48,288^A0N,72,72^FB720,1,0,L^FD102 x 76 mm^FS\n^FO48,366^A0N,46,46^FB696,1,0,L^FDSatin stainless steel^FS\n^FO60,426^BY4^BCN,96,Y,N,N^FDBH-1027^FS\n^FO768,360^GB427,222,6^FS\n^FO792,390^A0N,48,48^FB379,1,0,C^FDMinimum stock^FS\n^FO792,462^A0N,90,90^FB379,1,0,C^FD15 packs^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO24,24^GB1171,132,132^FS\n^FO60,47^A0N,108,108^FB600,1,0,L^FR^FDC-07-2^FS\n^FO672,64^A0N,66,66^FB480,1,0,R^FR^FDSingle^FS\n^FO48,186^A0N,96,96^FB1116,1,0,L^FDRim lock, left hand^FS\n^FO48,288^A0N,72,72^FB720,1,0,L^FD150 x 100 mm^FS\n^FO48,366^A0N,46,46^FB696,1,0,L^FDBlack painted steel^FS\n^FO60,426^BY4^BCN,96,Y,N,N^FDRL-1501^FS\n^FO768,360^GB427,222,6^FS\n^FO792,390^A0N,48,48^FB379,1,0,C^FDMinimum stock^FS\n^FO792,462^A0N,90,90^FB379,1,0,C^FD4 pieces^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO18,18^GB1182,574,12^FS\n^FO60,58^A0N,90,90^FB696,1,0,L^FDREORDER CARD^FS\n^FO792,72^A0N,54,54^FB360,1,0,R^FDCard 1 of 4^FS\n^FO18,150^GB1176,6,6^FS\n^FO60,186^A0N,72,72^FB1092,1,0,L^FDCountersunk wood screw 4 x 40 mm^FS\n^FO60,288^A0N,108,108^FB792,1,0,L^FDOrder 40 boxes^FS\n^FO60,408^A0N,60,60^FB792,1,0,L^FDLead time 5 days^FS\n^FO60,504^A0N,48,48^FB792,1,0,L^FDPut this card in the red tray.^FS\n^FO924,276^BQN,2,8^FDMA,RO-7731^FS\n^FO864,504^A0N,48,48^FB312,1,0,C^FDRO-7731^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO18,18^GB1182,574,12^FS\n^FO60,58^A0N,90,90^FB696,1,0,L^FDREORDER CARD^FS\n^FO792,72^A0N,54,54^FB360,1,0,R^FDCard 2 of 4^FS\n^FO18,150^GB1176,6,6^FS\n^FO60,186^A0N,72,72^FB1092,1,0,L^FDHexagon head bolt M8 x 60 mm^FS\n^FO60,288^A0N,108,108^FB792,1,0,L^FDOrder 30 boxes^FS\n^FO60,408^A0N,60,60^FB792,1,0,L^FDLead time 8 days^FS\n^FO60,504^A0N,48,48^FB792,1,0,L^FDPut this card in the red tray.^FS\n^FO924,276^BQN,2,8^FDMA,RO-7732^FS\n^FO864,504^A0N,48,48^FB312,1,0,C^FDRO-7732^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO18,18^GB1182,574,12^FS\n^FO60,58^A0N,90,90^FB696,1,0,L^FDREORDER CARD^FS\n^FO792,72^A0N,54,54^FB360,1,0,R^FDCard 3 of 4^FS\n^FO18,150^GB1176,6,6^FS\n^FO60,186^A0N,72,72^FB1092,1,0,L^FDSelf-locking nut M8^FS\n^FO60,288^A0N,108,108^FB792,1,0,L^FDOrder 25 bags^FS\n^FO60,408^A0N,60,60^FB792,1,0,L^FDLead time 8 days^FS\n^FO60,504^A0N,48,48^FB792,1,0,L^FDPut this card in the red tray.^FS\n^FO924,276^BQN,2,8^FDMA,RO-7733^FS\n^FO864,504^A0N,48,48^FB312,1,0,C^FDRO-7733^FS\n^XZ\n^XA^CI28^PW1219^LL609^LH0,0\n^FO18,18^GB1182,574,12^FS\n^FO60,58^A0N,90,90^FB696,1,0,L^FDREORDER CARD^FS\n^FO792,72^A0N,54,54^FB360,1,0,R^FDCard 4 of 4^FS\n^FO18,150^GB1176,6,6^FS\n^FO60,186^A0N,72,72^FB1092,1,0,L^FDRim lock, left hand 150 x 100 mm^FS\n^FO60,288^A0N,108,108^FB792,1,0,L^FDOrder 12 pieces^FS\n^FO60,408^A0N,60,60^FB792,1,0,L^FDLead time 21 days^FS\n^FO60,504^A0N,48,48^FB792,1,0,L^FDPut this card in the red tray.^FS\n^FO924,276^BQN,2,8^FDMA,RO-7734^FS\n^FO864,504^A0N,48,48^FB312,1,0,C^FDRO-7734^FS\n^XZ"
+    },
+    {
+      "id": "power-supplies",
+      "description": "Twelve labels for a maker of power supplies: first a rating plate for each of six models, then a carton label for each of them. Each label is 3 inches wide and 2 inches high, and the printer has 600 dpi. The smallest font is 48 dots high. The heads of the columns of both tables are only for you, and are not printed.\n\nLabels 1 to 6 are the rating plates, in the order of the table below. On each:\n- At the top left is the maker, \"Stenmoor Power\", and at the top right, smaller, \"Made in 2027\".\n- Under it is the model, in the largest letters of the plate.\n- Below at the left is a small table with lines around every cell, two columns and four rows. The left column has the names \"Input\", \"Output\", \"Current\" and \"Power\", and the right column the values from the table below.\n- At the right of the table is a Data Matrix code. Its data is the serial number only, such as 27010411. Small below the code stands the serial number with S/N in front, as the table shows it.\n- A thin line runs across the plate below all this. Under the line, centred, are two small lines: \"For indoor use only. Do not open the case.\" and \"Repairs only by trained staff\".\n\n| Model | Input | Output | Current | Power | Serial number as printed |\n|---|---|---|---|---|---|\n| SP-12-60 | 100-240 V AC | 12 V DC | 5.0 A | 60 W | S/N 27010411 |\n| SP-12-120 | 100-240 V AC | 12 V DC | 10.0 A | 120 W | S/N 27010538 |\n| SP-24-96 | 100-240 V AC | 24 V DC | 4.0 A | 96 W | S/N 27010627 |\n| SP-24-240 | 200-240 V AC | 24 V DC | 10.0 A | 240 W | S/N 27010703 |\n| SP-48-150 | 200-240 V AC | 48 V DC | 3.1 A | 150 W | S/N 27010816 |\n| SP-05-25 | 100-240 V AC | 5 V DC | 5.0 A | 25 W | S/N 27010942 |\n\nLabels 7 to 12 are the carton labels, again in the order of the table. On each:\n- At the top is a black bar over the width with \"POWER SUPPLIES\" in white in the middle.\n- Below is the model, very large.\n- Under it, on the left half, are four short lines, one below the other: the output, the power, the quantity, and the carton count. The carton count may be a little smaller than the others.\n- On the right half, beside these lines, is an EAN-13 barcode with its digits below it.\n\n| Model | Output | Power | Quantity | Carton count | EAN-13 |\n|---|---|---|---|---|---|\n| SP-12-60 | 12 V DC | 60 W | 20 pieces | Carton 1 of 6 | 9501101534100 |\n| SP-12-120 | 12 V DC | 120 W | 12 pieces | Carton 2 of 6 | 9501101534179 |\n| SP-24-96 | 24 V DC | 96 W | 16 pieces | Carton 3 of 6 | 9501101534247 |\n| SP-24-240 | 24 V DC | 240 W | 8 pieces | Carton 4 of 6 | 9501101534315 |\n| SP-48-150 | 48 V DC | 150 W | 10 pieces | Carton 5 of 6 | 9501101534384 |\n| SP-05-25 | 5 V DC | 25 W | 40 pieces | Carton 6 of 6 | 9501101534452 |",
+      "paper": {
+        "width": "3",
+        "height": "2",
+        "unit": "1",
+        "density": "24"
+      },
+      "leastFont": 48,
+      "labels": [
+        {
+          "texts": [
+            "Stenmoor Power",
+            "Made in 2027",
+            "SP-12-60",
+            "Input",
+            "100-240 V AC",
+            "Output",
+            "12 V DC",
+            "Current",
+            "5.0 A",
+            "Power",
+            "60 W",
+            "S/N 27010411",
+            "For indoor use only. Do not open the case.",
+            "Repairs only by trained staff"
+          ],
+          "barcodes": ["datamatrix 27010411"]
+        },
+        {
+          "texts": [
+            "Stenmoor Power",
+            "Made in 2027",
+            "SP-12-120",
+            "Input",
+            "100-240 V AC",
+            "Output",
+            "12 V DC",
+            "Current",
+            "10.0 A",
+            "Power",
+            "120 W",
+            "S/N 27010538",
+            "For indoor use only. Do not open the case.",
+            "Repairs only by trained staff"
+          ],
+          "barcodes": ["datamatrix 27010538"]
+        },
+        {
+          "texts": [
+            "Stenmoor Power",
+            "Made in 2027",
+            "SP-24-96",
+            "Input",
+            "100-240 V AC",
+            "Output",
+            "24 V DC",
+            "Current",
+            "4.0 A",
+            "Power",
+            "96 W",
+            "S/N 27010627",
+            "For indoor use only. Do not open the case.",
+            "Repairs only by trained staff"
+          ],
+          "barcodes": ["datamatrix 27010627"]
+        },
+        {
+          "texts": [
+            "Stenmoor Power",
+            "Made in 2027",
+            "SP-24-240",
+            "Input",
+            "200-240 V AC",
+            "Output",
+            "24 V DC",
+            "Current",
+            "10.0 A",
+            "Power",
+            "240 W",
+            "S/N 27010703",
+            "For indoor use only. Do not open the case.",
+            "Repairs only by trained staff"
+          ],
+          "barcodes": ["datamatrix 27010703"]
+        },
+        {
+          "texts": [
+            "Stenmoor Power",
+            "Made in 2027",
+            "SP-48-150",
+            "Input",
+            "200-240 V AC",
+            "Output",
+            "48 V DC",
+            "Current",
+            "3.1 A",
+            "Power",
+            "150 W",
+            "S/N 27010816",
+            "For indoor use only. Do not open the case.",
+            "Repairs only by trained staff"
+          ],
+          "barcodes": ["datamatrix 27010816"]
+        },
+        {
+          "texts": [
+            "Stenmoor Power",
+            "Made in 2027",
+            "SP-05-25",
+            "Input",
+            "100-240 V AC",
+            "Output",
+            "5 V DC",
+            "Current",
+            "5.0 A",
+            "Power",
+            "25 W",
+            "S/N 27010942",
+            "For indoor use only. Do not open the case.",
+            "Repairs only by trained staff"
+          ],
+          "barcodes": ["datamatrix 27010942"]
+        },
+        {
+          "texts": ["POWER SUPPLIES", "SP-12-60", "12 V DC", "60 W", "20 pieces", "Carton 1 of 6"],
+          "barcodes": ["ean13 9501101534100"]
+        },
+        {
+          "texts": ["POWER SUPPLIES", "SP-12-120", "12 V DC", "120 W", "12 pieces", "Carton 2 of 6"],
+          "barcodes": ["ean13 9501101534179"]
+        },
+        {
+          "texts": ["POWER SUPPLIES", "SP-24-96", "24 V DC", "96 W", "16 pieces", "Carton 3 of 6"],
+          "barcodes": ["ean13 9501101534247"]
+        },
+        {
+          "texts": ["POWER SUPPLIES", "SP-24-240", "24 V DC", "240 W", "8 pieces", "Carton 4 of 6"],
+          "barcodes": ["ean13 9501101534315"]
+        },
+        {
+          "texts": ["POWER SUPPLIES", "SP-48-150", "48 V DC", "150 W", "10 pieces", "Carton 5 of 6"],
+          "barcodes": ["ean13 9501101534384"]
+        },
+        {
+          "texts": ["POWER SUPPLIES", "SP-05-25", "5 V DC", "25 W", "40 pieces", "Carton 6 of 6"],
+          "barcodes": ["ean13 9501101534452"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1828^LL1219^LH0,0\n^FO72,72^A0N,108,108^FB1008,1,0,L^FDStenmoor Power^FS\n^FO1128,82^A0N,84,84^FB624,1,0,R^FDMade in 2027^FS\n^FO72,204^A0N,156,156^FB1680,1,0,L^FDSP-12-60^FS\n^FO72,384^GB1207,487,7^FS\n^FO552,384^GB7,487,7^FS\n^FO72,504^GB1207,7,7^FS\n^FO72,624^GB1207,7,7^FS\n^FO72,744^GB1207,7,7^FS\n^FO108,415^A0N,79,79^FB408,1,0,L^FDInput^FS\n^FO588,415^A0N,79,79^FB648,1,0,L^FD100-240 V AC^FS\n^FO108,535^A0N,79,79^FB408,1,0,L^FDOutput^FS\n^FO588,535^A0N,79,79^FB648,1,0,L^FD12 V DC^FS\n^FO108,655^A0N,79,79^FB408,1,0,L^FDCurrent^FS\n^FO588,655^A0N,79,79^FB648,1,0,L^FD5.0 A^FS\n^FO108,775^A0N,79,79^FB408,1,0,L^FDPower^FS\n^FO588,775^A0N,79,79^FB648,1,0,L^FD60 W^FS\n^FO1404,432^BXN,22,200^FD27010411^FS\n^FO1296,792^A0N,67,67^FB504,1,0,C^FDS/N 27010411^FS\n^FO72,948^GB1685,10,10^FS\n^FO72,996^A0N,72,72^FB1685,1,0,C^FDFor indoor use only. Do not open the case.^FS\n^FO72,1092^A0N,60,60^FB1685,1,0,C^FDRepairs only by trained staff^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO72,72^A0N,108,108^FB1008,1,0,L^FDStenmoor Power^FS\n^FO1128,82^A0N,84,84^FB624,1,0,R^FDMade in 2027^FS\n^FO72,204^A0N,156,156^FB1680,1,0,L^FDSP-12-120^FS\n^FO72,384^GB1207,487,7^FS\n^FO552,384^GB7,487,7^FS\n^FO72,504^GB1207,7,7^FS\n^FO72,624^GB1207,7,7^FS\n^FO72,744^GB1207,7,7^FS\n^FO108,415^A0N,79,79^FB408,1,0,L^FDInput^FS\n^FO588,415^A0N,79,79^FB648,1,0,L^FD100-240 V AC^FS\n^FO108,535^A0N,79,79^FB408,1,0,L^FDOutput^FS\n^FO588,535^A0N,79,79^FB648,1,0,L^FD12 V DC^FS\n^FO108,655^A0N,79,79^FB408,1,0,L^FDCurrent^FS\n^FO588,655^A0N,79,79^FB648,1,0,L^FD10.0 A^FS\n^FO108,775^A0N,79,79^FB408,1,0,L^FDPower^FS\n^FO588,775^A0N,79,79^FB648,1,0,L^FD120 W^FS\n^FO1404,432^BXN,22,200^FD27010538^FS\n^FO1296,792^A0N,67,67^FB504,1,0,C^FDS/N 27010538^FS\n^FO72,948^GB1685,10,10^FS\n^FO72,996^A0N,72,72^FB1685,1,0,C^FDFor indoor use only. Do not open the case.^FS\n^FO72,1092^A0N,60,60^FB1685,1,0,C^FDRepairs only by trained staff^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO72,72^A0N,108,108^FB1008,1,0,L^FDStenmoor Power^FS\n^FO1128,82^A0N,84,84^FB624,1,0,R^FDMade in 2027^FS\n^FO72,204^A0N,156,156^FB1680,1,0,L^FDSP-24-96^FS\n^FO72,384^GB1207,487,7^FS\n^FO552,384^GB7,487,7^FS\n^FO72,504^GB1207,7,7^FS\n^FO72,624^GB1207,7,7^FS\n^FO72,744^GB1207,7,7^FS\n^FO108,415^A0N,79,79^FB408,1,0,L^FDInput^FS\n^FO588,415^A0N,79,79^FB648,1,0,L^FD100-240 V AC^FS\n^FO108,535^A0N,79,79^FB408,1,0,L^FDOutput^FS\n^FO588,535^A0N,79,79^FB648,1,0,L^FD24 V DC^FS\n^FO108,655^A0N,79,79^FB408,1,0,L^FDCurrent^FS\n^FO588,655^A0N,79,79^FB648,1,0,L^FD4.0 A^FS\n^FO108,775^A0N,79,79^FB408,1,0,L^FDPower^FS\n^FO588,775^A0N,79,79^FB648,1,0,L^FD96 W^FS\n^FO1404,432^BXN,22,200^FD27010627^FS\n^FO1296,792^A0N,67,67^FB504,1,0,C^FDS/N 27010627^FS\n^FO72,948^GB1685,10,10^FS\n^FO72,996^A0N,72,72^FB1685,1,0,C^FDFor indoor use only. Do not open the case.^FS\n^FO72,1092^A0N,60,60^FB1685,1,0,C^FDRepairs only by trained staff^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO72,72^A0N,108,108^FB1008,1,0,L^FDStenmoor Power^FS\n^FO1128,82^A0N,84,84^FB624,1,0,R^FDMade in 2027^FS\n^FO72,204^A0N,156,156^FB1680,1,0,L^FDSP-24-240^FS\n^FO72,384^GB1207,487,7^FS\n^FO552,384^GB7,487,7^FS\n^FO72,504^GB1207,7,7^FS\n^FO72,624^GB1207,7,7^FS\n^FO72,744^GB1207,7,7^FS\n^FO108,415^A0N,79,79^FB408,1,0,L^FDInput^FS\n^FO588,415^A0N,79,79^FB648,1,0,L^FD200-240 V AC^FS\n^FO108,535^A0N,79,79^FB408,1,0,L^FDOutput^FS\n^FO588,535^A0N,79,79^FB648,1,0,L^FD24 V DC^FS\n^FO108,655^A0N,79,79^FB408,1,0,L^FDCurrent^FS\n^FO588,655^A0N,79,79^FB648,1,0,L^FD10.0 A^FS\n^FO108,775^A0N,79,79^FB408,1,0,L^FDPower^FS\n^FO588,775^A0N,79,79^FB648,1,0,L^FD240 W^FS\n^FO1404,432^BXN,22,200^FD27010703^FS\n^FO1296,792^A0N,67,67^FB504,1,0,C^FDS/N 27010703^FS\n^FO72,948^GB1685,10,10^FS\n^FO72,996^A0N,72,72^FB1685,1,0,C^FDFor indoor use only. Do not open the case.^FS\n^FO72,1092^A0N,60,60^FB1685,1,0,C^FDRepairs only by trained staff^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO72,72^A0N,108,108^FB1008,1,0,L^FDStenmoor Power^FS\n^FO1128,82^A0N,84,84^FB624,1,0,R^FDMade in 2027^FS\n^FO72,204^A0N,156,156^FB1680,1,0,L^FDSP-48-150^FS\n^FO72,384^GB1207,487,7^FS\n^FO552,384^GB7,487,7^FS\n^FO72,504^GB1207,7,7^FS\n^FO72,624^GB1207,7,7^FS\n^FO72,744^GB1207,7,7^FS\n^FO108,415^A0N,79,79^FB408,1,0,L^FDInput^FS\n^FO588,415^A0N,79,79^FB648,1,0,L^FD200-240 V AC^FS\n^FO108,535^A0N,79,79^FB408,1,0,L^FDOutput^FS\n^FO588,535^A0N,79,79^FB648,1,0,L^FD48 V DC^FS\n^FO108,655^A0N,79,79^FB408,1,0,L^FDCurrent^FS\n^FO588,655^A0N,79,79^FB648,1,0,L^FD3.1 A^FS\n^FO108,775^A0N,79,79^FB408,1,0,L^FDPower^FS\n^FO588,775^A0N,79,79^FB648,1,0,L^FD150 W^FS\n^FO1404,432^BXN,22,200^FD27010816^FS\n^FO1296,792^A0N,67,67^FB504,1,0,C^FDS/N 27010816^FS\n^FO72,948^GB1685,10,10^FS\n^FO72,996^A0N,72,72^FB1685,1,0,C^FDFor indoor use only. Do not open the case.^FS\n^FO72,1092^A0N,60,60^FB1685,1,0,C^FDRepairs only by trained staff^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO72,72^A0N,108,108^FB1008,1,0,L^FDStenmoor Power^FS\n^FO1128,82^A0N,84,84^FB624,1,0,R^FDMade in 2027^FS\n^FO72,204^A0N,156,156^FB1680,1,0,L^FDSP-05-25^FS\n^FO72,384^GB1207,487,7^FS\n^FO552,384^GB7,487,7^FS\n^FO72,504^GB1207,7,7^FS\n^FO72,624^GB1207,7,7^FS\n^FO72,744^GB1207,7,7^FS\n^FO108,415^A0N,79,79^FB408,1,0,L^FDInput^FS\n^FO588,415^A0N,79,79^FB648,1,0,L^FD100-240 V AC^FS\n^FO108,535^A0N,79,79^FB408,1,0,L^FDOutput^FS\n^FO588,535^A0N,79,79^FB648,1,0,L^FD5 V DC^FS\n^FO108,655^A0N,79,79^FB408,1,0,L^FDCurrent^FS\n^FO588,655^A0N,79,79^FB648,1,0,L^FD5.0 A^FS\n^FO108,775^A0N,79,79^FB408,1,0,L^FDPower^FS\n^FO588,775^A0N,79,79^FB648,1,0,L^FD25 W^FS\n^FO1404,432^BXN,22,200^FD27010942^FS\n^FO1296,792^A0N,67,67^FB504,1,0,C^FDS/N 27010942^FS\n^FO72,948^GB1685,10,10^FS\n^FO72,996^A0N,72,72^FB1685,1,0,C^FDFor indoor use only. Do not open the case.^FS\n^FO72,1092^A0N,60,60^FB1685,1,0,C^FDRepairs only by trained staff^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO48,48^GB1733,192,192^FS\n^FO96,86^A0N,144,144^FB1632,1,0,C^FR^FDPOWER SUPPLIES^FS\n^FO72,312^A0N,216,216^FB1680,1,0,L^FDSP-12-60^FS\n^FO72,552^A0N,108,108^FB720,1,0,L^FD12 V DC^FS\n^FO72,696^A0N,108,108^FB720,1,0,L^FD60 W^FS\n^FO72,864^A0N,108,108^FB720,1,0,L^FD20 pieces^FS\n^FO72,1032^A0N,84,84^FB720,1,0,L^FDCarton 1 of 6^FS\n^FO912,600^BY8^BEN,360,Y,N^FD950110153410^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO48,48^GB1733,192,192^FS\n^FO96,86^A0N,144,144^FB1632,1,0,C^FR^FDPOWER SUPPLIES^FS\n^FO72,312^A0N,216,216^FB1680,1,0,L^FDSP-12-120^FS\n^FO72,552^A0N,108,108^FB720,1,0,L^FD12 V DC^FS\n^FO72,696^A0N,108,108^FB720,1,0,L^FD120 W^FS\n^FO72,864^A0N,108,108^FB720,1,0,L^FD12 pieces^FS\n^FO72,1032^A0N,84,84^FB720,1,0,L^FDCarton 2 of 6^FS\n^FO912,600^BY8^BEN,360,Y,N^FD950110153417^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO48,48^GB1733,192,192^FS\n^FO96,86^A0N,144,144^FB1632,1,0,C^FR^FDPOWER SUPPLIES^FS\n^FO72,312^A0N,216,216^FB1680,1,0,L^FDSP-24-96^FS\n^FO72,552^A0N,108,108^FB720,1,0,L^FD24 V DC^FS\n^FO72,696^A0N,108,108^FB720,1,0,L^FD96 W^FS\n^FO72,864^A0N,108,108^FB720,1,0,L^FD16 pieces^FS\n^FO72,1032^A0N,84,84^FB720,1,0,L^FDCarton 3 of 6^FS\n^FO912,600^BY8^BEN,360,Y,N^FD950110153424^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO48,48^GB1733,192,192^FS\n^FO96,86^A0N,144,144^FB1632,1,0,C^FR^FDPOWER SUPPLIES^FS\n^FO72,312^A0N,216,216^FB1680,1,0,L^FDSP-24-240^FS\n^FO72,552^A0N,108,108^FB720,1,0,L^FD24 V DC^FS\n^FO72,696^A0N,108,108^FB720,1,0,L^FD240 W^FS\n^FO72,864^A0N,108,108^FB720,1,0,L^FD8 pieces^FS\n^FO72,1032^A0N,84,84^FB720,1,0,L^FDCarton 4 of 6^FS\n^FO912,600^BY8^BEN,360,Y,N^FD950110153431^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO48,48^GB1733,192,192^FS\n^FO96,86^A0N,144,144^FB1632,1,0,C^FR^FDPOWER SUPPLIES^FS\n^FO72,312^A0N,216,216^FB1680,1,0,L^FDSP-48-150^FS\n^FO72,552^A0N,108,108^FB720,1,0,L^FD48 V DC^FS\n^FO72,696^A0N,108,108^FB720,1,0,L^FD150 W^FS\n^FO72,864^A0N,108,108^FB720,1,0,L^FD10 pieces^FS\n^FO72,1032^A0N,84,84^FB720,1,0,L^FDCarton 5 of 6^FS\n^FO912,600^BY8^BEN,360,Y,N^FD950110153438^FS\n^XZ\n^XA^CI28^PW1828^LL1219^LH0,0\n^FO48,48^GB1733,192,192^FS\n^FO96,86^A0N,144,144^FB1632,1,0,C^FR^FDPOWER SUPPLIES^FS\n^FO72,312^A0N,216,216^FB1680,1,0,L^FDSP-05-25^FS\n^FO72,552^A0N,108,108^FB720,1,0,L^FD5 V DC^FS\n^FO72,696^A0N,108,108^FB720,1,0,L^FD25 W^FS\n^FO72,864^A0N,108,108^FB720,1,0,L^FD40 pieces^FS\n^FO72,1032^A0N,84,84^FB720,1,0,L^FDCarton 6 of 6^FS\n^FO912,600^BY8^BEN,360,Y,N^FD950110153445^FS\n^XZ"
+    },
+    {
+      "id": "air-cargo",
+      "description": "Eleven labels for the cargo terminal of an airport, each one different. All are 4 inches wide and 6 inches high, 203 dpi, upright apart from the last one. Nothing may be printed in a font below 24 dots.\n\nLabel 1, for one piece of a shipment: at the top a black bar with \"NORVANE AIR CARGO\" in white. Below it, centred, \"Shipment NV-4408-2716\". In the middle the code of the destination, \"PHM\", as large as the width allows, and the name \"Port Hallam\" centred under it. Then a line across the label, and below the line \"Piece 3 of 8\" at the left and \"Weight 42.5 kg\" at the right, and then another line. Below that a tall Code 128 barcode, centred, with the data NV44082716003 and its readable line. At the very bottom, small and centred, \"Transfer at Easterby to flight NV 218\".\n\nLabel 2, a card for a loaded pallet: a frame around the whole label, and \"PALLET CARD\" large at the top. Below is a table with lines around every cell, two columns and six rows:\n\n- \"Pallet\" at the left, \"NP 30417\" at the right\n- \"Flight\" at the left, \"NV 552\" at the right\n- \"Date\" at the left, \"9 January 2027\" at the right\n- \"Destination\" at the left, \"Easterby\" at the right\n- \"Net weight\" at the left, \"1,860 kg\" at the right\n- \"Pieces\" at the left, \"46\" at the right\n\nUnder the table are two places to fill in by hand: \"Checked by\" with a line to write on at its right, and below it \"Time\" with a line too.\n\nLabel 3, for cooled goods: a black bar at the top with \"PERISHABLE\" in white, very large. Below it \"Keep between 2 and 8 °C\" in large letters and \"Fresh cut flowers, 14 boxes\" smaller, both centred. Then a table to fill in by hand, with lines around every cell: three columns with the heads \"Time\", \"Temperature\" and \"Initials\", and five empty rows that are high enough to write in. At the bottom \"Cold room 4, telephone 555 0114\".\n\nLabel 4, for a kennel: a very thick frame around the label. In it, centred, one below the other, \"LIVE ANIMALS\" very large, \"2 dogs in 1 kennel\" and \"Do not tip or stack\". Then two lines to fill in by hand, \"Water given at\" and \"Fed at\", each with a line to write on at the right. Then in one row \"Owner on call\" at the left and \"555 0127\" at the right, as two texts. At the bottom a Code 39 barcode with the data LA-20417 and its readable line.\n\nLabel 5, a form for the security check: \"SECURITY CHECK\" large at the top, with a line across below it. Then four boxes to tick, one below the other, each an empty square with its text at the right: \"X-ray\", \"Hand search\", \"Explosive trace swab\" and \"Sniffer dog\". Then \"Officer\" and \"Date and time\", each with a line to write on at the right. The lower part is a large empty frame for a stamp, with only the small word \"Stamp\" in its top left corner.\n\nLabel 6, a notice for the wall: at the top a high black bar with two lines in white, \"BEFORE YOU OPEN\" and \"A CONTAINER\". Below are six lines, left aligned and well apart: \"1. Put on gloves and a helmet.\", \"2. Check that the brake is on.\", \"3. Stand to the side of the door.\", \"4. Look for loose or leaning boxes.\", \"5. Open one door at a time.\" and \"6. Report each broken seal.\" At the bottom, under a line across the label, \"Safety desk 555 0109\", centred.\n\nLabel 7, a delivery label: at the top the sender in small letters, in three lines: \"From\", \"Norvane Air Cargo\" and \"Gate 6, Easterby EB1 2QA\". A line across. Then the receiver: \"To\" small, and under it in large letters the three lines \"Quillstone Instruments\", \"Unit 14, Lamplough Park\" and \"Port Hallam PH3 7TD\". Another line across, then in one row \"Deliver to dock 2\" at the left and \"Carton 1 of 1\" at the right, and a third line. The rest is for a tall GS1-128 barcode with the SSCC (00)395011015300441722 and its readable line.\n\nLabel 8, for goods that customs have stopped: a black bar at the top with \"CUSTOMS HOLD\" in white, and below it \"DO NOT MOVE\" about as large in black. Then a table with lines around every cell, two columns and three rows: \"Reason\" and \"Invoice missing\", \"Reference\" and \"CH-27-0093\", \"On hold since\" and \"4 January 2027\". Under the table a Code 93 barcode with the data CH270093 and its readable line, centred. At the bottom \"Released by\" and \"Signature\", each with a line to write on at the right.\n\nLabel 9, a list: \"TRANSFER LIST\" large at the top left, and \"Flight NV 218 to Port Hallam\" below it. Then this table, printed with its heads and with lines around every cell, the numbers at the right of their cells. The last cell of the last row stays empty:\n\n| Shipment | Pieces | Weight | Bay |\n|---|---|---|---|\n| NV-4408-2716 | 8 | 340 kg | 12 |\n| NV-4408-2731 | 2 | 61 kg | 12 |\n| NV-4409-0054 | 11 | 415 kg | 14 |\n| NV-4409-0122 | 1 | 18 kg | 9 |\n| NV-4410-3380 | 9 | 188 kg | 14 |\n| Total | 31 | 1,022 kg |  |\n\nAt the bottom right a QR code with the data https://example.com/transfer/218, which is not printed as a text. At the left of it \"Scan for the live list\" and, smaller, \"Printed 2 January 2027\".\n\nLabel 10, a form: \"DAMAGE REPORT\" large at the top. Then \"Shipment\" and \"Piece\", each with a line to write on at the right. Then four squares to tick, two in each of two rows, each with its text at the right: \"Crushed\" and \"Wet\", \"Torn\" and \"Opened\". Then \"What happened\", and under it a large empty frame to write in. Below the frame in one row \"Photo taken\", then an empty square with \"Yes\" and an empty square with \"No\". At the bottom \"Reported by\" with a line to write on.\n\nLabel 11, a sign that hangs sideways: all of it is turned by a quarter turn, so that it is read with the long side of the paper at the top. The top of the letters is towards the right edge of the paper as it leaves the printer. \"BAY 12\" is as large as it can be, in the upper half of the turned sign. Under it is a line along the sign, and below the line \"Outbound to Easterby\" and, smaller, \"Closes 45 minutes before departure\". All of it is centred.",
+      "paper": {
+        "width": "4",
+        "height": "6",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 24,
+      "labels": [
+        {
+          "texts": [
+            "NORVANE AIR CARGO",
+            "Shipment NV-4408-2716",
+            "PHM",
+            "Port Hallam",
+            "Piece 3 of 8",
+            "Weight 42.5 kg",
+            "Transfer at Easterby to flight NV 218"
+          ],
+          "barcodes": ["code128 NV44082716003"]
+        },
+        {
+          "texts": [
+            "PALLET CARD",
+            "Pallet",
+            "NP 30417",
+            "Flight",
+            "NV 552",
+            "Date",
+            "9 January 2027",
+            "Destination",
+            "Easterby",
+            "Net weight",
+            "1,860 kg",
+            "Pieces",
+            "46",
+            "Checked by",
+            "Time"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "PERISHABLE",
+            "Keep between 2 and 8 °C",
+            "Fresh cut flowers, 14 boxes",
+            "Time",
+            "Temperature",
+            "Initials",
+            "Cold room 4, telephone 555 0114"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "LIVE ANIMALS",
+            "2 dogs in 1 kennel",
+            "Do not tip or stack",
+            "Water given at",
+            "Fed at",
+            "Owner on call",
+            "555 0127"
+          ],
+          "barcodes": ["code39 LA-20417"]
+        },
+        {
+          "texts": [
+            "SECURITY CHECK",
+            "X-ray",
+            "Hand search",
+            "Explosive trace swab",
+            "Sniffer dog",
+            "Officer",
+            "Date and time",
+            "Stamp"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "BEFORE YOU OPEN",
+            "A CONTAINER",
+            "1. Put on gloves and a helmet.",
+            "2. Check that the brake is on.",
+            "3. Stand to the side of the door.",
+            "4. Look for loose or leaning boxes.",
+            "5. Open one door at a time.",
+            "6. Report each broken seal.",
+            "Safety desk 555 0109"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "From",
+            "Norvane Air Cargo",
+            "Gate 6, Easterby EB1 2QA",
+            "To",
+            "Quillstone Instruments",
+            "Unit 14, Lamplough Park",
+            "Port Hallam PH3 7TD",
+            "Deliver to dock 2",
+            "Carton 1 of 1"
+          ],
+          "barcodes": ["code128 (00)395011015300441722"]
+        },
+        {
+          "texts": [
+            "CUSTOMS HOLD",
+            "DO NOT MOVE",
+            "Reason",
+            "Invoice missing",
+            "Reference",
+            "CH-27-0093",
+            "On hold since",
+            "4 January 2027",
+            "Released by",
+            "Signature"
+          ],
+          "barcodes": ["code93 CH270093"]
+        },
+        {
+          "texts": [
+            "TRANSFER LIST",
+            "Flight NV 218 to Port Hallam",
+            "Shipment",
+            "Pieces",
+            "Weight",
+            "Bay",
+            "NV-4408-2716",
+            "8",
+            "340 kg",
+            "12",
+            "NV-4408-2731",
+            "2",
+            "61 kg",
+            "12",
+            "NV-4409-0054",
+            "11",
+            "415 kg",
+            "14",
+            "NV-4409-0122",
+            "1",
+            "18 kg",
+            "9",
+            "NV-4410-3380",
+            "9",
+            "188 kg",
+            "14",
+            "Total",
+            "31",
+            "1,022 kg",
+            "Scan for the live list",
+            "Printed 2 January 2027"
+          ],
+          "barcodes": ["qrcode https://example.com/transfer/218"]
+        },
+        {
+          "texts": [
+            "DAMAGE REPORT",
+            "Shipment",
+            "Piece",
+            "Crushed",
+            "Wet",
+            "Torn",
+            "Opened",
+            "What happened",
+            "Photo taken",
+            "Yes",
+            "No",
+            "Reported by"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": ["BAY 12", "Outbound to Easterby", "Closes 45 minutes before departure"],
+          "barcodes": []
+        }
+      ],
+      "solution": "^XA^CI28^PW812^LL1219^LH0,0\n^FO24,24^GB765,112,112^FS\n^FO40,50^A0N,72,72^FB733,1,0,C^FR^FDNORVANE AIR CARGO^FS\n^FO40,176^A0N,52,52^FB733,1,0,C^FDShipment NV-4408-2716^FS\n^FO24,264^A0N,336,336^FB765,1,0,C^FDPHM^FS\n^FO40,584^A0N,72,72^FB733,1,0,C^FDPort Hallam^FS\n^FO24,680^GB765,5,5^FS\n^FO40,712^A0N,56,56^FB352,1,0,L^FDPiece 3 of 8^FS\n^FO400,712^A0N,56,56^FB373,1,0,R^FDWeight 42.5 kg^FS\n^FO24,784^GB765,5,5^FS\n^FO140,832^BY3^BCN,192,Y,N,N^FDNV44082716003^FS\n^FO40,1120^A0N,40,40^FB733,1,0,C^FDTransfer at Easterby to flight NV 218^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO16,16^GB781,1184,8^FS\n^FO40,64^A0N,96,96^FB733,1,0,C^FDPALLET CARD^FS\n^FO64,200^GB687,626,2^FS\n^FO328,200^GB2,626,2^FS\n^FO64,304^GB687,2,2^FS\n^FO64,408^GB687,2,2^FS\n^FO64,512^GB687,2,2^FS\n^FO64,616^GB687,2,2^FS\n^FO64,720^GB687,2,2^FS\n^FO76,234^A0N,48,48^FB240,1,0,L^FDPallet^FS\n^FO340,234^A0N,48,48^FB397,1,0,L^FDNP 30417^FS\n^FO76,338^A0N,48,48^FB240,1,0,L^FDFlight^FS\n^FO340,338^A0N,48,48^FB397,1,0,L^FDNV 552^FS\n^FO76,442^A0N,48,48^FB240,1,0,L^FDDate^FS\n^FO340,442^A0N,48,48^FB397,1,0,L^FD9 January 2027^FS\n^FO76,546^A0N,48,48^FB240,1,0,L^FDDestination^FS\n^FO340,546^A0N,48,48^FB397,1,0,L^FDEasterby^FS\n^FO76,650^A0N,48,48^FB240,1,0,L^FDNet weight^FS\n^FO340,650^A0N,48,48^FB397,1,0,L^FD1,860 kg^FS\n^FO76,754^A0N,48,48^FB240,1,0,L^FDPieces^FS\n^FO340,754^A0N,48,48^FB397,1,0,L^FD46^FS\n^FO64,896^A0N,40,40^FB224,1,0,L^FDChecked by^FS\n^FO288,936^GB461,3,3^FS\n^FO64,1040^A0N,40,40^FB224,1,0,L^FDTime^FS\n^FO288,1080^GB461,3,3^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO24,24^GB765,160,160^FS\n^FO40,56^A0N,120,120^FB733,1,0,C^FR^FDPERISHABLE^FS\n^FO40,232^A0N,70,70^FB733,1,0,C^FDKeep between 2 and 8 °C^FS\n^FO40,328^A0N,48,48^FB733,1,0,C^FDFresh cut flowers, 14 boxes^FS\n^FO40,424^GB735,578,2^FS\n^FO264,424^GB2,578,2^FS\n^FO552,424^GB2,578,2^FS\n^FO40,520^GB735,2,2^FS\n^FO40,616^GB735,2,2^FS\n^FO40,712^GB735,2,2^FS\n^FO40,808^GB735,2,2^FS\n^FO40,904^GB735,2,2^FS\n^FO52,457^A0N,40,40^FB200,1,0,L^FDTime^FS\n^FO276,457^A0N,40,40^FB264,1,0,L^FDTemperature^FS\n^FO564,457^A0N,40,40^FB197,1,0,L^FDInitials^FS\n^FO40,1080^A0N,48,48^FB733,1,0,C^FDCold room 4, telephone 555 0114^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO16,16^GB781,1184,16^FS\n^FO56,80^A0N,112,112^FB701,1,0,C^FDLIVE ANIMALS^FS\n^FO56,224^A0N,64,64^FB701,1,0,C^FD2 dogs in 1 kennel^FS\n^FO56,328^A0N,64,64^FB701,1,0,C^FDDo not tip or stack^FS\n^FO64,480^A0N,40,40^FB288,1,0,L^FDWater given at^FS\n^FO352,517^GB397,3,3^FS\n^FO64,592^A0N,40,40^FB288,1,0,L^FDFed at^FS\n^FO352,629^GB397,3,3^FS\n^FO64,720^A0N,48,48^FB336,1,0,L^FDOwner on call^FS\n^FO408,720^A0N,48,48^FB341,1,0,R^FD555 0127^FS\n^FO168,864^BY3,3^B3N,N,176,Y,N^FDLA-20417^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO40,48^A0N,88,88^FB733,1,0,C^FDSECURITY CHECK^FS\n^FO40,152^GB733,6,6^FS\n^FO64,200^GB56,56,4^FS\n^FO144,210^A0N,44,44^FB600,1,0,L^FDX-ray^FS\n^FO64,296^GB56,56,4^FS\n^FO144,306^A0N,44,44^FB600,1,0,L^FDHand search^FS\n^FO64,392^GB56,56,4^FS\n^FO144,402^A0N,44,44^FB600,1,0,L^FDExplosive trace swab^FS\n^FO64,488^GB56,56,4^FS\n^FO144,498^A0N,44,44^FB600,1,0,L^FDSniffer dog^FS\n^FO40,616^A0N,40,40^FB288,1,0,L^FDOfficer^FS\n^FO328,653^GB445,3,3^FS\n^FO40,720^A0N,40,40^FB288,1,0,L^FDDate and time^FS\n^FO328,757^GB445,3,3^FS\n^FO40,816^GB733,352,4^FS\n^FO56,832^A0N,32,32^FB320,1,0,L^FDStamp^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO24,24^GB765,216,216^FS\n^FO40,52^A0N,80,80^FB733,1,0,C^FR^FDBEFORE YOU OPEN^FS\n^FO40,140^A0N,80,80^FB733,1,0,C^FR^FDA CONTAINER^FS\n^FO48,312^A0N,50,50^FB720,1,0,L^FD1. Put on gloves and a helmet.^FS\n^FO48,428^A0N,50,50^FB720,1,0,L^FD2. Check that the brake is on.^FS\n^FO48,544^A0N,50,50^FB720,1,0,L^FD3. Stand to the side of the door.^FS\n^FO48,660^A0N,50,50^FB720,1,0,L^FD4. Look for loose or leaning boxes.^FS\n^FO48,776^A0N,50,50^FB720,1,0,L^FD5. Open one door at a time.^FS\n^FO48,892^A0N,50,50^FB720,1,0,L^FD6. Report each broken seal.^FS\n^FO40,1024^GB733,4,4^FS\n^FO40,1072^A0N,56,56^FB733,1,0,C^FDSafety desk 555 0109^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO40,40^A0N,32,32^FB160,1,0,L^FDFrom^FS\n^FO40,88^A0N,40,40^FB733,1,0,L^FDNorvane Air Cargo^FS\n^FO40,136^A0N,40,40^FB733,1,0,L^FDGate 6, Easterby EB1 2QA^FS\n^FO24,200^GB765,5,5^FS\n^FO40,232^A0N,40,40^FB160,1,0,L^FDTo^FS\n^FO40,296^A0N,68,68^FB733,1,0,L^FDQuillstone Instruments^FS\n^FO40,384^A0N,68,68^FB733,1,0,L^FDUnit 14, Lamplough Park^FS\n^FO40,472^A0N,68,68^FB733,1,0,L^FDPort Hallam PH3 7TD^FS\n^FO24,576^GB765,5,5^FS\n^FO40,608^A0N,48,48^FB400,1,0,L^FDDeliver to dock 2^FS\n^FO448,608^A0N,48,48^FB325,1,0,R^FDCarton 1 of 1^FS\n^FO24,688^GB765,5,5^FS\n^FO173,768^BY3^BCN,288,Y,N,N,D^FD(00)395011015300441722^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO24,24^GB765,160,160^FS\n^FO40,60^A0N,104,104^FB733,1,0,C^FR^FDCUSTOMS HOLD^FS\n^FO40,232^A0N,96,96^FB733,1,0,C^FDDO NOT MOVE^FS\n^FO40,368^GB735,266,2^FS\n^FO304,368^GB2,266,2^FS\n^FO40,456^GB735,2,2^FS\n^FO40,544^GB735,2,2^FS\n^FO52,397^A0N,40,40^FB240,1,0,L^FDReason^FS\n^FO316,397^A0N,40,40^FB445,1,0,L^FDInvoice missing^FS\n^FO52,485^A0N,40,40^FB240,1,0,L^FDReference^FS\n^FO316,485^A0N,40,40^FB445,1,0,L^FDCH-27-0093^FS\n^FO52,573^A0N,40,40^FB240,1,0,L^FDOn hold since^FS\n^FO316,573^A0N,40,40^FB445,1,0,L^FD4 January 2027^FS\n^FO189,696^BY4^BAN,160,Y,N,N^FDCH270093^FS\n^FO40,960^A0N,40,40^FB240,1,0,L^FDReleased by^FS\n^FO280,997^GB493,3,3^FS\n^FO40,1080^A0N,40,40^FB240,1,0,L^FDSignature^FS\n^FO280,1117^GB493,3,3^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO40,40^A0N,88,88^FB733,1,0,L^FDTRANSFER LIST^FS\n^FO40,144^A0N,48,48^FB733,1,0,L^FDFlight NV 218 to Port Hallam^FS\n^FO40,240^GB735,562,2^FS\n^FO352,240^GB2,562,2^FS\n^FO488,240^GB2,562,2^FS\n^FO656,240^GB2,562,2^FS\n^FO40,320^GB735,2,2^FS\n^FO40,400^GB735,2,2^FS\n^FO40,480^GB735,2,2^FS\n^FO40,560^GB735,2,2^FS\n^FO40,640^GB735,2,2^FS\n^FO40,720^GB735,2,2^FS\n^FO52,267^A0N,36,36^FB288,1,0,L^FDShipment^FS\n^FO364,267^A0N,36,36^FB112,1,0,R^FDPieces^FS\n^FO500,267^A0N,36,36^FB144,1,0,R^FDWeight^FS\n^FO668,267^A0N,36,36^FB93,1,0,R^FDBay^FS\n^FO52,347^A0N,36,36^FB288,1,0,L^FDNV-4408-2716^FS\n^FO364,347^A0N,36,36^FB112,1,0,R^FD8^FS\n^FO500,347^A0N,36,36^FB144,1,0,R^FD340 kg^FS\n^FO668,347^A0N,36,36^FB93,1,0,R^FD12^FS\n^FO52,427^A0N,36,36^FB288,1,0,L^FDNV-4408-2731^FS\n^FO364,427^A0N,36,36^FB112,1,0,R^FD2^FS\n^FO500,427^A0N,36,36^FB144,1,0,R^FD61 kg^FS\n^FO668,427^A0N,36,36^FB93,1,0,R^FD12^FS\n^FO52,507^A0N,36,36^FB288,1,0,L^FDNV-4409-0054^FS\n^FO364,507^A0N,36,36^FB112,1,0,R^FD11^FS\n^FO500,507^A0N,36,36^FB144,1,0,R^FD415 kg^FS\n^FO668,507^A0N,36,36^FB93,1,0,R^FD14^FS\n^FO52,587^A0N,36,36^FB288,1,0,L^FDNV-4409-0122^FS\n^FO364,587^A0N,36,36^FB112,1,0,R^FD1^FS\n^FO500,587^A0N,36,36^FB144,1,0,R^FD18 kg^FS\n^FO668,587^A0N,36,36^FB93,1,0,R^FD9^FS\n^FO52,667^A0N,36,36^FB288,1,0,L^FDNV-4410-3380^FS\n^FO364,667^A0N,36,36^FB112,1,0,R^FD9^FS\n^FO500,667^A0N,36,36^FB144,1,0,R^FD188 kg^FS\n^FO668,667^A0N,36,36^FB93,1,0,R^FD14^FS\n^FO52,747^A0N,36,36^FB288,1,0,L^FDTotal^FS\n^FO364,747^A0N,36,36^FB112,1,0,R^FD31^FS\n^FO500,747^A0N,36,36^FB144,1,0,R^FD1,022 kg^FS\n^FO40,936^A0N,48,48^FB400,1,0,L^FDScan for the live list^FS\n^FO40,1016^A0N,32,32^FB400,1,0,L^FDPrinted 2 January 2027^FS\n^FO496,864^BQN,2,8^FDMA,https://example.com/transfer/218^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO40,40^A0N,88,88^FB733,1,0,C^FDDAMAGE REPORT^FS\n^FO40,168^A0N,40,40^FB240,1,0,L^FDShipment^FS\n^FO280,205^GB493,3,3^FS\n^FO40,264^A0N,40,40^FB240,1,0,L^FDPiece^FS\n^FO280,301^GB493,3,3^FS\n^FO40,360^GB56,56,4^FS\n^FO120,370^A0N,44,44^FB240,1,0,L^FDCrushed^FS\n^FO440,360^GB56,56,4^FS\n^FO520,370^A0N,44,44^FB240,1,0,L^FDWet^FS\n^FO40,448^GB56,56,4^FS\n^FO120,458^A0N,44,44^FB240,1,0,L^FDTorn^FS\n^FO440,448^GB56,56,4^FS\n^FO520,458^A0N,44,44^FB240,1,0,L^FDOpened^FS\n^FO40,552^A0N,40,40^FB480,1,0,L^FDWhat happened^FS\n^FO40,608^GB733,336,4^FS\n^FO40,994^A0N,44,44^FB304,1,0,L^FDPhoto taken^FS\n^FO368,984^GB56,56,4^FS\n^FO448,994^A0N,44,44^FB112,1,0,L^FDYes^FS\n^FO576,984^GB56,56,4^FS\n^FO656,994^A0N,44,44^FB112,1,0,L^FDNo^FS\n^FO40,1104^A0N,40,40^FB240,1,0,L^FDReported by^FS\n^FO280,1141^GB493,3,3^FS\n^XZ\n^XA^CI28^PW812^LL1219^LH0,0\n^FO413,95^A0R,352,352^FDBAY 12^FS\n^FO400,40^GB6,1139,6^FS\n^FO261,128^A0R,112,112^FDOutbound to Easterby^FS\n^FO133,92^A0R,72,72^FDCloses 45 minutes before departure^FS\n^XZ"
+    },
+    {
+      "id": "public-library",
+      "description": "Thirteen labels and slips for a public library, all different. Each is 4 inches wide and 3 inches high, at 300 dpi. The smallest font allowed is 28 dots high. Where a label has lines or boxes to fill in, they are empty.\n\nLabel 1, for the inside of a book: \"Brackwell Public Library\" small and centred at the top, with a thin line under it. Below, centred, the title \"The Salt Orchard\" in large letters and the author \"Ines Halvarrow\" smaller. In the middle a Code 39 barcode with the data B30417722 and its readable line. In the bottom corners \"Fiction\" at the left and \"HAL\" at the right.\n\nLabel 2, a shelf sign: a black area fills about the upper two thirds. In it, in white and as large as they fit, the two lines \"CRIME\" and \"FICTION\". Below the black area \"Authors A to K\" in black, large and centred.\n\nLabel 3, a slip for a reserved book, all at the left: \"RESERVED\" very large, a line across the slip, then \"Reader 20418\" large, then \"Nine Small Harbours\", then \"Collect by 14 January 2027\". At the bottom a Code 128 barcode with the data R-20418-07 and its readable line.\n\nLabel 4, a slip for the stamps: \"DATE DUE\" large and centred at the top, then a grid of 3 columns and 6 rows with lines around all its cells, which are empty. Small and centred at the bottom \"Please return or renew on time\".\n\nLabel 5, a notice: \"OPENING HOURS\" large and centred. Below it a table with lines around every cell, two columns and six rows, without heads:\n\n- \"Monday\" at the left, \"Closed\" at the right\n- \"Tuesday\" at the left, \"10:00 to 18:00\" at the right\n- \"Wednesday\" at the left, \"10:00 to 18:00\" at the right\n- \"Thursday\" at the left, \"10:00 to 20:00\" at the right\n- \"Friday\" at the left, \"10:00 to 18:00\" at the right\n- \"Saturday\" at the left, \"9:30 to 13:00\" at the right\n\nCentred below the table \"Closed on public holidays\".\n\nLabel 6, an address label: at the top a black bar with \"INTERLIBRARY LOAN\" in white. Below it the address in large letters, in three lines: \"Tarnside College Library\", \"8 Weaver Street\" and \"Ostercombe OS4 1LN\". Then a line across, and below it in small letters the two lines \"From Brackwell Public Library\" and \"Return by 5 February 2027\". At the bottom a PDF417 barcode with the data ILL-2027-00318, which is not printed as a text.\n\nLabel 7, a notice: a very thick frame around the label. In it, centred: \"OUT OF ORDER\" very large, then \"This lending machine is being repaired.\" and \"Please go to the front desk.\" one below the other. Then some free space, and at the bottom, small, \"Reported on 2 January 2027\".\n\nLabel 8, a card for a reader: a thin frame around it. At the top \"READER CARD\" at the left and \"Adult\" smaller at the right, with a line across below them. Then the name \"Tomas Ekberry\" in large letters, and under it \"Valid until 31 December 2027\". Then a Code 128 barcode, centred, with the data 2900020418 and its readable line. At the bottom, small, \"Lost your card? Call 555 0162\".\n\nLabel 9, a form: \"THANK YOU FOR YOUR DONATION\" in one line at the top. Then three places to fill in, one below the other: \"Name\", \"Date\" and \"Number of books\", each with a line to write on at the right. Below at the left three squares to tick, one below the other, each with its text at the right: \"Novels\", \"Non-fiction\" and \"Picture books\". Below at the right an empty frame, with only \"Stamp of the library\" small in its top left corner.\n\nLabel 10, a programme: \"READING GROUP\" large at the top left, and \"First Tuesday of the month at 18:30\" small below it. Then this table, printed with its heads and with lines around every cell:\n\n| Date | Book |\n|---|---|\n| 2 February | The Salt Orchard |\n| 2 March | A Lantern for Winter |\n| 6 April | Nine Small Harbours |\n| 4 May | The Clockmaker of Dunmere |\n| 1 June | Letters to the Tide |\n\nSmall at the bottom \"Meeting room 2, no booking needed\".\n\nLabel 11, a price for an old book: \"WITHDRAWN BOOK\" centred at the top, and below it the price \"$1.50\", so large that it is by far the biggest thing on the label. Then a line across, and centred below it \"Please pay at the front desk.\" and, smaller, \"No returns\".\n\nLabel 12, a form for a damaged book: \"REPAIR SLIP\" large at the top left with \"Slip 0052\" below it, and in the top right corner an Aztec code with the data REPAIR-0052, which is not printed as a text. Then four squares to tick, in two rows of two, each with its text at the right: \"Loose pages\" and \"Torn cover\", \"Broken spine\" and \"Water damage\". Then three places to fill in, one below the other, each with a line to write on at the right: \"Book number\", \"Sent to the binder on\" and \"Back on\".\n\nLabel 13, a notice: at the left a large QR code with the data https://example.com/wifi, which is not printed as a text. At the right of it, one below the other, \"Free Wi-Fi\" in large letters, and smaller \"Network: Brackwell-Guest\", \"No password needed\" and \"Time limit 2 hours\". At the bottom a line across the label, and centred below it \"Need help? Ask at the front desk.\"",
+      "paper": {
+        "width": "4",
+        "height": "3",
+        "unit": "1",
+        "density": "12"
+      },
+      "leastFont": 28,
+      "labels": [
+        {
+          "texts": ["Brackwell Public Library", "The Salt Orchard", "Ines Halvarrow", "Fiction", "HAL"],
+          "barcodes": ["code39 B30417722"]
+        },
+        {
+          "texts": ["CRIME", "FICTION", "Authors A to K"],
+          "barcodes": []
+        },
+        {
+          "texts": ["RESERVED", "Reader 20418", "Nine Small Harbours", "Collect by 14 January 2027"],
+          "barcodes": ["code128 R-20418-07"]
+        },
+        {
+          "texts": ["DATE DUE", "Please return or renew on time"],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "OPENING HOURS",
+            "Monday",
+            "Closed",
+            "Tuesday",
+            "10:00 to 18:00",
+            "Wednesday",
+            "10:00 to 18:00",
+            "Thursday",
+            "10:00 to 20:00",
+            "Friday",
+            "10:00 to 18:00",
+            "Saturday",
+            "9:30 to 13:00",
+            "Closed on public holidays"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "INTERLIBRARY LOAN",
+            "Tarnside College Library",
+            "8 Weaver Street",
+            "Ostercombe OS4 1LN",
+            "From Brackwell Public Library",
+            "Return by 5 February 2027"
+          ],
+          "barcodes": ["pdf417 ILL-2027-00318"]
+        },
+        {
+          "texts": [
+            "OUT OF ORDER",
+            "This lending machine is being repaired.",
+            "Please go to the front desk.",
+            "Reported on 2 January 2027"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "READER CARD",
+            "Adult",
+            "Tomas Ekberry",
+            "Valid until 31 December 2027",
+            "Lost your card? Call 555 0162"
+          ],
+          "barcodes": ["code128 2900020418"]
+        },
+        {
+          "texts": [
+            "THANK YOU FOR YOUR DONATION",
+            "Name",
+            "Date",
+            "Number of books",
+            "Stamp of the library",
+            "Novels",
+            "Non-fiction",
+            "Picture books"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "READING GROUP",
+            "First Tuesday of the month at 18:30",
+            "Date",
+            "Book",
+            "2 February",
+            "The Salt Orchard",
+            "2 March",
+            "A Lantern for Winter",
+            "6 April",
+            "Nine Small Harbours",
+            "4 May",
+            "The Clockmaker of Dunmere",
+            "1 June",
+            "Letters to the Tide",
+            "Meeting room 2, no booking needed"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": ["WITHDRAWN BOOK", "$1.50", "Please pay at the front desk.", "No returns"],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "REPAIR SLIP",
+            "Slip 0052",
+            "Loose pages",
+            "Torn cover",
+            "Broken spine",
+            "Water damage",
+            "Book number",
+            "Sent to the binder on",
+            "Back on"
+          ],
+          "barcodes": ["aztec REPAIR-0052"]
+        },
+        {
+          "texts": [
+            "Free Wi-Fi",
+            "Network: Brackwell-Guest",
+            "No password needed",
+            "Time limit 2 hours",
+            "Need help? Ask at the front desk."
+          ],
+          "barcodes": ["qrcode https://example.com/wifi"]
+        }
+      ],
+      "solution": "^XA^CI28^PW1219^LL914^LH0,0\n^FO60,60^A0N,60,60^FB1099,1,0,C^FDBrackwell Public Library^FS\n^FO60,138^GB1099,5,5^FS\n^FO60,192^A0N,120,120^FB1099,1,0,C^FDThe Salt Orchard^FS\n^FO60,336^A0N,72,72^FB1099,1,0,C^FDInes Halvarrow^FS\n^FO260,456^BY4,3^B3N,N,180,Y,N^FDB30417722^FS\n^FO60,780^A0N,72,72^FB600,1,0,L^FDFiction^FS\n^FO720,780^A0N,72,72^FB439,1,0,R^FDHAL^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO36,36^GB1147,576,576^FS\n^FO72,96^A0N,240,240^FB1075,1,0,C^FR^FDCRIME^FS\n^FO72,348^A0N,240,240^FB1075,1,0,C^FR^FDFICTION^FS\n^FO60,696^A0N,132,132^FB1099,1,0,C^FDAuthors A to K^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO60,48^A0N,144,144^FB1099,1,0,L^FDRESERVED^FS\n^FO60,204^GB1099,7,7^FS\n^FO60,252^A0N,96,96^FB1099,1,0,L^FDReader 20418^FS\n^FO60,372^A0N,72,72^FB1099,1,0,L^FDNine Small Harbours^FS\n^FO60,468^A0N,72,72^FB1099,1,0,L^FDCollect by 14 January 2027^FS\n^FO72,588^BY4^BCN,192,Y,N,N^FDR-20418-07^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO60,60^A0N,108,108^FB1099,1,0,C^FDDATE DUE^FS\n^FO60,192^GB1099,580,4^FS\n^FO426,192^GB4,580,4^FS\n^FO792,192^GB4,580,4^FS\n^FO60,288^GB1099,4,4^FS\n^FO60,384^GB1099,4,4^FS\n^FO60,480^GB1099,4,4^FS\n^FO60,576^GB1099,4,4^FS\n^FO60,672^GB1099,4,4^FS\n^FO60,816^A0N,48,48^FB1099,1,0,C^FDPlease return or renew on time^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO60,60^A0N,108,108^FB1099,1,0,C^FDOPENING HOURS^FS\n^FO144,192^GB935,565,4^FS\n^FO552,192^GB4,565,4^FS\n^FO144,286^GB935,4,4^FS\n^FO144,379^GB935,4,4^FS\n^FO144,473^GB935,4,4^FS\n^FO144,566^GB935,4,4^FS\n^FO144,660^GB935,4,4^FS\n^FO162,217^A0N,60,60^FB372,1,0,L^FDMonday^FS\n^FO570,217^A0N,60,60^FB487,1,0,L^FDClosed^FS\n^FO162,310^A0N,60,60^FB372,1,0,L^FDTuesday^FS\n^FO570,310^A0N,60,60^FB487,1,0,L^FD10:00 to 18:00^FS\n^FO162,404^A0N,60,60^FB372,1,0,L^FDWednesday^FS\n^FO570,404^A0N,60,60^FB487,1,0,L^FD10:00 to 18:00^FS\n^FO162,497^A0N,60,60^FB372,1,0,L^FDThursday^FS\n^FO570,497^A0N,60,60^FB487,1,0,L^FD10:00 to 20:00^FS\n^FO162,591^A0N,60,60^FB372,1,0,L^FDFriday^FS\n^FO570,591^A0N,60,60^FB487,1,0,L^FD10:00 to 18:00^FS\n^FO162,685^A0N,60,60^FB372,1,0,L^FDSaturday^FS\n^FO570,685^A0N,60,60^FB487,1,0,L^FD9:30 to 13:00^FS\n^FO60,810^A0N,54,54^FB1099,1,0,C^FDClosed on public holidays^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO36,36^GB1147,120,120^FS\n^FO60,60^A0N,84,84^FB1099,1,0,C^FR^FDINTERLIBRARY LOAN^FS\n^FO60,204^A0N,78,78^FB1099,1,0,L^FDTarnside College Library^FS\n^FO60,300^A0N,78,78^FB1099,1,0,L^FD8 Weaver Street^FS\n^FO60,396^A0N,78,78^FB1099,1,0,L^FDOstercombe OS4 1LN^FS\n^FO36,504^GB1147,5,5^FS\n^FO60,540^A0N,48,48^FB1099,1,0,L^FDFrom Brackwell Public Library^FS\n^FO60,612^A0N,48,48^FB1099,1,0,L^FDReturn by 5 February 2027^FS\n^FO60,696^BY4^B7N,16,3,3^FDILL-2027-00318^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO24,24^GB1171,866,24^FS\n^FO84,132^A0N,166,166^FB1051,1,0,C^FDOUT OF ORDER^FS\n^FO84,372^A0N,64,64^FB1051,1,0,C^FDThis lending machine is being repaired.^FS\n^FO84,492^A0N,84,84^FB1051,1,0,C^FDPlease go to the front desk.^FS\n^FO84,732^A0N,48,48^FB1051,1,0,C^FDReported on 2 January 2027^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO24,24^GB1171,866,5^FS\n^FO72,72^A0N,84,84^FB600,1,0,L^FDREADER CARD^FS\n^FO684,82^A0N,54,54^FB456,1,0,R^FDAdult^FS\n^FO24,180^GB1171,5,5^FS\n^FO72,228^A0N,108,108^FB1068,1,0,L^FDTomas Ekberry^FS\n^FO72,372^A0N,60,60^FB1068,1,0,L^FDValid until 31 December 2027^FS\n^FO320,492^BY4^BCN,216,Y,N,N^FD2900020418^FS\n^FO72,798^A0N,48,48^FB1068,1,0,C^FDLost your card? Call 555 0162^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO60,60^A0N,76,76^FB1099,1,0,C^FDTHANK YOU FOR YOUR DONATION^FS\n^FO60,204^A0N,54,54^FB408,1,0,L^FDName^FS\n^FO468,254^GB691,4,4^FS\n^FO60,324^A0N,54,54^FB408,1,0,L^FDDate^FS\n^FO468,374^GB691,4,4^FS\n^FO60,444^A0N,54,54^FB408,1,0,L^FDNumber of books^FS\n^FO468,494^GB691,4,4^FS\n^FO679,552^GB480,300,5^FS\n^FO696,570^A0N,42,42^FB360,1,0,L^FDStamp of the library^FS\n^FO60,588^GB66,66,5^FS\n^FO156,599^A0N,54,54^FB420,1,0,L^FDNovels^FS\n^FO60,684^GB66,66,5^FS\n^FO156,695^A0N,54,54^FB420,1,0,L^FDNon-fiction^FS\n^FO60,780^GB66,66,5^FS\n^FO156,791^A0N,54,54^FB420,1,0,L^FDPicture books^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO60,54^A0N,102,102^FB1099,1,0,L^FDREADING GROUP^FS\n^FO60,168^A0N,54,54^FB1099,1,0,L^FDFirst Tuesday of the month at 18:30^FS\n^FO60,252^GB1103,529,4^FS\n^FO432,252^GB4,529,4^FS\n^FO60,340^GB1103,4,4^FS\n^FO60,427^GB1103,4,4^FS\n^FO60,515^GB1103,4,4^FS\n^FO60,602^GB1103,4,4^FS\n^FO60,690^GB1103,4,4^FS\n^FO78,276^A0N,53,53^FB336,1,0,L^FDDate^FS\n^FO450,276^A0N,53,53^FB691,1,0,L^FDBook^FS\n^FO78,364^A0N,53,53^FB336,1,0,L^FD2 February^FS\n^FO450,364^A0N,53,53^FB691,1,0,L^FDThe Salt Orchard^FS\n^FO78,451^A0N,53,53^FB336,1,0,L^FD2 March^FS\n^FO450,451^A0N,53,53^FB691,1,0,L^FDA Lantern for Winter^FS\n^FO78,539^A0N,53,53^FB336,1,0,L^FD6 April^FS\n^FO450,539^A0N,53,53^FB691,1,0,L^FDNine Small Harbours^FS\n^FO78,627^A0N,53,53^FB336,1,0,L^FD4 May^FS\n^FO450,627^A0N,53,53^FB691,1,0,L^FDThe Clockmaker of Dunmere^FS\n^FO78,714^A0N,53,53^FB336,1,0,L^FD1 June^FS\n^FO450,714^A0N,53,53^FB691,1,0,L^FDLetters to the Tide^FS\n^FO60,816^A0N,48,48^FB1099,1,0,C^FDMeeting room 2, no booking needed^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO60,60^A0N,84,84^FB1099,1,0,C^FDWITHDRAWN BOOK^FS\n^FO60,192^A0N,408,408^FB1099,1,0,C^FD$1.50^FS\n^FO60,636^GB1099,7,7^FS\n^FO60,684^A0N,60,60^FB1099,1,0,C^FDPlease pay at the front desk.^FS\n^FO60,780^A0N,48,48^FB1099,1,0,C^FDNo returns^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO60,60^A0N,108,108^FB720,1,0,L^FDREPAIR SLIP^FS\n^FO60,192^A0N,66,66^FB600,1,0,L^FDSlip 0052^FS\n^FO948,60^BON,10^FDREPAIR-0052^FS\n^FO60,324^GB66,66,5^FS\n^FO156,335^A0N,54,54^FB408,1,0,L^FDLoose pages^FS\n^FO624,324^GB66,66,5^FS\n^FO720,335^A0N,54,54^FB408,1,0,L^FDTorn cover^FS\n^FO60,432^GB66,66,5^FS\n^FO156,443^A0N,54,54^FB408,1,0,L^FDBroken spine^FS\n^FO624,432^GB66,66,5^FS\n^FO720,443^A0N,54,54^FB408,1,0,L^FDWater damage^FS\n^FO60,576^A0N,54,54^FB480,1,0,L^FDBook number^FS\n^FO540,626^GB619,4,4^FS\n^FO60,684^A0N,54,54^FB480,1,0,L^FDSent to the binder on^FS\n^FO540,734^GB619,4,4^FS\n^FO60,792^A0N,54,54^FB480,1,0,L^FDBack on^FS\n^FO540,842^GB619,4,4^FS\n^XZ\n^XA^CI28^PW1219^LL914^LH0,0\n^FO48,192^BQN,2,16^FDMA,https://example.com/wifi^FS\n^FO528,96^A0N,129,129^FB636,1,0,L^FDFree Wi-Fi^FS\n^FO528,300^A0N,57,57^FB636,1,0,L^FDNetwork: Brackwell-Guest^FS\n^FO528,408^A0N,60,60^FB636,1,0,L^FDNo password needed^FS\n^FO528,516^A0N,60,60^FB636,1,0,L^FDTime limit 2 hours^FS\n^FO60,696^GB1099,5,5^FS\n^FO60,744^A0N,66,66^FB1099,1,0,C^FDNeed help? Ask at the front desk.^FS\n^XZ"
+    },
+    {
+      "id": "bakery-counter",
+      "description": "Thirteen labels for a bakery: eight product labels from a table, then five single ones. Each is 3 inches wide and 4 inches high, upright, 203 dpi. No font may be less than 20 dots high.\n\nLabels 1 to 8 are for the products of the table, in its order, all with the same design. The heads of the columns are only for you, and are not printed. From the top to the bottom:\n- \"Hearthlow Bakery\" small and centred, with a thin line under it.\n- The product in one line, as large as its longest name allows.\n- In one row the weight at the left and the price at the right. The price is the largest text on the label.\n- The ingredients as a small paragraph over the full width, which wraps over as many lines as it needs. Print it exactly as it is in the table, without a word such as Ingredients before it.\n- The allergens, in a thin frame.\n- The best before date, centred.\n- An EAN-13 barcode with its digits below it, centred.\n\n| Product | Weight | Price | Ingredients | Allergens | Best before | EAN-13 |\n|---|---|---|---|---|---|---|\n| White farmhouse loaf | 800 g | $4.20 | Wheat flour, water, salt, yeast, rapeseed oil | Contains wheat | Best before 5 January 2027 | 9501101536012 |\n| Dark rye bread | 1 kg | $5.60 | Rye flour, water, rye sourdough, salt, caraway | Contains rye | Best before 9 January 2027 | 9501101536128 |\n| Seeded rolls, 6 pieces | 420 g | $3.90 | Wheat flour, water, sunflower seeds, sesame seeds, linseed, yeast, salt | Contains wheat and sesame | Best before 4 January 2027 | 9501101536234 |\n| Butter croissants, 4 pieces | 260 g | $6.40 | Wheat flour, butter (24%), water, sugar, egg, yeast, salt, milk powder | Contains wheat, milk and egg | Best before 3 January 2027 | 9501101536340 |\n| Cinnamon swirls, 2 pieces | 190 g | $4.75 | Wheat flour, butter, sugar, water, cinnamon (3%), egg, yeast, salt | Contains wheat, milk and egg | Best before 4 January 2027 | 9501101536456 |\n| Walnut and date cake | 550 g | $9.50 | Dates (28%), wheat flour, walnuts (15%), butter, egg, brown sugar, baking powder, salt | Contains wheat, walnut, milk and egg | Best before 14 January 2027 | 9501101536562 |\n| Cheese straws | 150 g | $3.25 | Wheat flour, cheese (30%), butter, water, mustard seed, salt, pepper | Contains wheat, milk and mustard | Best before 16 January 2027 | 9501101536678 |\n| Oat biscuits, 12 pieces | 300 g | $4.95 | Oat flakes (45%), wheat flour, butter, golden syrup, sugar, baking powder | Contains oats, wheat and milk | Best before 28 February 2027 | 9501101536784 |\n\nLabel 9, for a cake that somebody has ordered: \"CAKE FOR COLLECTION\" at the top with a line under it. Then \"Order 1187\" in large letters, and below it, smaller, \"Lemon drizzle cake, 12 portions\" and \"Collect on 16 January at 10:30\". Then \"Writing on the cake\" small, and under it a frame over the width with \"Happy 60th, Grandpa\" in the middle of it. Below are two empty squares to tick, side by side, each with its text at the right: \"Paid\" and \"Pay on collection\". At the bottom a Code 128 barcode, centred, with the data CAKE-1187 and its readable line.\n\nLabel 10, for the counter: \"ALLERGENS\" large and centred at the top. Then this table, printed with its heads and with lines around every cell. Cells without an X stay empty:\n\n| Product | Wheat | Milk | Egg | Nuts |\n|---|---|---|---|---|\n| White farmhouse loaf | X |  |  |  |\n| Gluten-free bun |  |  |  |  |\n| Butter croissant | X | X | X |  |\n| Walnut and date cake | X | X | X | X |\n| Cheese straws | X | X |  |  |\n| Almond meringue |  |  | X | X |\n\nBelow the table, centred, the two lines \"X means that it is in the product.\" and \"Allergy? Please ask us first.\"\n\nLabel 11, a form for the bakehouse: a black bar at the top with \"OVEN CLEANING\" in white. Then a table with lines around every cell, three columns with the heads \"Day\", \"Done by\" and \"Time\", and six rows for \"Monday\", \"Tuesday\", \"Wednesday\", \"Thursday\", \"Friday\" and \"Saturday\". The other cells of these six rows are empty and high enough to write in. At the bottom \"Let the oven cool down for 2 hours.\"\n\nLabel 12, for a crate that goes to a customer: at the top \"Route 4\" at the left and \"Stop 7\" at the right, both large. A line across. Then \"Copperleaf Tea Room\" large and \"31 Mill Lane, Ostercombe\" smaller. A second line across. Then a list of three lines: \"12 x White farmhouse loaf\", \"4 x Dark rye bread\" and \"20 x Butter croissants\". A third line across, and below it \"Please return the empty crate.\" At the bottom a GS1-128 barcode with the SSCC (00)095011015300071843 and its readable line.\n\nLabel 13, a sticker for bread of the day before: a black area fills the upper half, with the two lines \"HALF\" and \"PRICE\" in white, as large as they fit. Below it, centred in black, \"Baked yesterday\" and, smaller, \"Today only, until sold out\". At the bottom, centred, an EAN-8 barcode, 95011011, with its digits below it.",
+      "paper": {
+        "width": "3",
+        "height": "4",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 20,
+      "labels": [
+        {
+          "texts": [
+            "Hearthlow Bakery",
+            "White farmhouse loaf",
+            "800 g",
+            "$4.20",
+            "Wheat flour, water, salt, yeast, rapeseed oil",
+            "Contains wheat",
+            "Best before 5 January 2027"
+          ],
+          "barcodes": ["ean13 9501101536012"]
+        },
+        {
+          "texts": [
+            "Hearthlow Bakery",
+            "Dark rye bread",
+            "1 kg",
+            "$5.60",
+            "Rye flour, water, rye sourdough, salt, caraway",
+            "Contains rye",
+            "Best before 9 January 2027"
+          ],
+          "barcodes": ["ean13 9501101536128"]
+        },
+        {
+          "texts": [
+            "Hearthlow Bakery",
+            "Seeded rolls, 6 pieces",
+            "420 g",
+            "$3.90",
+            "Wheat flour, water, sunflower seeds, sesame seeds, linseed, yeast, salt",
+            "Contains wheat and sesame",
+            "Best before 4 January 2027"
+          ],
+          "barcodes": ["ean13 9501101536234"]
+        },
+        {
+          "texts": [
+            "Hearthlow Bakery",
+            "Butter croissants, 4 pieces",
+            "260 g",
+            "$6.40",
+            "Wheat flour, butter (24%), water, sugar, egg, yeast, salt, milk powder",
+            "Contains wheat, milk and egg",
+            "Best before 3 January 2027"
+          ],
+          "barcodes": ["ean13 9501101536340"]
+        },
+        {
+          "texts": [
+            "Hearthlow Bakery",
+            "Cinnamon swirls, 2 pieces",
+            "190 g",
+            "$4.75",
+            "Wheat flour, butter, sugar, water, cinnamon (3%), egg, yeast, salt",
+            "Contains wheat, milk and egg",
+            "Best before 4 January 2027"
+          ],
+          "barcodes": ["ean13 9501101536456"]
+        },
+        {
+          "texts": [
+            "Hearthlow Bakery",
+            "Walnut and date cake",
+            "550 g",
+            "$9.50",
+            "Dates (28%), wheat flour, walnuts (15%), butter, egg, brown sugar, baking powder, salt",
+            "Contains wheat, walnut, milk and egg",
+            "Best before 14 January 2027"
+          ],
+          "barcodes": ["ean13 9501101536562"]
+        },
+        {
+          "texts": [
+            "Hearthlow Bakery",
+            "Cheese straws",
+            "150 g",
+            "$3.25",
+            "Wheat flour, cheese (30%), butter, water, mustard seed, salt, pepper",
+            "Contains wheat, milk and mustard",
+            "Best before 16 January 2027"
+          ],
+          "barcodes": ["ean13 9501101536678"]
+        },
+        {
+          "texts": [
+            "Hearthlow Bakery",
+            "Oat biscuits, 12 pieces",
+            "300 g",
+            "$4.95",
+            "Oat flakes (45%), wheat flour, butter, golden syrup, sugar, baking powder",
+            "Contains oats, wheat and milk",
+            "Best before 28 February 2027"
+          ],
+          "barcodes": ["ean13 9501101536784"]
+        },
+        {
+          "texts": [
+            "CAKE FOR COLLECTION",
+            "Order 1187",
+            "Lemon drizzle cake, 12 portions",
+            "Collect on 16 January at 10:30",
+            "Writing on the cake",
+            "Happy 60th, Grandpa",
+            "Paid",
+            "Pay on collection"
+          ],
+          "barcodes": ["code128 CAKE-1187"]
+        },
+        {
+          "texts": [
+            "ALLERGENS",
+            "Product",
+            "Wheat",
+            "Milk",
+            "Egg",
+            "Nuts",
+            "White farmhouse loaf",
+            "X",
+            "Gluten-free bun",
+            "Butter croissant",
+            "X",
+            "X",
+            "X",
+            "Walnut and date cake",
+            "X",
+            "X",
+            "X",
+            "X",
+            "Cheese straws",
+            "X",
+            "X",
+            "Almond meringue",
+            "X",
+            "X",
+            "X means that it is in the product.",
+            "Allergy? Please ask us first."
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "OVEN CLEANING",
+            "Day",
+            "Done by",
+            "Time",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Let the oven cool down for 2 hours."
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "Route 4",
+            "Stop 7",
+            "Copperleaf Tea Room",
+            "31 Mill Lane, Ostercombe",
+            "12 x White farmhouse loaf",
+            "4 x Dark rye bread",
+            "20 x Butter croissants",
+            "Please return the empty crate."
+          ],
+          "barcodes": ["code128 (00)095011015300071843"]
+        },
+        {
+          "texts": ["HALF", "PRICE", "Baked yesterday", "Today only, until sold out"],
+          "barcodes": ["ean8 95011011"]
+        }
+      ],
+      "solution": "^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,32,32^FB546,1,0,C^FDHearthlow Bakery^FS\n^FO32,72^GB546,3,3^FS\n^FO32,104^A0N,62,62^FB546,1,0,L^FDWhite farmhouse loaf^FS\n^FO32,208^A0N,48,48^FB240,1,0,L^FD800 g^FS\n^FO272,188^A0N,80,80^FB306,1,0,R^FD$4.20^FS\n^FO32,288^A0N,28,28^FB546,4,3,L^FDWheat flour, water, salt, yeast, rapeseed oil^FS\n^FO32,424^GB546,64,3^FS\n^FO48,442^A0N,32,32^FB514,1,0,C^FDContains wheat^FS\n^FO32,520^A0N,34,34^FB546,1,0,C^FDBest before 5 January 2027^FS\n^FO163,584^BY3^BEN,152,Y,N^FD950110153601^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,32,32^FB546,1,0,C^FDHearthlow Bakery^FS\n^FO32,72^GB546,3,3^FS\n^FO32,104^A0N,64,64^FB546,1,0,L^FDDark rye bread^FS\n^FO32,208^A0N,48,48^FB240,1,0,L^FD1 kg^FS\n^FO272,188^A0N,80,80^FB306,1,0,R^FD$5.60^FS\n^FO32,288^A0N,28,28^FB546,4,3,L^FDRye flour, water, rye sourdough, salt, caraway^FS\n^FO32,424^GB546,64,3^FS\n^FO48,442^A0N,32,32^FB514,1,0,C^FDContains rye^FS\n^FO32,520^A0N,34,34^FB546,1,0,C^FDBest before 9 January 2027^FS\n^FO163,584^BY3^BEN,152,Y,N^FD950110153612^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,32,32^FB546,1,0,C^FDHearthlow Bakery^FS\n^FO32,72^GB546,3,3^FS\n^FO32,104^A0N,59,59^FB546,1,0,L^FDSeeded rolls, 6 pieces^FS\n^FO32,208^A0N,48,48^FB240,1,0,L^FD420 g^FS\n^FO272,188^A0N,80,80^FB306,1,0,R^FD$3.90^FS\n^FO32,288^A0N,28,28^FB546,4,3,L^FDWheat flour, water, sunflower seeds, sesame seeds, linseed, yeast, salt^FS\n^FO32,424^GB546,64,3^FS\n^FO48,442^A0N,32,32^FB514,1,0,C^FDContains wheat and sesame^FS\n^FO32,520^A0N,34,34^FB546,1,0,C^FDBest before 4 January 2027^FS\n^FO163,584^BY3^BEN,152,Y,N^FD950110153623^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,32,32^FB546,1,0,C^FDHearthlow Bakery^FS\n^FO32,72^GB546,3,3^FS\n^FO32,104^A0N,50,50^FB546,1,0,L^FDButter croissants, 4 pieces^FS\n^FO32,208^A0N,48,48^FB240,1,0,L^FD260 g^FS\n^FO272,188^A0N,80,80^FB306,1,0,R^FD$6.40^FS\n^FO32,288^A0N,28,28^FB546,4,3,L^FDWheat flour, butter (24%), water, sugar, egg, yeast, salt, milk powder^FS\n^FO32,424^GB546,64,3^FS\n^FO48,442^A0N,32,32^FB514,1,0,C^FDContains wheat, milk and egg^FS\n^FO32,520^A0N,34,34^FB546,1,0,C^FDBest before 3 January 2027^FS\n^FO163,584^BY3^BEN,152,Y,N^FD950110153634^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,32,32^FB546,1,0,C^FDHearthlow Bakery^FS\n^FO32,72^GB546,3,3^FS\n^FO32,104^A0N,50,50^FB546,1,0,L^FDCinnamon swirls, 2 pieces^FS\n^FO32,208^A0N,48,48^FB240,1,0,L^FD190 g^FS\n^FO272,188^A0N,80,80^FB306,1,0,R^FD$4.75^FS\n^FO32,288^A0N,28,28^FB546,4,3,L^FDWheat flour, butter, sugar, water, cinnamon (3%), egg, yeast, salt^FS\n^FO32,424^GB546,64,3^FS\n^FO48,442^A0N,32,32^FB514,1,0,C^FDContains wheat, milk and egg^FS\n^FO32,520^A0N,34,34^FB546,1,0,C^FDBest before 4 January 2027^FS\n^FO163,584^BY3^BEN,152,Y,N^FD950110153645^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,32,32^FB546,1,0,C^FDHearthlow Bakery^FS\n^FO32,72^GB546,3,3^FS\n^FO32,104^A0N,61,61^FB546,1,0,L^FDWalnut and date cake^FS\n^FO32,208^A0N,48,48^FB240,1,0,L^FD550 g^FS\n^FO272,188^A0N,80,80^FB306,1,0,R^FD$9.50^FS\n^FO32,288^A0N,28,28^FB546,4,3,L^FDDates (28%), wheat flour, walnuts (15%), butter, egg, brown sugar, baking powder, salt^FS\n^FO32,424^GB546,64,3^FS\n^FO48,442^A0N,32,32^FB514,1,0,C^FDContains wheat, walnut, milk and egg^FS\n^FO32,520^A0N,34,34^FB546,1,0,C^FDBest before 14 January 2027^FS\n^FO163,584^BY3^BEN,152,Y,N^FD950110153656^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,32,32^FB546,1,0,C^FDHearthlow Bakery^FS\n^FO32,72^GB546,3,3^FS\n^FO32,104^A0N,64,64^FB546,1,0,L^FDCheese straws^FS\n^FO32,208^A0N,48,48^FB240,1,0,L^FD150 g^FS\n^FO272,188^A0N,80,80^FB306,1,0,R^FD$3.25^FS\n^FO32,288^A0N,28,28^FB546,4,3,L^FDWheat flour, cheese (30%), butter, water, mustard seed, salt, pepper^FS\n^FO32,424^GB546,64,3^FS\n^FO48,442^A0N,32,32^FB514,1,0,C^FDContains wheat, milk and mustard^FS\n^FO32,520^A0N,34,34^FB546,1,0,C^FDBest before 16 January 2027^FS\n^FO163,584^BY3^BEN,152,Y,N^FD950110153667^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,32,32^FB546,1,0,C^FDHearthlow Bakery^FS\n^FO32,72^GB546,3,3^FS\n^FO32,104^A0N,58,58^FB546,1,0,L^FDOat biscuits, 12 pieces^FS\n^FO32,208^A0N,48,48^FB240,1,0,L^FD300 g^FS\n^FO272,188^A0N,80,80^FB306,1,0,R^FD$4.95^FS\n^FO32,288^A0N,28,28^FB546,4,3,L^FDOat flakes (45%), wheat flour, butter, golden syrup, sugar, baking powder^FS\n^FO32,424^GB546,64,3^FS\n^FO48,442^A0N,32,32^FB514,1,0,C^FDContains oats, wheat and milk^FS\n^FO32,520^A0N,34,34^FB546,1,0,C^FDBest before 28 February 2027^FS\n^FO163,584^BY3^BEN,152,Y,N^FD950110153678^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,52,52^FB546,1,0,C^FDCAKE FOR COLLECTION^FS\n^FO32,96^GB546,4,4^FS\n^FO32,120^A0N,72,72^FB546,1,0,L^FDOrder 1187^FS\n^FO32,208^A0N,36,36^FB546,1,0,L^FDLemon drizzle cake, 12 portions^FS\n^FO32,264^A0N,36,36^FB546,1,0,L^FDCollect on 16 January at 10:30^FS\n^FO32,328^A0N,28,28^FB546,1,0,L^FDWriting on the cake^FS\n^FO32,368^GB546,104,3^FS\n^FO48,402^A0N,52,52^FB514,1,0,C^FDHappy 60th, Grandpa^FS\n^FO32,504^GB44,44,3^FS\n^FO96,512^A0N,34,34^FB144,1,0,L^FDPaid^FS\n^FO264,504^GB44,44,3^FS\n^FO328,512^A0N,34,34^FB248,1,0,L^FDPay on collection^FS\n^FO104,600^BY3^BCN,120,Y,N,N^FDCAKE-1187^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,64,64^FB546,1,0,C^FDALLERGENS^FS\n^FO32,120^GB547,506,2^FS\n^FO282,120^GB2,506,2^FS\n^FO361,120^GB2,506,2^FS\n^FO433,120^GB2,506,2^FS\n^FO505,120^GB2,506,2^FS\n^FO32,192^GB547,2,2^FS\n^FO32,264^GB547,2,2^FS\n^FO32,336^GB547,2,2^FS\n^FO32,408^GB547,2,2^FS\n^FO32,480^GB547,2,2^FS\n^FO32,552^GB547,2,2^FS\n^FO44,147^A0N,25,25^FB226,1,0,L^FDProduct^FS\n^FO294,147^A0N,21,21^FB55,1,0,C^FDWheat^FS\n^FO373,147^A0N,25,25^FB48,1,0,C^FDMilk^FS\n^FO445,147^A0N,25,25^FB48,1,0,C^FDEgg^FS\n^FO517,147^A0N,25,25^FB48,1,0,C^FDNuts^FS\n^FO44,219^A0N,25,25^FB226,1,0,L^FDWhite farmhouse loaf^FS\n^FO294,219^A0N,25,25^FB55,1,0,C^FDX^FS\n^FO44,291^A0N,25,25^FB226,1,0,L^FDGluten-free bun^FS\n^FO44,363^A0N,25,25^FB226,1,0,L^FDButter croissant^FS\n^FO294,363^A0N,25,25^FB55,1,0,C^FDX^FS\n^FO373,363^A0N,25,25^FB48,1,0,C^FDX^FS\n^FO445,363^A0N,25,25^FB48,1,0,C^FDX^FS\n^FO44,435^A0N,25,25^FB226,1,0,L^FDWalnut and date cake^FS\n^FO294,435^A0N,25,25^FB55,1,0,C^FDX^FS\n^FO373,435^A0N,25,25^FB48,1,0,C^FDX^FS\n^FO445,435^A0N,25,25^FB48,1,0,C^FDX^FS\n^FO517,435^A0N,25,25^FB48,1,0,C^FDX^FS\n^FO44,507^A0N,25,25^FB226,1,0,L^FDCheese straws^FS\n^FO294,507^A0N,25,25^FB55,1,0,C^FDX^FS\n^FO373,507^A0N,25,25^FB48,1,0,C^FDX^FS\n^FO44,579^A0N,25,25^FB226,1,0,L^FDAlmond meringue^FS\n^FO445,579^A0N,25,25^FB48,1,0,C^FDX^FS\n^FO517,579^A0N,25,25^FB48,1,0,C^FDX^FS\n^FO32,672^A0N,32,32^FB546,1,0,C^FDX means that it is in the product.^FS\n^FO32,728^A0N,32,32^FB546,1,0,C^FDAllergy? Please ask us first.^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO16,16^GB578,88,88^FS\n^FO32,36^A0N,60,60^FB546,1,0,C^FR^FDOVEN CLEANING^FS\n^FO32,144^GB546,562,2^FS\n^FO232,144^GB2,562,2^FS\n^FO432,144^GB2,562,2^FS\n^FO32,224^GB546,2,2^FS\n^FO32,304^GB546,2,2^FS\n^FO32,384^GB546,2,2^FS\n^FO32,464^GB546,2,2^FS\n^FO32,544^GB546,2,2^FS\n^FO32,624^GB546,2,2^FS\n^FO44,172^A0N,32,32^FB176,1,0,L^FDDay^FS\n^FO244,172^A0N,32,32^FB176,1,0,L^FDDone by^FS\n^FO444,172^A0N,32,32^FB120,1,0,L^FDTime^FS\n^FO44,252^A0N,32,32^FB176,1,0,L^FDMonday^FS\n^FO44,332^A0N,32,32^FB176,1,0,L^FDTuesday^FS\n^FO44,412^A0N,32,32^FB176,1,0,L^FDWednesday^FS\n^FO44,492^A0N,32,32^FB176,1,0,L^FDThursday^FS\n^FO44,572^A0N,32,32^FB176,1,0,L^FDFriday^FS\n^FO44,652^A0N,32,32^FB176,1,0,L^FDSaturday^FS\n^FO32,736^A0N,32,32^FB546,1,0,C^FDLet the oven cool down for 2 hours.^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO32,32^A0N,72,72^FB272,1,0,L^FDRoute 4^FS\n^FO320,32^A0N,72,72^FB258,1,0,R^FDStop 7^FS\n^FO32,112^GB546,5,5^FS\n^FO32,144^A0N,56,56^FB546,1,0,L^FDCopperleaf Tea Room^FS\n^FO32,216^A0N,36,36^FB546,1,0,L^FD31 Mill Lane, Ostercombe^FS\n^FO32,272^GB546,5,5^FS\n^FO32,304^A0N,36,36^FB546,1,0,L^FD12 x White farmhouse loaf^FS\n^FO32,360^A0N,36,36^FB546,1,0,L^FD4 x Dark rye bread^FS\n^FO32,416^A0N,36,36^FB546,1,0,L^FD20 x Butter croissants^FS\n^FO32,480^GB546,5,5^FS\n^FO32,504^A0N,36,36^FB546,1,0,C^FDPlease return the empty crate.^FS\n^FO71,576^BY3^BCN,160,Y,N,N,D^FD(00)095011015300071843^FS\n^XZ\n^XA^CI28^PW609^LL812^LH0,0\n^FO16,16^GB578,400,400^FS\n^FO32,64^A0N,160,160^FB546,1,0,C^FR^FDHALF^FS\n^FO32,232^A0N,160,160^FB546,1,0,C^FR^FDPRICE^FS\n^FO32,448^A0N,56,56^FB546,1,0,C^FDBaked yesterday^FS\n^FO32,520^A0N,40,40^FB546,1,0,C^FDToday only, until sold out^FS\n^FO205,600^BY3^B8N,136,Y,N^FD9501101^FS\n^XZ"
+    },
+    {
+      "id": "paint-factory",
+      "description": "Fourteen labels for a paint factory: seven labels for tins, from a table, and then seven single ones. All are 4 inches wide and 4 inches high, 203 dpi. The smallest font is 22 dots high.\n\nLabels 1 to 7 are for the tins, one for each row of the table, in its order, all with the same design. The heads of the columns are only for you, and are not printed. On each:\n- In the top row, small, \"Orrin & Vale Paints\" at the left and the batch at the right.\n- Below it the kind of paint, in large letters.\n- Then a black bar over the width, with the name of the shade in white in it, larger than the kind of paint.\n- Under the bar at the left three lines, one below the other: the shade number, the coverage and the drying time. The shade number is a little larger than the other two.\n- Under the bar at the right the volume, very large, in a thick frame.\n- At the bottom left an EAN-13 barcode with its digits below it.\n- At the bottom right, beside the barcode, as one small paragraph that wraps, \"Keep out of the reach of children. Stir well before use.\"\n\n| Kind of paint | Shade | Shade number | Volume | Coverage | Drying time | Batch | EAN-13 |\n|---|---|---|---|---|---|---|---|\n| Matt wall paint | Harbour Mist | Shade 4120 | 2.5 litres | Covers 30 square metres | Dry after 2 hours | Batch P7-0311 | 9501101538054 |\n| Matt wall paint | Old Brick | Shade 4127 | 2.5 litres | Covers 28 square metres | Dry after 2 hours | Batch P7-0312 | 9501101538184 |\n| Silk wall paint | Pale Barley | Shade 4203 | 5 litres | Covers 65 square metres | Dry after 3 hours | Batch P7-0315 | 9501101538313 |\n| Gloss for wood and metal | Signal Green | Shade 6018 | 750 ml | Covers 12 square metres | Dry after 8 hours | Batch G2-0077 | 9501101538443 |\n| Satin varnish | Clear | Shade 0001 | 1 litre | Covers 14 square metres | Dry after 6 hours | Batch V1-0140 | 9501101538573 |\n| Exterior masonry paint | Chalk Cliff | Shade 7002 | 10 litres | Covers 80 square metres | Dry after 4 hours | Batch M5-0209 | 9501101538702 |\n| Primer for bare wood | White | Shade 0100 | 2.5 litres | Covers 25 square metres | Dry after 5 hours | Batch R3-0066 | 9501101538832 |\n\nLabel 8, for a pallet: \"Matt wall paint, Harbour Mist\" large at the top. Below it in one row \"192 tins\" at the left and \"Pallet 3 of 7\" at the right, then a line across. Below are two GS1-128 barcodes, one above the other, each with its readable line: first the GTIN (01)19501101538051, then the SSCC (00)195011015300625081. A line across separates the two barcodes.\n\nLabel 9, a warning: a very thick frame around the label. In it, centred, \"FLAMMABLE\" as large as it fits, and below it in large letters \"Keep away from heat, sparks and open flames.\", which is one sentence and may take two lines. Then a line, and below it \"No smoking within 5 metres\". At the bottom \"In an emergency call\" small, and under it, as a text of its own, \"555 0136\" very large.\n\nLabel 10, a form for the laboratory: \"QUALITY SAMPLE\" large at the top left, with a line across under it. Then a table with lines around every cell, two columns and five rows. The narrow left column has \"Batch\", \"Viscosity\", \"Gloss\", \"Colour match\" and \"Tested by\". The wide right column is empty, to write in. At the bottom two large empty squares to tick, side by side, each with its word in large letters at the right: \"Pass\" and \"Fail\".\n\nLabel 11, for the mixing room: \"MIXING RECIPE\" large at the top left and \"Harbour Mist, 100 litres\" below it. In the top right corner a Data Matrix code with the data R-4120-100, which is not printed as a text. Then this table, printed with its heads and with lines around every cell, the amounts at the right of their cells:\n\n| Step | Component | Amount |\n|---|---|---|\n| 1 | White base | 78.0 litres |\n| 2 | Water | 14.5 litres |\n| 3 | Grey paste | 5.0 litres |\n| 4 | Blue paste | 1.5 litres |\n| 5 | Preservative | 1.0 litres |\n\nAt the bottom, centred, \"Stir for 20 minutes after each step.\"\n\nLabel 12, for a batch that is blocked: a black bar at the top with \"QUARANTINE\" in white, very large. Below it, centred, \"Batch P7-0298\" large and \"Reason: colour too dark\" smaller. Then a Code 39 barcode, centred, with the data P7-0298 and its readable line. Under it \"DO NOT SHIP\", centred. At the bottom \"Released by\" with a line to write on at the right.\n\nLabel 13, a sign for a tank: \"TANK 3\" as large as the width allows, with a thick line across under it. Then, centred, \"White base\" large and \"Capacity 5,000 litres\" smaller. Below are two places to fill in by hand, \"Last cleaned on\" and \"Next cleaning on\", each with a line to write on at the right.\n\nLabel 14, an address label: at the top, small and in one line, \"From Orrin & Vale Paints, Dock Road 2, Ostercombe\", with a line across under it. Then \"Deliver to\" small, and the address in large letters in three lines: \"Fennimore Decorating\", \"17 Chapel Row\" and \"Brackwell BW2 6HE\". Another line across, and below it in one row \"Carton 2 of 5\" at the left and \"Weight 14.2 kg\" at the right. At the bottom a Code 128 barcode, centred, with the data OV-88214-2 and its readable line.",
+      "paper": {
+        "width": "4",
+        "height": "4",
+        "unit": "1",
+        "density": "8"
+      },
+      "leastFont": 22,
+      "labels": [
+        {
+          "texts": [
+            "Orrin & Vale Paints",
+            "Batch P7-0311",
+            "Matt wall paint",
+            "Harbour Mist",
+            "Shade 4120",
+            "Covers 30 square metres",
+            "Dry after 2 hours",
+            "2.5 litres",
+            "Keep out of the reach of children. Stir well before use."
+          ],
+          "barcodes": ["ean13 9501101538054"]
+        },
+        {
+          "texts": [
+            "Orrin & Vale Paints",
+            "Batch P7-0312",
+            "Matt wall paint",
+            "Old Brick",
+            "Shade 4127",
+            "Covers 28 square metres",
+            "Dry after 2 hours",
+            "2.5 litres",
+            "Keep out of the reach of children. Stir well before use."
+          ],
+          "barcodes": ["ean13 9501101538184"]
+        },
+        {
+          "texts": [
+            "Orrin & Vale Paints",
+            "Batch P7-0315",
+            "Silk wall paint",
+            "Pale Barley",
+            "Shade 4203",
+            "Covers 65 square metres",
+            "Dry after 3 hours",
+            "5 litres",
+            "Keep out of the reach of children. Stir well before use."
+          ],
+          "barcodes": ["ean13 9501101538313"]
+        },
+        {
+          "texts": [
+            "Orrin & Vale Paints",
+            "Batch G2-0077",
+            "Gloss for wood and metal",
+            "Signal Green",
+            "Shade 6018",
+            "Covers 12 square metres",
+            "Dry after 8 hours",
+            "750 ml",
+            "Keep out of the reach of children. Stir well before use."
+          ],
+          "barcodes": ["ean13 9501101538443"]
+        },
+        {
+          "texts": [
+            "Orrin & Vale Paints",
+            "Batch V1-0140",
+            "Satin varnish",
+            "Clear",
+            "Shade 0001",
+            "Covers 14 square metres",
+            "Dry after 6 hours",
+            "1 litre",
+            "Keep out of the reach of children. Stir well before use."
+          ],
+          "barcodes": ["ean13 9501101538573"]
+        },
+        {
+          "texts": [
+            "Orrin & Vale Paints",
+            "Batch M5-0209",
+            "Exterior masonry paint",
+            "Chalk Cliff",
+            "Shade 7002",
+            "Covers 80 square metres",
+            "Dry after 4 hours",
+            "10 litres",
+            "Keep out of the reach of children. Stir well before use."
+          ],
+          "barcodes": ["ean13 9501101538702"]
+        },
+        {
+          "texts": [
+            "Orrin & Vale Paints",
+            "Batch R3-0066",
+            "Primer for bare wood",
+            "White",
+            "Shade 0100",
+            "Covers 25 square metres",
+            "Dry after 5 hours",
+            "2.5 litres",
+            "Keep out of the reach of children. Stir well before use."
+          ],
+          "barcodes": ["ean13 9501101538832"]
+        },
+        {
+          "texts": ["Matt wall paint, Harbour Mist", "192 tins", "Pallet 3 of 7"],
+          "barcodes": ["code128 (01)19501101538051", "code128 (00)195011015300625081"]
+        },
+        {
+          "texts": [
+            "FLAMMABLE",
+            "Keep away from heat, sparks and open flames.",
+            "No smoking within 5 metres",
+            "In an emergency call",
+            "555 0136"
+          ],
+          "barcodes": []
+        },
+        {
+          "texts": ["QUALITY SAMPLE", "Batch", "Viscosity", "Gloss", "Colour match", "Tested by", "Pass", "Fail"],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "MIXING RECIPE",
+            "Harbour Mist, 100 litres",
+            "Step",
+            "Component",
+            "Amount",
+            "1",
+            "White base",
+            "78.0 litres",
+            "2",
+            "Water",
+            "14.5 litres",
+            "3",
+            "Grey paste",
+            "5.0 litres",
+            "4",
+            "Blue paste",
+            "1.5 litres",
+            "5",
+            "Preservative",
+            "1.0 litres",
+            "Stir for 20 minutes after each step."
+          ],
+          "barcodes": ["datamatrix R-4120-100"]
+        },
+        {
+          "texts": ["QUARANTINE", "Batch P7-0298", "Reason: colour too dark", "DO NOT SHIP", "Released by"],
+          "barcodes": ["code39 P7-0298"]
+        },
+        {
+          "texts": ["TANK 3", "White base", "Capacity 5,000 litres", "Last cleaned on", "Next cleaning on"],
+          "barcodes": []
+        },
+        {
+          "texts": [
+            "From Orrin & Vale Paints, Dock Road 2, Ostercombe",
+            "Deliver to",
+            "Fennimore Decorating",
+            "17 Chapel Row",
+            "Brackwell BW2 6HE",
+            "Carton 2 of 5",
+            "Weight 14.2 kg"
+          ],
+          "barcodes": ["code128 OV-88214-2"]
+        }
+      ],
+      "solution": "^XA^CI28^PW812^LL812^LH0,0\n^FO40,32^A0N,36,36^FB400,1,0,L^FDOrrin & Vale Paints^FS\n^FO448,32^A0N,36,36^FB325,1,0,R^FDBatch P7-0311^FS\n^FO40,88^A0N,64,64^FB733,1,0,L^FDMatt wall paint^FS\n^FO24,168^GB765,136,136^FS\n^FO48,200^A0N,96,96^FB717,1,0,L^FR^FDHarbour Mist^FS\n^FO40,336^A0N,48,48^FB384,1,0,L^FDShade 4120^FS\n^FO40,408^A0N,36,36^FB384,1,0,L^FDCovers 30 square metres^FS\n^FO40,464^A0N,36,36^FB384,1,0,L^FDDry after 2 hours^FS\n^FO448,336^GB341,176,6^FS\n^FO464,386^A0N,84,84^FB309,1,0,C^FD2.5 litres^FS\n^FO72,548^BY3^BEN,144,Y,N^FD950110153805^FS\n^FO448,576^A0N,34,34^FB336,4,5,C^FDKeep out of the reach of children. Stir well before use.^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,32^A0N,36,36^FB400,1,0,L^FDOrrin & Vale Paints^FS\n^FO448,32^A0N,36,36^FB325,1,0,R^FDBatch P7-0312^FS\n^FO40,88^A0N,64,64^FB733,1,0,L^FDMatt wall paint^FS\n^FO24,168^GB765,136,136^FS\n^FO48,200^A0N,96,96^FB717,1,0,L^FR^FDOld Brick^FS\n^FO40,336^A0N,48,48^FB384,1,0,L^FDShade 4127^FS\n^FO40,408^A0N,36,36^FB384,1,0,L^FDCovers 28 square metres^FS\n^FO40,464^A0N,36,36^FB384,1,0,L^FDDry after 2 hours^FS\n^FO448,336^GB341,176,6^FS\n^FO464,386^A0N,84,84^FB309,1,0,C^FD2.5 litres^FS\n^FO72,548^BY3^BEN,144,Y,N^FD950110153818^FS\n^FO448,576^A0N,34,34^FB336,4,5,C^FDKeep out of the reach of children. Stir well before use.^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,32^A0N,36,36^FB400,1,0,L^FDOrrin & Vale Paints^FS\n^FO448,32^A0N,36,36^FB325,1,0,R^FDBatch P7-0315^FS\n^FO40,88^A0N,64,64^FB733,1,0,L^FDSilk wall paint^FS\n^FO24,168^GB765,136,136^FS\n^FO48,200^A0N,96,96^FB717,1,0,L^FR^FDPale Barley^FS\n^FO40,336^A0N,48,48^FB384,1,0,L^FDShade 4203^FS\n^FO40,408^A0N,36,36^FB384,1,0,L^FDCovers 65 square metres^FS\n^FO40,464^A0N,36,36^FB384,1,0,L^FDDry after 3 hours^FS\n^FO448,336^GB341,176,6^FS\n^FO464,386^A0N,88,88^FB309,1,0,C^FD5 litres^FS\n^FO72,548^BY3^BEN,144,Y,N^FD950110153831^FS\n^FO448,576^A0N,34,34^FB336,4,5,C^FDKeep out of the reach of children. Stir well before use.^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,32^A0N,36,36^FB400,1,0,L^FDOrrin & Vale Paints^FS\n^FO448,32^A0N,36,36^FB325,1,0,R^FDBatch G2-0077^FS\n^FO40,88^A0N,64,64^FB733,1,0,L^FDGloss for wood and metal^FS\n^FO24,168^GB765,136,136^FS\n^FO48,200^A0N,96,96^FB717,1,0,L^FR^FDSignal Green^FS\n^FO40,336^A0N,48,48^FB384,1,0,L^FDShade 6018^FS\n^FO40,408^A0N,36,36^FB384,1,0,L^FDCovers 12 square metres^FS\n^FO40,464^A0N,36,36^FB384,1,0,L^FDDry after 8 hours^FS\n^FO448,336^GB341,176,6^FS\n^FO464,386^A0N,88,88^FB309,1,0,C^FD750 ml^FS\n^FO72,548^BY3^BEN,144,Y,N^FD950110153844^FS\n^FO448,576^A0N,34,34^FB336,4,5,C^FDKeep out of the reach of children. Stir well before use.^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,32^A0N,36,36^FB400,1,0,L^FDOrrin & Vale Paints^FS\n^FO448,32^A0N,36,36^FB325,1,0,R^FDBatch V1-0140^FS\n^FO40,88^A0N,64,64^FB733,1,0,L^FDSatin varnish^FS\n^FO24,168^GB765,136,136^FS\n^FO48,200^A0N,96,96^FB717,1,0,L^FR^FDClear^FS\n^FO40,336^A0N,48,48^FB384,1,0,L^FDShade 0001^FS\n^FO40,408^A0N,36,36^FB384,1,0,L^FDCovers 14 square metres^FS\n^FO40,464^A0N,36,36^FB384,1,0,L^FDDry after 6 hours^FS\n^FO448,336^GB341,176,6^FS\n^FO464,386^A0N,88,88^FB309,1,0,C^FD1 litre^FS\n^FO72,548^BY3^BEN,144,Y,N^FD950110153857^FS\n^FO448,576^A0N,34,34^FB336,4,5,C^FDKeep out of the reach of children. Stir well before use.^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,32^A0N,36,36^FB400,1,0,L^FDOrrin & Vale Paints^FS\n^FO448,32^A0N,36,36^FB325,1,0,R^FDBatch M5-0209^FS\n^FO40,88^A0N,64,64^FB733,1,0,L^FDExterior masonry paint^FS\n^FO24,168^GB765,136,136^FS\n^FO48,200^A0N,96,96^FB717,1,0,L^FR^FDChalk Cliff^FS\n^FO40,336^A0N,48,48^FB384,1,0,L^FDShade 7002^FS\n^FO40,408^A0N,36,36^FB384,1,0,L^FDCovers 80 square metres^FS\n^FO40,464^A0N,36,36^FB384,1,0,L^FDDry after 4 hours^FS\n^FO448,336^GB341,176,6^FS\n^FO464,386^A0N,88,88^FB309,1,0,C^FD10 litres^FS\n^FO72,548^BY3^BEN,144,Y,N^FD950110153870^FS\n^FO448,576^A0N,34,34^FB336,4,5,C^FDKeep out of the reach of children. Stir well before use.^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,32^A0N,36,36^FB400,1,0,L^FDOrrin & Vale Paints^FS\n^FO448,32^A0N,36,36^FB325,1,0,R^FDBatch R3-0066^FS\n^FO40,88^A0N,64,64^FB733,1,0,L^FDPrimer for bare wood^FS\n^FO24,168^GB765,136,136^FS\n^FO48,200^A0N,96,96^FB717,1,0,L^FR^FDWhite^FS\n^FO40,336^A0N,48,48^FB384,1,0,L^FDShade 0100^FS\n^FO40,408^A0N,36,36^FB384,1,0,L^FDCovers 25 square metres^FS\n^FO40,464^A0N,36,36^FB384,1,0,L^FDDry after 5 hours^FS\n^FO448,336^GB341,176,6^FS\n^FO464,386^A0N,84,84^FB309,1,0,C^FD2.5 litres^FS\n^FO72,548^BY3^BEN,144,Y,N^FD950110153883^FS\n^FO448,576^A0N,34,34^FB336,4,5,C^FDKeep out of the reach of children. Stir well before use.^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,32^A0N,56,56^FB733,1,0,L^FDMatt wall paint, Harbour Mist^FS\n^FO40,112^A0N,48,48^FB360,1,0,L^FD192 tins^FS\n^FO408,112^A0N,48,48^FB365,1,0,R^FDPallet 3 of 7^FS\n^FO24,176^GB765,5,5^FS\n^FO206,216^BY3^BCN,192,Y,N,N,D^FD(01)19501101538051^FS\n^FO24,480^GB765,5,5^FS\n^FO173,520^BY3^BCN,200,Y,N,N,D^FD(00)195011015300625081^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO16,16^GB781,781,16^FS\n^FO56,88^A0N,128,128^FB701,1,0,C^FDFLAMMABLE^FS\n^FO56,248^A0N,64,64^FB701,2,8,C^FDKeep away from heat, sparks and open flames.^FS\n^FO80,424^GB653,5,5^FS\n^FO56,472^A0N,56,56^FB701,1,0,C^FDNo smoking within 5 metres^FS\n^FO56,592^A0N,40,40^FB701,1,0,C^FDIn an emergency call^FS\n^FO56,656^A0N,88,88^FB701,1,0,C^FD555 0136^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,40^A0N,64,64^FB480,1,0,L^FDQUALITY SAMPLE^FS\n^FO40,120^GB733,5,5^FS\n^FO40,160^GB735,442,2^FS\n^FO328,160^GB2,442,2^FS\n^FO40,248^GB735,2,2^FS\n^FO40,336^GB735,2,2^FS\n^FO40,424^GB735,2,2^FS\n^FO40,512^GB735,2,2^FS\n^FO52,189^A0N,40,40^FB264,1,0,L^FDBatch^FS\n^FO52,277^A0N,40,40^FB264,1,0,L^FDViscosity^FS\n^FO52,365^A0N,40,40^FB264,1,0,L^FDGloss^FS\n^FO52,453^A0N,40,40^FB264,1,0,L^FDColour match^FS\n^FO52,541^A0N,40,40^FB264,1,0,L^FDTested by^FS\n^FO40,656^GB88,88,5^FS\n^FO160,676^A0N,64,64^FB224,1,0,L^FDPass^FS\n^FO416,656^GB88,88,5^FS\n^FO536,676^A0N,64,64^FB224,1,0,L^FDFail^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,40^A0N,64,64^FB544,1,0,L^FDMIXING RECIPE^FS\n^FO40,120^A0N,40,40^FB544,1,0,L^FDHarbour Mist, 100 litres^FS\n^FO656,40^BXN,8,200^FDR-4120-100^FS\n^FO40,208^GB735,458,2^FS\n^FO160,208^GB2,458,2^FS\n^FO512,208^GB2,458,2^FS\n^FO40,284^GB735,2,2^FS\n^FO40,360^GB735,2,2^FS\n^FO40,436^GB735,2,2^FS\n^FO40,512^GB735,2,2^FS\n^FO40,588^GB735,2,2^FS\n^FO52,232^A0N,38,38^FB96,1,0,C^FDStep^FS\n^FO172,232^A0N,38,38^FB328,1,0,L^FDComponent^FS\n^FO524,232^A0N,38,38^FB237,1,0,R^FDAmount^FS\n^FO52,308^A0N,38,38^FB96,1,0,C^FD1^FS\n^FO172,308^A0N,38,38^FB328,1,0,L^FDWhite base^FS\n^FO524,308^A0N,38,38^FB237,1,0,R^FD78.0 litres^FS\n^FO52,384^A0N,38,38^FB96,1,0,C^FD2^FS\n^FO172,384^A0N,38,38^FB328,1,0,L^FDWater^FS\n^FO524,384^A0N,38,38^FB237,1,0,R^FD14.5 litres^FS\n^FO52,460^A0N,38,38^FB96,1,0,C^FD3^FS\n^FO172,460^A0N,38,38^FB328,1,0,L^FDGrey paste^FS\n^FO524,460^A0N,38,38^FB237,1,0,R^FD5.0 litres^FS\n^FO52,536^A0N,38,38^FB96,1,0,C^FD4^FS\n^FO172,536^A0N,38,38^FB328,1,0,L^FDBlue paste^FS\n^FO524,536^A0N,38,38^FB237,1,0,R^FD1.5 litres^FS\n^FO52,612^A0N,38,38^FB96,1,0,C^FD5^FS\n^FO172,612^A0N,38,38^FB328,1,0,L^FDPreservative^FS\n^FO524,612^A0N,38,38^FB237,1,0,R^FD1.0 litres^FS\n^FO40,712^A0N,40,40^FB733,1,0,C^FDStir for 20 minutes after each step.^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO24,24^GB765,160,160^FS\n^FO40,60^A0N,112,112^FB733,1,0,C^FR^FDQUARANTINE^FS\n^FO40,224^A0N,72,72^FB733,1,0,C^FDBatch P7-0298^FS\n^FO40,320^A0N,48,48^FB733,1,0,C^FDReason: colour too dark^FS\n^FO192,408^BY3,3^B3N,N,136,Y,N^FDP7-0298^FS\n^FO40,616^A0N,48,48^FB733,1,0,C^FDDO NOT SHIP^FS\n^FO40,704^A0N,40,40^FB256,1,0,L^FDReleased by^FS\n^FO296,741^GB477,3,3^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO24,40^A0N,251,251^FB765,1,0,C^FDTANK 3^FS\n^FO24,288^GB765,8,8^FS\n^FO40,328^A0N,88,88^FB733,1,0,C^FDWhite base^FS\n^FO40,432^A0N,56,56^FB733,1,0,C^FDCapacity 5,000 litres^FS\n^FO40,576^A0N,44,44^FB336,1,0,L^FDLast cleaned on^FS\n^FO376,613^GB397,3,3^FS\n^FO40,688^A0N,44,44^FB336,1,0,L^FDNext cleaning on^FS\n^FO376,725^GB397,3,3^FS\n^XZ\n^XA^CI28^PW812^LL812^LH0,0\n^FO40,32^A0N,32,32^FB733,1,0,L^FDFrom Orrin & Vale Paints, Dock Road 2, Ostercombe^FS\n^FO24,80^GB765,4,4^FS\n^FO40,112^A0N,40,40^FB733,1,0,L^FDDeliver to^FS\n^FO40,168^A0N,68,68^FB733,1,0,L^FDFennimore Decorating^FS\n^FO40,248^A0N,68,68^FB733,1,0,L^FD17 Chapel Row^FS\n^FO40,328^A0N,68,68^FB733,1,0,L^FDBrackwell BW2 6HE^FS\n^FO24,424^GB765,4,4^FS\n^FO40,456^A0N,48,48^FB360,1,0,L^FDCarton 2 of 5^FS\n^FO408,456^A0N,48,48^FB365,1,0,R^FDWeight 14.2 kg^FS\n^FO117,552^BY4^BCN,176,Y,N,N^FDOV-88214-2^FS\n^XZ"
+    }
+  ]
+}

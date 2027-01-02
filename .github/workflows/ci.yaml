@@ -92,6 +92,19 @@ jobs:
       - name: Test the grader and the report of the benchmark, without a model
         run: node --test benchmark/benchmark.test.mjs
 
+  solutions:
+    name: Solutions of the benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: core
+      - run: node --test benchmark/solutions.test.mjs
+
   action:
     name: GitHub Action and examples (${{ matrix.name }})
     runs-on: ${{ matrix.os }}

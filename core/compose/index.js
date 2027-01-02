@@ -5,6 +5,7 @@
  *   parse.js    what each part of the layout is, such as a text or a barcode
  *   bind.js     the values of a table in these parts, and how many labels there are
  *   arrange.js  places and sizes, and the ZPL of them
+ *   turn.js     the same for a label that is printed sideways
  *   verify.js   what is wrong with the printed label, and what was not checked
  */
 const { inchesToDots, labelSize } = require('../units');
@@ -12,6 +13,7 @@ const { arrange, chooseSizes, findLack } = require('./arrange');
 const { measureBarcode } = require('./barcodes');
 const { TooManyLabels, bindLayout, checkColumns, linesOf, mapLines, refuse, refuseBlank } = require('./bind');
 const { LayoutError } = require('./parse');
+const { turnField } = require('./turn');
 const { Verifier } = require('./verify');
 
 const MM = { 6: 6, 8: 8, 12: 11.8, 24: 23.6 }; // dots
@@ -71,11 +73,14 @@ const aloneOf = (blocks) => mapLines(blocks, ({ twins: _, ...line }) => line);
  * values that way. Returns [{ blocks, fixed, sizes }]
  */
 async function sizeLabels(labels, common) {
-  const fixed = { ...common, measured: await measureAll(labels) };
+  const upright = { ...common, measured: await measureAll(labels) };
+  const { width, height } = common.paper;
+  const turned = { ...upright, paper: { width: height, height: width }, turn: width };
   const sizesOf = new Map(); // by group
   const tooFull = [];
   const sized = labels.map((label, i) => {
-    const { blocks, group } = label;
+    const { blocks, group, isSideways } = label;
+    const fixed = isSideways ? turned : upright;
     if (!sizesOf.has(group)) sizesOf.set(group, chooseSizes(blocks, fixed));
     const shared = sizesOf.get(group);
     if (shared && arrange(blocks, fixed, shared)) return { blocks, fixed, sizes: shared };
@@ -84,17 +89,19 @@ async function sizeLabels(labels, common) {
     if (!sizes) tooFull.push(i);
     return { blocks: own, fixed, sizes };
   });
-  if (tooFull.length) refuseFull(labels, tooFull, fixed);
+  if (tooFull.length) refuseFull(labels, tooFull, labels[tooFull[0]].isSideways ? turned : upright);
   return sized;
 }
 
 /** The ZPL of a label with its sizes, and then with smaller ones */
 function* writeLabel({ blocks, fixed, sizes }) {
-  const { paper, least } = fixed;
+  const { least, turn } = fixed;
+  const paper = turn ? { width: fixed.paper.height, height: fixed.paper.width } : fixed.paper;
   for (const factor of TRIES) {
     const scaled = { ...sizes, unit: Math.max(sizes.unit * factor, least), bars: sizes.bars * factor };
     const arranged = arrange(blocks, fixed, scaled);
-    if (arranged) yield [`^XA^CI28^PW${paper.width}^LL${paper.height}^LH0,0`, ...arranged.fields, '^XZ'].join('\n');
+    const fields = turn ? arranged?.fields.map((field) => turnField(field, turn)) : arranged?.fields;
+    if (fields) yield [`^XA^CI28^PW${paper.width}^LL${paper.height}^LH0,0`, ...fields, '^XZ'].join('\n');
   }
 }
 
