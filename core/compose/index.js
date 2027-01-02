@@ -77,13 +77,16 @@ async function sizeLabels(labels, common) {
   const { width, height } = common.paper;
   const turned = { ...upright, paper: { width: height, height: width }, turn: width };
   const sizesOf = new Map(); // by group
+  const grownOf = new Map(); // the same, see arrange()
   const tooFull = [];
   const sized = labels.map((label, i) => {
     const { blocks, group, isSideways } = label;
     const fixed = isSideways ? turned : upright;
     if (!sizesOf.has(group)) sizesOf.set(group, chooseSizes(blocks, fixed));
     const shared = sizesOf.get(group);
-    if (shared && arrange(blocks, fixed, shared)) return { blocks, fixed, sizes: shared };
+    if (!grownOf.has(group)) grownOf.set(group, new Map());
+    const grown = grownOf.get(group);
+    if (shared && arrange(blocks, fixed, shared, grown)) return { blocks, fixed, sizes: shared, grown };
     const own = aloneOf(blocks);
     const sizes = chooseSizes(own, fixed);
     if (!sizes) tooFull.push(i);
@@ -107,13 +110,13 @@ const tellSizes = (notes) =>
   });
 
 /** The ZPL of a label with its sizes, and then with smaller ones, as { zpl, notes } */
-function* writeLabel({ blocks, fixed, sizes }) {
+function* writeLabel({ blocks, fixed, sizes, grown }) {
   const { least, turn } = fixed;
   const paper = turn ? { width: fixed.paper.height, height: fixed.paper.width } : fixed.paper;
   for (const factor of TRIES) {
     const scaled = { ...sizes, unit: Math.max(sizes.unit * factor, least), bars: sizes.bars * factor };
     if (sizes.given) scaled.given = sizes.given * factor;
-    const arranged = arrange(blocks, fixed, scaled);
+    const arranged = arrange(blocks, fixed, scaled, grown);
     const fields = turn ? arranged?.fields.map((field) => turnField(field, turn)) : arranged?.fields;
     if (!fields) continue;
     const zpl = [`^XA^CI28^PW${paper.width}^LL${paper.height}^LH0,0`, ...fields, '^XZ'].join('\n');

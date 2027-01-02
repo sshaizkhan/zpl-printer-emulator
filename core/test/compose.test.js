@@ -748,3 +748,36 @@ test('labels that are too full are refused fast, also with a size in mm', async 
   await assert.rejects(compose(`#20mm T {a}\n${'Text\n---\n'.repeat(30)}`, PAPER, { rows }), /dots too high/);
   assert.ok(performance.now() - start < 8000);
 });
+
+test('a name and its value stay in a bar with a width, and only a written | ends it', async () => {
+  for (const row of ['!60x20mm Lot ## 604', '!max Left > 604']) {
+    const { zpl } = await sizesIn(`${row}\nText`);
+    assert.match(zpl, /\^FR\^A0N[^\n]*\^FD604/, row);
+  }
+});
+
+test('a mark with a size alone before a bar belongs to it', async () => {
+  for (const row of ['#12mm | ! HOT', '#max | !40x40mm HOT', '> #6mm | ! HOT']) {
+    const { labels } = await print(`${row}\nText`);
+    assert.deepEqual(labels[0].texts, ['HOT', 'Text'], row);
+  }
+});
+
+test('each code of a table has its size in mm, also with less data than the others', async () => {
+  const rows = [
+    { u: 'A1' },
+    { u: 'https://example.com/a/long/address/of/a/page/that/has/more/data/than/the/first/one' },
+  ];
+  const { zpl, findings } = await compose('[qr:20mm {u}] | Text', PAPER, { rows });
+  assert.deepEqual(findings, []);
+  const [small, large] = Array.from(zpl.matchAll(/\^BQN,2,(\d+)/g), ([, module]) => Number(module));
+  assert.ok(small > large);
+});
+
+test('hundreds of labels with max are written within the time of a call', async () => {
+  const rows = Array.from({ length: 200 }, (_, i) => ({ a: `B-${i}`, b: `${i * 7}` }));
+  const start = performance.now();
+  const { zpl } = await compose('Place {b}\n#max {a}\n! Pallets only\n[code128 A1]', PAPER, { rows });
+  assert.ok(performance.now() - start < 8000, `${performance.now() - start}`);
+  assert.equal(new Set(Array.from(zpl.matchAll(/A0N,(\d+),\d+[^\n]*\^FDB-/g), ([, height]) => height)).size, 1);
+});

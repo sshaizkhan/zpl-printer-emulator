@@ -30,6 +30,7 @@ const MARKS = new RegExp(`^\\s*((?:(?:[><~]|#{1,3}(?:${SIZE})?)\\s+|>(?=\\S)|\\^
 // The ! can stand after the other marks. Only with a size, the text can be missing
 const BEFORE = `^\\s*((?:(?:[><~]|#{1,3}(?:${SIZE})?)\\s+|>|\\^\\s*)*)!`;
 const BAR = new RegExp(`${BEFORE}(?:(${BAR_SIZE})\\s*$|(?:(${BAR_SIZE})(?=\\s))?\\s*(?=[^\\s!]))`);
+const ONLY_MARKS = new RegExp(`^(?:(?:[><~^]|#{1,3}(?:${SIZE})?)(?:\\s+|$))+$`);
 const BLACK_CELL = new RegExp(`${BEFORE}\\s*(?=[^\\s!])`); // of a table
 const SIZED = new RegExp(`(?<=(?:^|[\\s|>^])(?:#{1,3}|!))(?:${BAR_SIZE})(?=\\s|$)`, 'g');
 const WIDTHS = /^\{\s+(\d+(?:\s*[:|\s]\s*\d+)+)$/; // { 2:1 for columns of which the first is twice as wide
@@ -163,7 +164,7 @@ const splitParts = (line) =>
 const splitCells = (line) => {
   const cells = splitAround(line, (hidden) => splitParts(hidden).flatMap(splitRight).flatMap(splitName));
   // Marks alone before a bar, as in # | ! HOT, belong to it
-  const isMark = cells.length > 1 && /^[#~^]+$/.test(cells[0]) && BAR.test(cells[1]);
+  const isMark = cells.length > 1 && ONLY_MARKS.test(cells[0]) && BAR.test(cells[1]);
   return isMark ? [cells.slice(0, 2).join(' '), ...cells.slice(2)] : cells;
 };
 
@@ -203,7 +204,7 @@ const sizeOfBar = (text) => {
 };
 
 /** Whether only the first cell of a row is black, because its bar is not as wide as the label */
-const isBlackCell = (text) => /x|max/.test(sizeOfBar(text) ?? '') && splitCells(text).length > 1;
+const isBlackCell = (text) => /x|max/.test(sizeOfBar(text) ?? '') && splitAround(text, splitParts).length > 1;
 
 /** lines: [{ text, at }]. Returns the blocks of a label or a column. */
 function readBlocks(lines, depth = 0) {
@@ -292,7 +293,7 @@ function readBlocks(lines, depth = 0) {
     } else if (/^(?:\}|\]\]?|\|\|?)$/.test(text)) {
       throw new LayoutError(`Line ${at}: this ${text} does not belong to a { or [`);
     } else {
-      const written = splitCells(text);
+      const written = BAR.test(text) ? splitAround(text, splitParts) : splitCells(text);
       if (written.some((cell) => BAR.test(cell))) {
         const inside = written.map((cell) => readBlocks([{ text: cell, at }], depth + 1)); // a bar beside a text
         blocks.push({ type: 'columns', divided: inside.slice(1).map(() => false), parts: inside });
@@ -387,8 +388,10 @@ const findSizes = (layout, findTableEnd) =>
   splitLabels(layout, findTableEnd)
     .flatMap((lines) => (findData(lines) < 0 ? lines : lines.slice(0, findData(lines))))
     .filter(({ text }) => !TABLE.test(text))
-    .flatMap(({ text }) =>
-      splitCells(text).flatMap((cell) => /^!\d[\d.]*[mc]m(?=\s+[^\s#~^<>])/i.exec(cell)?.[0] ?? [])
-    );
+    .flatMap(({ text }) => splitCells(text))
+    .flatMap((cell) => {
+      const [match, , , size] = BAR.exec(cell) ?? [];
+      return /m$/i.test(size ?? '') && !/^[#~^<>]/.test(cell.slice(match.length)) ? [`!${size}`] : [];
+    });
 
 module.exports = { LayoutError, SMALL, findSizes, findSplit, parseLayout };

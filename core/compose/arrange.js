@@ -166,6 +166,13 @@ class Arranger {
   /** The module and box of a barcode in this width, or null if it has no room. The widest one of its design decides. */
   sizeBarcode({ barcode, twins, size: own }, room) {
     const all = (twins ?? [barcode]).map((each) => this.measured.get(each));
+    // Each code with a size in mm has it, and the place is for the largest
+    if (own && KINDS[barcode.kind].isSquare && all.length > 1) {
+      const each = all.map((_, i) => this.sizeBarcode({ barcode: twins[i], size: own }, room));
+      if (each.includes(null)) return null;
+      const [width, height] = ['width', 'height'].map((side) => Math.max(...each.map((size) => size[side])));
+      return { ...each[twins.indexOf(barcode)], width, height };
+    }
     const width = Math.max(...all.map((each) => each.width));
     const below = Math.max(...all.map((each) => each.below));
     const { isSquare, quiet = 10, most = Infinity } = KINDS[barcode.kind];
@@ -284,7 +291,7 @@ class Arranger {
       parts.push({
         height: height + (count - 1) * pitch,
         size: height,
-        slack: BELOW.test(text) ? 0 : height * (1 - CAPITALS),
+        slack: texts.some((each) => BELOW.test(each)) ? 0 : height * (1 - CAPITALS),
         draw: (x, y) => {
           if (text === '') return [];
           this.note(text, line.size, height * CAPITALS);
@@ -308,7 +315,7 @@ class Arranger {
       sink: this.sinkOf(cell),
       size: parts[0].size,
       slack: parts.at(-1).slack ?? 0,
-      isAbove: ABOVE.test(cell[0].text),
+      isAbove: !cell[0].barcode && textsOf(cell[0]).some((each) => ABOVE.test(each)),
     };
   }
 
@@ -937,22 +944,24 @@ function growSplit(sizes, fixed, blocks, room) {
   return found;
 }
 
-/** Lets the titles and barcodes use what is left over, and returns { fields, notes }. notes has the sizes in mm that are smaller. */
-function arrange(blocks, fixed, sizes) {
-  const { paper, margin } = fixed;
-  const room = { width: paper.width - 2 * margin, height: paper.height - 2 * margin };
-  const notes = [];
-  const fit = (each, share = 0) => {
-    const stack = new Arranger({ ...fixed, notes, ...each, ...topOf(blocks) }).stack(blocks, room.width);
-    return stack && stack.height + share * each.unit * stack.gaps <= room.height ? stack : null;
-  };
+/** The stack of a label with these sizes, or null if it is too high. share is the part of the normal height that each gap keeps */
+function fitStack(blocks, fixed, sizes, { share = 0, notes } = {}) {
+  const width = fixed.paper.width - 2 * fixed.margin;
+  const stack = new Arranger({ ...fixed, notes, ...sizes, ...topOf(blocks) }).stack(blocks, width);
+  return stack && stack.height + share * sizes.unit * stack.gaps <= fixed.paper.height - 2 * fixed.margin
+    ? stack
+    : null;
+}
+
+/** The sizes with larger titles and barcodes, which use what is left over */
+function growSizes(blocks, fixed, sizes) {
   let chosen = sizes;
   const grow = (names, most, share) => {
     const at = (factor) => ({
       ...chosen,
       ...Object.fromEntries(names.map((name) => [name, (chosen[name] ?? 1) * factor])),
     });
-    const factor = search(1, most, (each) => fit(at(each), share));
+    const factor = search(1, most, (each) => fitStack(blocks, fixed, at(each), { share }));
     if (factor) chosen = at(factor);
   };
   if (hasSize(blocks, (size) => size.isMost)) {
@@ -964,11 +973,27 @@ function arrange(blocks, fixed, sizes) {
   grow(['modules'], 1.5); // a wide barcode is easier to read than a high one
   grow(['bars', 'squares'], 1.7, SPARE);
   grow(['title'], 4, SPARE);
-  chosen = splitTitle(chosen, fixed, blocks, room) ?? chosen;
-  const stack = fit(chosen);
+  const { paper, margin } = fixed;
+  return (
+    splitTitle(chosen, fixed, blocks, { width: paper.width - 2 * margin, height: paper.height - 2 * margin }) ?? chosen
+  );
+}
+
+/**
+ * Returns { fields, notes }. notes has the sizes in mm that are different. grown keeps what growSizes() finds, for the other
+ * labels of a group: they have the same sizes, and with hundreds of them, each search takes long.
+ */
+function arrange(blocks, fixed, sizes, grown = new Map()) {
+  const { paper, margin } = fixed;
+  const key = JSON.stringify(sizes);
+  if (!grown.has(key)) grown.set(key, growSizes(blocks, fixed, sizes));
+  const chosen = grown.get(key);
+  const notes = [];
+  const stack = fitStack(blocks, fixed, chosen, { notes });
   if (!stack) return null;
-  if (stack.only?.isHigher) return { fields: stack.only.draw(margin, margin, room.height), notes }; // a frame
-  const left = room.height - stack.height;
+  const height = paper.height - 2 * margin;
+  if (stack.only?.isHigher) return { fields: stack.only.draw(margin, margin, height), notes }; // a frame
+  const left = height - stack.height;
   const more = Math.min(left / (stack.gaps + 1), chosen.unit * 1.2);
   const isAtTop = isSizedBar(blocks[0]) && !blocks[0].width; // it is counted from the edge
   const top = margin + (isAtTop ? 0 : (left - more * stack.gaps) / 2);
