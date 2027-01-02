@@ -157,6 +157,27 @@ test('stores a font on the printer, and uses it', async ({ design, server }) => 
   await expect.poll(() => designer.zpl()).not.toContain('^A0N');
 });
 
+test('a font does not replace another one without telling', async ({ design, server }) => {
+  const { page } = await design('');
+  const dialog = page.getByRole('dialog', { name: 'Text in your own font' });
+  const name = dialog.getByLabel('Name on the printer');
+  const choose = async (fileName) => {
+    await button(page, 'Own font').click();
+    await page.getByLabel('Font file').setInputFiles({ name: fileName, mimeType: '', buffer: FONT });
+  };
+  await button(page, 'More').click();
+  await choose('NotoSans-Bold.ttf');
+  await expect(name).toHaveValue('NOTOSANS');
+  await button(dialog, 'Store and add').click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => server.printer.files.length).toBe(1);
+  await choose('NotoSans-Regular.ttf');
+  await expect(name).toHaveValue('NOTOSAN2');
+  await name.fill('NOTOSANS');
+  await expect(dialog.getByRole('status')).toContainText('E:NOTOSANS.TTF is stored already');
+  await expect(button(dialog, 'Replace and add')).toBeVisible();
+});
+
 test('fills in, checks and prints the rows of a table', async ({ design, server }) => {
   const designer = await design(`${VARIABLE}\n^FO20,90^A0N,30^FD{{city}} {{fixed}}^FS`);
   const { page, variables } = designer;

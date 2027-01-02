@@ -236,9 +236,9 @@ class HostedPrinter extends EventEmitter {
   }
 
   /** Find mistakes in ZPL, a text or a Buffer, without printing it. Positions are those in the given text. escapes: see print() */
-  check(zpl, { escapes = false } = {}) {
+  inspect(zpl, { escapes = false } = {}) {
     // Like unescapeZpl(), but of the same length
-    return this.virtual.check(escapes ? zpl.toString().replace(/\\[ntrb]/g, '\r\r') : zpl);
+    return this.virtual.inspect(escapes ? zpl.toString().replace(/\\[ntrb]/g, '\r\r') : zpl);
   }
 
   get files() {

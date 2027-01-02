@@ -11,6 +11,17 @@ const SIGNATURES = ['00010000', '4f54544f', '74727565']; // TrueType, OpenType a
 
 const toHex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
+const pathOf = (name) => `E:${name}.TTF`;
+
+// The name of a file as a printer can store it. Another one than those of the stored fonts, which it would replace
+function freeName(fileName, fonts) {
+  const letters = fileName.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9]/g, '');
+  const name = letters.slice(0, 8).toUpperCase() || 'FONT';
+  let free = name;
+  for (let i = 2; fonts.includes(pathOf(free)); i++) free = `${name.slice(0, 8 - String(i).length)}${i}`;
+  return free;
+}
+
 /**
  * Text in a font that the printer has stored, or that is stored now. fonts are their paths, such as E:LOGO.TTF.
  * onStored is called after one was added, and onAdd gets the path of the chosen one.
@@ -20,6 +31,7 @@ export default function FontDialog({ printer, fonts, onStored, onAdd, onClose })
   const [file, setFile] = useState(null); // { name, hex, size }
   const [busy, setBusy] = useState(false);
   const name = file?.name.toUpperCase().replace(/[^A-Z0-9]/g, '') ?? '';
+  const isTaken = fonts.includes(pathOf(name));
   const command = file && `~DYE:${name},A,T,${file.size},,${file.hex.toUpperCase()}`;
 
   const read = async ({ target }) => {
@@ -35,8 +47,7 @@ export default function FontDialog({ printer, fonts, onStored, onAdd, onClose })
       notify(`${chosen.name} is not a TTF or OTF font`, 'error');
       return;
     }
-    const short = chosen.name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9]/g, '');
-    setFile({ name: short.slice(0, 8).toUpperCase() || 'FONT', hex, size: chosen.size });
+    setFile({ name: freeName(chosen.name, fonts), hex, size: chosen.size });
   };
   const store = async () => {
     setBusy(true);
@@ -44,7 +55,7 @@ export default function FontDialog({ printer, fonts, onStored, onAdd, onClose })
     setBusy(false);
     if (!done) return;
     onStored();
-    onAdd(`E:${name}.TTF`);
+    onAdd(pathOf(name));
   };
 
   return (
@@ -70,7 +81,7 @@ export default function FontDialog({ printer, fonts, onStored, onAdd, onClose })
             Cancel
           </button>
           <button disabled={!name || busy} className="btn btn-primary">
-            {busy ? 'Storing...' : 'Store and add'}
+            {busy ? 'Storing...' : isTaken ? 'Replace and add' : 'Store and add'}
           </button>
         </>
       }
@@ -101,6 +112,11 @@ export default function FontDialog({ printer, fonts, onStored, onAdd, onClose })
         <Field label="Name on the printer" className="mt-4">
           <Input value={file.name} maxLength={8} onChange={({ target }) => setFile({ ...file, name: target.value })} />
         </Field>
+      )}
+      {isTaken && (
+        <p role="status" className="mt-2 text-xs leading-relaxed text-warn">
+          {pathOf(name)} is stored already. This font replaces it, also on the labels that use it.
+        </p>
       )}
       <p className="mt-3 text-xs leading-relaxed text-muted">
         The font is stored on drive E: of {printer.name}, and labels name it with ^A@. A real printer needs the same

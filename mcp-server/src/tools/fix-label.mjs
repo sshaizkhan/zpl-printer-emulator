@@ -8,22 +8,43 @@ import { drawLabel } from '../draw.mjs';
 import { ToolError } from '../errors.mjs';
 import { createLabel, openLabel } from '../files.mjs';
 import { shrink } from '../../../core/preview.js';
-import { dotsToInches } from '../../../core/units.js';
+import { MAX_INCHES, dotsToInches } from '../../../core/units.js';
 import { judge } from './validate-label.mjs';
 
 const MAX_LEFT = 10; // findings in the answer. The counts have all
+const NOTHING = { id: 'no_label', message: 'It is empty, so nothing is printed', line: 1, command: null };
 const MAX_SHOWN = 8000; // characters of a file that the answer has. An image can have many more
 
-/** The paper for a new label: what its ^PW and ^LL say, if the agent does not tell it, because both are in dots. */
-function guessPaper(zpl) {
+/**
+ * The paper, if the agent does not tell it: what the ^PW and ^LL say, because both are in dots. A file that has only one
+ * of them, or smaller ones, can also be for the standard paper. Then the larger one of both counts.
+ */
+function guessPaper(zpl, isFile) {
   const [width, height] = ['PW', 'LL'].map((code) =>
     Math.max(...Array.from(zpl.matchAll(new RegExp(`\\^${code}\\s*(\\d+)`, 'gi')), ([, dots]) => Number(dots)))
   );
   const standard = readPaper('4x6in 203dpi');
-  const isPlausible = [width, height].every((dots) => dots >= 100 && dots <= 8000);
-  const [inches, length] = [width, height].map((dots) => dotsToInches(dots, standard.density));
-  return isPlausible ? { ...standard, width: inches, height: length } : standard;
+  const isPlausible = (dots) => dots >= 100 && dots <= 8000;
+  if (/\^MU\s*[IM]/i.test(zpl)) return standard; // they are not in dots
+  // A label that is too large for a printer with 203 dpi is for another one
+  for (const dpi of [203, 300, 600]) {
+    const { density } = readPaper(`4x6in ${dpi}dpi`);
+    const [inches, length] = [width, height].map((dots) => (isPlausible(dots) ? dotsToInches(dots, density) : 0));
+    if (inches > MAX_INCHES.width || length > MAX_INCHES.height) continue;
+    if (!isFile && inches && length) return { ...standard, density, width: inches, height: length };
+    return {
+      ...standard,
+      density,
+      width: Math.max(inches, standard.width),
+      height: Math.max(length, standard.height),
+    };
+  }
+  return standard;
 }
+
+const round = (size) => Number(size.toFixed(2));
+const DPI = { 8: 203, 12: 300, 24: 600 };
+const describePaper = ({ width, height, density }) => `${round(width)}x${round(height)}in ${DPI[density]}dpi`;
 
 /** Changes what the agent asks for. Each text must fit at one place only, so that it is clear which one is meant. */
 function applyEdits(zpl, edits) {
@@ -43,7 +64,7 @@ function applyEdits(zpl, edits) {
 
 const describePart = ({ line, message, command }) => `Line ${line}${command ? `, ${command}` : ''}: ${message}`;
 
-function describe({ verdict, changes, left, leftCount, zpl }, { name, isSaved }) {
+function describe({ verdict, changes, left, leftCount, paper, zpl }, { name, isSaved }) {
   const lines = [];
   const state = verdict === 'clean' ? 'has no mistake that the check knows' : 'still has problems';
   if (!changes.length) {
@@ -52,6 +73,7 @@ function describe({ verdict, changes, left, leftCount, zpl }, { name, isSaved })
   } else lines.push(`${name} is corrected${isSaved ? ' and saved' : ''}. It now ${state}.`);
   for (const { line, before, after, message } of changes)
     lines.push(`Line ${line}: ${before} is now ${after}. ${message}`);
+  if (paper) lines.push(`It was checked for ${paper}. Set paper if that is wrong.`);
   if (left.length) lines.push(`Not corrected, ${leftCount} in all:`, ...left.map(describePart));
   if (zpl !== undefined) lines.push('', zpl);
   return lines.join('\n');
@@ -90,6 +112,7 @@ export const fixLabel = {
       z.strictObject({ id: z.string(), message: z.string(), line: z.int(), command: z.string().nullable() })
     ),
     leftCount: z.int(),
+    paper: z.string().optional().describe('What was guessed'),
     zpl: z.string().optional(),
   }),
   async run({ file, zpl: sent, edits = [], paper: text, save, image }, { printer }) {
@@ -100,7 +123,7 @@ export const fixLabel = {
         ? { zpl: sent }
         : openLabel(file, printer.limits);
     const edited = applyEdits(label.zpl, edits);
-    const paper = text === undefined ? guessPaper(sent === undefined ? '' : edited) : readPaper(text);
+    const paper = text === undefined ? guessPaper(edited, sent === undefined) : readPaper(text);
     const { zpl, changes, report } = await printer.fix(edited, paper);
     const isSaved = !!label.save && save && (isWritten || zpl !== label.zpl);
 
@@ -109,7 +132,10 @@ export const fixLabel = {
     const hasToSee = isNew || (!isSaved && zpl !== label.zpl);
 
     const { findings, counts, skipped, skippedCount } = report;
+    const isEmpty = !zpl.trim();
+    if (isEmpty) counts.warning++;
     const all = [
+      ...(isEmpty ? [NOTHING] : []),
       ...findings.filter(({ severity }) => severity !== 'info'),
       ...skipped.map(({ check, reason, ...part }) => ({ id: `not_checked_${check}_${reason}`, ...part })),
     ];
@@ -119,6 +145,7 @@ export const fixLabel = {
       changes,
       left: all.slice(0, MAX_LEFT).map(({ id, message, line, command }) => ({ id, message, line, command })),
       leftCount: counts.error + counts.warning + skippedCount,
+      ...(text === undefined ? { paper: describePaper(paper) } : {}),
       ...(hasToSee ? { zpl } : {}),
     };
     const drawn = image && report.labels ? await drawLabel({ zpl, paper, label: 1, copy: 1 }, printer) : {};

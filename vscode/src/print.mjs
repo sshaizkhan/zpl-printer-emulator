@@ -19,11 +19,13 @@ export async function print(zpl, settings, maxLabels = 50) {
   const labels = [];
   const failed = [];
   const errors = [];
+  const notices = []; // less important than the errors
   let left = 0;
   let last = null; // the last label, if it could be drawn
   let lastFailed = null; // the number in the trace of the last one that could not
   const nextNumber = () => labels.length + failed.length + 1;
-  printer.on('trace', ({ type, label, isPrinted, message }) => {
+  printer.on('trace', ({ type, label, isPrinted, message, command }) => {
+    if (type === 'command' && command === '^PQ') notices.push(message); // not all copies are printed
     if (type !== 'error') return;
     errors.push(message);
     if (label === undefined || isPrinted || label === lastFailed) return; // the last is another copy
@@ -48,5 +50,5 @@ export async function print(zpl, settings, maxLabels = 50) {
     printer.update();
     await printer.printing;
   }
-  return { labels, failed, errors: [...new Set(errors)], isCut: left > 0, left };
+  return { labels, failed, errors: [...new Set([...errors, ...notices])], isCut: left > 0, left };
 }

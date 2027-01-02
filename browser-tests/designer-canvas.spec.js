@@ -1,5 +1,5 @@
 // Elements of the label designer: adding, moving, resizing, arranging, and their properties
-const { button, file } = require('./app');
+const { button, file, notice } = require('./app');
 const { Designer, expect, label, linkTo, test } = require('./designer');
 
 const BOX = '^FO100,100^GB80,60,60^FS';
@@ -576,6 +576,18 @@ test('one element of a group can be changed, and the group taken apart', async (
   await designer.expectZpl('^FO20,120^FXgroup 1^A0N');
   await page.keyboard.press('ControlOrMeta+Shift+g');
   await designer.expectZpl('^FO20,120^A0N');
+});
+
+test('a text that goes on after another one stays where it is when the order changes', async ({ design }) => {
+  const designer = await design('^FO20,20^A0N,30^FD{{name}}^FS\n^FT^A0N,30^FDpaid^FS\n^FO20,90^GB50,50,3^FS');
+  const { page, properties } = designer;
+  await designer.drawn(3);
+  await designer.elements.nth(1).click();
+  await button(properties, 'Print later, above others').click();
+  await designer.expectZpl(/\^GB50,50,3\^FS\s*\^FT\d\d+,43\^A0N,30\^FDpaid/);
+  await expect(
+    notice(page, 'A text that went on after another one has a fixed place now, whatever is filled in')
+  ).toBeVisible();
 });
 
 test('draws each of more than a thousand elements once', async ({ design }) => {

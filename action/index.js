@@ -7,7 +7,7 @@ const path = require('path');
 const { SERVER_VARIABLES } = require('../core/environment');
 const { ZplPrinter } = require('../js-client');
 const { checkFiles, isFailure, oneOf, readCheckInputs, readInput } = require('./check');
-const { annotation, countProblems, describeCounts, summary } = require('./report');
+const { annotation, countProblems, describeCounts, logLine, summary, toNotes } = require('./report');
 
 const ROOT = path.join(__dirname, '..');
 const { env } = process;
@@ -90,10 +90,12 @@ async function run() {
   if (inputs.start) setOutputs(await startPrinter(inputs));
   if (!inputs.files.length) return;
 
-  const { files, problems } = await checkFiles(env.GITHUB_WORKSPACE || process.cwd(), inputs.files, inputs.paper);
+  const folder = env.GITHUB_WORKSPACE || process.cwd();
+  const { files, problems, skipped } = await checkFiles(folder, inputs.files, inputs.paper);
   for (const problem of problems) console.log(annotation(problem));
-  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, summary(files, problems));
-  console.log(describeCounts(files, problems));
+  for (const note of toNotes(skipped)) console.log(logLine(note));
+  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, summary(files, problems, skipped));
+  console.log(describeCounts(files, problems, skipped));
   setOutputs(countProblems(problems));
   if (isFailure(problems, inputs.failOn)) process.exitCode = 1;
 }

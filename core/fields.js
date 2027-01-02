@@ -65,6 +65,7 @@ function qrData(data) {
 // Remove the parts that instruct the printer and are not in the barcode
 function barcodeData(type, data, mode) {
   if (type === 'qrcode') return qrData(data);
+  if (type === 'pdf417') return data.replace(/\\([^])/g, (_, next) => (next === '&' ? '\r\n' : next));
   if (type !== 'code128' || !hasCodes(mode, data)) return data;
   return data
     .replace(START, '')

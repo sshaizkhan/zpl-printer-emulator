@@ -256,6 +256,27 @@ test('a field that goes on after the last text is shown and moved where it is pr
   assert.equal(hasOpenPlaces(parse(`^XA${hello}^FT9,9^FDa^FS^XZ`)[0]), false);
 });
 
+test('an element that is put above another one stays where it is, also without a place of its own', async () => {
+  const zpl = '^XA^FO20,20^A0N,30^FDHello^FS^FT^A0N,30^FDWorld^FS^FT^A0N,30^FDagain^FS^XZ';
+  const [label] = parse(zpl);
+  const fields = withPlaces(label, parse(await printer.place(zpl, PAPER)).at(-1));
+  const beyond = '^XA^FO20,20^A0N,30^FDa^FS^FT^A0N,30^FDb^FS^A0N,30^FDcorner^FS^FT^A0N,30^FDc^FS^XZ';
+  const placed = withPlaces(parse(beyond)[0], parse(await printer.place(beyond, PAPER)).at(-1));
+  const reordered = edit.reorderField(beyond, parse(beyond)[0], placed[0], 1, placed);
+  assert.match(reordered, new RegExp(`\\^FT${placed[3].x},${placed[3].y}\\^A0N,30\\^FDc`));
+  for (const [index, step] of [
+    [0, 1],
+    [1, -1],
+    [1, 1],
+    [2, -1],
+  ]) {
+    const result = edit.reorderField(zpl, label, fields[index], step, fields);
+    const [now, before] = [await draw(result), await draw(zpl)];
+    assert.equal(now.x, before.x);
+    assert.ok(Math.abs(now.width - before.width) <= 1, result); // a place is a whole dot
+  }
+});
+
 /* Random designs, and every kind of change to them */
 
 function randomFrom(seed) {

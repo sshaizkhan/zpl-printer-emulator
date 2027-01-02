@@ -1,7 +1,7 @@
 // Runs the printers of the web server in the browser, for the online demo
 import './globals';
 import { renderPreview } from '../../../server/preview';
-import { describeCommands, findRecordingProblem, replay } from '../../../../core';
+import { describeCommands, findRecordingProblem, listProblems, replay } from '../../../../core';
 import { LABELS_PER_ROLL } from '../../../../core/roll';
 import { Printers } from '../../../server/printers';
 import store from './store';
@@ -66,7 +66,7 @@ const api = {
     return replay(recording);
   },
   print: (printerId, zpl) => printers.get(printerId).print(zpl),
-  check: (printerId, zpl) => printers.get(printerId).check(zpl),
+  check: async (printerId, zpl) => listProblems(await printers.get(printerId).inspect(zpl)),
   listCommands: () => describeCommands(),
   listFiles: (printerId) => printers.get(printerId).files,
   draw: (printerId, zpl, size) => printers.get(printerId).draw(zpl, size),

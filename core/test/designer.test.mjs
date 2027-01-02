@@ -759,6 +759,7 @@ test('values with characters that start codes in a barcode or text box are print
   const scan = async (zpl) => (await readLabel(await render(zpl, defaults), [])).barcodes.map(({ data }) => data);
   for (const [commands, value, printed = value] of [
     ['^BY2^BCN,60^FD{{v}}^FS', 'A>B'],
+    ['^BY2^B7N,6^FD{{v}}^FS', 'C:\\new\\\\x\\&y'],
     ['^BY2^BCN,60^FD{{v}}^FS', 'X>5Y'],
     ['^BY2^BCN,60^FD{{v}}^FS', '>;12'],
     ['^BY2^BCN,60^FD>:N{{v}}^FS', '1>8^2', 'N1>8^2'], // the codes of the ZPL itself still count
@@ -795,12 +796,83 @@ test('a stored format gets values that its barcodes and text boxes print as they
   assert.deepEqual((await readLabel(labels[0].image, [])).barcodes[0].data, 'A>B');
   assert.deepEqual(dataIn(labels[0].zpl).slice(1), ['A>B', 'C:\\temp']);
   const { fields } = parse(zpl)[0];
-  assert.match(previewOf(fields[0], values), /\^FDA>B\^FS/);
+  assert.match(previewOf(fields[0], values), /\^FDA>0B\^FS/); // as it is printed
   assert.match(previewOf(fields[1], values), /\^FDA>0B\^FS/);
 
   // Data in the ZPL itself can have codes
   const [, second] = fieldsOf('^XA^FO9,9^FN1^FD>;12^FS^FO9,90^BCN,60^FN1^FS^XZ');
   assert.match(previewOf(second, {}), /\^FD>;12\^FS/);
+});
+
+test('values of a stored format are read as they are typed, and shown as they are printed', async () => {
+  const sent = async (zpl, values) => {
+    const own = new VirtualPrinter({ ...defaults });
+    const labels = [];
+    own.on('label', (label) => labels.push(label));
+    await own.receive(printable(zpl, [values]));
+    return labels[0];
+  };
+  const qr = '^XA^DFR:Q.ZPL^FS^FO20,20^BQN,2,5^FN1^FS^XZ';
+  for (const value of ['Ma, Boston', 'MA,abc', 'QA,x', 'a,b', 'HM,A', 'M,N12']) {
+    const { image } = await sent(qr, { '^FN1': value });
+    assert.deepEqual(
+      (await readLabel(image, [])).barcodes.map(({ data }) => data),
+      [value]
+    );
+  }
+  // All fields of a number get the same data, also on the canvas and in the check
+  const both = '^XA^DFR:T.ZPL^FS^FO20,20^BQN,2,5^FN1^FS^FO20,250^A0N,30^FN1^FS^XZ';
+  const values = { '^FN1': 'ABC-123' };
+  const printed = dataIn((await sent(both, values)).zpl).at(-1);
+  assert.equal(printed, 'QA,ABC-123');
+  assert.deepEqual(dataIn(previewOf(parse(both)[0].fields[1], values)), [printed]);
+  assert.deepEqual(dataIn(previewOfLabel(both, 0, values)).slice(1), [printed]);
+  assert.deepEqual(dataIn(checkable(both, values).text).slice(1), [printed]);
+});
+
+test('formats that recall each other many times are read in no time', () => {
+  const twice = (i) => `^XA^DFR:F${i + 1}^FS^XFR:F${i}^FS^XFR:F${i}^FS^XZ`;
+  const zpl = `^XA^DFR:F0^FS^CF0,40^FO9,9^FDa^FS^XZ${Array.from({ length: 40 }, (_, i) => twice(i)).join('')}`;
+  const started = performance.now();
+  const many = `^XA${'^XFR:F9^FS'.repeat(300)}^XZ`.repeat(5);
+  assert.equal(parse(`${zpl}^XA^XFR:F40^FS^XZ${many}`).length, 47);
+  assert.ok(performance.now() - started < 5000);
+  const labels = parse(`${zpl.split('^XA').slice(0, 5).join('^XA')}^XA^XFR:F3^FS^FO9,99^FDb^FS^XZ`);
+  assert.deepEqual(labels.at(-1).fields[1].settings.CF.slice(0, 2), ['0', 40]);
+});
+
+test('a field prints the same when it is filled in later, and when it no longer is', async () => {
+  for (const commands of [
+    '^BY2^B7N,6^FDC:\\\\new\\&b^FS',
+    '^BY2^BCN,60^FDa>0b^FS',
+    '^A0N,30^FB500,3^FDa\\\\b\\&c^FS',
+    '^A0N,30^TBN,500,90^FDa<<>b^FS',
+    '^BY2^BXN,6,200^FDa\\b^FS',
+    '^BY2^BXN,6,200,,,,_^FDa__1b^FS',
+  ]) {
+    const [zpl, field] = only(commands);
+    const { value, hasCodes } = edit.readValue(field);
+    assert.equal(hasCodes, false, commands);
+    const open = edit.toSlot(zpl, field, 1);
+    const [slot] = fieldsOf(open);
+    const before = await render(zpl, defaults);
+    assert.deepEqual(await render(previewOf(slot, { '^FN1': value }), defaults), before, commands);
+    assert.deepEqual(await render(edit.fromSlot(open, slot, value), defaults), before, commands);
+  }
+  // The start code only says how the same data is written
+  assert.deepEqual(edit.readValue(only('^BCN,60^FD>;123456^FS')[1]), { value: '123456', hasCodes: false });
+  for (const commands of ['^BCN,60^FD>;>80112^FS', '^BXN,6,200,,,,_^FD_1011^FS', '^TBN,90,90^FDa<b>^FS'])
+    assert.ok(edit.readValue(only(commands)[1]).hasCodes, commands);
+  // Names of variables are no codes
+  const delimiters = { open: '<', close: '>' };
+  const [named, field] = only('^BCN,60^FD<sku>-<x>^FS');
+  const open = edit.toSlot(named, field, 1);
+  const { value } = edit.readValue(field, delimiters);
+  assert.equal(edit.fromSlot(open, fieldsOf(open)[0], value, delimiters), named);
+
+  // A PDF417 has codes that other barcodes would print
+  const zpl = '^XA^DFR:A.ZPL^FS^FO9,9^B7N,6^FN1^FS^FO9,200^BXN,5,200^FN1^FS^XZ';
+  assert.match(recall(parse(zpl)[0], { '^FN1': 'a\\b' }), /\^FDa\\b\^FS/);
 });
 
 test('a field with ^FE is drawn with the data of the fields before it', async () => {
@@ -1364,4 +1436,33 @@ test('a strict table refuses what would lose a value, and others stay as they we
     ['', ''],
     ['4', ' y '],
   ]);
+});
+
+test('a value is printed as it is in subset C of Code 128, and with the escape character of Data Matrix', () => {
+  for (const [data, n, filled] of [
+    ['>;{{n}}', '1234', '>;1234'],
+    ['>;{{n}}', '12345', '>;1234>65'],
+    ['>;{{n}}', 'AB', '>:AB'],
+    ['>;{{n}}', '>', '>:>0'],
+    ['>;{{n}}', '12 34', '>:12 34'], // subset C leaves out the space
+    ['>;0{{n}}', '123', '>;0123'],
+    ['>;{{n}}99', '123', '>:12399'],
+    ['>;12{{n}}>6X', '345', '>:12345X'],
+    ['>:AB>5{{n}}', '345', '>:AB>534>65'],
+    ['>:AB>5{{n}}>7{{n}}', '3', '>:AB3>73'],
+    ['>:AB>5{{n}}>6X', '345', '>:AB345X'],
+    ['>901>5{{n}}', 'CD', '>901>6CD'],
+    ['>:{{n}}', '12345', '>:12345'],
+    ['{{n}}', '12345', '12345'],
+    ['>;{{other}}{{n}}', '123', '>;{{other}}123'],
+  ]) {
+    assert.equal(fillIn(`^BCN,80^FD${data}^FS`, { n }), `^BCN,80^FD${filled}^FS`, data);
+  }
+  assert.equal(fillIn('^BCN,80,,,,A^FD{{n}}^FS', { n: '>;123' }), '^BCN,80,,,,A^FD>;123^FS');
+  assert.equal(fillIn('^BCN,80^FD>;{{n}}^FS', { n: 'A^_' }), '^BCN,80^FH^FD>:A_5E_5F^FS');
+  assert.equal(fillIn('^BXN,5,200,,,,_^FD_1{{n}}^FS', { n: 'A_1' }), '^BXN,5,200,,,,_^FD_1A__1^FS');
+  assert.equal(fillIn('^BXN,5,200,,,,$^FD{{n}}^FS', { n: 'A$1' }), '^BXN,5,200,,,,$^FDA$$1^FS');
+  const sscc = (n) => `^BCN,80,,,,D^FD>;>8(00)${n}^FS`;
+  assert.equal(fillIn(sscc('{{n}}'), { n: '340123450000010010' }), sscc('340123450000010010'));
+  assert.equal(fillIn('^BXN,5,200^FD{{n}}^FS', { n: 'A_1' }), '^BXN,5,200^FDA_1^FS');
 });

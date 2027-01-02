@@ -96,11 +96,14 @@ curl -s localhost:4000/api/check -H 'Content-Type: text/plain' --data-binary @la
       "start": 31,
       "end": 64
     }
-  ]
+  ],
+  "skipped": []
 }
 ```
 
 `problems` follows the order of the ZPL, and is empty when nothing was found. If there are more than 100, warnings are left out before errors. One more entry at the end then tells how many are missing, also as numbers in `omitted`: `{ "error": 0, "warning": 52, "info": 0 }`.
+
+`skipped` has what was not checked, at most 100 parts, such as a barcode with a placeholder. Each has the same place as a problem, and instead of `severity` the `check` (`layout` or `scan`) and the [`reason`](check-findings.md#what-can-be-skipped). So a label without problems is only right as far as `skipped` is empty.
 
 - `severity` is `error` when something is not printed or not a command, `warning` when it probably prints something else than meant, and `info` for what is good to know.
 - `command` is the command it is about, or `null` for text that belongs to none.
@@ -110,10 +113,10 @@ It checks:
 
 - **Commands:** whether they exist, whether their parameters have values that [Zebra's guide](https://docs.zebra.com/us/en/printers/software/zpl-pg.html) allows, and text that belongs to no command.
 - **Structure:** a missing `^XA`, `^XZ` or `^FS`, fields without data, symbols (`^GS`) that do not exist, and formats or graphics that are not stored.
-- **Data:** whether the font of a text has its characters in the emulator, whether it suits the barcode, or makes the barcode of another product, whether a `~` cuts it off, or `^FH` reads a part of it as the code of a letter, whether it fits in a PDF417 with the given rows and columns, wrong check digits, the size of `^GF` and `~DG` images and UTF-8 without `^CI28`, which a printer [prints as other characters](#utf-8).
-- **Layout:** fields that start outside the label or are cut off, for the paper that is set for the printer, texts that need more lines than their `^FB` allows, and texts that cannot be seen on what is printed there. Texts with placeholders such as `{{name}}` are not checked for that, and what stands for the data of a barcode is not checked either. Labels of more than 16 million dots are only checked for where fields start.
+- **Data:** whether the font of a text has its characters in the emulator, whether it suits the barcode, is left out by the codes of `^BC`, or makes the barcode of another product, whether a `~` cuts it off, or `^FH` reads a part of it as the code of a letter, whether it fits in a PDF417 with the given rows and columns, wrong check digits, the size of `^GF` and `~DG` images and UTF-8 without `^CI28`, which a printer [prints as other characters](#utf-8).
+- **Layout:** fields that start outside the label or are cut off, for the paper that is set for the printer, texts that need more lines than their `^FB` allows or are cut off by their `^TB`, and texts that cannot be seen on what is printed there. Texts with placeholders such as `{{name}}` or `<name>` are not checked for that, and what stands for the data of a barcode is not checked either. Labels of more than 16 million dots are only checked for where fields start.
 
-- **Barcodes:** whether a scanner can read them on the finished label. The barcodes are read back from the image with [ZXing](https://github.com/zxing-cpp/zxing-cpp), so this finds texts, lines and images that are over a barcode or too close to it, and barcodes that are white on black. Bars or squares of less than 0.15 mm are mentioned, because not every scanner can read them, and Data Matrix without quality 200 too. Barcodes with placeholders are not read. Neither are Code 11, Code 49, Codablock, MSI, Plessey, 2 of 5 except Interleaved, TLC39, postal barcodes and UPC/EAN extensions, which ZXing does not know.
+- **Barcodes:** whether a scanner can read them on the finished label. The barcodes are read back from the image with [ZXing](https://github.com/zxing-cpp/zxing-cpp), so this finds texts, lines and images that are over a barcode or too close to it, barcodes that are too close to the edge of the label, and those that are white on black. Bars or squares of less than 0.15 mm are mentioned, because not every scanner can read them, and Data Matrix without quality 200 too. Barcodes with placeholders are not read. Neither are Code 11, Code 49, Codablock, MSI, Plessey, 2 of 5 except Interleaved, TLC39, postal barcodes and UPC/EAN extensions, which ZXing does not know.
 
 The image is perfect, unlike a print. A barcode without a problem can still be unreadable when the printer is dirty or set too dark.
 

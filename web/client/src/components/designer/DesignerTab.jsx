@@ -3,7 +3,7 @@ import { matchColumns, parseCsv } from '@core/designer/csv.mjs';
 import * as edit from '@core/designer/edit.mjs';
 import { align, distribute, unionOf } from '@core/designer/geometry.mjs';
 import { groupFields, regroup, ungroupFields, unitsOf, withGroups } from '@core/designer/groups.mjs';
-import { fillText, parametersOf, parse, variablesOf } from '@core/designer/parse.mjs';
+import { fillText, lacksPlace, parametersOf, parse, variablesOf } from '@core/designer/parse.mjs';
 import { resizeField } from '@core/designer/properties.mjs';
 import {
   checkable,
@@ -115,7 +115,16 @@ export default function DesignerTab() {
   const label = useMemo(() => labels[labelNumber] ?? parse(base, { density })[0], [labels, labelNumber, base, density]);
   const allFields = labels.flatMap((each) => each.fields); // a value of ^FN counts for its number on every label
   const size = { width: label.width ?? paper.width, height: label.length ?? paper.height };
-  const fields = usePlaces({ printer, zpl: base, label, labelNumber, density, size, values, delimiters });
+  const { fields, isPending } = usePlaces({
+    printer,
+    zpl: base,
+    label,
+    labelNumber,
+    density,
+    size,
+    values,
+    delimiters,
+  });
   const variables = variablesOf(zpl, delimiters);
   const copies = parseInt(parametersOf(label.tokens, 'PQ')[0], 10) || 1;
   const fillable = [...variables.map((name) => ({ name, label: name })), ...slotsOf(labels)];
@@ -202,7 +211,8 @@ export default function DesignerTab() {
       setZpl(property.set(zpl, field, false, { content, delimiters }));
       return;
     }
-    const content = edit.readContent(field, delimiters);
+    const { value: content, hasCodes } = edit.readValue(field, delimiters);
+    if (hasCodes) notify('Codes in this data, such as FNC1, are printed as text when it is filled in', 'warning');
     const [variable] = variablesOf(content, delimiters);
     const prompt = variable && content === `${delimiters.open}${variable}${delimiters.close}` ? variable : '';
     const value = fillText(content, values, delimiters);
@@ -233,8 +243,15 @@ export default function DesignerTab() {
     duplicate: () => paste(chosen.map(edit.copyField)),
     remove: () => setZpl(edit.removeFields(zpl, fields, chosen), { selection: [] }),
     reorder: (step) => {
+      if (isPending) return; // it would keep the places from before the last change
       const next = chosen[0].index + step;
-      if (fields[next]) setZpl(edit.reorderField(zpl, label, chosen[0], step), { selection: [next] });
+      if (!fields[next]) return;
+      const text = edit.reorderField(zpl, label, chosen[0], step, fields);
+      const countOpen = (each) => each.fields.filter(lacksPlace).length;
+      const isFixed = countOpen(parse(text, { density })[labelNumber]) < countOpen(label);
+      if (isFixed && fillable.length)
+        notify('A text that went on after another one has a fixed place now, whatever is filled in', 'warning');
+      setZpl(text, { selection: [next] });
     },
     setSize: ({ width, height }) => {
       let result = base;

@@ -27,7 +27,7 @@ error: labels/order.zpl:2:1: ^F0: There is no command ^F0, only ^FO with the let
 warning: labels/order.zpl:5:1: ^GB: It does not fit on the label. Cut off: 88 dots at the right
 ```
 
-[Check ZPL](api.md#check-zpl) lists what is checked. The report has the paths, lines and messages, but no images of the labels. GitLab keeps it for a week.
+[Check ZPL](api.md#check-zpl) lists what is checked. The report has the paths, lines and messages, but no images of the labels. GitLab keeps it for a week. Only the log has what was not checked, such as a barcode with a placeholder.
 
 | Input | Default | Meaning |
 |---|---|---|

@@ -140,7 +140,7 @@ test('data that does not suit its field is found', async () => {
     /check digit of this EAN-13 number should be 1, not 0/
   );
   await assertFound(inLabel('^FO9,9^B3N^FDabc^FS'), /Code 39 has no character "a"/);
-  await assertFound(inLabel('^FO9,9^B2N,50^FD123^FS'), /^info \^FD .*adds a 0/);
+  await assertFound(inLabel('^FO40,9^B2N,50^FD123^FS'), /^info \^FD .*adds a 0/);
   await assertFound(inLabel('^FO50,9^B9N,50^FD12345678901^FS'), /^warning \^FD .*first 10 digits/);
   await assertFound(inLabel('^FO9,9^BQN,2,3^FDhttp://a^FS'), /QR code must start with/);
   await assertFound(inLabel('^FO9,9^FH^FD_ZZ^FS'), /two hexadecimal digits must follow _/);
@@ -370,7 +370,7 @@ test('images without a size, text blocks without a width and odd numbers are fou
   await assertFound(inLabel('^FO9,9^GFA,,,,FF^FS'), /^error \^GF It needs the number of bytes/);
   await assertFound(inLabel('^FO9,9^GFA,3,3,2,FFFFFF^FS'), /^warning \^GF 3 bytes cannot be split into rows of 2/);
   await assertFound(inLabel('^FO9,9^A0N,30^FB^FDx^FS'), /^warning \^FB Without a width/);
-  await assertFound(inLabel('^FO9,9^B2N,50^FD123^FS'), /^info \^FD The number of digits is odd/);
+  await assertFound(inLabel('^FO40,9^B2N,50^FD123^FS'), /^info \^FD The number of digits is odd/);
 });
 
 test('fields without a complete position are checked where they are printed', async () => {
@@ -512,4 +512,47 @@ test('a format that can be stored elsewhere is only a warning', async () => {
       [[severity, 'The format E:ITEM.ZPL is not stored']]
     );
   }
+});
+
+test('data that Code 128 leaves out is found', async () => {
+  const code = (data, mode = 'N') => inLabel(`^FO50,50^BY2^BCN,80,N,N,N,${mode}^FD${data}^FS`);
+  for (const [data, pattern, mode] of [
+    ['x->y', /^warning \^FD \^BC has no code >y, .* write >0$/],
+    ['a>', /^warning \^FD \^BC has no code >,/],
+    ['>;12345', /^warning \^FD In subset C .* so "5" is not printed as it is written/],
+    ['>;12AB34', /so "AB34" is not/],
+    ['>;123>6AB', /so "3" is not/],
+    ['a>57', /so "7" is not/],
+    ['>;12>7AB', /^warning \^FD In subset A/],
+    ['>;12345', /so "5" is not/, 'A'], // has codes, because it starts with one
+    ['(01)123(10)A', /^warning \^FD GS1 needs 14 digits after \(01\), but there are 3/, 'D'],
+    ['(10)A>8(17)2501', /GS1 needs 6 digits after \(17\), but there are 4/, 'D'],
+  ]) {
+    await assertFound(code(data, mode), pattern);
+  }
+  for (const [data, mode] of [
+    ['a>0b><c>=d'],
+    ['>;1234'],
+    ['>;>81234 56>6A'],
+    ['>:AB>512>6C>534'],
+    ['x->y', 'A'],
+    ['(01)12345678901231(10)A', 'D'],
+    ['(00)340123450000010010', 'D'],
+    ['(00)34012345000001001', 'D'], // without its check digit
+    ['(3102)001250>8(8005)123456', 'D'],
+  ]) {
+    await assertFound(code(data, mode));
+  }
+});
+
+test('a text that is cut off by ^TB is found', async () => {
+  const text = (height, data = 'Keep refrigerated at all times', turned = 'N') =>
+    inLabel(`^FO300,100^A0${turned},40^TB${turned},250,${height}^FD${data}^FS`);
+  const CUT = /^warning \^FD The text does not fit in the height of \^TB/;
+  await assertFound(text(80), CUT);
+  await assertFound(text(40), CUT);
+  for (const turned of ['R', 'I', 'B']) await assertFound(text(50, undefined, turned), CUT);
+  await assertFound(text(160));
+  await assertFound(text(40, 'Hello'));
+  await assertFound(text(40, '{{text that is longer than this}}'));
 });

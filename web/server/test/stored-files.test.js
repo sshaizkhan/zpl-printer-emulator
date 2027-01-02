@@ -45,7 +45,7 @@ test('each printer has its files again after a restart, except those in RAM', as
 
 test('many changes are written together, and checking writes nothing', async (t) => {
   const { printers, files } = start();
-  await printers.first.check(FORM);
+  await printers.first.inspect(FORM);
   assert.equal(files.saving, null);
 
   const write = t.mock.method(files, '_write');

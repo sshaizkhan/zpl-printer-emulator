@@ -16,6 +16,7 @@ const FONT = /^(?:A@|CW)$/;
 const DATA = /^(?:F[DV]|SN)$/;
 const BLOCK = /^[FT]B$/;
 const CODE_2D = /^B[07DFOQX]$/;
+const MAX_RECALLED = { label: 5000, all: 50_000 }; // commands of the formats that labels recall. See also storage.js
 /** What stands before and after the name of a variable. */
 export const DELIMITERS = { open: '{{', close: '}}' };
 
@@ -97,21 +98,55 @@ export function lineBreakOf(tokens) {
 }
 
 const CODE_128_START = /^>[9:;]/;
+const modeOf = (tokens) => parametersOf(tokens, 'BC')[5]?.[0]?.toUpperCase() ?? 'N';
+// Whether a ^BC prints > as it is
+function isPlain128(tokens) {
+  const data = tokens.findLast(({ code }) => DATA.test(code))?.parameters ?? '';
+  return /[AU]/.test(modeOf(tokens)) && !CODE_128_START.test(data.trimStart());
+}
+
+// The character that starts a code in a ^BX, if any
+function escapeOfDataMatrix(tokens) {
+  const values = parametersOf(tokens, 'BX');
+  return values[2] === '200' ? values[6]?.[0] : undefined;
+}
 
 /**
- * A value as the data of a field, so that it is printed as it is: > starts a code in Code 128, \\ does in ^FB, and < in
- * ^TB. In the modes A and U of Code 128, that is only so in data with a start code.
+ * A value as the data of a field, so that it is printed as it is: > starts a code in Code 128, \\ does in ^FB and
+ * PDF417, < in ^TB, and ^BX names its own character for that. In the modes A and U of Code 128, that is only so in data
+ * with a start code.
  */
 export function escapeValue(tokens, value) {
   const barcode = tokens.findLast(({ code }) => BARCODE.test(code));
-  if (barcode?.code === 'BC') {
-    const data = tokens.findLast(({ code }) => DATA.test(code))?.parameters ?? '';
-    const isPlain = /^[AU]/i.test(parametersOf([barcode], 'BC')[5] ?? '') && !CODE_128_START.test(data.trimStart());
-    return isPlain ? value : value.replaceAll('>', '>0');
+  if (barcode?.code === 'BC') return isPlain128(tokens) ? value : value.replaceAll('>', '>0');
+  if (barcode?.code === 'BX') {
+    const escape = escapeOfDataMatrix(tokens);
+    return escape ? value.replaceAll(escape, () => escape + escape) : value;
   }
+  if (barcode?.code === 'B7') return value.replaceAll('\\', '\\\\');
   if (barcode) return value;
   if (tokens.some(({ code }) => code === 'FB')) return value.replaceAll('\\', '\\\\');
   return tokens.some(({ code }) => code === 'TB') ? value.replaceAll('<', '<<>') : value;
+}
+
+/**
+ * The other way round: { value, hasCodes } for data. value has no codes that escapeValue() writes, and no start code of
+ * Code 128. hasCodes tells that others are left, such as FNC1, which a value cannot have.
+ */
+export function unescapeValue(tokens, data) {
+  const barcode = tokens.findLast(({ code }) => BARCODE.test(code))?.code;
+  if (barcode === 'B7')
+    return { value: data.replace(/\\([^])/g, (_, next) => (next === '&' ? '\n' : next)), hasCodes: false };
+  const has = (block) => !barcode && tokens.some(({ code }) => code === block);
+  const is128 = barcode === 'BC' && !isPlain128(tokens);
+  const text = is128 ? data.replace(CODE_128_START, '') : data;
+  const escape = barcode === 'BX' && escapeOfDataMatrix(tokens);
+  let value = text;
+  if (is128) value = text.replaceAll('>0', '>');
+  else if (escape) value = text.replaceAll(escape + escape, () => escape);
+  else if (has('FB')) value = text.replaceAll('\\\\', '\\');
+  else if (has('TB')) value = text.replaceAll('<<>', '<');
+  return { value, hasCodes: escapeValue(tokens, value) !== text };
 }
 
 /** How the codes of a field are read: the number of its ^CI, and whether they are UTF-8, as the bytes of a barcode are. */
@@ -159,6 +194,18 @@ const recalledBy = (tokens, formats) => [
       .flatMap((label) => [...label.recalled, label])
   ),
 ];
+
+// Gives a ^XF the commands of its formats as sets, but not if there are too many with those that they recall. left is how
+// many more the label and all of the ZPL can have
+function recallSettings(token, recalled, left) {
+  const sets = recalled.flatMap((format) => format.tokens);
+  const count = sets.reduce((sum, { setCount = 1 }) => sum + setCount, 1);
+  const fits = count <= left.label && count <= left.all;
+  Object.assign(token, fits ? { sets, setCount: count } : { sets: [], setCount: 1 });
+  if (!fits) return;
+  left.label -= count;
+  left.all -= count;
+}
 
 // The commands that a stored format has for what comes after it, also those of the formats that it recalls
 const settingsIn = (tokens) =>
@@ -245,7 +292,7 @@ function pieceOf(field, setup, stored, { recalled = [], fields = [] } = {}) {
  * - isWhite, isReversed: how it is printed
  * - group: the number that it shares with other fields, or null
  * - slot: { number, prompt, isOpen, source } of ^FN, or null. source is the data that another field of the label has
- *   for this number, or null
+ *   for this number, or null. Without one, writer has the tokens and settings of the field that tells how to write it
  * - valueOf: the index of the field with ^XF that prints this one, because it is a value for a stored format, or null
  * - isFixed: whether it has no place of its own, as such a value and ^XF itself
  * - given: for one with ^XF, the values as [{ field, prompt }], where the prompt is that of the format
@@ -261,6 +308,7 @@ export function parse(zpl, { density = 8 } = {}) {
   let group = [];
   let settings = defaultSettings(density);
   let setupAtStart; // of the label
+  const left = { ...MAX_RECALLED };
 
   const closeField = () => {
     const first = group.findIndex(({ code }) => !SETUP.test(code) && !BETWEEN.test(code));
@@ -330,6 +378,7 @@ export function parse(zpl, { density = 8 } = {}) {
       const { length } = zpl;
       label = { start: token.start, end: length, insertAt: length, before: kept, tokens: [], fields: [] };
       label.settingsBefore = settings;
+      left.label = MAX_RECALLED.label;
       setupAtStart = [...setup];
       labels.push(label);
       continue;
@@ -360,7 +409,7 @@ export function parse(zpl, { density = 8 } = {}) {
     group.push(token);
     token.unit = unitOf(settings);
     token.settings = settings;
-    if (code === 'XF') token.sets = (formats.get(nameIn([token], 'XF')) ?? []).flatMap((format) => format.tokens);
+    if (code === 'XF') recallSettings(token, formats.get(nameIn([token], 'XF')) ?? [], left);
     settings = follow(settings, token);
     if (code === 'FS') closeField();
   }
@@ -376,12 +425,24 @@ export function parse(zpl, { density = 8 } = {}) {
       if (!field.slot?.isOpen) continue;
       const source = each.fields.find(({ slot }) => slot && !slot.isOpen && slot.number === field.slot.number);
       if (source) field.slot.source = dataOf(source);
+      else field.slot.writer = writerOf(each.fields, field.slot.number);
     }
   }
   return labels;
 }
 
-const lacksPlace = ({ tokens, isFixed }) => {
+// All fields of one number get the same data. A barcode with other data is worse than a text with a code in it, so it is
+// written for a barcode if there is one. Most of them have no codes, so those of a PDF417 would be in their data
+function writerOf(fields, number) {
+  const users = fields.filter(({ slot }) => slot?.isOpen && slot.number === number);
+  const byCode = (code) => users.find((user) => barcodeOf(user)?.code === code);
+  const other = users.find((user) => barcodeOf(user) && barcodeOf(user).code !== 'B7');
+  const { tokens, settings } = byCode('BQ') ?? byCode('BC') ?? other ?? byCode('B7') ?? users[0];
+  return { tokens, settings };
+}
+
+/** Whether a field has a ^FT without a coordinate. */
+export const lacksPlace = ({ tokens, isFixed }) => {
   const position = tokens.findLast(({ code }) => /^F[OT]$/.test(code));
   return !isFixed && position?.code === 'FT' && [0, 1].some((i) => !parametersOf([position], 'FT')[i]);
 };
@@ -460,23 +521,76 @@ export function fillInWithOffsets(zpl, values, delimiters = DELIMITERS) {
   return replaceWithOffsets(zpl, edits);
 }
 
+/**
+ * Subset C of Code 128 only has pairs of digits. For values that are something else, the part of the data between two
+ * codes is written in subset B, or only its last digit if the number of digits is odd. Returns the edits of the codes,
+ * and changes the texts of the variables. Those without a value are left as they are.
+ */
+function leaveSubsetC(token, variables) {
+  const edits = [];
+  const at = token.end - token.parameters.length;
+  const inside = ({ start, end }) => variables.some((variable) => start < variable.end && variable.start < end);
+  const codes = Array.from(token.parameters.matchAll(/>./g), ({ 0: code, index }) => ({
+    code,
+    start: at + index,
+    end: at + index + 2,
+  })).filter((code) => !inside(code));
+  const first = at + token.parameters.search(/\S|$/);
+  const isSwitch = ({ code, start }) => (start === first ? /[579:;]/ : /[567]/).test(code[1]);
+  let subset = 'B';
+  for (const [i, { code, start, end }] of codes.entries()) {
+    if (!isSwitch({ code, start })) continue;
+    const before = subset;
+    subset = { ';': 'C', 5: 'C', 9: 'A', 7: 'A' }[code[1]] ?? 'B';
+    if (subset !== 'C') continue;
+    const next = codes.slice(i + 1).find((other) => isSwitch(other));
+    const own = variables.filter((variable) => variable.start >= end && variable.end <= (next?.start ?? token.end));
+    if (!own.length || own.some(({ hasValue }) => !hasValue)) continue;
+    const parts = []; // what is printed between the codes, and the numbers of digits that are there
+    let from = end;
+    for (const variable of own) {
+      parts.push(token.text.slice(from - token.start, variable.start - token.start), variable.text);
+      from = variable.end;
+    }
+    const rest = token.text.slice(from - token.start, (next?.start ?? token.end) - token.start).trimEnd();
+    const data = [...parts, rest].join('');
+    const last = own.at(-1);
+    const runs = data.split(/>[0-9:;<=]/).map((run) => run.replace(/\s/g, ''));
+    const isEven = runs.every((run) => /^(?:\d\d)*$/.test(run));
+    const isLost = own.some(({ text }) => /[\s>]/.test(text)); // subset C leaves these out
+    if (isEven && !isLost) continue;
+    if (!next && !rest && /^(?:\d\d)*\d$/.test(data) && last.text) {
+      last.text = `${last.text.slice(0, -1)}>6${last.text.slice(-1)}`;
+      continue;
+    }
+    // In subset B, >6 stands for something else
+    const toB = { '>;': '>:', '>5': before === 'A' ? '>6' : '' };
+    edits.push({ start, end, text: toB[code] });
+    subset = 'B';
+    if (next?.code === '>6') edits.push({ start: next.start, end: next.end, text: '' });
+  }
+  return edits;
+}
+
 // The edits that put texts into a command of a field with these tokens: [{ start, end, text }]
 function fillToken(token, found, hex, tokens) {
   const lineBreak = lineBreakOf(tokens);
   const isData = DATA.test(token.code);
-  const variables = found.map(({ hasValue, ...variable }) => {
-    const text = hasValue && isData ? escapeValue(tokens, variable.text) : variable.text;
+  const variables = found.map((variable) => {
+    const text = variable.hasValue && isData ? escapeValue(tokens, variable.text) : variable.text;
     return { ...variable, text: breakLines(text, lineBreak) };
   });
+  const isCode128 = isData && tokens.findLast(({ code }) => BARCODE.test(code))?.code === 'BC';
+  const codes = isCode128 && !isPlain128(tokens) && modeOf(tokens) !== 'D' ? leaveSubsetC(token, variables) : [];
   const edit = (write) => variables.map((variable) => ({ ...variable, text: write(variable.text) }));
   if (!isData) return edit((text) => text.replace(/[\^~]/g, ' '));
   const write = (ownHex) => edit((text) => writeData(text, { hex: ownHex, code: token.code, lineBreak }).data);
-  if (hex || !variables.some(({ text }) => needsHex(text, token.code))) return write(hex);
+  if (hex || !variables.some(({ text }) => needsHex(text, token.code))) return [...codes, ...write(hex)];
   // With a ^FH, the underlines that are there would start codes too
   const marks = Array.from(token.text.matchAll(/_/g), ({ index }) => token.start + index)
     .filter((at) => !variables.some(({ start, end }) => at >= start && at < end))
     .map((at) => ({ start: at, end: at + 1, text: '_5F' }));
-  return [{ start: token.start, end: token.start, text: '^FH' }, ...marks, ...write(DEFAULT_HEX)];
+  return [{ start: token.start, end: token.start, text: '^FH' }, ...marks, ...codes, ...write(DEFAULT_HEX)];
 }
 
 export const fillIn = (zpl, values, delimiters) => fillInWithOffsets(zpl, values, delimiters).text;

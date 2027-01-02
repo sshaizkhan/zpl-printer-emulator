@@ -113,7 +113,7 @@ It changes one field that [`inspect_label`](mcp-contracts.md#inspect_label) has 
 | `zpl`, `paper` | | As for `inspect_label` |
 | `ref`, `revision` | text | Of the answer of `inspect_label` for exactly this `zpl` |
 | `x`, `y` | 0 to 32000 | The new position in dots, as `position` of `inspect_label`. What is left out stays |
-| `data` | text | The new data. It is printed as it is, and cannot start commands |
+| `data` | text | The new data. It is printed as it is, and cannot start commands. Only in a Data Matrix, its escape character keeps its meaning, such as `_1` for the FNC1 of GS1 |
 
 ```json
 {
