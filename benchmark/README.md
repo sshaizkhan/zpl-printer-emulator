@@ -2,7 +2,7 @@
 
 Does an agent correct or write a label faster and with fewer tokens when it has the MCP server? The same model gets the same tasks twice: as **baseline**, without the server and without a word about the emulator, and as **mcp**, with the server connected.
 
-**The target is missed.** It is half of the tokens and half of the price of the baseline, for jobs of several labels. In the last trial, the eleventh, the agent with the server needed 55% less at the prices of the API, but 18% more tokens. It was 59% faster, and solved 15 of 18 runs, in place of 13. No job met both halves of the target. In the tenth trial, it needed 69% more tokens and 35% less at these prices. The server was changed after the eleventh trial, and this is not measured yet.
+**The target is missed.** It is half of the tokens and half of the price of the baseline, for jobs of several labels. In the last trial, the twelfth, with jobs of 11 to 14 labels, the agent with the server needed 50% less at the prices of the API and half of the time, but 94% more tokens, most of them in one job in which our own check was wrong. It solved 16 of 18 runs, in place of 11. One of six jobs met both halves of the target. In the eleventh trial, it needed 18% more tokens and 55% less at these prices. The server was changed after the twelfth trial, and this is not measured yet.
 
 In the seventh trial, with one label for each run, the agent with the server needed 10% fewer tokens and 36% less at the prices of the API. When the agent only corrects labels, the last trial of that, the fifth, needed more tokens with the server.
 
@@ -13,6 +13,29 @@ The comparison uses up a part of a Claude subscription, so a person starts it.
 ## Trials
 
 2027-01-01, `claude-opus-5-6` with effort medium, Claude Code 2.1.358, emulator 6.17.3, at most 300 seconds per run.
+
+**Twelfth trial**, with the six jobs of [`trial-12-tasks.json`](trial-12-tasks.json), each for 11 to 14 labels, and three runs for each job and side, with the server of commit 7cb7cef and at most 900 seconds per run. An agent that was told nothing about the server wrote the jobs, and nobody who worked on the server saw them before the trial. 2027-01-02, emulator 6.18.0:
+
+| Job | Labels | Solved, baseline / mcp | Seconds, baseline / mcp | Tokens, baseline / mcp | Price, baseline / mcp | Target |
+|---|---|---|---|---|---|---|
+| `ironmongery-bins` | 12 | 1 / 3 | 68.0 / 13.6 | 27,977 / 15,474 | $0.243 / $0.047 | missed, tokens |
+| `power-supplies` | 12 | 2 / 3 | 62.8 / 23.4 | 27,223 / 17,169 | $0.235 / $0.070 | missed, tokens |
+| `air-cargo` | 11 | 1 / 3 | 119.5 / 158.3 | 42,654 / 270,142 | $0.427 / $0.529 | missed |
+| `public-library` | 13 | 1 / 3 | 102.0 / 12.8 | 35,986 / 16,593 | $0.344 / $0.044 | met |
+| `bakery-counter` | 13 | 3 / 3 | 106.5 / 42.9 | 39,466 / 53,729 | $0.384 / $0.204 | missed |
+| `paint-factory` | 14 | 3 / 1 | 115.9 / 36.8 | 41,380 / 42,483 | $0.427 / $0.141 | missed |
+| Total | 75 | 11 / 16 | 574.7 / 287.8 | 214,686 / 415,590 | $2.060 / $1.035 | 1 of 6 |
+
+Seconds, tokens and price are medians, and the total is their sum.
+
+- **The target is missed on both.** The tokens are 94% more, and the price is 49.8% less. The time is half.
+- **One job made most of the tokens, because our check was wrong.** The last label of `air-cargo` is printed sideways, which a layout could not do. So the agent wrote its ZPL, and the check said again and again that a text does not fit, although it did. These runs had 12 to 20 calls. Without this job, the server needed 15% fewer tokens and 69% less at the prices of the API, which is still not half of the tokens.
+- **The grader uses the same check, so the runs were graded again after it was corrected.** First, 9 runs of the baseline and 14 with the server counted as solved. Two runs of the baseline and two with the server were only unsolved because of that fault. The table has the corrected counts. The tokens, the price and the time are as they were measured, with the fault.
+- **One call was enough in 8 of 18 runs,** with 15,000 to 18,500 tokens. In the others, the agent read the ZPL and changed it, mostly for a good reason: the layout left out empty rows of a table, and printed the lines of a title in two sizes.
+- **Two runs with the server are unsolved,** both of `paint-factory`, because the `#` of `# [ ] Pass` was printed. The baseline mostly failed with texts over a QR code or over a line.
+- **All 450 prints were also judged by eye.** The baseline had 16 labels with a serious fault and 18 with a small one, the server 2 and 45. The 2 were cards without their empty table, and their runs counted as solved, because the grader does not notice a missing table. Of the 45, 32 were EAN-13 barcodes that were small or had tiny digits. The judge did not know the side, but could often guess it.
+
+After this trial, both faults of the check are corrected, a layout can have sideways labels, and empty rows, titles of two lines and boxes to tick are printed as they were meant. No trial has measured that yet.
 
 **Eleventh trial**, with the six jobs of [`trial-11-tasks.json`](trial-11-tasks.json), three of 4 to 6 labels and three of 11 to 13, and three runs for each job and side, with the server of commit 35ed51d and at most 900 seconds per run. An agent that was told nothing about the server wrote the jobs, and nobody who worked on the server saw them before the trial. Emulator 6.18.0:
 
@@ -289,7 +312,7 @@ node benchmark/report.mjs benchmark/recorded/invented.json --json report.json
 
 ## Tasks
 
-`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` and `trial-7-tasks.json` have the descriptions of the sixth and seventh, and `trial-8-tasks.json`, `trial-9-tasks.json`, `trial-10-tasks.json` and `trial-11-tasks.json` the jobs of the eighth to eleventh. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
+`BENCHMARK_TASKS=new-tasks.json` takes the tasks of the fourth trial, and `trial-5-tasks.json` those of the fifth. Both have the same prompt. `trial-6-tasks.json` and `trial-7-tasks.json` have the descriptions of the sixth and seventh, and `trial-8-tasks.json`, `trial-9-tasks.json`, `trial-10-tasks.json`, `trial-11-tasks.json` and `trial-12-tasks.json` the jobs of the eighth to twelfth. Without it, [`tasks.json`](tasks.json) counts. It has one prompt for all tasks, and these labels. All data is invented.
 
 | Task | What is wrong |
 |---|---|

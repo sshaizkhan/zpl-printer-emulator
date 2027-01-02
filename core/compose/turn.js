@@ -11,7 +11,10 @@ function turnField(field, width) {
     return field.replace(BOX, `^FO${width - y - high},${x}${box[3] ?? ''}^GB${high},${wide},${line}`);
   }
   const text = TEXT.exec(field);
-  if (!text) return field;
+  if (!text) {
+    if (field.includes('^BY')) return field;
+    throw new Error(`${field} cannot be turned`);
+  }
   const [x, y, , height, lines = 1, space = 0] = text
     .slice(2)
     .map((each) => (each === undefined ? each : Number(each)));

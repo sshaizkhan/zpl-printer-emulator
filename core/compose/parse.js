@@ -80,7 +80,9 @@ const splitRight = (cell) => {
 
 /** The parts between the | of a row, of which the first and the last one can be empty. */
 const splitParts = (line) =>
-  ` ${line} `.split(/\s\|(?=\s)|(?<=_{3})\s+(?=[^\s_|])|(?<=[^\s#>^~<!])\s+(?=\[ ?\]\s)/).map((part) => part.trim());
+  ` ${line} `
+    .split(/\s\|(?=\s)|(?<=_{3})\s+(?=[^\s_|])|(?<=\S)(?<!(?:^|\s\||_{3})\s*[#>^~<!][#>^~<!\s]*)\s+(?=\[ ?\]\s)/)
+    .map((part) => part.trim());
 
 const splitCells = (line) => splitParts(line).flatMap(splitRight).flatMap(splitName);
 
@@ -148,7 +150,11 @@ function readBlocks(lines, depth = 0) {
         } else if (open) parts.at(-1).push(next);
       }
       const weights = widths?.match(/\d+/g).map(Number);
-      if (weights && parts.length > 1 && (weights.length !== parts.length || weights.includes(0))) {
+      if (
+        weights &&
+        (parts.length > 1 || weights.includes(0)) &&
+        (weights.length !== parts.length || weights.includes(0))
+      ) {
         throw new LayoutError(`Line ${at}: there are ${parts.length} columns, but other widths than that`);
       }
       const inside = parts.map((part) => readBlocks(part, depth + 1));
@@ -159,7 +165,12 @@ function readBlocks(lines, depth = 0) {
       if (parts.length === 1 && text === '{') {
         // Widths around a table alone are those of its columns
         const [table] = inside[0];
-        if (weights && table?.type === 'table' && table.count === weights.length) table.weights ??= weights;
+        if (weights && (inside[0].length !== 1 || table.count !== weights.length)) {
+          throw new LayoutError(
+            `Line ${at}: without a | the widths are for one table with as many columns, and nothing else`
+          );
+        }
+        if (weights) table.weights ??= weights;
         blocks.push(...inside[0]);
         continue;
       }

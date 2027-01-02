@@ -337,6 +337,11 @@ test('texts that need more lines than their block has are found', async () => {
     await assertFound(block('380,1,0,C', 'BA', origin));
     await assertFound(block('200,1,0,C', 'B A', origin), /the one line of/);
   }
+  await assertFound(inLabel('^FWR^FO560,0^A0,240,240^FB380,1,0,C^FDBA^FS'));
+  // One more line moves a text at ^FT up
+  await assertFound(block('609,1', 'HALF', '^FT0,192^A0N,236,224'));
+  const large = createPrinter({ height: '6', density: '24' });
+  await assertFoundOn(large, block('3000,1,0,C', 'BA', '^FO1900,100^A0R,450,450'));
 
   await assertFound(block('200,9,0,C', words));
   await assertFound(block('400,2', 'one\\&two\\&'));

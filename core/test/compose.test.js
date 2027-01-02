@@ -274,6 +274,8 @@ test('mistakes in a layout are told with their line', async () => {
     ['{\nA\n|\nB', /Line 1: the { has no }/],
     ['A\n}', /Line 2: this } does not belong/],
     ['A\n[[\nB\n]', /Line 2: the \[\[ has no ]]/],
+    ['{ 1:2\nA\nB\n}', /Line 1: without a \| the widths are for one table/],
+    ['{ 1:3:2\n| A | B |\n}', /Line 1: without a \| the widths/],
     ['{price}', /There is no column for {price}/, [{ name: 'A' }]],
     ['A', /no {column}/, [{ name: 'A' }]],
   ]) {
@@ -468,7 +470,7 @@ test('both lines of a title and all titles in a row have the same size', async (
 test('a title can have a square to tick, as large as its letters', async () => {
   const { zpl, labels, findings } = await print('Result\n{\n# [ ] Pass\n|\n# [ ] Fail\n}\n# [ ] Yes | # [ ] No');
   assert.deepEqual(findings, []);
-  assert.deepEqual(labels[0].texts.toSorted(), ['Fail', 'No', 'Pass', 'Result', 'Yes']);
+  assert.deepEqual(labels[0].texts.sort(), ['Fail', 'No', 'Pass', 'Result', 'Yes']);
   const squares = Array.from(zpl.matchAll(/\^FO(\d+),(\d+)\^GB(\d+),\3,/g), (match) => match.slice(1).map(Number));
   assert.equal(squares.length, 4);
   assert.ok(Math.abs(placeOf(zpl, 'Pass').height - placeOf(zpl, 'Fail').height) < 3);
@@ -507,7 +509,7 @@ test('a label can be printed sideways, with each barcode in its place', async ()
   const paper = { width: '4', height: '6', unit: '1', density: '8' };
   const { zpl, labels, findings } = await print(`@sideways\n${layout}${end}\n===\nUpright`, { paper });
   assert.deepEqual(findings, []);
-  assert.deepEqual(labels[0].barcodes.toSorted(), (await print(layout, { paper })).labels[0].barcodes.toSorted());
+  assert.deepEqual(labels[0].barcodes.sort(), (await print(layout, { paper })).labels[0].barcodes.sort());
   const [first, second] = zpl.match(/\^XA.*?\^XZ/gs);
   assert.doesNotMatch(first, /\^A0N|\^B[^QY]N/);
   assert.match(first, /\^PW812\^LL\d+/);
@@ -515,4 +517,35 @@ test('a label can be printed sideways, with each barcode in its place', async ()
   // The bar at the top is at the right side then, and a text starts at the top of the paper
   const [, x, y, width, height] = /\^FO(\d+),(\d+)\^GB(\d+),(\d+)/.exec(first).map(Number);
   assert.deepEqual([x + width, y, height > width], [812, 0, true]);
+});
+
+test('a short line of a title is as large as the long one, and an empty one keeps the places', async () => {
+  const paper = { width: '4', height: '3', unit: '1', density: '8' };
+  const { zpl } = await print('# SALE<br># Ground floor garden chairs', { paper });
+  const heights = Array.from(zpl.matchAll(/\^A0N,(\d+)/g), ([, height]) => Number(height));
+  assert.equal(new Set(heights).size, 1);
+  assert.ok(heights[0] > 100);
+
+  const table = await print('# {t}\nfoo bar\n@data\nt,u\nInternational Distribution,1\n,2', { paper, readRows });
+  const [first, second] = table.zpl.match(/\^XA.*?\^XZ/gs);
+  assert.deepEqual(placeOf(first, 'foo bar'), placeOf(second, 'foo bar'));
+});
+
+test('the smaller of two titles decides for both columns', async () => {
+  const paper = { width: '2', height: '1.5', unit: '1', density: '8' };
+  const { zpl } = await print('{ 1:1\n## Warehouse north\n|\n## International\n}', { paper });
+  assert.equal(placeOf(zpl, 'Warehouse north').height, placeOf(zpl, 'International').height);
+});
+
+test('a square can stand after a text that ends like a mark', async () => {
+  const { zpl, labels } = await print('Fragile! [ ] Yes [ ] No\nRoom # [ ] One\n> [ ] Two');
+  assert.deepEqual([...labels[0].texts].sort(), ['Fragile!', 'No', 'One', 'Room #', 'Two', 'Yes']);
+  assert.equal(Array.from(zpl.matchAll(/\^GB(\d+),\1,/g)).length, 4);
+});
+
+test('a sideways label can have empty rows, and a text that fits at 600 dpi', async () => {
+  const paper = { width: '3', height: '4', unit: '1', density: '8' };
+  assert.deepEqual((await print('@sideways\n| DATE DUE | NAME |\n| | |\n| | |', { paper })).findings, []);
+  const large = { width: '4', height: '6', unit: '1', density: '24' };
+  assert.deepEqual((await print('@sideways\n# ^ DOCK\n## ^ Gate 12', { paper: large })).findings, []);
 });

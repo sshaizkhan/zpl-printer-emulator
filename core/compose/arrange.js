@@ -44,6 +44,7 @@ function balance({ text, height, align, lines }, { x, y, width }) {
   return { x: x + (width - least) / 2, y, width: least };
 }
 
+const isPlain = (line) => !line.barcode && !line.isForm && !line.isTick;
 const isText = (line) => !line.barcode && !line.isForm && line.text;
 const isOne = ({ type, rows }) =>
   type === 'row' && rows.length === 1 && rows[0].length === 1 && rows[0][0].length === 1;
@@ -83,9 +84,11 @@ class Arranger {
     return Math.min(height, this.limits?.[level] ?? Infinity);
   }
 
-  /** The largest height with which these titles need two lines, if that is clearly more than with one, or null */
-  splitTitle(texts, height, width, single) {
-    if (!this.isSplit || texts.some((each) => each.split(/\s+/).length < 3)) return null;
+  /** The largest height with which one of these titles needs two lines, if that is clearly more than with one, or null */
+  splitTitle(lines, height, width, single) {
+    const isShort = (line) => textsOf(line).some((each) => each.split(/\s+/).length < 3);
+    if (!this.isSplit || lines.every(isShort)) return null;
+    const texts = lines.flatMap(textsOf);
     const fits = (each) => texts.every((text) => wrap(text, each, width)?.length <= 2);
     let split = height;
     while (split > single && !fits(split)) split -= 1;
@@ -173,24 +176,24 @@ class Arranger {
       let height = this.heightOf(level);
       let count = 1;
       // Lines of a title have the same size
-      const peers = level && level !== SMALL ? cell.filter((each) => isText(each) && each.level === level) : [line];
+      const peers = level && level !== SMALL ? cell.filter((each) => isPlain(each) && each.level === level) : [line];
       const widest = Math.max(...peers.map((each) => this.widestOf(each, height)));
       if (widest > width) {
         // A title that is too wide becomes smaller, but stays larger than the next level. A text only does for a last word.
         const least = { 1: 1.1, 2: 1.1, 3: 1 }[level] ?? (height / this.unit) * 0.94;
         const floor = Math.max(Math.round(this.unit * least), this.least);
         const fitting = Math.floor((height * width) / widest);
-        const split = level === 1 ? this.splitTitle(texts, height, width, fitting) : null;
+        const split = level === 1 ? this.splitTitle(peers, height, width, fitting) : null;
         if (split) {
-          [height, count, this.hasSplit] = [split, 2, true];
+          [height, this.hasSplit] = [split, true];
         } else if (fitting >= floor) height = fitting;
         else {
           if (level && level !== SMALL) height = floor;
-          const words = Math.max(...texts.map((each) => each.split(/\s+/).length));
+          const words = Math.max(...peers.flatMap(textsOf).map((each) => each.split(/\s+/).length));
           if (words <= (level === 1 || level === 2 ? [WORDS, 2, 0] : [WORDS, WORDS, 0])[this.wrapping]) return null;
-          count = Math.max(...texts.map((each) => wrap(each, height, width)?.length ?? Infinity));
-          if (count === Infinity) return null;
         }
+        count = Math.max(...texts.map((each) => wrap(each, height, width)?.length ?? Infinity));
+        if (count === Infinity) return null;
         if (!split && level && level !== SMALL) this.shrunk[level] = Math.min(this.shrunk[level] ?? height, height);
       }
       const pitch = Math.round(height * 1.06);
@@ -324,7 +327,10 @@ class Arranger {
       const same = row.map((cell, i) => limited.cell(cell, widths[i]));
       return same.includes(null) ? own : same;
     });
-    this.shrunk = Object.assign(before, rows.length === 1 && rows[0].length === 1 ? this.shrunk : {});
+    if (rows.length === 1 && rows[0].length === 1)
+      for (const [level, height] of Object.entries(this.shrunk))
+        before[level] = Math.min(before[level] ?? height, height);
+    this.shrunk = before;
     if (cells.flat().includes(null)) return null;
     const heights = cells.map((row) => Math.max(...row.map(({ height }) => height)));
     const gap = Math.round(this.gap * 0.7);
@@ -368,7 +374,7 @@ class Arranger {
     if (cells.flat().includes(null)) return null;
     const isEmpty = rows.map((row) => row.every((cell) => cell.every(({ barcode, text }) => !barcode && !text)));
     const heights = cells.map((row, i) => {
-      const least = isEmpty[i] ? Math.max(this.least, this.freeHeight * 0.6) : this.least;
+      const least = isEmpty[i] ? Math.max(this.least, Math.round(this.freeHeight * 0.6)) : this.least;
       return Math.max(...row.map(({ height }) => height), least) + 2 * pad + line;
     });
     const height = sum(heights) + line;

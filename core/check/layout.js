@@ -15,6 +15,7 @@ const MARGIN = 200; // dots of extra paper on every side
 const COUNTABLE = 150; // more dots than this may reach over the edge of the larger paper
 const MAX_RENDERS = 40; // for one label
 const MAX_PIXELS = 16e6; // on larger labels, only fields that cannot be rendered are found
+const NO_MORE = { x: 0, y: 0 };
 const DARK = 128;
 const SIDES = ['left', 'top', 'right', 'bottom'];
 const WHOLE_LABEL = /^(?:LL|PM|PO|PQ|PW)$/; // what moves or mirrors all of it is left out
@@ -214,22 +215,31 @@ function withMoreLines(block, count) {
   return `^FB${values}`;
 }
 
-// Whether the text of a field is not printed upright, as far as its own ^A tells
-const isTurnedText = ({ tokens }) =>
-  tokens.some(
-    ({ code, parameters }) => (code === 'A' ? /^.[RIB]/i : /^[RIB]/i).test(parameters) && /^(?:A@?|FW)$/.test(code)
-  );
+// How far one more line can move the others of this field, as { x, y } in dots. Only along the lines if it does not tell how
+// it is turned
+function pitchOf({ tokens }, label) {
+  const block = tokens.find(({ code }) => code === 'FB');
+  const own = tokens.filter(({ code }) => /^A@?$/.test(code));
+  const fonts = own.length ? own : label.filter(({ code }) => code === 'CF');
+  const sizes = fonts.flatMap(({ parameters, dots }) => (parameters.match(/[\d.]+/g) ?? []).map((size) => size * dots));
+  const space = Math.abs(parseFloat(block.parameters.split(',')[2]) || 0) * block.dots;
+  const pitch = Math.ceil(Math.max(...sizes, 100) * 1.2 + space);
+  const turn = own.map(({ code, parameters }) => (code === 'A' ? parameters[1] : parameters[0])).at(-1);
+  return { x: /[NI]/i.test(turn) ? 0 : pitch, y: /[RB]/i.test(turn) ? 0 : pitch };
+}
 
 // The label with only some of its fields, moved to the middle of the larger paper. extraLines are added to
-// each text block.
-function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
-  const parts = [prefix, `^XA^LH${MARGIN},${MARGIN}`];
+// each text block, and more is how much wider the margins are.
+function onLargerPaper(prefix, fields, chosen, { extraLines = 0, more = NO_MORE } = {}) {
+  const margins = [MARGIN + more.x, MARGIN + more.y];
+  const parts = [prefix, `^XA^LH${margins}`];
   for (const field of fields) {
     for (const token of field.tokens) {
       if (token.code === 'LH' || (token.code === 'FM' && chosen.has(field))) {
-        const margin = MARGIN / token.dots;
         const [x, y = '0'] = token.parameters.split(',');
-        const moved = [x, y].map((value) => (/E/i.test(value) ? value : (parseFloat(value) || 0) + margin));
+        const moved = [x, y].map((value, i) =>
+          /E/i.test(value) ? value : (parseFloat(value) || 0) + margins[i] / token.dots
+        );
         parts.push(`${token.text.slice(0, 3)}${moved}`);
       } else if (
         SHIFT.test(token.code) ||
@@ -291,7 +301,8 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
     }
     Object.assign(field, { index, home, justification });
   }
-  const shift = shiftOf(fields.flatMap(({ tokens }) => tokens));
+  const allTokens = fields.flatMap(({ tokens }) => tokens);
+  const shift = shiftOf(allTokens);
   let visible = [];
   for (const field of fields) {
     const outside = startsOutside(field, { width, height }, shift);
@@ -302,12 +313,13 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   let renders = 0;
   const entries = new Map(); // what drawn has, by the PNG
   let all; // the label with all of its fields
-  const draw = async (chosen, { extraLines = 0, on = paper } = {}) => {
-    const isWhole = chosen.length === visible.length && !extraLines && on === paper;
+  const draw = async (chosen, { extraLines = 0, more = NO_MORE } = {}) => {
+    const isWhole = chosen.length === visible.length && !extraLines && more === NO_MORE;
     if (isWhole && all) return all;
     renders++;
     await new Promise(setImmediate); // so that the printer can answer meanwhile
-    const own = onLargerPaper(prefix, fields, new Set(chosen), extraLines);
+    const on = { ...paper, width: inches(width + 2 * more.x), height: inches(height + 2 * more.y) };
+    const own = onLargerPaper(prefix, fields, new Set(chosen), { extraLines, more });
     const key = `${on.density} ${on.width} ${on.height} ${own}`;
     if (!drawn.has(key)) drawn.set(key, { png: render(own, on) });
     const entry = drawn.get(key);
@@ -341,18 +353,26 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   };
   // One more line only makes a difference if there is text left for it
   const findLongText = async (chosen) => {
-    // A line more moves the others of a turned text to the side, where they must not leave the paper
-    const wider = { ...paper, width: paper.width + width / dpi(density) };
-    const hasRoom = (2 * width + 2 * MARGIN) * (height + 2 * MARGIN) <= MAX_PIXELS;
-    const on = hasRoom && chosen.some(isTurnedText) ? wider : paper;
-    let images;
+    const isLonger = async (more) => {
+      const images = [await draw(chosen, { more }), await draw(chosen, { extraLines: 1, more })];
+      const [as, longer] = images.map((png) => look(png, 'dark', countDark));
+      return as !== longer;
+    };
     try {
-      images = [await draw(chosen, { on }), await draw(chosen, { extraLines: 1, on })];
+      if (!(await isLonger(NO_MORE))) return null;
+      if (chosen.length === 1) {
+        // A line more moves the others if the text is turned or at ^FT. Those of a large font can leave the paper by that
+        const more = pitchOf(chosen[0], allTokens);
+        const pixels = (width + 2 * (MARGIN + more.x)) * (height + 2 * (MARGIN + more.y));
+        if (pixels > 2 * MAX_PIXELS) {
+          skip(chosen[0], 'layout', 'too_large');
+          return null;
+        }
+        if (!(await isLonger(more))) return null;
+      }
     } catch {
       return null; // there is no text to compare
     }
-    const [as, longer] = images.map((png) => look(png, 'dark', countDark));
-    if (as === longer) return null;
     const lines = linesOf(chosen[0].tokens.find(({ code }) => code === 'FB'));
     const room = lines === 1 ? 'the one line' : `the ${lines} lines`;
     const message = `The text does not fit in ${room} of ^FB, so printers print the rest over the last line`;

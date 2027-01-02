@@ -14,7 +14,7 @@
 - MCP server: the limit of 500 labels in a call of `write_labels` counts the labels, not the rows of the table.
 
 ### Fixed
-- The check said that a large text in `^FB` does not fit in its lines, although it does, if the text is turned. `fix_label` gave such a text more lines then.
+- The check said that a large text in `^FB` does not fit in its lines, although it does, if the text is turned or at `^FT`. `fix_label` gave such a text more lines then.
 - MCP server: `write_labels` left out the rows of a table in which all cells are empty, and printed the `#` of `# [ ] Text`. Lines of a title with a `<br>`, and titles beside each other, had different sizes.
 - MCP server: `write_labels` puts centred texts exactly in the middle. They were a bit too far to the left.
 - MCP server: `write_labels` printed some marks of a layout as text, such as the `>` of `>55` and the `!` in a cell.
