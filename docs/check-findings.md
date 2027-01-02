@@ -73,7 +73,7 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `image_rows_uneven` | The bytes of an image do not fill its rows |
 | `image_size_mismatch` | An image has more or fewer bytes than it says |
 | `format_missing` | A recalled format is not stored |
-| `formats_too_large` | A label recalls more than 1000 formats, or too much of them. The rest is left out |
+| `formats_too_large` | A label recalls more than 100 formats, or too much of them. The rest is left out |
 | `graphic_missing` | A recalled graphic is not stored |
 | `file_damaged` | A download is not stored, because its data is damaged |
 | `storage_full` | There is no room to store a file |

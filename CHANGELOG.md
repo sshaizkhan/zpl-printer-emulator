@@ -43,7 +43,7 @@
 - Designer: a text and a barcode with the same number of `^FN` are shown as they are printed, such as `QA,ABC-123`. Only the paper had the `QA,`.
 - Designer: **Own font** does not replace a stored font whose name starts with the same 8 letters. It takes a free name, and tells when a name that you type is taken.
 - Designer: **Forward** and **Backward** do not move texts whose `^FT` has no coordinates.
-- Stored formats that recall each other many times no longer stop the server, or the page of the designer. 1 KB of ZPL was enough for that. A label can recall 1000 formats, and up to 16 MB of them.
+- Stored formats that recall each other many times no longer stop the server, or the page of the designer. 1 KB of ZPL was enough for that. A label can recall 100 formats, and up to 8 MB of them.
 
 ## 6.18.0
 

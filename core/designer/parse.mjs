@@ -16,7 +16,7 @@ const FONT = /^(?:A@|CW)$/;
 const DATA = /^(?:F[DV]|SN)$/;
 const BLOCK = /^[FT]B$/;
 const CODE_2D = /^B[07DFOQX]$/;
-const MAX_RECALLED = 100_000; // commands of formats that recall each other. A printer stops earlier, see storage.js
+const MAX_RECALLED = { label: 5000, all: 50_000 }; // commands of the formats that labels recall. See also storage.js
 /** What stands before and after the name of a variable. */
 export const DELIMITERS = { open: '{{', close: '}}' };
 
@@ -129,16 +129,24 @@ export function escapeValue(tokens, value) {
   return tokens.some(({ code }) => code === 'TB') ? value.replaceAll('<', '<<>') : value;
 }
 
-/** What a field prints as a value, the other way round: without the codes that escapeValue() writes. */
-export function unescapeValue(tokens, text) {
+/**
+ * The other way round: { value, hasCodes } for data. value has no codes that escapeValue() writes, and no start code of
+ * Code 128. hasCodes tells that others are left, such as FNC1, which a value cannot have.
+ */
+export function unescapeValue(tokens, data) {
   const barcode = tokens.findLast(({ code }) => BARCODE.test(code))?.code;
+  if (barcode === 'B7')
+    return { value: data.replace(/\\([^])/g, (_, next) => (next === '&' ? '\n' : next)), hasCodes: false };
   const has = (block) => !barcode && tokens.some(({ code }) => code === block);
-  if (barcode === 'B7') return text.replace(/\\([^])/g, (_, next) => (next === '&' ? '\n' : next));
-  if (barcode === 'BC' && !isPlain128(tokens)) return text.replaceAll('>0', '>');
+  const is128 = barcode === 'BC' && !isPlain128(tokens);
+  const text = is128 ? data.replace(CODE_128_START, '') : data;
   const escape = barcode === 'BX' && escapeOfDataMatrix(tokens);
-  if (escape) return text.replaceAll(escape + escape, () => escape);
-  if (has('FB')) return text.replaceAll('\\\\', '\\');
-  return has('TB') ? text.replaceAll('<<>', '<') : text;
+  let value = text;
+  if (is128) value = text.replaceAll('>0', '>');
+  else if (escape) value = text.replaceAll(escape + escape, () => escape);
+  else if (has('FB')) value = text.replaceAll('\\\\', '\\');
+  else if (has('TB')) value = text.replaceAll('<<>', '<');
+  return { value, hasCodes: escapeValue(tokens, value) !== text };
 }
 
 /** How the codes of a field are read: the number of its ^CI, and whether they are UTF-8, as the bytes of a barcode are. */
@@ -187,12 +195,16 @@ const recalledBy = (tokens, formats) => [
   ),
 ];
 
-// Gives a ^XF the commands of its formats as sets, but not if there are too many with those that they recall
-function recallSettings(token, recalled) {
+// Gives a ^XF the commands of its formats as sets, but not if there are too many with those that they recall. left is how
+// many more the label and all of the ZPL can have
+function recallSettings(token, recalled, left) {
   const sets = recalled.flatMap((format) => format.tokens);
   const count = sets.reduce((sum, { setCount = 1 }) => sum + setCount, 1);
-  const isTooMuch = count > MAX_RECALLED;
-  Object.assign(token, isTooMuch ? { sets: [], setCount: 1 } : { sets, setCount: count });
+  const fits = count <= left.label && count <= left.all;
+  Object.assign(token, fits ? { sets, setCount: count } : { sets: [], setCount: 1 });
+  if (!fits) return;
+  left.label -= count;
+  left.all -= count;
 }
 
 // The commands that a stored format has for what comes after it, also those of the formats that it recalls
@@ -296,6 +308,7 @@ export function parse(zpl, { density = 8 } = {}) {
   let group = [];
   let settings = defaultSettings(density);
   let setupAtStart; // of the label
+  const left = { ...MAX_RECALLED };
 
   const closeField = () => {
     const first = group.findIndex(({ code }) => !SETUP.test(code) && !BETWEEN.test(code));
@@ -365,6 +378,7 @@ export function parse(zpl, { density = 8 } = {}) {
       const { length } = zpl;
       label = { start: token.start, end: length, insertAt: length, before: kept, tokens: [], fields: [] };
       label.settingsBefore = settings;
+      left.label = MAX_RECALLED.label;
       setupAtStart = [...setup];
       labels.push(label);
       continue;
@@ -395,7 +409,7 @@ export function parse(zpl, { density = 8 } = {}) {
     group.push(token);
     token.unit = unitOf(settings);
     token.settings = settings;
-    if (code === 'XF') recallSettings(token, formats.get(nameIn([token], 'XF')) ?? []);
+    if (code === 'XF') recallSettings(token, formats.get(nameIn([token], 'XF')) ?? [], left);
     settings = follow(settings, token);
     if (code === 'FS') closeField();
   }

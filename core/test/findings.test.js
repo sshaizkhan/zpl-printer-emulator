@@ -54,7 +54,7 @@ const EXAMPLES = {
   image_rows_uneven: inLabel(at('^GFA,3,3,2,FFFFFF')),
   image_size_mismatch: inLabel(at('^GFA,4,4,2,FFFF')),
   format_missing: inLabel('^XFR:NO.ZPL^FS'),
-  formats_too_large: `^XA^DFR:A.ZPL^FS${LINE}^XZ${inLabel('^XFR:A.ZPL^FS'.repeat(1001))}`,
+  formats_too_large: `^XA^DFR:A.ZPL^FS${LINE}^XZ${inLabel('^XFR:A.ZPL^FS'.repeat(101))}`,
   graphic_missing: inLabel(at('^XGR:NO.GRF,1,1')),
   file_damaged: `~DYR:A,A,G,1,1,:B64:AAAA:0000${inLabel(LINE)}`,
   storage_full: `~DGR:L.GRF,6291457,6291457,,${inLabel(LINE)}`,

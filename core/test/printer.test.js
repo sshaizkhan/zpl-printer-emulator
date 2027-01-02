@@ -463,7 +463,7 @@ test('formats that recall each other many times do not stop the printer', async 
   assert.ok(performance.now() - started < 5000); // it doubled the time for each of them
   const told = printer.log
     .map(([, { message }]) => message)
-    .filter((message) => /recalls more than 1000/.test(message));
+    .filter((message) => /recalls more than 100 /.test(message));
   assert.equal(told.length, 1);
   assert.equal(printed(printer).at(-1).match(/\^GB/g).length, 8);
 });

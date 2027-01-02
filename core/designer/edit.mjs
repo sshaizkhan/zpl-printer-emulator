@@ -1,7 +1,7 @@
 /** Changes to the ZPL of a design. All return the new ZPL, and leave the rest of it as it was. */
 import { CONTENT } from '../tokens.js';
 import { BARCODES, isTurnable } from './barcodes.mjs';
-import { joinLines, QR_PREFIX, readData, rewriteData, writeData } from './data.mjs';
+import { changeAround, joinLines, QR_PREFIX, readData, rewriteData, writeData } from './data.mjs';
 import {
   barcodeOf,
   charactersOf,
@@ -369,8 +369,19 @@ export function readContent(field, delimiters = DELIMITERS) {
     .join('');
 }
 
-/** The same as a value, for a field that is filled in later. */
-export const readValue = (field, delimiters) => unescapeValue(field.tokens, readContent(field, delimiters));
+/**
+ * The same as a value, for a field that is filled in later: { value, hasCodes }. hasCodes tells that there are codes
+ * such as FNC1, which a value cannot have: it is printed as it is.
+ */
+export function readValue(field, delimiters = DELIMITERS) {
+  let hasCodes = false;
+  const value = changeAround(readContent(field, delimiters), delimiters, (text) => {
+    const part = unescapeValue(field.tokens, text);
+    hasCodes ||= part.hasCodes;
+    return part.value;
+  });
+  return { value, hasCodes };
+}
 
 // Its characters, see readData()
 function contentOf(field, delimiters) {
@@ -478,8 +489,13 @@ export function toSlot(zpl, field, number, prompt = '') {
 }
 
 /** Give such a field a text of its own again. */
-export const fromSlot = (zpl, field, value, delimiters) =>
-  writeContent(zpl, field, escapeValue(field.tokens, value), { data: slotToken(field), delimiters });
+export const fromSlot = (zpl, field, value, delimiters = DELIMITERS) =>
+  writeContent(
+    zpl,
+    field,
+    changeAround(value, delimiters, (text) => escapeValue(field.tokens, text)),
+    { data: slotToken(field), delimiters }
+  );
 
 /** Change the number of ^FN, or what it asks for. */
 export function setSlot(zpl, field, changes) {

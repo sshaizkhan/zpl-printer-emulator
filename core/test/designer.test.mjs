@@ -834,8 +834,10 @@ test('formats that recall each other many times are read in no time', () => {
   const twice = (i) => `^XA^DFR:F${i + 1}^FS^XFR:F${i}^FS^XFR:F${i}^FS^XZ`;
   const zpl = `^XA^DFR:F0^FS^CF0,40^FO9,9^FDa^FS^XZ${Array.from({ length: 40 }, (_, i) => twice(i)).join('')}`;
   const started = performance.now();
-  const labels = parse(`${zpl}^XA^XFR:F40^FS^XZ^XA^XFR:F3^FS^FO9,99^FDb^FS^XZ`);
+  const many = `^XA${'^XFR:F9^FS'.repeat(300)}^XZ`.repeat(5);
+  assert.equal(parse(`${zpl}^XA^XFR:F40^FS^XZ${many}`).length, 47);
   assert.ok(performance.now() - started < 5000);
+  const labels = parse(`${zpl.split('^XA').slice(0, 5).join('^XA')}^XA^XFR:F3^FS^FO9,99^FDb^FS^XZ`);
   assert.deepEqual(labels.at(-1).fields[1].settings.CF.slice(0, 2), ['0', 40]);
 });
 
@@ -849,13 +851,25 @@ test('a field prints the same when it is filled in later, and when it no longer 
     '^BY2^BXN,6,200,,,,_^FDa__1b^FS',
   ]) {
     const [zpl, field] = only(commands);
-    const value = edit.readValue(field);
+    const { value, hasCodes } = edit.readValue(field);
+    assert.equal(hasCodes, false, commands);
     const open = edit.toSlot(zpl, field, 1);
     const [slot] = fieldsOf(open);
     const before = await render(zpl, defaults);
     assert.deepEqual(await render(previewOf(slot, { '^FN1': value }), defaults), before, commands);
     assert.deepEqual(await render(edit.fromSlot(open, slot, value), defaults), before, commands);
   }
+  // The start code only says how the same data is written
+  assert.deepEqual(edit.readValue(only('^BCN,60^FD>;123456^FS')[1]), { value: '123456', hasCodes: false });
+  for (const commands of ['^BCN,60^FD>;>80112^FS', '^BXN,6,200,,,,_^FD_1011^FS', '^TBN,90,90^FDa<b>^FS'])
+    assert.ok(edit.readValue(only(commands)[1]).hasCodes, commands);
+  // Names of variables are no codes
+  const delimiters = { open: '<', close: '>' };
+  const [named, field] = only('^BCN,60^FD<sku>-<x>^FS');
+  const open = edit.toSlot(named, field, 1);
+  const { value } = edit.readValue(field, delimiters);
+  assert.equal(edit.fromSlot(open, fieldsOf(open)[0], value, delimiters), named);
+
   // A PDF417 has codes that other barcodes would print
   const zpl = '^XA^DFR:A.ZPL^FS^FO9,9^B7N,6^FN1^FS^FO9,200^BXN,5,200^FN1^FS^XZ';
   assert.match(recall(parse(zpl)[0], { '^FN1': 'a\\b' }), /\^FDa\\b\^FS/);

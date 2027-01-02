@@ -9,12 +9,13 @@ import { place } from '../../api';
  */
 export function usePlaces({ printer, zpl, label, labelNumber, density, size, values, delimiters }) {
   const [placed, setPlaced] = useState(null);
-  const [answered, setAnswered] = useState(null); // the ZPL of the last answer, also of one that is an error
+  const [answered, setAnswered] = useState(null); // the question of the last answer, also of one that is an error
   const { width, height } = size;
   const sent = useMemo(
     () => (hasOpenPlaces(label) ? previewOfLabel(zpl, labelNumber, values, delimiters) : null),
     [zpl, label, labelNumber, values, delimiters]
   );
+  const asked = sent === null ? null : [printer.id, density, width, height, sent].join();
   useEffect(() => {
     let isCurrent = true;
     if (sent === null) setPlaced(null);
@@ -22,17 +23,17 @@ export function usePlaces({ printer, zpl, label, labelNumber, density, size, val
       place(printer.id, sent, { width, height })
         .then(
           (complete) => isCurrent && setPlaced(parse(complete, { density }).at(-1)),
-          () => {} // the canvas tells about ZPL that cannot be drawn
+          () => isCurrent && setPlaced(null) // the canvas tells about ZPL that cannot be drawn
         )
-        .then(() => isCurrent && setAnswered(sent));
+        .then(() => isCurrent && setAnswered(asked));
     }
     return () => {
       isCurrent = false;
     };
-  }, [sent, printer.id, density, width, height]);
+  }, [asked]);
   const fields = useMemo(
     () => (placed && sent !== null ? withPlaces(label, placed) : label.fields),
     [label, placed, sent]
   );
-  return { fields, isPending: sent !== null && sent !== answered };
+  return { fields, isPending: asked !== answered && asked !== null };
 }

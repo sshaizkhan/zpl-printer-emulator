@@ -12,8 +12,8 @@ export function placeholders({ open, close }) {
   return new RegExp(`${before}\\s*([\\w.-]+?)\\s*${after}`, 'g');
 }
 
-// Change a text, but not the names of the variables in it
-function changeAround(text, delimiters, change) {
+/** Change a text, but not the names of the variables in it. */
+export function changeAround(text, delimiters, change) {
   let result = '';
   let from = 0;
   for (const { 0: variable, index } of text.matchAll(placeholders(delimiters))) {

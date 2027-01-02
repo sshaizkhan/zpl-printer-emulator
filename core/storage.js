@@ -13,8 +13,8 @@ const DRIVES = ['R', 'E', 'B', 'A']; // in the order they are searched
 const OBJECT_TYPES = { G: 'GRF', P: 'PNG', B: 'BMP', X: 'PCX', T: 'TTF', E: 'TTE' }; // of ~DY
 
 // What one label can recall with ^XF: formats, also those in others, and characters of them
-const MAX_RECALLED = 1000;
-const MAX_RECALLED_TEXT = 16_000_000;
+const MAX_RECALLED = 100;
+const MAX_RECALLED_TEXT = 8_000_000;
 
 // ~DGR:LOGO.GRF,... Without a drive, drive is undefined.
 function parsePath(text, defaultExtension) {
