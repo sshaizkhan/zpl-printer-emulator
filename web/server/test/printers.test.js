@@ -111,7 +111,14 @@ test('a printer whose port is taken at the start tells why it is off', async (t)
   assert.match(printers.summary().tcpStatuses['printer-1'].error, /EADDRINUSE/);
   assert.match(logged.mock.calls[0].arguments.join(' '), /"Printer 1".*EADDRINUSE/);
 
-  await printer.configure({ port: await take(t, port + 1).then((taken) => taken + 1000) });
-  await printer.start();
+  // Something else on this computer can have the next port, such as a test of another file
+  const startAt = async (next, tries = 20) => {
+    await printer.configure({ port: next });
+    await printer.start().catch((err) => {
+      if (!tries || !/EADDRINUSE/.test(err.message)) throw err;
+      return startAt(next + 1, tries - 1);
+    });
+  };
+  await startAt(port + 1000);
   assert.equal('error' in printer.tcpStatus, false);
 });
