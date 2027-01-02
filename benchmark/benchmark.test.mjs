@@ -21,6 +21,7 @@ const written = [
   'trial-9-tasks.json',
   'trial-10-tasks.json',
   'trial-11-tasks.json',
+  'trial-12-tasks.json',
 ].map(read);
 const find = (id) => tasks.find((task) => task.id === id);
 
