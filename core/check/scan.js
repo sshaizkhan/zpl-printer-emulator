@@ -41,9 +41,13 @@ const readAll = async (image, formats) => (await read(image, formats)).map(({ fo
 
 /** The part of an image in a box. The dots at its edges belong to it. */
 function crop(image, { left, top, right, bottom }) {
-  const part = new PNG({ width: right - left + 1, height: bottom - top + 1 });
-  PNG.bitblt(image, part, left, top, part.width, part.height, 0, 0);
-  return { width: part.width, height: part.height, data: new Uint8ClampedArray(part.data) };
+  const [width, height] = [right - left + 1, bottom - top + 1];
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const from = ((top + y) * image.width + left) * 4;
+    data.set(image.data.subarray(from, from + width * 4), y * width * 4);
+  }
+  return { data, width, height };
 }
 
 const clip = (box, { left, top, right, bottom }) => ({
