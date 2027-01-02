@@ -58,6 +58,8 @@ function isNamed(first, second, third) {
   return isText(value) && isSmall(name) && value.level > 0 && !isSmall(value);
 }
 
+const toWhite = (field) => field.replace(/^(\^FO\d+,\d+)/, '$1^FR');
+
 const isSmall = ({ level }) => level === 0 || level === SMALL;
 
 /** The texts at the place of a line on all labels of its design, or only its own */
@@ -67,6 +69,8 @@ const textsOf = ({ text, twins }) => twins ?? [text];
 class Arranger {
   constructor(sizes) {
     Object.assign(this, sizes);
+    this.shrunk = {}; // the heights of larger texts that were too wide, by level
+    this.reach = new Map(); // how far a bar at the top of a box goes, so that it touches the box
     this.gap = Math.round(this.unit * 0.4 * this.tight);
     this.pad = Math.round(Math.max(this.unit * 0.3 * this.tight, this.line + 3));
     this.between = Math.round(this.unit * 0.9 * Math.max(this.tight, 0.7)); // columns
@@ -75,7 +79,17 @@ class Arranger {
   heightOf(level) {
     if (level === SMALL) return Math.max(Math.round(this.unit * LEVELS[SMALL]), this.least);
     const factor = 1 + (LEVELS[level] - 1) * this.contrast * (level === 1 ? this.title : 1);
-    return Math.max(Math.round(this.unit * factor), this.least);
+    const height = Math.max(Math.round(this.unit * factor), this.least);
+    return Math.min(height, this.limits?.[level] ?? Infinity);
+  }
+
+  /** The largest height with which these titles need two lines, if that is clearly more than with one, or null */
+  splitTitle(texts, height, width, single) {
+    if (!this.isSplit || texts.some((each) => each.split(/\s+/).length < 3)) return null;
+    const fits = (each) => texts.every((text) => wrap(text, each, width)?.length <= 2);
+    let split = height;
+    while (split > single && !fits(split)) split -= 1;
+    return split >= single * 1.25 ? split : null;
   }
 
   /** The module and box of a barcode in this width, or null if it has no room. The widest one of its design decides. */
@@ -109,7 +123,9 @@ class Arranger {
     return Math.max(
       ...cell.map((line) => {
         if (line.barcode) return this.sizeBarcode(line, room)?.width ?? Infinity;
-        return this.widestOf(line, this.heightOf(line.level)) + 2 + (line.isForm ? this.formWidth : 0);
+        const height = this.heightOf(line.level);
+        const before = line.isTick ? this.tickOf(height).width : 0;
+        return before + this.widestOf(line, height) + 2 + (line.isForm ? this.formWidth : 0);
       })
     );
   }
@@ -123,6 +139,12 @@ class Arranger {
         const form = this.form(line, width);
         if (!form) return null;
         parts.push(form);
+        continue;
+      }
+      if (line.isTick) {
+        const tick = this.tick(line, width);
+        if (!tick) return null;
+        parts.push(tick);
         continue;
       }
       const align = own ?? side ?? 'L';
@@ -156,7 +178,10 @@ class Arranger {
         const least = { 1: 1.1, 2: 1.1, 3: 1 }[level] ?? (height / this.unit) * 0.94;
         const floor = Math.max(Math.round(this.unit * least), this.least);
         const fitting = Math.floor((height * width) / widest);
-        if (fitting >= floor) height = fitting;
+        const split = level === 1 ? this.splitTitle(texts, height, width, fitting) : null;
+        if (split) {
+          [height, count, this.hasSplit] = [split, 2, true];
+        } else if (fitting >= floor) height = fitting;
         else {
           if (level && level !== SMALL) height = floor;
           const words = Math.max(...texts.map((each) => each.split(/\s+/).length));
@@ -164,6 +189,7 @@ class Arranger {
           count = Math.max(...texts.map((each) => wrap(each, height, width)?.length ?? Infinity));
           if (count === Infinity) return null;
         }
+        if (!split && (level === 2 || level === 3)) this.shrunk[level] = Math.min(this.shrunk[level] ?? height, height);
       }
       const pitch = Math.round(height * 1.06);
       const lines = text ? wrap(text, height, width).length : 1; // the others of the design can have more
@@ -194,6 +220,28 @@ class Arranger {
   /** How wide a line to write on is at least */
   get formWidth() {
     return Math.min(Math.max(this.unit * 5, 18 * this.dot), 0.3 * this.paper.width);
+  }
+
+  /** The square to tick before a text of this height, and how far the text is from its left side */
+  tickOf(height) {
+    const size = Math.round(Math.max(height * 0.85, 2.5 * this.dot));
+    return { size, width: size + Math.round(height * 0.45) };
+  }
+
+  /** A text with a square to tick before it */
+  tick(line, width) {
+    const { size, width: start } = this.tickOf(this.heightOf(line.level));
+    const inside = this.cell([{ ...line, isTick: false, align: 'L' }], width - start);
+    if (!inside) return null;
+    const first = Math.min(inside.height || size, this.heightOf(line.level)); // of several lines
+    const height = Math.max(inside.height, size);
+    const draw = (x, y) => {
+      const top = y + Math.max((size - first) / 2, 0);
+      const at = Math.round(top + (first - size) / 2 - first * DESCENT * 0.5);
+      const square = `^FO${Math.round(x)},${Math.max(at, 0)}^GB${size},${size},${this.line}^FS`;
+      return [square, ...inside.draw(x + start, top)];
+    };
+    return { height, draw };
   }
 
   /** A text with a line to write on, up to the right side */
@@ -313,7 +361,11 @@ class Arranger {
         if (i) drawn.push(`^FO${left},${at}^GB${right - left},${line},${line}^FS`);
         row.forEach((cell, column) => {
           const sink = Math.min(cell.sink, pad - 2);
-          drawn.push(...cell.draw(starts[column], at + line + pad + sink, heights[i] - line - 2 * pad));
+          const isBlack = rows[i][column].some((each) => each.isBlack);
+          const [from, size] = [starts[column] - pad - line, widths[column] + 2 * (pad + line)];
+          if (isBlack) drawn.push(`^FO${from},${at}^GB${size},${heights[i] + line},${heights[i] + line}^FS`);
+          const fields = cell.draw(starts[column], at + line + pad + sink, heights[i] - line - 2 * pad);
+          drawn.push(...(isBlack ? fields.map(toWhite) : fields));
         });
         at += heights[i];
       });
@@ -399,13 +451,23 @@ class Arranger {
     const { parts, divided } = block;
     const room = width - this.between * (parts.length - 1);
     const widths = this.columnWidths(block, room);
-    const stacks = parts.map((blocks, i) => this.stack(blocks, widths[i]));
+    const before = this.shrunk;
+    this.shrunk = {};
+    let owner = this;
+    let stacks = parts.map((blocks, i) => this.stack(blocks, widths[i]));
     if (stacks.includes(null)) return null;
+    if (Object.keys(this.shrunk).length) {
+      // Texts of the same level beside each other have the same size
+      const limited = new Arranger({ ...this, limits: { ...this.limits, ...this.shrunk } });
+      const same = parts.map((blocks, i) => limited.stack(blocks, widths[i]));
+      if (!same.includes(null)) [owner, stacks] = [limited, same];
+    }
+    this.shrunk = before;
     const height = Math.max(...stacks.map((stack) => stack.height));
     const draw = (x, y) => {
       let left = x;
       return stacks.flatMap((stack, i) => {
-        const grown = stack.height < height - 1 ? this.growColumn(parts[i], widths[i], height, stack) : stack;
+        const grown = stack.height < height - 1 ? owner.growColumn(parts[i], widths[i], height, stack) : stack;
         const top = divided.includes(true) ? y : y + (height - grown.height) / 2;
         const drawn = grown.only?.isHigher ? grown.only.draw(left, y, height) : grown.draw(left, top);
         left += widths[i] + this.between;
@@ -419,8 +481,10 @@ class Arranger {
     return { height, draw };
   }
 
-  thicknessOf({ isThick }) {
-    return isThick ? this.line * 3 : this.line;
+  /** A thick frame around the whole label is seen from far away */
+  thicknessOf(block) {
+    if (!block.isThick) return this.line;
+    return block === this.frame ? Math.round(Math.max(this.line * 3, 0.018 * this.paper.height)) : this.line * 3;
   }
 
   rule(block, width) {
@@ -454,6 +518,8 @@ class Arranger {
       const more = Math.min((room - height) / (inside.gaps + 2), this.unit * 1.5);
       const top = y + edge + (room - height - more * inside.gaps) / 2 + Math.min(inside.sink, edge - line - 2);
       const size = `${Math.round(width)},${Math.round(room)}`;
+      if (block.isHidden) return [];
+      this.reach.set(block.blocks[0], { side: edge, top: top - y });
       return [
         `^FO${Math.round(x)},${Math.round(y)}^GB${size},${line}^FS`,
         ...inside.draw(x + edge, top, Math.max(more, 0)),
@@ -469,14 +535,15 @@ class Arranger {
     if (!inside) return null;
     const height = Math.round(inside.height + 2 * edge);
     const isFirst = block === this.first; // it goes from edge to edge then
-    const draw = (x, y) => [
-      isFirst
-        ? `^FO0,0^GB${this.paper.width},${Math.round(y + height)},${Math.round(y + height)}^FS`
-        : `^FO${Math.round(x)},${Math.round(y)}^GB${Math.round(width)},${height},${height}^FS`,
-      ...inside
-        .draw(x + edge, (isFirst ? y / 2 : y) + edge + Math.min(inside.sink, edge - 2))
-        .map((field) => field.replace(/^(\^FO\d+,\d+)/, '$1^FR')),
-    ];
+    const draw = (x, y) => {
+      if (block.isHidden) return [];
+      const { side = 0, top = 0 } = isFirst ? { side: x, top: y } : (this.reach.get(block) ?? {});
+      const [across, down] = [Math.round(width + 2 * side), Math.round(height + top)];
+      return [
+        `^FO${Math.round(x - side)},${Math.round(y - top)}^GB${isFirst ? this.paper.width : across},${down},${down}^FS`,
+        ...inside.draw(x + edge, y - top / 2 + edge + Math.min(inside.sink, edge - 2)).map(toWhite),
+      ];
+    };
     return { height, draw };
   }
 
@@ -529,6 +596,12 @@ const hasFree = (blocks) =>
       [...parts, inside].some(hasFree)
   );
 
+/** The block at the top, and the frame, if a box is around everything */
+const topOf = (blocks) => ({ first: blocks[0], frame: blocks.length === 1 ? blocks[0] : null });
+
+/** The height of a text that is easy to read */
+const goodOf = ({ least, dot }) => Math.max(least * 1.1, 2.8 * dot);
+
 /** How high barcodes are at first, from 1 for k down to the smallest */
 const barcodeSizes = ({ paper, dot }, k, tight) => ({
   bars: clamp(0.2 * paper.height * k, Math.min(6 * dot, 0.3 * paper.height) * tight, 26 * dot),
@@ -539,7 +612,7 @@ const barcodeSizes = ({ paper, dot }, k, tight) => ({
 function findLack(blocks, fixed) {
   const [contrast, tight] = [0.5, TIGHT.at(-1)];
   const smallest = { ...barcodeSizes(fixed, 0.3, tight), contrast, title: 1, free: 0.1, wrapping: 2, tight };
-  const sizes = { ...fixed, ...smallest, unit: fixed.least, first: blocks[0] };
+  const sizes = { ...fixed, ...smallest, unit: fixed.least, ...topOf(blocks) };
   const stack = new Arranger(sizes).stack(blocks, fixed.paper.width - 2 * fixed.margin);
   return stack && Math.ceil(stack.height - (fixed.paper.height - 2 * fixed.margin));
 }
@@ -552,10 +625,10 @@ function chooseSizes(blocks, fixed) {
   const { paper, dot, least, margin } = fixed;
   const room = { width: paper.width - 2 * margin, height: paper.height - 2 * margin };
   const fits = (sizes) => {
-    const stack = new Arranger({ ...fixed, ...sizes, first: blocks[0] }).stack(blocks, room.width);
+    const stack = new Arranger({ ...fixed, ...sizes, ...topOf(blocks) }).stack(blocks, room.width);
     return stack && stack.height <= room.height ? stack : null;
   };
-  const good = Math.max(least * 1.1, 2.8 * dot);
+  const good = goodOf(fixed);
   const most = Math.max(Math.min(room.height * 0.3, 7 * dot), least);
   const barcodesAt = (k, tight) => barcodeSizes(fixed, k, tight);
   // Free space only becomes smaller if it would leave too little for the texts
@@ -584,12 +657,37 @@ function chooseSizes(blocks, fixed) {
   return null;
 }
 
+/** The sizes with a long title in two lines, if there is room to make it larger that way, or null */
+function splitTitle(sizes, fixed, blocks, room) {
+  const { unit } = sizes;
+  for (const factor of [1, 0.9, 0.8]) {
+    // Large texts can become a bit smaller for it
+    if (factor < 1 && unit * factor < 1.4 * goodOf(fixed)) return null;
+    const found = growSplit({ ...sizes, unit: unit * factor }, fixed, blocks, room);
+    if (found) return found;
+  }
+  return null;
+}
+
+function growSplit(sizes, fixed, blocks, room) {
+  let found = null;
+  search(0.4, 1.6, (factor) => {
+    const each = { ...sizes, title: sizes.title * factor, isSplit: true };
+    const arranger = new Arranger({ ...fixed, ...each, ...topOf(blocks) });
+    const stack = arranger.stack(blocks, room.width);
+    if (!stack || stack.height + SPARE * each.unit * stack.gaps > room.height) return false;
+    if (arranger.hasSplit) found = each;
+    return true;
+  });
+  return found;
+}
+
 /** Lets the titles and barcodes use what is left over, and returns { fields, sizes } */
 function arrange(blocks, fixed, sizes) {
   const { paper, margin } = fixed;
   const room = { width: paper.width - 2 * margin, height: paper.height - 2 * margin };
   const fit = (each, share = 0) => {
-    const stack = new Arranger({ ...fixed, ...each, first: blocks[0] }).stack(blocks, room.width);
+    const stack = new Arranger({ ...fixed, ...each, ...topOf(blocks) }).stack(blocks, room.width);
     return stack && stack.height + share * each.unit * stack.gaps <= room.height ? stack : null;
   };
   let chosen = sizes;
@@ -604,7 +702,8 @@ function arrange(blocks, fixed, sizes) {
   grow(['title'], 1.35); // first, so that it stays clearly the largest
   grow(['modules'], 1.5); // a wide barcode is easier to read than a high one
   grow(['bars', 'squares'], 1.7, SPARE);
-  grow(['title'], 1.9, SPARE);
+  grow(['title'], 4, SPARE);
+  chosen = splitTitle(chosen, fixed, blocks, room) ?? chosen;
   const stack = fit(chosen);
   if (!stack) return null;
   if (stack.only?.isHigher) return { fields: stack.only.draw(margin, margin, room.height), sizes: chosen }; // a frame
