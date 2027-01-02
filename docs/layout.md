@@ -28,7 +28,7 @@ Keep this side up. Store it in a dry place.
 | `Total weight ## 804 kg` | A name with its larger value beside it. Only with `##` or `###`, because `#` can stand for a number |
 | `Name ____` | A text with a line to write on, up to the right side. At least three `_`. `Date ____ Name ____` has two lines beside each other |
 | `[ ] Text` | A square to tick before a text. `[ ] Yes [ ] No` has two beside each other |
-| `- Text` | A small black square before a text, for a list. To print a `-`, leave out the space after it |
+| `- Text` | A small black square before a text, for a list. A number such as `- 18 °C` is printed with its `-`. To print it before another text, leave out the space after it |
 | `---`, `***` | A line from side to side, and a thick one |
 | `_` | Free space, for writing by hand. It becomes smaller if there is no room for it, or if three or more of them only separate the rows. Above or below a barcode, it is only a small gap |
 

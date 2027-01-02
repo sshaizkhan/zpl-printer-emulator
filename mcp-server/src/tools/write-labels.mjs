@@ -43,7 +43,7 @@ function describe({ labels, unchecked, skipped, skippedCount, left, leftCount, z
     );
   }
   if (atRight.length) lines.push(`At the right: ${atRight.join(', ')}. Write &gt; if the > was meant to be printed.`);
-  if (sizes.length) lines.push(`Sizes of black bars: ${sizes.join(', ')}. Write ! 20mm if it was meant to be printed.`);
+  if (sizes.length) lines.push(`Sizes of black bars: ${sizes.join(', ')}. A space after the ! prints them.`);
   const tell = ({ label, message }) => `Label ${label}: ${message}`;
   if (leftCount) lines.push(`Problems, ${leftCount} in all:`, ...left.map(tell));
   if (skippedCount) {

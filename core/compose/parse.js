@@ -30,6 +30,7 @@ const MARKS = new RegExp(`^\\s*((?:(?:[><~]|#{1,3}(?:${SIZE})?)\\s+|>(?=\\S)|\\^
 // The ! can stand after the other marks. Only with a size, the text can be missing
 const BEFORE = `^\\s*((?:(?:[><~]|#{1,3}(?:${SIZE})?)\\s+|>|\\^\\s*)*)!`;
 const BAR = new RegExp(`${BEFORE}(?:(${BAR_SIZE})\\s*$|(?:(${BAR_SIZE})(?=\\s))?\\s*(?=[^\\s!]))`);
+const NEGATIVE = /^[$€£]?\d[\d.,]*\s*(?:[°%€$£].*|\S{0,3})$/; // after a -, such as - 18 °C. Others are in a list
 const ONLY_MARKS = new RegExp(`^(?:(?:[><~^]|#{1,3}(?:${SIZE})?)(?:\\s+|$))+$`);
 const BLACK_CELL = new RegExp(`${BEFORE}\\s*(?=[^\\s!])`); // of a table
 const SIZED = new RegExp(`(?<=(?:^|[\\s|>^])(?:#{1,3}|!))(?:${BAR_SIZE})(?=\\s|$)`, 'g');
@@ -221,9 +222,9 @@ function readBlocks(lines, depth = 0) {
     else if (BAR.test(text) && !isTable && !isBlackCell(text)) {
       const [, before] = BAR.exec(text);
       const written = sizeOfBar(text);
-      const isNext = last?.type === 'bar' && last.end === i - 1 && (!written || written === last.written);
+      const isNext = last?.type === 'bar' && last.end === i - 1 && !written;
       const align = /\^/.test(before) ? 'C' : />/.test(before) ? 'R' : /</.test(before) ? 'L' : 'C';
-      const bar = isNext ? last : { type: 'bar', blocks: [], written, align, ...readBarSize(written) };
+      const bar = isNext ? last : { type: 'bar', blocks: [], align, ...readBarSize(written) };
       if (!isNext) blocks.push(bar);
       bar.end = i;
       bar.blocks.push(...readBlocks([{ text: text.replace(BAR, '$1'), at }], depth + 1));
@@ -302,7 +303,7 @@ function readBlocks(lines, depth = 0) {
       const cells = written.map((cell) => readCell(cell, at));
       const [[first]] = cells;
       const [, bullet] = (cells.length === 1 && /^-\s+(\S.*)$/s.exec(first.text ?? '')) || [];
-      if (bullet && !first.isTick && !first.isForm)
+      if (bullet && !NEGATIVE.test(bullet) && !first.isTick && !first.isForm)
         Object.assign(first, { text: bullet, isTick: true, isBullet: true });
       // Rows with as many cells share their columns, so that the values stand below each other
       const isNext = last?.type === 'row' && cells.length > 1 && last.rows[0].length === cells.length;
@@ -390,8 +391,9 @@ const findSizes = (layout, findTableEnd) =>
     .filter(({ text }) => !TABLE.test(text))
     .flatMap(({ text }) => splitCells(text))
     .flatMap((cell) => {
-      const [match, , , size] = BAR.exec(cell) ?? [];
-      return /m$/i.test(size ?? '') && !/^[#~^<>]/.test(cell.slice(match.length)) ? [`!${size}`] : [];
+      const [match, , alone = '', size = ''] = BAR.exec(cell) ?? [];
+      const isText = size && !/^[#~^<>]/.test(cell.slice(match.length));
+      return isText || /^[^x]*[m%]$/i.test(alone) ? [`!${alone || size}`] : [];
     });
 
 module.exports = { LayoutError, SMALL, findSizes, findSplit, parseLayout };

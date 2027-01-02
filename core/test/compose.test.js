@@ -781,3 +781,51 @@ test('hundreds of labels with max are written within the time of a call', async 
   assert.ok(performance.now() - start < 8000, `${performance.now() - start}`);
   assert.equal(new Set(Array.from(zpl.matchAll(/A0N,(\d+),\d+[^\n]*\^FDB-/g), ([, height]) => height)).size, 1);
 });
+
+test('a code that is as near to its size as whole dots allow is right, and a larger one is told', async () => {
+  assert.deepEqual((await sizesIn('[qr:12mm https://example.com/a/bc/def]\nText')).messages, []);
+  const { messages } = await sizesIn('[qr:5mm https://example.com/a/bc/def]\n#1mm Tiny');
+  assert.equal(messages.length, 2);
+  for (const message of messages)
+    assert.match(message, /, not [15] mm, because a smaller one would be hard to read\.$/);
+});
+
+test('the dots of large capitals have room, at the top of a label and in a bar', async () => {
+  for (const layout of ['^ #20mm ÄÜ', 'Some line gjy\n^ #20mm ÅÜ', '!20mm #max ÄÜ\nText']) {
+    const { zpl, boxes } = await sizesIn(layout);
+    const [, text] = /\^FD([ÄÅ]Ü)/.exec(zpl);
+    const { y, height } = placeOf(zpl, text);
+    const above = layout.startsWith('Some') ? placeOf(zpl, 'Some line gjy') : { y: boxes[0]?.y ?? 0, height: 0 };
+    assert.ok(y - 0.17 * height >= above.y + 0.75 * above.height, `${layout}: ${y}, ${height}`);
+  }
+});
+
+test('each bar with a size is one of its own', async () => {
+  const { boxes } = await sizesIn('!20x20mm A\n!20x20mm B');
+  assert.deepEqual(
+    boxes.map(({ width, height }) => [width, height]),
+    [
+      [160, 160],
+      [160, 160],
+    ]
+  );
+});
+
+test('a black column does not make the other texts smaller', async () => {
+  const [max, lines] = await Promise.all(
+    ['!max LOT', '! LOT<br>A'].map((bar) => sizesIn(`{ 1:3\n${bar}\n|\nOak table\nWith drawer\n}`))
+  );
+  assert.equal(placeOf(max.zpl, 'Oak table').height, placeOf(lines.zpl, 'Oak table').height);
+});
+
+test('a number below zero keeps its sign, and is not a list', async () => {
+  const { labels } = await print('- 18 °C\n- 5\n- 2 forks');
+  assert.deepEqual(labels[0].texts, ['- 18 °C', '- 5', '2 forks']);
+});
+
+test('500 labels with a black column are written within the time of a call', async () => {
+  const rows = Array.from({ length: 500 }, (_, i) => ({ a: `${i}`, b: `Place ${i * 7}` }));
+  const start = performance.now();
+  await compose('{ 1:3\n!max LOT\n! #max {a}\n|\n## {b}\n[code128 A1]\n}', PAPER, { rows });
+  assert.ok(performance.now() - start < 15000, `${performance.now() - start}`);
+});

@@ -104,7 +104,7 @@ const tellSizes = (notes) =>
     const what = name === '!' ? 'The black bar' : name;
     const message =
       got > wanted
-        ? `${what} is ${inMm(got)} ${side}, not ${inMm(wanted)}, because what is in it needs that.`
+        ? `${what} is ${inMm(got)} ${side}, not ${inMm(wanted)}, because ${name === '!' ? 'what is in it needs that' : 'a smaller one would be hard to read'}.`
         : `${what} is only ${inMm(got)} ${side}, not ${inMm(wanted)}. There is no room for more.`;
     return { id: 'size_not_possible', severity: 'warning', message };
   });
