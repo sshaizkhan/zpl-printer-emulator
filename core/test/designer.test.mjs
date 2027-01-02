@@ -759,6 +759,7 @@ test('values with characters that start codes in a barcode or text box are print
   const scan = async (zpl) => (await readLabel(await render(zpl, defaults), [])).barcodes.map(({ data }) => data);
   for (const [commands, value, printed = value] of [
     ['^BY2^BCN,60^FD{{v}}^FS', 'A>B'],
+    ['^BY2^B7N,6^FD{{v}}^FS', 'C:\\new\\\\x\\&y'],
     ['^BY2^BCN,60^FD{{v}}^FS', 'X>5Y'],
     ['^BY2^BCN,60^FD{{v}}^FS', '>;12'],
     ['^BY2^BCN,60^FD>:N{{v}}^FS', '1>8^2', 'N1>8^2'], // the codes of the ZPL itself still count
@@ -795,12 +796,38 @@ test('a stored format gets values that its barcodes and text boxes print as they
   assert.deepEqual((await readLabel(labels[0].image, [])).barcodes[0].data, 'A>B');
   assert.deepEqual(dataIn(labels[0].zpl).slice(1), ['A>B', 'C:\\temp']);
   const { fields } = parse(zpl)[0];
-  assert.match(previewOf(fields[0], values), /\^FDA>B\^FS/);
+  assert.match(previewOf(fields[0], values), /\^FDA>0B\^FS/); // as it is printed
   assert.match(previewOf(fields[1], values), /\^FDA>0B\^FS/);
 
   // Data in the ZPL itself can have codes
   const [, second] = fieldsOf('^XA^FO9,9^FN1^FD>;12^FS^FO9,90^BCN,60^FN1^FS^XZ');
   assert.match(previewOf(second, {}), /\^FD>;12\^FS/);
+});
+
+test('values of a stored format are read as they are typed, and shown as they are printed', async () => {
+  const sent = async (zpl, values) => {
+    const own = new VirtualPrinter({ ...defaults });
+    const labels = [];
+    own.on('label', (label) => labels.push(label));
+    await own.receive(printable(zpl, [values]));
+    return labels[0];
+  };
+  const qr = '^XA^DFR:Q.ZPL^FS^FO20,20^BQN,2,5^FN1^FS^XZ';
+  for (const value of ['Ma, Boston', 'MA,abc', 'QA,x', 'a,b', 'HM,A', 'M,N12']) {
+    const { image } = await sent(qr, { '^FN1': value });
+    assert.deepEqual(
+      (await readLabel(image, [])).barcodes.map(({ data }) => data),
+      [value]
+    );
+  }
+  // All fields of a number get the same data, also on the canvas and in the check
+  const both = '^XA^DFR:T.ZPL^FS^FO20,20^BQN,2,5^FN1^FS^FO20,250^A0N,30^FN1^FS^XZ';
+  const values = { '^FN1': 'ABC-123' };
+  const printed = dataIn((await sent(both, values)).zpl).at(-1);
+  assert.equal(printed, 'QA,ABC-123');
+  assert.deepEqual(dataIn(previewOf(parse(both)[0].fields[1], values)), [printed]);
+  assert.deepEqual(dataIn(previewOfLabel(both, 0, values)).slice(1), [printed]);
+  assert.deepEqual(dataIn(checkable(both, values).text).slice(1), [printed]);
 });
 
 test('a field with ^FE is drawn with the data of the fields before it', async () => {

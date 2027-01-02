@@ -61,6 +61,7 @@ function roundInches(zpl, dpmm) {
 function forLabelize(zpl, dpmm) {
   return roundInches(readCodes(completeModes(keepBars(shortenUpcE(zpl)), dpmm)), dpmm)
     .replace(/\^IS[^^~]*/gi, '') // it prints no label with it
+    .replace(/\^PQ[^^~]*/gi, '') // it makes an image for every copy at once, and only the first is used
     .replace(/\^XZ/gi, '^FS^XZ'); // it skips a last field without ^FS, which printers do print
 }
 

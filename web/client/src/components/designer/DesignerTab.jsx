@@ -234,7 +234,7 @@ export default function DesignerTab() {
     remove: () => setZpl(edit.removeFields(zpl, fields, chosen), { selection: [] }),
     reorder: (step) => {
       const next = chosen[0].index + step;
-      if (fields[next]) setZpl(edit.reorderField(zpl, label, chosen[0], step), { selection: [next] });
+      if (fields[next]) setZpl(edit.reorderField(zpl, label, chosen[0], step, fields), { selection: [next] });
     },
     setSize: ({ width, height }) => {
       let result = base;

@@ -26,6 +26,13 @@
 - MCP server: `write_labels` tells which labels it could not check, and why, such as those that are too large. It said that their barcodes can be read.
 - MCP server: `write_labels` can write 500 labels with two barcodes each in one call. It took longer than the 20 seconds of a call.
 - MCP server: `fix_label` is much faster for a label with a `^PW` that cuts off many fields, and only moves fields to where the `^PW` prints them.
+- A label with a huge `^PQ`, such as `^PQ99999999`, is printed like any other. It blocked the whole server for seconds per copy, took gigabytes of memory, and was not printed.
+- VS Code: the preview tells when a printer does not print all copies of `^PQ`.
+- Designer and MCP server: a value in a PDF417 keeps its backslashes. `a\b` was printed as `ab`. And `fields` in the API has the data that a scanner reads, with the line break of `\&`.
+- Designer: a value for a QR code in a stored format (`^FN`) is printed as it is, also when it starts like a prefix. `MA,abc` was printed as `abc`.
+- Designer: a text and a barcode with the same number of `^FN` are shown as they are printed, such as `QA,ABC-123`. Only the paper had the `QA,`.
+- Designer: **Own font** does not replace a stored font whose name starts with the same 8 letters. It takes a free name, and tells when a name that you type is taken.
+- Designer: **Forward** and **Backward** do not move texts whose `^FT` has no coordinates.
 
 ## 6.18.0
 

@@ -22,15 +22,17 @@ export const slotName = (number) => `^FN${number}`;
 export const openSlot = ({ slot }) => (slot?.isOpen ? slot : null);
 export const describeSlot = ({ number, prompt }) => prompt || `Field ${number}`;
 
-// The data of a field for a value, which is printed as it is. hex is the ^FH that counts there, if any.
-const dataFor = (field, value, hex) => writtenData(field, escapeValue(field.tokens, value), hex);
+const hexOf = ({ tokens }) => tokens.findLast(({ code }) => code === 'FH');
 
-// The same for data that can have codes, as in the ZPL
-function writtenData(field, value, hex = field.tokens.findLast(({ code }) => code === 'FH')) {
-  const { command, data } = writeData(value, { hex, lineBreak: lineBreakOf(field.tokens) });
-  const needsPrefix = barcodeOf(field)?.code === 'BQ' && !QR_PREFIX.test(value);
-  return `${command}^FD${needsPrefix ? `${correctionOf(field)}A,` : ''}${data}`;
+// Data for a field. writer: the field that tells how to write it, and hex: the ^FH that counts for it, if any
+function writtenData(writer, value, hex, needsPrefix) {
+  const { command, data } = writeData(value, { hex, lineBreak: lineBreakOf(writer.tokens) });
+  const isQr = barcodeOf(writer)?.code === 'BQ';
+  return `${command}^FD${isQr && needsPrefix ? `${correctionOf(writer)}A,` : ''}${data}`;
 }
+
+// The data of a field for a value, which is printed as it is, also when it looks like the prefix of a QR code
+const dataFor = (writer, value, hex) => writtenData(writer, escapeValue(writer.tokens, value), hex, true);
 
 /** The fields to fill in, one for each number: [{ name, label, number, prompt }]. */
 export function slotsOf(labels) {
@@ -55,9 +57,11 @@ export function nextSlot(fields) {
 function shownData(field, values) {
   const { slot } = field;
   const barcode = barcodeOf(field);
-  const sample = barcode ? (BARCODES[barcode.code]?.sample ?? '12345678') : describeSlot(slot);
-  if (slot.source !== null) return writtenData(field, slot.source);
-  return dataFor(field, values[slotName(slot.number)] ?? sample);
+  const hex = hexOf(field);
+  if (slot.source !== null) return writtenData(field, slot.source, hex, !QR_PREFIX.test(slot.source));
+  const value = values[slotName(slot.number)];
+  if (value !== undefined) return dataFor(slot.writer, value, hex);
+  return dataFor(field, barcode ? (BARCODES[barcode.code]?.sample ?? '12345678') : describeSlot(slot), hex);
 }
 
 /** The ^FN of a field. */
@@ -138,12 +142,8 @@ export function recall(label, values, fallback = () => null) {
     const value = values[slot.name] ?? fallback(slot);
     if (value === null) continue;
     const users = label.fields.filter((field) => openSlot(field)?.number === slot.number);
-    // All of them get the same data. A barcode with other data is worse than a text with a code in it
-    const byCode = (code) => users.find((user) => barcodeOf(user)?.code === code);
-    const field = byCode('BQ') ?? byCode('BC') ?? users[0];
     // The ^FH of the format would count, unless there is one here
-    const hasHex = users.some(({ tokens }) => tokens.some(({ code }) => code === 'FH'));
-    const data = hasHex ? `^FH${dataFor(field, value, DEFAULT_HEX)}` : dataFor(field, value);
+    const data = users.some(hexOf) ? `^FH${dataFor(slot.writer, value, DEFAULT_HEX)}` : dataFor(slot.writer, value);
     lines.push(`${slot.name}${data}^FS`);
   }
   return [...lines, '^XZ'].join('\n');
@@ -178,7 +178,10 @@ export function checkable(zpl, values, delimiters = DELIMITERS) {
     if (!slots.length) return [];
     return [
       ...withoutFormat(label),
-      ...slots.map((field) => ({ ...slotToken(field), text: dataFor(field, slotValue(field, values)) })),
+      ...slots.map((field) => ({
+        ...slotToken(field),
+        text: dataFor(field.slot.writer, slotValue(field, values), hexOf(field)),
+      })),
     ];
   });
   const { text, toOriginal } = replaceWithOffsets(filled.text, edits);

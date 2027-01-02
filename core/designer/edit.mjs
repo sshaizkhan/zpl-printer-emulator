@@ -10,6 +10,7 @@ import {
   DELIMITERS,
   encodingOf,
   isForLabel,
+  lacksPlace,
   lineBreakOf,
   parametersOf,
   parse,
@@ -308,11 +309,23 @@ export function pasteFields(zpl, label, copies, { dx, dy }) {
   return addAtEnd(zpl, label, parts);
 }
 
-/** Swap a field with the one before (-1) or after it (1), which prints it below or above that one. */
-export function reorderField(zpl, label, field, step) {
+/**
+ * Swap a field with the one before (-1) or after it (1), which prints it below or above that one. fields are those of
+ * the label with their places, see withPlaces(): a ^FT without a coordinate gets it, or it would go on after another text.
+ */
+export function reorderField(zpl, label, field, step, fields = label.fields) {
   const other = label.fields[field.index + step];
   if (!other) return zpl;
   const [first, second] = step > 0 ? [field, other] : [other, field];
+  const open = fields.slice(first.index, second.index + 2).filter(lacksPlace);
+  if (open.length && fields !== label.fields) {
+    const text = moveFields(
+      zpl,
+      open.map((each) => ({ field: each, dx: 0, dy: 0 }))
+    );
+    const placed = parse(text, { density: label.settings.density }).find(({ start }) => start === label.start);
+    return reorderField(text, placed, placed.fields[field.index], step);
+  }
   // Each at the place of the other one, while what is between them stays
   const put = (of, settings) => place(settings, [partOf(zpl, of, settings)]);
   const start = put(second, first.settingsBefore);

@@ -28,6 +28,15 @@ test('prints the labels of a file', async () => {
   assert.deepEqual(widths, [406, 300]);
 });
 
+test('tells that a printer does not print all of too many copies', async () => {
+  const { labels, errors } = await printer.print(label(`^PQ99999999${text('A')}`), settings);
+  assert.deepEqual(
+    labels.map(({ copies }) => copies),
+    [1000]
+  );
+  assert.deepEqual(errors, ['Only 1000 of 99999999 copies are printed']);
+});
+
 test('equal copies are shown once, and not too many labels', async () => {
   const copies = await printer.print(label(`^PQ7${text('A')}`), settings);
   assert.deepEqual(

@@ -443,6 +443,26 @@ test('^PQ prints copies with serial numbers', async () => {
   assert.equal((await serials('5000')).length, 1000);
 });
 
+test('a label with far too many copies is printed as fast as others', async () => {
+  const label = (copies) => `^XA^FO9,9^GB50,50,3^FS^PQ${copies}^XZ`;
+  const one = await render(label(1), defaults);
+  for (const format of ['png', 'pdf']) {
+    const started = performance.now();
+    const many = await render(label(99999999), defaults, { format });
+    assert.ok(performance.now() - started < 2000); // it took 9 seconds and gigabytes of memory, and failed
+    if (format === 'png') assert.deepEqual(many, one);
+  }
+});
+
+test('the data of a PDF417 is what a scanner reads', () => {
+  for (const [data, read] of Object.entries({
+    'a\\&b': 'a\r\nb',
+    'C:\\\\new\\\\&': 'C:\\new\\&',
+    'a\\b\\': 'ab\\',
+  }))
+    assert.equal(fields(`^XA^FO9,9^B7N,6^FD${data}^FS^XZ`)[0].data, read);
+});
+
 // The data of each copy of a field
 async function serials(field, copies = 4) {
   const printer = createPrinter({}, { display: true, render: async () => Buffer.alloc(1) });

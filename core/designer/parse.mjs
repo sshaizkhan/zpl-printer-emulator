@@ -99,8 +99,8 @@ export function lineBreakOf(tokens) {
 const CODE_128_START = /^>[9:;]/;
 
 /**
- * A value as the data of a field, so that it is printed as it is: > starts a code in Code 128, \\ does in ^FB, and < in
- * ^TB. In the modes A and U of Code 128, that is only so in data with a start code.
+ * A value as the data of a field, so that it is printed as it is: > starts a code in Code 128, \\ does in ^FB and
+ * PDF417, and < in ^TB. In the modes A and U of Code 128, that is only so in data with a start code.
  */
 export function escapeValue(tokens, value) {
   const barcode = tokens.findLast(({ code }) => BARCODE.test(code));
@@ -109,6 +109,7 @@ export function escapeValue(tokens, value) {
     const isPlain = /^[AU]/i.test(parametersOf([barcode], 'BC')[5] ?? '') && !CODE_128_START.test(data.trimStart());
     return isPlain ? value : value.replaceAll('>', '>0');
   }
+  if (barcode?.code === 'B7') return value.replaceAll('\\', '\\\\');
   if (barcode) return value;
   if (tokens.some(({ code }) => code === 'FB')) return value.replaceAll('\\', '\\\\');
   return tokens.some(({ code }) => code === 'TB') ? value.replaceAll('<', '<<>') : value;
@@ -245,7 +246,7 @@ function pieceOf(field, setup, stored, { recalled = [], fields = [] } = {}) {
  * - isWhite, isReversed: how it is printed
  * - group: the number that it shares with other fields, or null
  * - slot: { number, prompt, isOpen, source } of ^FN, or null. source is the data that another field of the label has
- *   for this number, or null
+ *   for this number, or null. Without one, writer has the tokens and settings of the field that tells how to write it
  * - valueOf: the index of the field with ^XF that prints this one, because it is a value for a stored format, or null
  * - isFixed: whether it has no place of its own, as such a value and ^XF itself
  * - given: for one with ^XF, the values as [{ field, prompt }], where the prompt is that of the format
@@ -376,12 +377,23 @@ export function parse(zpl, { density = 8 } = {}) {
       if (!field.slot?.isOpen) continue;
       const source = each.fields.find(({ slot }) => slot && !slot.isOpen && slot.number === field.slot.number);
       if (source) field.slot.source = dataOf(source);
+      else field.slot.writer = writerOf(each.fields, field.slot.number);
     }
   }
   return labels;
 }
 
-const lacksPlace = ({ tokens, isFixed }) => {
+// All fields of one number get the same data. A barcode with other data is worse than a text with a code in it, so it is
+// written for a barcode if there is one
+function writerOf(fields, number) {
+  const users = fields.filter(({ slot }) => slot?.isOpen && slot.number === number);
+  const byCode = (code) => users.find((user) => barcodeOf(user)?.code === code);
+  const { tokens, settings } = byCode('BQ') ?? byCode('BC') ?? byCode('B7') ?? users[0];
+  return { tokens, settings };
+}
+
+/** Whether a field has a ^FT without a coordinate. */
+export const lacksPlace = ({ tokens, isFixed }) => {
   const position = tokens.findLast(({ code }) => /^F[OT]$/.test(code));
   return !isFixed && position?.code === 'FT' && [0, 1].some((i) => !parametersOf([position], 'FT')[i]);
 };
