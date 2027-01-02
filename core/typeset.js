@@ -5,6 +5,7 @@
  */
 const { drawBarcode } = require('./barcode-parts');
 const { widthInFont0 } = require('./font-widths');
+const { indicatorOf } = require('./hex');
 const { toGraphicField, turnRows } = require('./raster');
 const { groupFields, originOfParts, tokenize } = require('./tokens');
 const { Font, drawLines, fontOf, layOutBlock, layOutText, textOf, writeText } = require('./text-block');
@@ -53,6 +54,14 @@ const isContinued = (rest) => {
 // From the top left corner of a field to where ^FT is. What ^FT places by its middle has a baseline from its top.
 const baseOf = ({ length, thickness, baseline = thickness, turn }) =>
   ({ R: [thickness - baseline, 0], I: [length, thickness - baseline], B: [baseline, length] })[turn] ?? [0, baseline];
+
+// The codes of ^FH that are a \\& or a part of it, as characters
+function showNewLines(field) {
+  const indicator = indicatorOf(tokenize(field));
+  if (!indicator) return field;
+  const [backslash, and] = ['5c', '26'].map((code) => `${indicator.replace(/[^\w]/g, '\\$&')}${code}`);
+  return field.replace(new RegExp(`(?:\\\\|${backslash})(?:&|${and})`, 'gi'), '\\&');
+}
 
 const split = (parameters) => parameters.split(',').map((value) => value.trim().toUpperCase() || undefined);
 const find = (field, code) => {
@@ -259,8 +268,9 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
   function readWidths(field) {
     const [, letter, parameters] = [...field.matchAll(/\^A([A-Z\d@])([^^~]*)/gi)].at(-1) ?? [];
     const [name, height, wide] = letter ? [letter.toUpperCase(), ...split(parameters).slice(1).map(toDots)] : usual;
+    if (!/^[A-Z\d]$/.test(name)) return () => undefined; // also what is no font, such as ^CF*
     const isRenamed = new RegExp(`\\^CW\\s*${name}`, 'i').test(zpl);
-    if (name === '@' || isRenamed || /\^FP/i.test(field)) return () => undefined;
+    if (isRenamed || /\^FP/i.test(field)) return () => undefined;
     if (name === '0') {
       const size = wide || height;
       return (character) => (size ? widthInFont0(character, size) : undefined);
@@ -341,8 +351,9 @@ function placeFields(zpl, dpmm, draw, { isDrawn = true } = {}) {
     const block = find(field, 'FB');
     if (block?.[3] !== 'C' || direction) return null;
     const turned = directionOf(field);
-    const isSplit = field.includes('\\&');
-    const parts = isSplit && !isRight && turned !== 'I' && splitLastLine(field);
+    const written = showNewLines(field);
+    const isSplit = written.includes('\\&');
+    const parts = isSplit && !isRight && turned !== 'I' && splitLastLine(written);
     return isSplit && !parts ? null : { turn: turned, shift: shiftCentred(field, turned), parts };
   }
 

@@ -47,6 +47,9 @@
 - Designer: **Own font** does not replace a stored font whose name starts with the same 8 letters. It takes a free name, and tells when a name that you type is taken.
 - Designer: **Forward** and **Backward** do not move texts whose `^FT` has no coordinates.
 - Stored formats that recall each other many times no longer stop the server, or the page of the designer. 1 KB of ZPL was enough for that. A label can recall 100 formats, and up to 8 MB of them.
+- A centred `^FB` was some dots too far to the left if its `\&` was written with codes of `^FH`, such as `_5C&`.
+- A label was not printed if it had a text block and a `^CF` with a sign that is no font, such as `^CF*,30`.
+- The reason why a MaxiCode is not printed tells that `[)>` has to follow the postal code here.
 
 ## 6.18.0
 
