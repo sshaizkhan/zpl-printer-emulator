@@ -9,6 +9,7 @@ import {
   dataOf,
   DELIMITERS,
   encodingOf,
+  escapeValue,
   isForLabel,
   lacksPlace,
   lineBreakOf,
@@ -16,6 +17,7 @@ import {
   parse,
   replaceWithOffsets,
   tokenize,
+  unescapeValue,
   variablesOf,
 } from './parse.mjs';
 import { afterLabel, defaultSettings, follow, followAll, hasLengths, inUnit, isSame, transition } from './settings.mjs';
@@ -317,7 +319,9 @@ export function reorderField(zpl, label, field, step, fields = label.fields) {
   const other = label.fields[field.index + step];
   if (!other) return zpl;
   const [first, second] = step > 0 ? [field, other] : [other, field];
-  const open = fields.slice(first.index, second.index + 2).filter(lacksPlace);
+  // A field without any position does not change where the next ^FT goes on
+  const next = fields.slice(second.index + 1).find(({ tokens }) => tokens.some(({ code }) => /^F[OT]$/.test(code)));
+  const open = [fields[first.index], fields[second.index], next].filter((each) => each && lacksPlace(each));
   if (open.length && fields !== label.fields) {
     const text = moveFields(
       zpl,
@@ -364,6 +368,9 @@ export function readContent(field, delimiters = DELIMITERS) {
     .map(({ text }) => text)
     .join('');
 }
+
+/** The same as a value, for a field that is filled in later. */
+export const readValue = (field, delimiters) => unescapeValue(field.tokens, readContent(field, delimiters));
 
 // Its characters, see readData()
 function contentOf(field, delimiters) {
@@ -471,8 +478,8 @@ export function toSlot(zpl, field, number, prompt = '') {
 }
 
 /** Give such a field a text of its own again. */
-export const fromSlot = (zpl, field, content, delimiters) =>
-  writeContent(zpl, field, content, { data: slotToken(field), delimiters });
+export const fromSlot = (zpl, field, value, delimiters) =>
+  writeContent(zpl, field, escapeValue(field.tokens, value), { data: slotToken(field), delimiters });
 
 /** Change the number of ^FN, or what it asks for. */
 export function setSlot(zpl, field, changes) {

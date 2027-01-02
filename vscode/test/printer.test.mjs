@@ -35,6 +35,9 @@ test('tells that a printer does not print all of too many copies', async () => {
     [1000]
   );
   assert.deepEqual(errors, ['Only 1000 of 99999999 copies are printed']);
+  // Why nothing is printed is more important
+  const failed = await printer.print('^XA^PQ5000^FO9,9^BEN,50^FDabc^FS^XZ', settings);
+  assert.match(failed.errors[0], /EAN-13/);
 });
 
 test('equal copies are shown once, and not too many labels', async () => {

@@ -830,6 +830,27 @@ test('values of a stored format are read as they are typed, and shown as they ar
   assert.deepEqual(dataIn(checkable(both, values).text).slice(1), [printed]);
 });
 
+test('a field prints the same when it is filled in later, and when it no longer is', async () => {
+  for (const commands of [
+    '^BY2^B7N,6^FDC:\\\\new\\&b^FS',
+    '^BY2^BCN,60^FDa>0b^FS',
+    '^A0N,30^FB500,3^FDa\\\\b\\&c^FS',
+    '^A0N,30^TBN,500,90^FDa<<>b^FS',
+    '^BY2^BXN,6,200^FDa\\b^FS',
+  ]) {
+    const [zpl, field] = only(commands);
+    const value = edit.readValue(field);
+    const open = edit.toSlot(zpl, field, 1);
+    const [slot] = fieldsOf(open);
+    const before = await render(zpl, defaults);
+    assert.deepEqual(await render(previewOf(slot, { '^FN1': value }), defaults), before, commands);
+    assert.deepEqual(await render(edit.fromSlot(open, slot, value), defaults), before, commands);
+  }
+  // A PDF417 has codes that other barcodes would print
+  const zpl = '^XA^DFR:A.ZPL^FS^FO9,9^B7N,6^FN1^FS^FO9,200^BXN,5,200^FN1^FS^XZ';
+  assert.match(recall(parse(zpl)[0], { '^FN1': 'a\\b' }), /\^FDa\\b\^FS/);
+});
+
 test('a field with ^FE is drawn with the data of the fields before it', async () => {
   const zpl = '^XA^FO9,9^FN1^FDab^FS^FO9,50^FN2^FH^FDX_5E^FS^FE#^FO50,150^BY2^BCN,60^FD#1#-#2#^FS^FO9,90^FD#1#^FS^XZ';
   const pieces = await printer.draw(

@@ -115,6 +115,16 @@ export function escapeValue(tokens, value) {
   return tokens.some(({ code }) => code === 'TB') ? value.replaceAll('<', '<<>') : value;
 }
 
+/** What a field prints as a value, the other way round: without the codes that escapeValue() writes. */
+export function unescapeValue(tokens, text) {
+  const barcode = tokens.findLast(({ code }) => BARCODE.test(code))?.code;
+  const has = (block) => !barcode && tokens.some(({ code }) => code === block);
+  if (barcode === 'B7') return text.replace(/\\([^])/g, (_, next) => (next === '&' ? '\n' : next));
+  if (barcode === 'BC' && escapeValue(tokens, '>') !== '>') return text.replaceAll('>0', '>');
+  if (has('FB')) return text.replaceAll('\\\\', '\\');
+  return has('TB') ? text.replaceAll('<<>', '<') : text;
+}
+
 /** How the codes of a field are read: the number of its ^CI, and whether they are UTF-8, as the bytes of a barcode are. */
 export function encodingOf({ tokens, settings }) {
   const charset = parseInt(settings.CI[0]) || 0;
@@ -384,11 +394,12 @@ export function parse(zpl, { density = 8 } = {}) {
 }
 
 // All fields of one number get the same data. A barcode with other data is worse than a text with a code in it, so it is
-// written for a barcode if there is one
+// written for a barcode if there is one. Most of them have no codes, so those of a PDF417 would be in their data
 function writerOf(fields, number) {
   const users = fields.filter(({ slot }) => slot?.isOpen && slot.number === number);
   const byCode = (code) => users.find((user) => barcodeOf(user)?.code === code);
-  const { tokens, settings } = byCode('BQ') ?? byCode('BC') ?? byCode('B7') ?? users[0];
+  const other = users.find((user) => barcodeOf(user) && barcodeOf(user).code !== 'B7');
+  const { tokens, settings } = byCode('BQ') ?? byCode('BC') ?? other ?? byCode('B7') ?? users[0];
   return { tokens, settings };
 }
 

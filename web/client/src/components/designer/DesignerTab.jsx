@@ -115,7 +115,16 @@ export default function DesignerTab() {
   const label = useMemo(() => labels[labelNumber] ?? parse(base, { density })[0], [labels, labelNumber, base, density]);
   const allFields = labels.flatMap((each) => each.fields); // a value of ^FN counts for its number on every label
   const size = { width: label.width ?? paper.width, height: label.length ?? paper.height };
-  const fields = usePlaces({ printer, zpl: base, label, labelNumber, density, size, values, delimiters });
+  const { fields, isPending } = usePlaces({
+    printer,
+    zpl: base,
+    label,
+    labelNumber,
+    density,
+    size,
+    values,
+    delimiters,
+  });
   const variables = variablesOf(zpl, delimiters);
   const copies = parseInt(parametersOf(label.tokens, 'PQ')[0], 10) || 1;
   const fillable = [...variables.map((name) => ({ name, label: name })), ...slotsOf(labels)];
@@ -202,7 +211,7 @@ export default function DesignerTab() {
       setZpl(property.set(zpl, field, false, { content, delimiters }));
       return;
     }
-    const content = edit.readContent(field, delimiters);
+    const content = edit.readValue(field, delimiters);
     const [variable] = variablesOf(content, delimiters);
     const prompt = variable && content === `${delimiters.open}${variable}${delimiters.close}` ? variable : '';
     const value = fillText(content, values, delimiters);
@@ -233,6 +242,7 @@ export default function DesignerTab() {
     duplicate: () => paste(chosen.map(edit.copyField)),
     remove: () => setZpl(edit.removeFields(zpl, fields, chosen), { selection: [] }),
     reorder: (step) => {
+      if (isPending) return; // it would keep the places from before the last change
       const next = chosen[0].index + step;
       if (fields[next]) setZpl(edit.reorderField(zpl, label, chosen[0], step, fields), { selection: [next] });
     },
