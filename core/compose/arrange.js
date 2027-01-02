@@ -65,7 +65,7 @@ const isSmall = ({ level }) => level === 0 || level === SMALL;
 /** The texts at the place of a line on all labels of its design, or only its own */
 const textsOf = ({ text, twins }) => twins ?? [text];
 
-/** sizes: { unit, contrast, bars, squares, title, free, wrapping, tight } and the fixed { dot, least, paper, line, measured } */
+/** sizes: { unit, contrast, bars, squares, title, free, wrapping, tight } and the fixed { dot, least, paper, line, measured, turn } */
 class Arranger {
   constructor(sizes) {
     Object.assign(this, sizes);
@@ -159,7 +159,7 @@ class Arranger {
         const draw = (left, y) => {
           const x = from || left > this.margin + 1 ? left : left - Math.min(size.quiet, this.margin - 2 * this.dot);
           const inset = size.isSquare ? (size.height - this.measured.get(barcode).below * size.module) / 2 : 0;
-          const at = { x: x + from + size.quiet, y: y + inset, module: size.module, bars: size.bars };
+          const at = { x: x + from + size.quiet, y: y + inset, module: size.module, bars: size.bars, turn: this.turn };
           return [writeBarcode(barcode, at, this.measured.get(barcode))];
         };
         parts.push({ height: size.height, draw });
@@ -172,7 +172,9 @@ class Arranger {
       }
       let height = this.heightOf(level);
       let count = 1;
-      const widest = this.widestOf(line, height);
+      // Lines of a title have the same size
+      const peers = level && level !== SMALL ? cell.filter((each) => isText(each) && each.level === level) : [line];
+      const widest = Math.max(...peers.map((each) => this.widestOf(each, height)));
       if (widest > width) {
         // A title that is too wide becomes smaller, but stays larger than the next level. A text only does for a last word.
         const least = { 1: 1.1, 2: 1.1, 3: 1 }[level] ?? (height / this.unit) * 0.94;
@@ -189,13 +191,14 @@ class Arranger {
           count = Math.max(...texts.map((each) => wrap(each, height, width)?.length ?? Infinity));
           if (count === Infinity) return null;
         }
-        if (!split && (level === 2 || level === 3)) this.shrunk[level] = Math.min(this.shrunk[level] ?? height, height);
+        if (!split && level && level !== SMALL) this.shrunk[level] = Math.min(this.shrunk[level] ?? height, height);
       }
       const pitch = Math.round(height * 1.06);
       const lines = text ? wrap(text, height, width).length : 1; // the others of the design can have more
       const field = { text, height, align, lines, pitch };
       parts.push({
         height: height + (count - 1) * pitch,
+        size: height,
         draw: (x, y) => (text === '' ? [] : [writeText(field, balance(field, { x, y, width }))]),
       });
     }
@@ -209,7 +212,7 @@ class Arranger {
         return drawn;
       });
     };
-    return { height, draw, sink: this.sinkOf(cell) };
+    return { height, draw, sink: this.sinkOf(cell), size: parts[0].size };
   }
 
   /** How far a cell with this text moves down, so that its capitals are in the middle of a box */
@@ -230,10 +233,18 @@ class Arranger {
 
   /** A text with a square to tick before it */
   tick(line, width) {
-    const { size, width: start } = this.tickOf(this.heightOf(line.level));
-    const inside = this.cell([{ ...line, isTick: false, align: 'L' }], width - start);
+    const full = this.heightOf(line.level);
+    const needed = this.tickOf(full).width + this.widestOf(line, full) + 1;
+    // The square of a wide title becomes smaller with its text
+    const limit = Math.max(Math.floor((full * width) / needed), Math.round(this.unit * 1.1));
+    const isLower = line.level > 0 && line.level !== SMALL && limit < full;
+    if (isLower) this.shrunk[line.level] = Math.min(this.shrunk[line.level] ?? limit, limit);
+    const owner = isLower ? new Arranger({ ...this, limits: { ...this.limits, [line.level]: limit } }) : this;
+    const room = width - this.tickOf(owner.heightOf(line.level)).width;
+    const inside = owner.cell([{ ...line, isTick: false, align: 'L' }], room);
     if (!inside) return null;
-    const first = Math.min(inside.height || size, this.heightOf(line.level)); // of several lines
+    const first = inside.size ?? this.heightOf(line.level); // of several lines. A wide title can be smaller
+    const { size, width: start } = this.tickOf(first);
     const height = Math.max(inside.height, size);
     const draw = (x, y) => {
       const top = y + Math.max((size - first) / 2, 0);
@@ -303,7 +314,17 @@ class Arranger {
   row({ rows }, width) {
     const widths = this.rowWidths(rows, width);
     if (!widths || widths.some((each) => each < 1)) return null;
-    const cells = rows.map((row) => row.map((cell, i) => this.cell(cell, widths[i])));
+    const before = this.shrunk;
+    const cells = rows.map((row) => {
+      this.shrunk = {};
+      const own = row.map((cell, i) => this.cell(cell, widths[i]));
+      if (row.length === 1 || !Object.keys(this.shrunk).length || own.includes(null)) return own;
+      // Texts of the same level beside each other have the same size
+      const limited = new Arranger({ ...this, limits: { ...this.limits, ...this.shrunk } });
+      const same = row.map((cell, i) => limited.cell(cell, widths[i]));
+      return same.includes(null) ? own : same;
+    });
+    this.shrunk = Object.assign(before, rows.length === 1 && rows[0].length === 1 ? this.shrunk : {});
     if (cells.flat().includes(null)) return null;
     const heights = cells.map((row) => Math.max(...row.map(({ height }) => height)));
     const gap = Math.round(this.gap * 0.7);
@@ -454,8 +475,18 @@ class Arranger {
     const before = this.shrunk;
     this.shrunk = {};
     let owner = this;
-    let stacks = parts.map((blocks, i) => this.stack(blocks, widths[i]));
+    const titles = []; // of each column
+    let stacks = parts.map((blocks, i) => {
+      const found = this.shrunk[1];
+      delete this.shrunk[1];
+      if (i) titles.push(found);
+      return this.stack(blocks, widths[i]);
+    });
     if (stacks.includes(null)) return null;
+    titles.push(this.shrunk[1]);
+    // The largest texts are only the same if they nearly are, because one can be a single letter
+    if (titles.includes(undefined) || Math.min(...titles) < 0.7 * Math.max(...titles)) delete this.shrunk[1];
+    else this.shrunk[1] = Math.min(...titles);
     if (Object.keys(this.shrunk).length) {
       // Texts of the same level beside each other have the same size
       const limited = new Arranger({ ...this, limits: { ...this.limits, ...this.shrunk } });
@@ -484,7 +515,9 @@ class Arranger {
   /** A thick frame around the whole label is seen from far away */
   thicknessOf(block) {
     if (!block.isThick) return this.line;
-    return block === this.frame ? Math.round(Math.max(this.line * 3, 0.018 * this.paper.height)) : this.line * 3;
+    return block === this.frame
+      ? Math.round(Math.max(this.line * 3, 0.025 * Math.min(this.paper.width, this.paper.height)))
+      : this.line * 3;
   }
 
   rule(block, width) {

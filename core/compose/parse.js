@@ -15,6 +15,7 @@
  *   _                           free space, for writing by hand
  *   {  left rows  |  right rows  }   each on a line of its own: columns with rows. || draws a line between them
  *   [  rows  ]                  each on a line of its own: a box around rows. [[ and ]] draw a thick one
+ *   @sideways                   as the first line of a label: it is turned by 90 degrees
  *   @data                       the lines after it are CSV, with a label for each row. {name} is the value of a column
  */
 const { KINDS } = require('./barcodes');
@@ -53,7 +54,16 @@ function readLine(text, at) {
   return { ...line, barcode: { kind: kind.toLowerCase(), isBare: !!bare, data: data.trim() } };
 }
 
-const readCell = (text, at) => text.split(/<br ?\/?>/i).map((line) => readLine(line, at));
+/** The lines of a cell. One without a mark is as large as the one above it, as in a title of two lines. */
+function readCell(text, at) {
+  const lines = text.split(/<br ?\/?>/i).map((line) => readLine(line, at));
+  lines.forEach((line, i) => {
+    const before = lines[i - 1];
+    if (!before?.text || line.barcode || line.isForm || line.isTick || line.level || line.align) return;
+    Object.assign(line, { level: before.level, align: before.align });
+  });
+  return lines;
+}
 
 /** A name and its larger value on one line, such as > Total weight ## 804 kg. Both are at the side of the name. */
 function splitName(cell) {
@@ -70,13 +80,13 @@ const splitRight = (cell) => {
 
 /** The parts between the | of a row, of which the first and the last one can be empty. */
 const splitParts = (line) =>
-  ` ${line} `.split(/\s\|(?=\s)|(?<=_{3})\s+(?=[^\s_|])|(?<=\S)\s+(?=\[ ?\]\s)/).map((part) => part.trim());
+  ` ${line} `.split(/\s\|(?=\s)|(?<=_{3})\s+(?=[^\s_|])|(?<=[^\s#>^~<!])\s+(?=\[ ?\]\s)/).map((part) => part.trim());
 
 const splitCells = (line) => splitParts(line).flatMap(splitRight).flatMap(splitName);
 
 /** The cells of a table row, without the | at both ends */
 const splitRow = (line) => line.replace(/^\||\|$/g, '').split('|');
-const TABLE = /^(!\s*)?(\|.*[^|\s].*\|)$/; // with a ! before it, all of its cells are black
+const TABLE = /^(!\s*)?(\|.+\|)$/; // with a ! before it, all of its cells are black
 
 const isRuler = (cells) => cells.every((cell) => /^\s*:?-+:?\s*$/.test(cell));
 
@@ -138,7 +148,7 @@ function readBlocks(lines, depth = 0) {
         } else if (open) parts.at(-1).push(next);
       }
       const weights = widths?.match(/\d+/g).map(Number);
-      if (weights && (weights.length !== parts.length || weights.includes(0))) {
+      if (weights && parts.length > 1 && (weights.length !== parts.length || weights.includes(0))) {
         throw new LayoutError(`Line ${at}: there are ${parts.length} columns, but other widths than that`);
       }
       const inside = parts.map((part) => readBlocks(part, depth + 1));
@@ -146,6 +156,13 @@ function readBlocks(lines, depth = 0) {
       const [lowest, ...more] = inside.at(-1);
       const line = !more.length && lowest && onlyOf(lowest);
       if (line?.barcode && KINDS[line.barcode.kind].isSquare) line.align ??= 'R';
+      if (parts.length === 1 && text === '{') {
+        // Widths around a table alone are those of its columns
+        const [table] = inside[0];
+        if (weights && table?.type === 'table' && table.count === weights.length) table.weights ??= weights;
+        blocks.push(...inside[0]);
+        continue;
+      }
       blocks.push(
         text === '{'
           ? { type: 'columns', divided, weights, parts: inside }
@@ -194,7 +211,7 @@ function readBlocks(lines, depth = 0) {
 }
 
 /**
- * The labels of a layout, which have === between them, as [{ blocks, data, at }]. data is the CSV after @data, which is in
+ * The labels of a layout, which have === between them, as [{ blocks, isSideways, data, at }]. data is the CSV after @data, which is in
  * the line at, if there is one.
  */
 function parseLayout(layout) {
@@ -206,13 +223,22 @@ function parseLayout(layout) {
       labels.at(-1).push({ text: open ?? line.trim(), isDivided: !!open, at: i + 1, line });
     }
   });
+  // A table can also stand before its label, with a === between them
+  labels.forEach((lines, i) => {
+    const next = labels[i + 1];
+    if (lines.find(({ text }) => text)?.text !== '@data' || !next || next.some(({ text }) => text === '@data')) return;
+    next.push(...lines.splice(0));
+  });
   const written = labels.filter((lines) => lines.some(({ text }) => text));
   if (!written.length) throw new LayoutError('The layout is empty');
-  return written.map((lines) => {
+  return written.map((all) => {
+    const first = all.findIndex(({ text }) => text);
+    const isSideways = /^@sideways$/i.test(all[first].text);
+    const lines = isSideways ? all.slice(first + 1) : all;
     const start = lines.findIndex(({ text }) => text === '@data');
-    if (start < 0) return { blocks: readBlocks(lines) };
+    if (start < 0) return { blocks: readBlocks(lines), isSideways };
     const data = lines.slice(start + 1).map(({ line }) => line);
-    return { blocks: readBlocks(lines.slice(0, start)), data: data.join('\n'), at: lines[start].at };
+    return { blocks: readBlocks(lines.slice(0, start)), isSideways, data: data.join('\n'), at: lines[start].at };
   });
 }
 

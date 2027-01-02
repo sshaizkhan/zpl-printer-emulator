@@ -61,10 +61,10 @@ Name ____: a line to write on
 [ ] text: a box to tick
 ! text: white on a black bar
 ---: line, ***: thick line, _: free space
-[code128 A1]: barcode, also gs1-128 (with brackets), code39, code93, ean13, ean8, upca, itf14, itf, qr, datamatrix, aztec, pdf417. [code128 bare A1] has no text below
+[code128 A1]: barcode, or gs1-128 (with brackets), code39, code93, ean13, ean8, upca, itf14, itf, qr, datamatrix, aztec, pdf417. [code128 bare A1]: no text below
 {, | and } on own lines: rows side by side, || with a line, { 2:1 sets widths
 [ and ] likewise: a box, [[ and ]] a thick one
-===: next label
+===: next label. @sideways as its first line turns it
 @data: CSV below it gives a label per row, {column} is its value. A box without one is left out`,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   // Most of it is in docs/mcp-contracts.md, because the agent pays for each word in every request

@@ -214,6 +214,12 @@ function withMoreLines(block, count) {
   return `^FB${values}`;
 }
 
+// Whether the text of a field is not printed upright, as far as its own ^A tells
+const isTurnedText = ({ tokens }) =>
+  tokens.some(
+    ({ code, parameters }) => (code === 'A' ? /^.[RIB]/i : /^[RIB]/i).test(parameters) && /^(?:A@?|FW)$/.test(code)
+  );
+
 // The label with only some of its fields, moved to the middle of the larger paper. extraLines are added to
 // each text block.
 function onLargerPaper(prefix, fields, chosen, extraLines = 0) {
@@ -296,17 +302,18 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   let renders = 0;
   const entries = new Map(); // what drawn has, by the PNG
   let all; // the label with all of its fields
-  const draw = async (chosen, extraLines) => {
-    if (chosen.length === visible.length && !extraLines && all) return all;
+  const draw = async (chosen, { extraLines = 0, on = paper } = {}) => {
+    const isWhole = chosen.length === visible.length && !extraLines && on === paper;
+    if (isWhole && all) return all;
     renders++;
     await new Promise(setImmediate); // so that the printer can answer meanwhile
     const own = onLargerPaper(prefix, fields, new Set(chosen), extraLines);
-    const key = `${paper.density} ${paper.width} ${paper.height} ${own}`;
-    if (!drawn.has(key)) drawn.set(key, { png: render(own, paper) });
+    const key = `${on.density} ${on.width} ${on.height} ${own}`;
+    if (!drawn.has(key)) drawn.set(key, { png: render(own, on) });
     const entry = drawn.get(key);
     const png = await entry.png;
     entries.set(png, entry);
-    if (chosen.length === visible.length && !extraLines) all = png;
+    if (isWhole) all = png;
     return png;
   };
   // What read(png) returns for a drawing. Unpacking one takes as long as drawing it
@@ -334,9 +341,13 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
   };
   // One more line only makes a difference if there is text left for it
   const findLongText = async (chosen) => {
+    // A line more moves the others of a turned text to the side, where they must not leave the paper
+    const wider = { ...paper, width: paper.width + width / dpi(density) };
+    const hasRoom = (2 * width + 2 * MARGIN) * (height + 2 * MARGIN) <= MAX_PIXELS;
+    const on = hasRoom && chosen.some(isTurnedText) ? wider : paper;
     let images;
     try {
-      images = [await draw(chosen), await draw(chosen, 1)];
+      images = [await draw(chosen, { on }), await draw(chosen, { extraLines: 1, on })];
     } catch {
       return null; // there is no text to compare
     }

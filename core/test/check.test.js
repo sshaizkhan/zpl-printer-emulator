@@ -327,6 +327,17 @@ test('texts that need more lines than their block has are found', async () => {
   assert.match(found, /the one line of/);
   assert.deepEqual(others, []);
 
+  // Turned ones, for which one more line moves the others by its height
+  for (const [place, turn] of [
+    ['560,0', 'R'],
+    ['560,0', 'B'],
+    ['0,100', 'I'],
+  ]) {
+    const origin = `^FO${place}^A0${turn},240,240`;
+    await assertFound(block('380,1,0,C', 'BA', origin));
+    await assertFound(block('200,1,0,C', 'B A', origin), /the one line of/);
+  }
+
   await assertFound(block('200,9,0,C', words));
   await assertFound(block('400,2', 'one\\&two\\&'));
   await assertFound(block('750,3,0,R', words, '^FT20,300^A0N,30,30'));

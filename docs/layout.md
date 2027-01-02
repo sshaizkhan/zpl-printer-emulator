@@ -30,6 +30,8 @@ Keep this side up. Store it in a dry place.
 | `---`, `***` | A line from side to side, and a thick one |
 | `_` | Free space, for writing by hand. It becomes smaller if there is no room for it, or if three or more of them only separate the rows. Above or below a barcode, it is only a small gap |
 
+A line after `<br>` without marks of its own is as large as the one above it. Titles with the same mark in a row have the same size.
+
 A text that is too wide is divided into several lines. A title becomes smaller before that, but a long `#` has two lines if it can be larger that way. A short text stands close to a larger one or a barcode below it, as a name to its value. If the label is full, the gaps become smaller. If that is not enough, the layout is refused, with how many dots are missing and which other labels have the same problem.
 
 A barcode with bars is in the middle if it needs most of the width. With `<`, it is at the left.
@@ -44,7 +46,7 @@ A row that starts and ends with `|` is part of a table with lines around its cel
 | New chain | $64.00 |
 ```
 
-A cell with `!`, such as `| ! Work | ! > Price |`, is white on black. With a `!` before the row, `! | Work | Price |`, all of its cells are. A row without any text is higher, for writing by hand. Rows with another number of cells start a new table.
+A cell with `!`, such as `| ! Work | ! > Price |`, is white on black. With a `!` before the row, `! | Work | Price |`, all of its cells are. A row without any text, such as `| | |`, is higher, for writing by hand. Rows with another number of cells start a new table.
 
 ## Boxes
 
@@ -87,11 +89,11 @@ To
 }
 ```
 
-The columns get the widths that their contents need. `{ 2:1` makes the first of two columns twice as wide as the second. The largest text, the barcodes and the boxes in a column use the height of the highest column.
+The columns get the widths that their contents need. `{ 2:1` makes the first of two columns twice as wide as the second. Around a table alone, it sets the widths of the columns of that table. The largest text, the barcodes and the boxes in a column use the height of the highest column.
 
 ## Several labels
 
-`===` on a line of its own starts the next label. For labels that only differ in their data, write one layout with the names of columns, and put the table below it, after `@data`:
+`===` on a line of its own starts the next label. A label whose first line is `@sideways` is printed turned by 90 degrees clockwise, so that its rows are as long as the paper is high. For labels that only differ in their data, write one layout with the names of columns, and put the table below it, after `@data`:
 
 ```
 # {name}

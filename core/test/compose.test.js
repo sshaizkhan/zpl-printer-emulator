@@ -456,3 +456,63 @@ test('texts of the same level beside each other have the same size', async () =>
   const { zpl } = await print('{ 1:1:2\nLast\n### 3 September 2027\n|\nNext\n### May 2028\n|\nA\n}');
   assert.deepEqual(placeOf(zpl, '3 September 2027').height, placeOf(zpl, 'May 2028').height);
 });
+
+test('both lines of a title and all titles in a row have the same size', async () => {
+  const { zpl, findings } = await print('# CRIME<br>FICTION\n# Route 4 | # > Stop 1170');
+  assert.deepEqual(findings, []);
+  const heightOf = (text) => placeOf(zpl, text).height;
+  assert.equal(heightOf('CRIME'), heightOf('FICTION'));
+  assert.equal(heightOf('Route 4'), heightOf('Stop 1170'));
+});
+
+test('a title can have a square to tick, as large as its letters', async () => {
+  const { zpl, labels, findings } = await print('Result\n{\n# [ ] Pass\n|\n# [ ] Fail\n}\n# [ ] Yes | # [ ] No');
+  assert.deepEqual(findings, []);
+  assert.deepEqual(labels[0].texts.toSorted(), ['Fail', 'No', 'Pass', 'Result', 'Yes']);
+  const squares = Array.from(zpl.matchAll(/\^FO(\d+),(\d+)\^GB(\d+),\3,/g), (match) => match.slice(1).map(Number));
+  assert.equal(squares.length, 4);
+  assert.ok(Math.abs(placeOf(zpl, 'Pass').height - placeOf(zpl, 'Fail').height) < 3);
+  ['Pass', 'Fail', 'Yes', 'No'].forEach((text, i) => {
+    const { x, height } = placeOf(zpl, text);
+    const [left, , size] = squares[i];
+    assert.ok(size > height * 0.7 && size < height * 1.3, `${text}: ${size} beside ${height}`);
+    assert.ok(x > left + size && x < left + size + height, text);
+  });
+});
+
+test('table rows without any text are drawn, to write in them', async () => {
+  const { zpl, findings } = await print('| DATE DUE | NAME |\n|---|---|\n| | |\n| | |\n| | |');
+  assert.deepEqual(findings, []);
+  assert.equal(Array.from(zpl.matchAll(/\^GB(\d+),2,2\^FS/g)).length, 3);
+});
+
+test('the widths of { can be for the columns of one table', async () => {
+  const layout = '| A | B |\n| C | D |';
+  const { zpl } = await print(`{ 1:3\n${layout}\n}\n===\nx\n${layout}`);
+  const [narrow, equal] = zpl.match(/\^XA.*?\^XZ/gs).map((each) => placeOf(each, 'B').x);
+  assert.ok(narrow < equal - 100);
+});
+
+test('a table of values can stand before its label', async () => {
+  const { labels } = await print('@data\nname\nOne\nTwo\n===\nBay {name}', { readRows });
+  assert.deepEqual(
+    labels.map(({ texts }) => texts),
+    [['Bay One'], ['Bay Two']]
+  );
+});
+
+test('a label can be printed sideways, with each barcode in its place', async () => {
+  const layout = '! Dock\n# ^ BAY 12\n| A | B |\n[ean13 950110153601] | [qr MORE]\n[pdf417 HELLO] | [datamatrix ABC]\n';
+  const end = 'This text needs more than one line, because it has so many words that no label could have them on one.';
+  const paper = { width: '4', height: '6', unit: '1', density: '8' };
+  const { zpl, labels, findings } = await print(`@sideways\n${layout}${end}\n===\nUpright`, { paper });
+  assert.deepEqual(findings, []);
+  assert.deepEqual(labels[0].barcodes.toSorted(), (await print(layout, { paper })).labels[0].barcodes.toSorted());
+  const [first, second] = zpl.match(/\^XA.*?\^XZ/gs);
+  assert.doesNotMatch(first, /\^A0N|\^B[^QY]N/);
+  assert.match(first, /\^PW812\^LL\d+/);
+  assert.match(second, /\^A0N.*Upright/);
+  // The bar at the top is at the right side then, and a text starts at the top of the paper
+  const [, x, y, width, height] = /\^FO(\d+),(\d+)\^GB(\d+),(\d+)/.exec(first).map(Number);
+  assert.deepEqual([x + width, y, height > width], [812, 0, true]);
+});

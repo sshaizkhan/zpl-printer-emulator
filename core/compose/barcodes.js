@@ -111,14 +111,24 @@ function readBarcode(kind, data, { isBare = false } = {}) {
   return { kind, data: KINDS[kind].read(data), isBare };
 }
 
-/** The field of a barcode with its ink at x and y. bars: the height of the bars, module: the width of the thinnest */
-function writeBarcode({ kind, data, isBare }, { x, y, module, bars = 10 }, size = { left: 0, top: 0 }) {
+/**
+ * The field of a barcode with its ink at x and y. bars: the height of the bars, module: the width of the thinnest. turn: the
+ * width of the paper, for a label that is printed sideways.
+ */
+function writeBarcode({ kind, data, isBare }, { x, y, module, bars = 10, turn }, size = { left: 0, top: 0 }) {
   const { command, encode = escapeData, prefix = '', isSquare, usesModule } = KINDS[kind];
   const width = isSquare && !usesModule ? 2 : module;
   const top = kind === 'qr' ? QR_SHIFT : size.top;
-  const at = `^FO${Math.round(x - size.left * module)},${Math.round(y - top)}`;
+  const start = Math.round(x - size.left * module);
+  const depth = isSquare ? size.below * module : bars;
+  // ^BQ cannot be turned, and a square one can be read from each side
+  const at = turn
+    ? `^FO${Math.round(turn - y - depth)},${start - (kind === 'qr' ? QR_SHIFT : 0)}`
+    : `^FO${start},${Math.round(y - top)}`;
   const { hex, text } = encode(data);
-  return `${at}^BY${width},3,${isSquare ? QR_SHIFT : bars}${command(bars, yes(isBare), module)}${hex}^FD${prefix}${text}^FS`;
+  const upright = command(bars, yes(isBare), module);
+  const turned = turn && kind !== 'qr' ? upright.replace(/^(\^B.)N/, '$1R') : upright;
+  return `${at}^BY${width},3,${isSquare ? QR_SHIFT : bars}${turned}${hex}^FD${prefix}${text}^FS`;
 }
 
 const READ_AS = { 'gs1-128': 'code128', itf: 'interleaved2of5', itf14: 'interleaved2of5', qr: 'qrcode' }; // in FORMATS
