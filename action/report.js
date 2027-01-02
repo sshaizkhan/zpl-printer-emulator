@@ -51,7 +51,7 @@ function summary(files, problems, skipped = []) {
 
 /** A line for the log of a GitLab job. */
 const logLine = ({ file, severity, line, column, ...problem }) =>
-  `${severity}: ${file}:${line}:${column}: ${describe(problem).replace(/\s+/g, ' ')}`;
+  `${severity}: ${file.replace(/[\r\n]+/g, ' ')}:${line}:${column}: ${describe(problem).replace(/\s+/g, ' ')}`;
 
 /** The report that GitLab shows in a merge request: https://docs.gitlab.com/ci/testing/code_quality/ */
 function codeQuality(problems) {

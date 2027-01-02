@@ -94,12 +94,15 @@ const ELEMENTS = {
   ...Object.fromEntries([31, 32, 33, 34, 35, 36].map((start) => [start, 10])),
 };
 
+const HAS_CHECK_DIGIT = /^(?:0[0-3]|41)/; // printers can add one that is missing
+
 // Mode D of ^BC: a scanner takes as many digits as the identifier needs, also from what follows
 function checkElements(data) {
   for (const [, identifier, value] of data.matchAll(/\((\d{2,4})\)([^(]*)/g)) {
     const length = ELEMENTS[identifier.slice(0, 2)] - identifier.length;
     const content = value.replace(/>8|\s/g, '');
     if (!length || content.length === length) continue;
+    if (content.length === length - 1 && HAS_CHECK_DIGIT.test(identifier)) continue;
     const what = `GS1 needs ${length} digits after (${identifier}), but there are ${content.length}`;
     return warn('barcode_data_length', `${what}, so a scanner takes the data for something else`);
   }

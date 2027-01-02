@@ -8,7 +8,7 @@ import { drawLabel } from '../draw.mjs';
 import { ToolError } from '../errors.mjs';
 import { createLabel, openLabel } from '../files.mjs';
 import { shrink } from '../../../core/preview.js';
-import { dotsToInches } from '../../../core/units.js';
+import { MAX_INCHES, dotsToInches } from '../../../core/units.js';
 import { judge } from './validate-label.mjs';
 
 const MAX_LEFT = 10; // findings in the answer. The counts have all
@@ -26,15 +26,25 @@ function guessPaper(zpl, isFile) {
   const standard = readPaper('4x6in 203dpi');
   const isPlausible = (dots) => dots >= 100 && dots <= 8000;
   if (/\^MU\s*[IM]/i.test(zpl)) return standard; // they are not in dots
-  const [inches, length] = [width, height].map((dots) =>
-    isPlausible(dots) ? dotsToInches(dots, standard.density) : 0
-  );
-  if (!isFile && inches && length) return { ...standard, width: inches, height: length };
-  return { ...standard, width: Math.max(inches, standard.width), height: Math.max(length, standard.height) };
+  // A label that is too large for a printer with 203 dpi is for another one
+  for (const dpi of [203, 300, 600]) {
+    const { density } = readPaper(`4x6in ${dpi}dpi`);
+    const [inches, length] = [width, height].map((dots) => (isPlausible(dots) ? dotsToInches(dots, density) : 0));
+    if (inches > MAX_INCHES.width || length > MAX_INCHES.height) continue;
+    if (!isFile && inches && length) return { ...standard, density, width: inches, height: length };
+    return {
+      ...standard,
+      density,
+      width: Math.max(inches, standard.width),
+      height: Math.max(length, standard.height),
+    };
+  }
+  return standard;
 }
 
 const round = (size) => Number(size.toFixed(2));
-const describePaper = ({ width, height }) => `${round(width)}x${round(height)}in 203dpi`;
+const DPI = { 8: 203, 12: 300, 24: 600 };
+const describePaper = ({ width, height, density }) => `${round(width)}x${round(height)}in ${DPI[density]}dpi`;
 
 /** Changes what the agent asks for. Each text must fit at one place only, so that it is clear which one is meant. */
 function applyEdits(zpl, edits) {

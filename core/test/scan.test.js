@@ -133,7 +133,7 @@ test('JSON and XML in a barcode are read, and only templates are not', async () 
   const over = '^FO70,80^GB60,60,60^FS';
   for (const data of ['{"id":42}', '[{"a":{}}]', '<a id="7"/>', '<a><b>7</b></a>'])
     await assertFound(`^FO50,50^BQN,2,5^FDQA,${data}^FS${over}`, /^warning \^BQ .* printed over it$/);
-  for (const data of ['{{id}}', '{id}', 'No {}', '${id}', '<id>', '<Order No>', '<%= id %>', '{"id":"{{id}}"}'])
+  for (const data of ['{{id}}', '{id}', 'No {}', '{}', '${id}', '<id>', '<Order No>', '<%= id %>', '{"id":"{{id}}"}'])
     await assertFound(`^FO50,50^BQN,2,5^FDQA,${data}^FS${over}`);
   await assertFound('^FO50,50^BQN,2,5^FD{"id":42}^FS', /^warning \^FD The data of a QR code must start with/);
 });

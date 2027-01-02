@@ -267,3 +267,21 @@ toolTest('a field that is not certain or not alone is refused', async (call) => 
   assert.equal(await patch('^XA^MUM^FO2,3^GB9,9^FS^XZ', { x: 40 }), 'patched');
   await assert.rejects(call('patch_label_field', { zpl: TWO, ref: '2.2', revision: '' }), /Give x, y or data/);
 });
+
+toolTest(
+  'values are printed as they are in barcodes with codes, and a changed Data Matrix can have codes',
+  async (call) => {
+    const label = (field) => `^XA^FO50,50${field}^FS^XZ`;
+    for (const [field, n, data] of [
+      ['^BXN,5,200,,,,_^FD{{n}}', 'A_1B', '^FDA__1B'],
+      ['^BY2^BCN,80^FD>;{{n}}', '12345', '^FD>;1234>65'],
+    ]) {
+      const { result } = await call('populate_template', { template: label(field), values: { n } });
+      assert.deepEqual([result.status, result.zpl], ['populated', label(field.replace(/\^FD.*/, data))]);
+    }
+    const zpl = label('^BXN,5,200,,,,_^FDABC');
+    const { revision } = (await call('inspect_label', { zpl })).result;
+    const { result } = await call('patch_label_field', { zpl, ref: '1.1', revision, data: '_1010123' });
+    assert.deepEqual([result.status, result.edit.newText], ['patched', '^FD_1010123']);
+  }
+);

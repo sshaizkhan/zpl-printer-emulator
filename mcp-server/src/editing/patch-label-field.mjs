@@ -50,7 +50,9 @@ function write(source, field, data) {
   const token = onlyToken(field, /^(?:F[DV]|SN)$/, '^FD');
   const special = field.tokens.find(({ code }) => /^(?:SN|SF|FC)$/.test(code));
   if (special) throw new Refusal('unsupported', `${special.name} changes the data when it is printed`);
-  return editOf(source, token, writeContent(source, field, escapeValue(field.tokens, data)));
+  // The codes of ^BX, such as _1 for the FNC1 of GS1, can only be written here
+  const isMatrix = field.tokens.findLast(({ code }) => /^B[^Y]$/.test(code))?.code === 'BX';
+  return editOf(source, token, writeContent(source, field, isMatrix ? data : escapeValue(field.tokens, data)));
 }
 
 const apply = (source, edits) =>

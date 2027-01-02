@@ -98,10 +98,11 @@ export function lineBreakOf(tokens) {
 }
 
 const CODE_128_START = /^>[9:;]/;
+const modeOf = (tokens) => parametersOf(tokens, 'BC')[5]?.[0]?.toUpperCase() ?? 'N';
 // Whether a ^BC prints > as it is
 function isPlain128(tokens) {
   const data = tokens.findLast(({ code }) => DATA.test(code))?.parameters ?? '';
-  return /^[AU]/i.test(parametersOf(tokens, 'BC')[5] ?? '') && !CODE_128_START.test(data.trimStart());
+  return /[AU]/.test(modeOf(tokens)) && !CODE_128_START.test(data.trimStart());
 }
 
 /**
@@ -113,7 +114,7 @@ export function escapeValue(tokens, value) {
   if (barcode?.code === 'BC') return isPlain128(tokens) ? value : value.replaceAll('>', '>0');
   if (barcode?.code === 'BX') {
     const escape = parametersOf([barcode], 'BX')[2]?.trim() === '200' && escapeOf(barcode.parameters);
-    return escape ? value.replaceAll(escape, escape + escape) : value;
+    return escape ? value.replaceAll(escape, () => escape + escape) : value;
   }
   if (barcode) return value;
   if (tokens.some(({ code }) => code === 'FB')) return value.replaceAll('\\', '\\\\');
@@ -482,9 +483,12 @@ function leaveSubsetC(token, variables) {
   })).filter((code) => !inside(code));
   const first = at + token.parameters.search(/\S|$/);
   const isSwitch = ({ code, start }) => (start === first ? /[579:;]/ : /[567]/).test(code[1]);
+  let subset = 'B';
   for (const [i, { code, start, end }] of codes.entries()) {
-    const isStart = start === first && code === '>;';
-    if (!isStart && !(code === '>5' && start !== first)) continue;
+    if (!isSwitch({ code, start })) continue;
+    const before = subset;
+    subset = { ';': 'C', 5: 'C', 9: 'A', 7: 'A' }[code[1]] ?? 'B';
+    if (subset !== 'C') continue;
     const next = codes.slice(i + 1).find((other) => isSwitch(other));
     const own = variables.filter((variable) => variable.start >= end && variable.end <= (next?.start ?? token.end));
     if (!own.length || own.some(({ hasValue }) => !hasValue)) continue;
@@ -505,7 +509,10 @@ function leaveSubsetC(token, variables) {
       last.text = `${last.text.slice(0, -1)}>6${last.text.slice(-1)}`;
       continue;
     }
-    edits.push({ start, end, text: isStart ? '>:' : '>6' });
+    // In subset B, >6 stands for something else
+    const toB = { '>;': '>:', '>5': before === 'A' ? '>6' : '' };
+    edits.push({ start, end, text: toB[code] });
+    subset = 'B';
     if (next?.code === '>6') edits.push({ start: next.start, end: next.end, text: '' });
   }
   return edits;
@@ -520,7 +527,7 @@ function fillToken(token, found, hex, tokens) {
     return { ...variable, text: breakLines(text, lineBreak) };
   });
   const isCode128 = isData && tokens.findLast(({ code }) => BARCODE.test(code))?.code === 'BC';
-  const codes = isCode128 && !isPlain128(tokens) ? leaveSubsetC(token, variables) : [];
+  const codes = isCode128 && !isPlain128(tokens) && modeOf(tokens) !== 'D' ? leaveSubsetC(token, variables) : [];
   const edit = (write) => variables.map((variable) => ({ ...variable, text: write(variable.text) }));
   if (!isData) return edit((text) => text.replace(/[\^~]/g, ' '));
   const write = (ownHex) => edit((text) => writeData(text, { hex: ownHex, code: token.code, lineBreak }).data);

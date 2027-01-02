@@ -288,6 +288,8 @@ toolTest('a file counts for the paper of its ^PW and ^LL, which the answer tells
   for (const [size, paper] of [
     ['^PW1200^LL1800', '5.91x8.87in 203dpi'], // 4 x 6 inches at 300 dpi
     ['^PW1218^LL1624', '6x8in 203dpi'],
+    ['^PW3600^LL2400', '12x8in 300dpi'], // 6 x 4 inches at 600 dpi
+    ['^LL8000', '4x26.67in 300dpi'],
   ]) {
     write('large.zpl', at(size));
     const { result, text } = await fix({ file: 'large.zpl' });

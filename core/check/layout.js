@@ -33,7 +33,7 @@ const PLACEHOLDER = new RegExp(
     '\\{\\{[^{}]*\\}\\}',
     '<%[^>]*%>',
     '\\{\\s*[^{}\\s"\'][^{}]*\\}',
-    '(?<!["\'\\]]\\s*:\\s*|[[,]\\s*)\\{\\s*\\}',
+    '(?<!["\'\\]]\\s*:\\s*|\\[\\s*|\\}\\s*,\\s*)\\{\\s*\\}',
     '<([^<>="/?!][^<>="/]*)>(?![^]*</\\1\\s*>)',
   ].join('|')
 );
@@ -372,7 +372,7 @@ async function checkLayout(given, { density, drawn = new Map(), withOverlaps = f
     if (!images) return null; // there is no text to compare
     const [as, higher] = images.map((png) => look(png, 'dark', countDark));
     if (higher - as <= (CUT * dpmm) / 8) return null;
-    return ['text_too_long', 'warning', 'The text does not fit in the height of ^TB, so the rest is not printed'];
+    return ['text_block_too_low', 'warning', 'The text does not fit in the height of ^TB, so the rest is not printed'];
   };
 
   // Most barcodes cannot have the characters of a placeholder. Then a digit stands for its data

@@ -1377,7 +1377,9 @@ test('a value is printed as it is in subset C of Code 128, and with the escape c
     ['>;{{n}}99', '123', '>:12399'],
     ['>;12{{n}}>6X', '345', '>:12345X'],
     ['>:AB>5{{n}}', '345', '>:AB>534>65'],
-    ['>:AB>5{{n}}>7{{n}}', '3', '>:AB>63>73'],
+    ['>:AB>5{{n}}>7{{n}}', '3', '>:AB3>73'],
+    ['>:AB>5{{n}}>6X', '345', '>:AB345X'],
+    ['>901>5{{n}}', 'CD', '>901>6CD'],
     ['>:{{n}}', '12345', '>:12345'],
     ['{{n}}', '12345', '12345'],
     ['>;{{other}}{{n}}', '123', '>;{{other}}123'],
@@ -1387,5 +1389,8 @@ test('a value is printed as it is in subset C of Code 128, and with the escape c
   assert.equal(fillIn('^BCN,80,,,,A^FD{{n}}^FS', { n: '>;123' }), '^BCN,80,,,,A^FD>;123^FS');
   assert.equal(fillIn('^BCN,80^FD>;{{n}}^FS', { n: 'A^_' }), '^BCN,80^FH^FD>:A_5E_5F^FS');
   assert.equal(fillIn('^BXN,5,200,,,,_^FD_1{{n}}^FS', { n: 'A_1' }), '^BXN,5,200,,,,_^FD_1A__1^FS');
+  assert.equal(fillIn('^BXN,5,200,,,,$^FD{{n}}^FS', { n: 'A$1' }), '^BXN,5,200,,,,$^FDA$$1^FS');
+  const sscc = (n) => `^BCN,80,,,,D^FD>;>8(00)${n}^FS`;
+  assert.equal(fillIn(sscc('{{n}}'), { n: '340123450000010010' }), sscc('340123450000010010'));
   assert.equal(fillIn('^BXN,5,200^FD{{n}}^FS', { n: 'A_1' }), '^BXN,5,200^FDA_1^FS');
 });

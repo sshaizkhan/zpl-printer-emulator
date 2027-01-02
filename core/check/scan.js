@@ -193,7 +193,7 @@ async function scanBarcodes({ fields, visible, canScan, draw, paper, dpmm, repor
     if (await isReadIn(isInside ? around : clip(grow(box, 2 * free), edges))) reportThin(field, code, size);
     else if (!isInside && (await isReadIn(around))) {
       const message = `A scanner cannot read it, because it is too close to the edge of the label. Leave ${free} dots free beside it`;
-      report(field, 'barcode_too_close', 'warning', message);
+      report(field, 'barcode_near_edge', 'warning', message);
     } else {
       const [id, message] = describe(alone, label, box, free);
       report(field, id, 'warning', message);

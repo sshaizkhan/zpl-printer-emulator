@@ -66,7 +66,8 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `character_not_in_font` | The font of the emulator does not have a character |
 | `serial_increment` | The increment of `^SF` does not suit its mask |
 | `text_block_without_width` | A `^FB` without a width |
-| `text_too_long` | A text needs more lines than its `^FB` allows, or more height than its `^TB` has |
+| `text_too_long` | A text needs more lines than its `^FB` allows |
+| `text_block_too_low` | The height of a `^TB` cuts off a part of its text |
 | `image_foreign_data` | The data of an image has characters that are no part of it |
 | `image_size_missing` | An image without its number of bytes |
 | `image_rows_uneven` | The bytes of an image do not fill its rows |
@@ -95,7 +96,8 @@ An ID keeps its meaning. A new kind of mistake gets a new one.
 | `not_printable` | The renderer cannot print the field |
 | `barcode_inverted` | A barcode is white on black |
 | `barcode_covered` | Something is printed over a barcode |
-| `barcode_too_close` | Something is too close to a barcode, or the edge of the label is |
+| `barcode_too_close` | Something is too close to a barcode |
+| `barcode_near_edge` | The edge of the label is too close to a barcode |
 | `barcode_too_thin` | Bars or squares of less than 0.15 mm |
 
 ## What can be skipped

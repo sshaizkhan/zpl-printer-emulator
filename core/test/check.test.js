@@ -519,6 +519,7 @@ test('data that Code 128 leaves out is found', async () => {
     ['x->y', 'A'],
     ['(01)12345678901231(10)A', 'D'],
     ['(00)340123450000010010', 'D'],
+    ['(00)34012345000001001', 'D'], // without its check digit
     ['(3102)001250>8(8005)123456', 'D'],
   ]) {
     await assertFound(code(data, mode));
