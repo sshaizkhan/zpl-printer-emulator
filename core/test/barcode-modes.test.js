@@ -61,6 +61,6 @@ test('retail codes as GS1 DataBar have a height of their own', async () => {
 test('a MaxiCode that cannot be drawn without [)> tells so', async () => {
   const printer = new VirtualPrinter({ ...defaults });
   const messageOf = async (data) => (await printer.check(`^XA^FO30,30^BD3^FD${data}^FS^XZ`))[0]?.message;
-  assert.match(await messageOf('002840AB1234ABC DEF'), /message .*\[\)>/);
+  assert.match(await messageOf('002840AB1234ABC DEF'), /postal code must .*, with \[\)> right after it/);
   assert.equal(await messageOf('002840AB1234[)>ABC DEF'), undefined);
 });
