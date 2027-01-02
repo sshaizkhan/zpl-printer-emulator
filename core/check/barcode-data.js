@@ -1,5 +1,6 @@
 /** Mistakes in the data of a barcode that a printer does not complain about. */
 const { START, hasCodes, modeOf } = require('../code128');
+const { fixedLength } = require('../gs1');
 const { RETAIL, checkDigit } = require('../retail-digits');
 
 // The last product number of a UPC-E, by the last digits of the manufacturer. Others start with 0.
@@ -87,19 +88,12 @@ function checkCode128(data, mode) {
   return warn('barcode_invalid_character', `${what}. Write >6 before it for subset B`);
 }
 
-// Application identifiers of GS1 with a fixed length, by their first two digits: how many digits they have with their data
-const ELEMENTS = {
-  ...{ '00': 20, '01': 16, '02': 16, '03': 16, '04': 18, 20: 4, 41: 16 },
-  ...Object.fromEntries([11, 12, 13, 14, 15, 16, 17, 18, 19].map((start) => [start, 8])),
-  ...Object.fromEntries([31, 32, 33, 34, 35, 36].map((start) => [start, 10])),
-};
-
 const HAS_CHECK_DIGIT = /^(?:0[0-3]|41)/; // printers can add one that is missing
 
 // Mode D of ^BC: a scanner takes as many digits as the identifier needs, also from what follows
 function checkElements(data) {
   for (const [, identifier, value] of data.matchAll(/\((\d{2,4})\)([^(]*)/g)) {
-    const length = ELEMENTS[identifier.slice(0, 2)] - identifier.length;
+    const length = fixedLength(identifier);
     const content = value.replace(/>8|\s/g, '');
     if (!length || content.length === length) continue;
     if (content.length === length - 1 && HAS_CHECK_DIGIT.test(identifier)) continue;
