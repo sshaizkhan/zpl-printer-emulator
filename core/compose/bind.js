@@ -144,12 +144,12 @@ function findColumns(names, rows) {
 /**
  * The labels of a layout, filled in with the rows of a table, which are [{ column: value }]. They are those after the
  * @data of a label, which readRows(csv) reads, or rows for the labels without it. Labels without a {column} are there
- * once. most is how many there may be. Returns [{ blocks, group, row }]. Those of a group only differ in their data, and
- * row is the number of theirs.
+ * once. findTableEnd tells where such a table ends, see parse.js. most is how many there may be. Returns
+ * [{ blocks, group, row }]. Those of a group only differ in their data, and row is the number of theirs.
  */
-function bindLayout(layout, rows, { most = Infinity, readRows } = {}) {
+function bindLayout(layout, rows, { most = Infinity, readRows, findTableEnd } = {}) {
   if (rows?.length) checkColumns(Object.keys(rows[0]));
-  const parsed = parseLayout(layout);
+  const parsed = parseLayout(layout, findTableEnd);
   const isOne = parsed.filter(({ data }) => data !== undefined).length === 1;
   const parts = parsed.map((part) => {
     const names = linesOf(part.blocks).map(templateOf).flatMap(namesIn);
